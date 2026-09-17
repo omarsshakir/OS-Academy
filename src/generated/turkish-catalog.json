@@ -1,0 +1,54 @@
+{
+  "counts": {
+    "letters": 29,
+    "numbers": 302,
+    "words": 4880,
+    "lessons": 59,
+    "sentences": 1201,
+    "exercises": 303,
+    "categories": 59,
+    "levels": 6,
+    "arabicLinks": 466,
+    "arabicOrigin": 402,
+    "syllables": 306,
+    "syllablePairs": 47
+  },
+  "levels": [
+    {
+      "id": "a1",
+      "code": "A1",
+      "name": "Başlangıç",
+      "nameEn": "Beginner"
+    },
+    {
+      "id": "a2",
+      "code": "A2",
+      "name": "Temel Seviye",
+      "nameEn": "Elementary"
+    },
+    {
+      "id": "b1",
+      "code": "B1",
+      "name": "Orta Seviye",
+      "nameEn": "Intermediate"
+    },
+    {
+      "id": "b2",
+      "code": "B2",
+      "name": "Orta-Üstü Seviye",
+      "nameEn": "Upper Intermediate"
+    },
+    {
+      "id": "c1",
+      "code": "C1",
+      "name": "İleri Seviye",
+      "nameEn": "Advanced"
+    },
+    {
+      "id": "c1plus",
+      "code": "C1+",
+      "name": "Ustalık",
+      "nameEn": "Mastery"
+    }
+  ]
+}

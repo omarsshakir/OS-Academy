@@ -1,0 +1,213 @@
+<!-- Migrated from AIGoPath applications.html. Links and image paths rewritten for OS Academy. -->
+<nav class="ap-subnav" aria-label="On this page">
+  <div class="container ap-subnav__inner">
+    <ul class="nav-list">
+          <li><a href="#levels" class="nav-link">Levels</a></li>
+          <li><a href="#playground" class="nav-link">Playground</a></li>
+          <li><a href="#challenges" class="nav-link">Challenges</a></li>
+          <li><a href="#progress" class="nav-link">Progress</a></li>
+    </ul>
+    <div class="cat-switch" aria-label="Switch learning track">
+      <span class="cat-switch-label">Switch</span>
+        <a href="/programming/python-basics" class="cat-switch-link" title="Python Basics">
+          <img src="{{assets}}images/python.png" alt="Python Basics">
+        </a>
+        <a href="/programming/applications" class="cat-switch-link is-active" title="App Development">
+          <img src="{{assets}}images/application.png" alt="Application Development">
+        </a>
+        <a href="/programming/user-interface" class="cat-switch-link" title="User Interface">
+          <img src="{{assets}}images/ui.png" alt="User Interface">
+        </a>
+        <a href="/programming/artificial-intelligence" class="cat-switch-link" title="Artificial Intelligence">
+          <img src="{{assets}}images/ai.png" alt="Artificial Intelligence">
+        </a>
+        <a href="/programming/cyber-security" class="cat-switch-link" title="Cyber Security">
+          <img src="{{assets}}images/cyber-security.png" alt="Cyber Security">
+        </a>
+        <a href="/programming/data-analysis" class="cat-switch-link" title="Data Analysis">
+          <img src="{{assets}}images/data-analysis.png" alt="Data Analysis">
+        </a>
+        <a href="/programming/concept-fusion" class="cat-switch-link" title="Concept Fusion">
+          <img src="{{assets}}images/Concept.png" alt="Concept Fusion">
+        </a>
+    </div>
+  </div>
+</nav>
+<!-- Category Hero -->
+    <section class="cat-hero-section">
+      <div class="container cat-hero-inner">
+
+        <span class="cat-hero-icon-large">
+          <img src="{{assets}}images/application.png" alt="Application Development">
+        </span>
+
+        <h1 class="cat-hero-title">Application Development</h1>
+
+        <p class="cat-hero-desc">
+          Build real Python applications using modules, file systems, REST APIs,
+          databases, and proper project structure. Learn how production-grade code
+          is organized, tested, and deployed in the real world.
+        </p>
+
+        <div class="cat-hero-meta">
+          <span class="cat-hero-count" data-level-count="applications">50 Levels</span>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Levels Row -->
+    <section class="cat-levels-section" id="levels">
+      <div class="container">
+        <div class="section-heading">
+          <p class="section-label">Application Development</p>
+          <h2 class="section-title">Choose Your Level</h2>
+          <p class="section-description">
+            Complete each level to unlock the next. Click any card then use the
+            Playground below to step through the code and see the output.
+          </p>
+        </div>
+        <div class="level-category" data-category="applications">
+          <div class="category-header">
+            <div class="category-navigation">
+              <button class="category-arrow category-arrow-left"
+                data-scroll-target="applications-grid"
+                data-direction="left">◀</button>
+              <button class="category-arrow category-arrow-right"
+                data-scroll-target="applications-grid"
+                data-direction="right">▶</button>
+            </div>
+          </div>
+          <div class="levels-row" id="applications-grid"><p class="ap-loading" role="status">Loading levels…</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lesson Playground -->
+    <section class="demo-section" id="playground">
+      <div class="container">
+        <div class="section-heading">
+          <p class="section-label">Interactive Lesson</p>
+          <h2 class="section-title">Step Through the Code</h2>
+          <p class="section-description">
+            Click a level above to load it here, then step through each line or
+            press Run Code for an animated walkthrough.
+          </p>
+        </div>
+        <div class="demo-layout">
+          <article class="lesson-panel">
+            <div class="panel-header">
+              <div class="lesson-header-text">
+                <h3 class="panel-title">Select a level above to begin</h3>
+                <span class="lesson-tag">App Development</span>
+              </div>
+              <button class="btn btn-secondary" id="copy-code-btn" type="button">Copy Code</button>
+            </div>
+
+            <div class="code-display-box" aria-label="Python Code Display">
+              <div class="code-display-topbar">
+                <span class="window-dot dot-red"></span>
+                <span class="window-dot dot-yellow"></span>
+                <span class="window-dot dot-green"></span>
+                <span class="code-filename">app.py</span>
+              </div>
+              <pre class="python-code"><code></code></pre>
+              <div class="vsc-terminal" id="code-output-section" style="display:none;">
+                <div class="vsc-terminal-bar">
+                  <div class="vsc-terminal-tabs">
+                    <span class="vsc-terminal-dot vsc-dot-red"></span>
+                    <span class="vsc-terminal-dot vsc-dot-yellow"></span>
+                    <span class="vsc-terminal-dot vsc-dot-green"></span>
+                    <span class="vsc-terminal-tab-label">TERMINAL</span>
+                  </div>
+                  <span class="vsc-terminal-cmd">python&nbsp;app.py</span>
+                </div>
+                <div class="vsc-terminal-body">
+                  <div class="vsc-terminal-prompt-row">
+                    <span class="vsc-term-ps">PS</span>
+                    <span class="vsc-term-path">&nbsp;C:\AIGoPath&gt;</span>
+                    <span class="vsc-term-cmd">&nbsp;python app.py</span>
+                  </div>
+                  <div class="vsc-terminal-output" id="output-value"></div>
+                  <div class="vsc-terminal-cursor-row">
+                    <span class="vsc-term-ps">PS</span>
+                    <span class="vsc-term-path">&nbsp;C:\AIGoPath&gt;</span>
+                    <span class="vsc-terminal-cursor">▌</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="step-progress-wrap">
+              <div class="step-progress-bar" id="step-progress-bar">
+                <div class="step-progress-fill" id="step-progress-fill"></div>
+              </div>
+              <span class="step-counter" id="step-counter">Ready</span>
+            </div>
+
+            <div class="lesson-controls">
+              <button class="btn btn-primary" id="run-code-btn">Run Code</button>
+              <button class="btn btn-outline" id="prev-level-btn">Previous Level</button>
+              <button class="btn btn-secondary" id="prev-step-btn">← Prev Step</button>
+              <button class="btn btn-secondary" id="next-step-btn">Next Step →</button>
+              <button class="btn btn-outline" id="next-level-btn">Next Level</button>
+            </div>
+            <p class="keyboard-hint">Tip: press <kbd>←</kbd> / <kbd>→</kbd> to step through the code</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Challenges -->
+    <section class="challenges-section" id="challenges">
+      <div class="container">
+        <div class="section-heading">
+          <p class="section-label">Coding Challenges</p>
+          <h2 class="section-title">Test Your Understanding</h2>
+          <p class="section-description">
+            Each lesson comes with a coding challenge. Tackle it after completing
+            the lesson to reinforce your understanding.
+          </p>
+        </div>
+        <div class="challenges-grid"></div>
+      </div>
+    </section>
+
+    <!-- Progress -->
+    <section class="progress-section" id="progress">
+      <div class="container">
+        <div class="section-heading">
+          <p class="section-label">Your Progress</p>
+          <h2 class="section-title">Track Your Learning</h2>
+          <p class="section-description">
+            Follow your progress through all application development lessons and earned badges.
+          </p>
+        </div>
+        <div class="progress-layout">
+          <article class="progress-card xp-card">
+            <h3 class="progress-title">XP Progress</h3>
+            <div class="xp-bar-wrapper">
+              <div class="xp-bar"><div class="xp-fill" style="width:0%;"></div></div>
+              <p class="xp-text">0 XP earned</p>
+            </div>
+          </article>
+          <article class="progress-card stats-card">
+            <h3 class="progress-title">Learning Stats</h3>
+            <div class="stats-grid">
+              <div class="stat-box"><span class="stat-number">0</span><span class="stat-label">Total Levels</span></div>
+              <div class="stat-box"><span class="stat-number">0</span><span class="stat-label">Unlocked</span></div>
+              <div class="stat-box"><span class="stat-number">0</span><span class="stat-label">Remaining</span></div>
+              <div class="stat-box"><span class="stat-number">0</span><span class="stat-label">Completed</span></div>
+            </div>
+          </article>
+          <article class="progress-card unlock-card">
+            <h3 class="progress-title">Unlock Status</h3>
+            <p class="unlock-text">Complete each level to unlock the next one.</p>
+          </article>
+          <article class="progress-card badges-card">
+            <h3 class="progress-title">Earned Badges</h3>
+            <div class="badges-grid"><div class="badge-item">Start learning to earn badges</div></div>
+          </article>
+        </div>
+      </div>
+    </section>

@@ -1,0 +1,375 @@
+/* ==========================================================================
+   TurkishPath design system — inside OS Academy
+   --------------------------------------------------------------------------
+   TurkishPath's semantic tokens and component classes, unchanged in role and
+   name, with two differences from the standalone site:
+
+   1. Scope. Every rule lives under `:where(.tp-scope)`, the TurkishPath
+      layout wrapper. `:where()` adds no specificity, so Tailwind utilities
+      still override these components exactly as before, while class names
+      like `.card`, `.btn` and `.eyebrow` can no longer restyle AIGoPath or
+      KurdishPath, which use the same names.
+
+   2. Palette. The surfaces, text and lines now come from AIGoPath's
+      midnight-and-paper palette so Turkish pages sit inside the OS Academy
+      design language. The Iznik accents — turquoise for interaction, brass
+      for earned progress, bole red for attention — keep TurkishPath's
+      identity.
+
+   Tokens are space-separated RGB channels so utilities can apply alpha:
+   rgb(var(--accent) / .45).
+   ========================================================================== */
+
+@layer base {
+  :where(.tp-scope) {
+    /* surfaces */
+    --bg: 247 249 252;
+    --surface: 255 255 255;
+    --surface-elevated: 255 255 255;
+    --surface-sunken: 238 242 248;
+    --rail: 10 22 40;
+
+    /* text */
+    --text-primary: 15 27 46;
+    --text-secondary: 67 82 105;
+    --text-muted: 91 107 132;
+    --text-on-rail: 238 244 255;
+
+    /* lines */
+    --border: 226 232 240;
+    --border-strong: 197 208 224;
+    --hairline: 183 121 31;
+
+    /* meaning */
+    --accent: 31 103 104;
+    --accent-soft: 238 247 246;
+    --attention: 185 59 40;
+    --success: 22 101 76;
+    --warning: 161 98 7;
+    --danger: 159 39 30;
+
+    color: rgb(var(--text-primary));
+    font-family: theme('fontFamily.sans');
+  }
+
+  html.dark :where(.tp-scope) {
+    --bg: 7 17 31;
+    --surface: 13 25 43;
+    --surface-elevated: 20 36 60;
+    --surface-sunken: 6 14 26;
+    --rail: 11 24 42;
+
+    --text-primary: 238 244 255;
+    --text-secondary: 184 199 223;
+    --text-muted: 129 150 182;
+    --text-on-rail: 238 244 255;
+
+    --border: 28 45 72;
+    --border-strong: 45 68 104;
+    --hairline: 208 168 87;
+
+    --accent: 45 212 191;
+    --accent-soft: 8 44 48;
+    --attention: 255 128 112;
+    --success: 76 227 160;
+    --warning: 255 180 84;
+    --danger: 255 138 160;
+  }
+
+  :where(.tp-scope) * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ---- Arabic / Kurdish Sorani -------------------------------------------
+     Both are right-to-left and both need more leading than Latin. They are
+     isolated so a Turkish word inside a translation cannot drag the
+     surrounding text into the wrong visual order. */
+  :where(.tp-scope) :where([dir='rtl'], .rtl) {
+    direction: rtl;
+    text-align: right;
+  }
+
+  :where(.tp-scope) :where(.ar-text, .ku-text) {
+    @apply font-arabic;
+    direction: rtl;
+    unicode-bidi: isolate;
+    line-height: 1.95;
+    /* Arabic script sits optically smaller than Latin at the same em. */
+    font-size: 1.04em;
+  }
+
+  :where(.tp-scope) ::selection {
+    background: rgb(var(--accent) / 0.18);
+    color: rgb(var(--text-primary));
+  }
+
+  :where(.tp-scope) :focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
+
+@layer components {
+  /* ---------------- typography scale ---------------- */
+  :where(.tp-scope) .t-display {
+    @apply font-display font-bold tracking-tightest;
+    font-size: clamp(2rem, 1.3rem + 2.8vw, 3.25rem);
+    line-height: 1.04;
+  }
+
+  :where(.tp-scope) .t-h1 {
+    @apply font-display text-3xl font-extrabold tracking-tight sm:text-[2.1rem];
+    line-height: 1.12;
+  }
+
+  :where(.tp-scope) .t-h2 {
+    @apply font-display text-xl font-bold tracking-tight sm:text-2xl;
+    line-height: 1.2;
+  }
+
+  :where(.tp-scope) .t-h3 {
+    @apply font-display text-base font-bold sm:text-lg;
+    line-height: 1.3;
+  }
+
+  :where(.tp-scope) .t-body {
+    @apply text-[15px] leading-relaxed;
+    color: rgb(var(--text-secondary));
+  }
+
+  :where(.tp-scope) .t-secondary {
+    @apply text-sm leading-relaxed;
+    color: rgb(var(--text-secondary));
+  }
+
+  :where(.tp-scope) .t-caption {
+    @apply text-xs leading-normal;
+    color: rgb(var(--text-muted));
+  }
+
+  :where(.tp-scope) .t-meta {
+    @apply font-mono text-[11px] font-medium uppercase tracking-[.14em];
+    color: rgb(var(--text-muted));
+  }
+
+  /* The editorial eyebrow: a rule, then small caps. */
+  :where(.tp-scope) .eyebrow {
+    @apply flex items-center gap-2.5 font-mono text-[11px] font-semibold uppercase tracking-[.16em];
+    color: rgb(var(--text-muted));
+  }
+
+  :where(.tp-scope) .eyebrow::before {
+    content: '';
+    @apply h-px w-6 shrink-0 origin-left;
+    background: rgb(var(--hairline));
+  }
+
+  /* ---------------- surfaces ---------------- */
+  :where(.tp-scope) .card {
+    background-color: rgb(var(--surface));
+    border: 1px solid rgb(var(--border));
+    @apply rounded-2xl shadow-card;
+  }
+
+  :where(.tp-scope) .card-hover {
+    @apply transition-all duration-200;
+  }
+
+  :where(.tp-scope) .card-hover:hover {
+    @apply -translate-y-0.5 shadow-lift;
+    border-color: rgb(var(--accent) / 0.45);
+  }
+
+  /* A card that carries a coloured edge instead of a coloured fill. */
+  :where(.tp-scope) .card-edge {
+    @apply relative overflow-hidden;
+  }
+
+  :where(.tp-scope) .card-edge::before {
+    content: '';
+    @apply absolute inset-x-0 top-0 h-[3px];
+    background: linear-gradient(90deg, rgb(var(--accent)), rgb(var(--accent) / 0.25));
+  }
+
+  :where(.tp-scope) .surface-sunken {
+    background-color: rgb(var(--surface-sunken));
+  }
+
+  :where(.tp-scope) .surface-elevated {
+    background-color: rgb(var(--surface-elevated));
+  }
+
+  :where(.tp-scope) .surface-muted {
+    background-color: rgb(var(--surface-sunken));
+  }
+
+  :where(.tp-scope) .hairline {
+    border-color: rgb(var(--border));
+  }
+
+  /* Brass rule used to close a section heading. */
+  :where(.tp-scope) .rule-brass {
+    @apply h-px w-full origin-left;
+    background: linear-gradient(90deg, rgb(var(--hairline) / 0.55), rgb(var(--hairline) / 0));
+  }
+
+  /* ---------------- buttons ---------------- */
+  :where(.tp-scope) :is(.btn, .btn-primary, .btn-secondary, .btn-ghost, .btn-accent) {
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-xl px-4 py-2.5
+           text-sm font-semibold transition-all duration-150 disabled:pointer-events-none
+           disabled:opacity-50 active:scale-[.985];
+  }
+
+  :where(.tp-scope) .btn-primary {
+    background-color: rgb(var(--accent));
+    @apply text-white shadow-sm;
+  }
+
+  :where(.tp-scope) .btn-primary:hover {
+    background-color: rgb(var(--accent) / 0.88);
+  }
+
+  html.dark :where(.tp-scope) .btn-primary {
+    color: rgb(4 30 32);
+  }
+
+  :where(.tp-scope) .btn-secondary {
+    background-color: rgb(var(--surface));
+    border: 1px solid rgb(var(--border-strong));
+    color: rgb(var(--text-primary));
+  }
+
+  :where(.tp-scope) .btn-secondary:hover {
+    border-color: rgb(var(--accent) / 0.5);
+    background-color: rgb(var(--accent-soft));
+  }
+
+  :where(.tp-scope) .btn-ghost {
+    color: rgb(var(--text-secondary));
+  }
+
+  :where(.tp-scope) .btn-ghost:hover {
+    background-color: rgb(var(--surface-sunken));
+    color: rgb(var(--text-primary));
+  }
+
+  :where(.tp-scope) .btn-accent {
+    background-color: rgb(var(--attention));
+    @apply text-white shadow-sm;
+  }
+
+  :where(.tp-scope) .btn-accent:hover {
+    background-color: rgb(var(--attention) / 0.88);
+  }
+
+  :where(.tp-scope) .btn-sm {
+    @apply rounded-lg px-3 py-1.5 text-xs;
+  }
+
+  :where(.tp-scope) .btn-lg {
+    @apply rounded-2xl px-6 py-3 text-base;
+  }
+
+  :where(.tp-scope) .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset;
+  }
+
+  /* Small standalone action links, sized to a 24px minimum tap target. */
+  :where(.tp-scope) .link-action {
+    @apply inline-flex items-center gap-1.5 py-1 text-xs font-semibold;
+    color: rgb(var(--accent));
+    min-height: 24px;
+  }
+
+  :where(.tp-scope) .link-action:hover {
+    text-decoration: underline;
+  }
+
+  /* ---------------- inputs ---------------- */
+  :where(.tp-scope) .input {
+    background-color: rgb(var(--surface));
+    border: 1px solid rgb(var(--border-strong));
+    color: rgb(var(--text-primary));
+    @apply w-full rounded-xl px-3.5 py-2.5 text-sm transition;
+  }
+
+  :where(.tp-scope) .input::placeholder {
+    color: rgb(var(--text-muted));
+  }
+
+  :where(.tp-scope) .input:focus {
+    @apply outline-none;
+    border-color: rgb(var(--accent));
+    box-shadow: 0 0 0 4px rgb(var(--accent) / 0.12);
+  }
+
+  :where(.tp-scope) .label {
+    @apply mb-1.5 block font-mono text-[11px] font-semibold uppercase tracking-[.12em];
+    color: rgb(var(--text-muted));
+  }
+
+  :where(.tp-scope) .section-title {
+    @apply font-display text-base font-bold sm:text-lg;
+    line-height: 1.3;
+    color: rgb(var(--text-primary));
+  }
+
+  /* ---------------- Turkish content ----------------
+     Turkish words keep TurkishPath's editorial serif: the language being
+     learned stays the most considered thing on the screen. */
+  :where(.tp-scope) .tr-word {
+    @apply font-tr font-semibold tracking-tight;
+    color: rgb(var(--text-primary));
+    font-variation-settings: 'opsz' 28;
+  }
+
+  :where(.tp-scope) .pron {
+    @apply font-mono text-[.8rem] tracking-tight;
+    color: rgb(var(--accent));
+  }
+
+  :where(.tp-scope) .skeleton {
+    @apply animate-pulse rounded-lg;
+    background-color: rgb(var(--border) / 0.7);
+  }
+
+  :where(.tp-scope) .prose-lesson :where(p) {
+    @apply my-3 leading-relaxed;
+    color: rgb(var(--text-secondary));
+  }
+
+  :where(.tp-scope) .prose-lesson :where(strong) {
+    @apply font-semibold;
+    color: rgb(var(--text-primary));
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .grid-auto-fill {
+    grid-template-columns: repeat(auto-fill, minmax(var(--min, 220px), 1fr));
+  }
+
+  /* Token-backed utilities, so page code can stay semantic. They only
+     resolve inside .tp-scope, where the tokens are defined. */
+  .bg-surface { background-color: rgb(var(--surface)); }
+  .bg-canvas { background-color: rgb(var(--bg)); }
+  .bg-rail { background-color: rgb(var(--rail)); }
+  .text-primary { color: rgb(var(--text-primary)); }
+  .text-secondary { color: rgb(var(--text-secondary)); }
+  .text-muted { color: rgb(var(--text-muted)); }
+  .text-accent { color: rgb(var(--accent)); }
+  .border-hairline { border-color: rgb(var(--border)); }
+
+  /* Comfortable measure for reading passages. */
+  .measure { max-width: 62ch; }
+}

@@ -1,0 +1,166 @@
+# OS Academy server
+
+FastAPI + SQLAlchemy. One process serves the **account API** and the **built web application**
+(`dist/`), so pages and API share an origin: no CORS, and each site's refresh token can live in a
+same-site httpOnly cookie.
+
+This began as AIGoPath's backend. In OS Academy it serves four sites — AIGoPath (`programming`),
+TurkishPath (`turkish`) and KurdishPath (`kurdish`) — **each with its own accounts**, plus progress
+sync, the Exam Hall, administration and the server-side gate for every site.
+
+## Run it
+
+```bash
+python -m pip install -r backend/requirements.txt
+npm run build                              # the web app, into dist/
+python backend/run.py                      # http://127.0.0.1:8000   (npm start)
+python backend/run.py --reload             # restart on Python changes
+```
+
+For development use `npm run dev` from the project root (API + Vite with hot reload).
+
+### Accounts
+
+```bash
+python backend/manage.py list-users [--site turkish]
+python backend/manage.py create-user --role admin --email you@example.com [--name "Your Name"]
+python backend/manage.py create-user --site turkish --email learner@example.com
+python backend/manage.py promote --email someone@example.com [--site turkish]
+python backend/manage.py copy-user --email learner@example.com --from programming --to turkish
+python backend/seed.py [--list | --force-reset]      # accounts from seed_accounts.json
+```
+
+`create-user` asks for the password at a hidden prompt and never echoes or stores it in plain text;
+with `--role admin` it creates an academy-wide administrator, so no site is chosen. `promote` makes
+an existing account one, keeping its password. `copy-user` gives a learner a separate account on
+another site with the same starting password, by copying the password hash. After that,
+administrators manage every site's accounts in the web app.
+
+| URL | What | Who |
+|---|---|---|
+| `/`, `/login`, `/learning`, `/profile`, `/settings` | the academy home and account pages | everyone |
+| `/programming/login`, `/turkish/login`, `/kurdish/login` | each site's sign-in page | everyone |
+| `/programming/*`, `/turkish/*`, `/kurdish/*` | the sites | that site's learners, and any administrator |
+| `/programming/accounts`, `/turkish/accounts`, `/kurdish/accounts` | account administration, every site | administrators |
+| `/api/docs` | interactive OpenAPI docs | administrators |
+| `/api/health` | liveness + exam bank size | everyone |
+
+## Accounts per site, administrators across them
+
+- A learner account belongs to one site (`users.site`). An address is unique within a site and may
+  exist, with a different password, on another.
+- An administrator's account belongs to every site: `users.site` is `all` (`settings.ADMIN_SITE`).
+  Their address is theirs alone across the academy, so a sign-in is never ambiguous — the server
+  refuses to create or promote an account that would break that.
+- Sign-in, refresh, sign-out and password changes live under `/api/{site}/auth`. Each site has its own
+  refresh cookie — `algopath_refresh` (kept from AIGoPath, so existing sessions survive),
+  `turkishpath_refresh`, `kurdishpath_refresh` — and an administrator's session has its own,
+  `osacademy_refresh`, which every site accepts.
+- Sign-in looks for this site's account first and an administrator's second, so one administrator
+  password works from every sign-in page. Signing out anywhere ends their one session.
+- Access tokens carry the scope that issued them: a learner's opens its own site, an administrator's
+  opens all three.
+- Administrators manage every site's accounts from any console, and can create an account for any
+  site (`site` in the create payload; ignored for administrators, who belong to all).
+- The audit log covers the academy, and each entry names the site it concerns.
+
+### Upgrading an existing database
+
+`app/migrations.py` runs at startup, in two steps. A database from before per-site accounts gets a
+`site` column on `users` and `audit_log` (existing rows become `programming`), and email uniqueness
+becomes per site. Then every administrator moves to the academy-wide scope (`site = 'all'`), keeping
+its id, address, password hash and sessions — except one whose address another account also uses,
+which is left alone and logged, because promoting it would make a sign-in ambiguous.
+The SQLite file is first copied with SQLite's backup API to `backend/backups/`.
+
+## What the server enforces
+
+`app/pageguard.py` runs before every request:
+
+| Request | Without a session of that site |
+|---|---|
+| a page under `/programming`, `/turkish` or `/kurdish` (except its `/login`) | 303 → that site's `/login?next=…` |
+| `/assets/programming/*`, `/assets/turkish/*`, `/assets/kurdish/*` (each site's code and content) | 401 |
+| `/kurdish/data/*`, `/turkish/audio/*` | 401 |
+| `/{site}/accounts` | sign in; a learner is sent to the site's home |
+| `/api/docs`, `/api/openapi.json` | an administrator of any site |
+
+Everything under `/api/*` authenticates in its router with the Bearer access token of the site in
+the path.
+
+Static serving (`app/main.py`): files in `dist/` are served as they are; any other page URL returns
+`index.html` for the browser router; missing files are real 404s; `/api/*` never falls through to the
+app. Hashed public assets are cached for a year, each site's chunks and data are `private, no-cache`,
+everything else revalidates. If `dist/` has not been built, pages explain how to build it and the API
+still works.
+
+## API
+
+| Router | Endpoints |
+|---|---|
+| `auth` | `POST /api/{site}/auth/login`, `/refresh`, `/logout`, `/change-password`; `GET /api/{site}/auth/me` |
+| `progress` | `GET`, `PUT`, `DELETE /api/{site}/progress` |
+| `exam` | `GET /api/programming/exam/paper`, `POST …/paper/new`, `POST …/answer`, `POST …/reveal`, `GET …/progress`, `GET …/summary` |
+| `admin` | `/api/{site}/admin/`: overview, users (create, update, password reset, unlock, delete), audit log; on programming also the results dashboard and exam progress reset |
+
+### Progress sync
+
+A signed-in account's learning progress is one row (`platform_progress`). A `PUT` carries
+`{ "data": { key: value }, "base_revision": n }`:
+
+- keys must start with the site's prefix (`algopath-`, `turkishpath:v1:`, `skk:v1:`) (422 otherwise);
+- the write succeeds only if `base_revision` matches the stored revision (compare-and-set), else 409
+  so the learner can choose which copy to keep;
+- size is capped (`ALGOPATH_PROGRESS_MAX_BYTES`, default 5 MB; 413 otherwise).
+
+### Exam integrity
+
+The 300-question bank (`questions.json`) stays on the server. `GET …/exam/paper` returns 30 questions
+with **no** answer and **no** explanation; `POST …/exam/answer` grades server-side and returns the key
+only in its reply; answering a question that is not on your own paper is refused.
+`GET …/exam/summary` reports headline figures without drawing a paper. Only AIGoPath accounts can use
+the exam routes.
+
+`questions.json` is generated data; its generator is not part of this repository.
+
+## Security posture
+
+| Concern | Handling |
+|---|---|
+| Password storage | argon2id, rehashed on sign-in when parameters change; never stored or logged in plain text |
+| Session | 30-minute JWT access token held in browser memory; 14-day opaque refresh token in an httpOnly, SameSite=Lax cookie per site |
+| Site separation | learner accounts, cookies, tokens and saved progress are per site; administrators are academy-wide by design |
+| Refresh tokens | stored as SHA-256 only; rotated on every use; replaying a used token revokes every session of that account |
+| Rotation race | a just-rotated token may still load pages and chunks for 60 s, only if its successor is live; never accepted by the refresh endpoint |
+| Brute force | 8 failed sign-ins lock an account for 15 minutes; per-IP throttle (20 attempts / 5 minutes) |
+| Enumeration | identical response and comparable timing for a wrong password and an unknown address |
+| Authorisation | `require_admin` on the admin router; the page guard for every site |
+| Lockout-proofing | an admin cannot demote, disable or delete themselves; the last active admin cannot be removed |
+| Injection | SQLAlchemy ORM; Pydantic validation on every payload |
+| Static files | Starlette path checks; files outside `dist/` are never served (tested) |
+| Audit | admin actions, sign-ins and lockouts with actor, target, site and IP |
+| Headers | `nosniff`, `DENY` framing, `same-origin` referrer, `no-store` on the API; HSTS in production |
+| Deletion | `PRAGMA foreign_keys=ON`; deleting an account removes its papers, answers and saved progress; the audit log survives |
+
+## Configuration
+
+`backend/.env` (git-ignored). Variable names keep the `ALGOPATH_` prefix so existing configuration
+keeps working. The full list is in the root [README](../README.md#configuration).
+
+## Tests
+
+```bash
+python -m pytest backend/tests -q        # npm run test:api — 56 tests
+```
+
+They run against a throwaway database and a stand-in `dist/`, so they never touch `algopath.db`.
+
+## Before this goes on the internet
+
+1. Set `ALGOPATH_SECRET_KEY` and `ALGOPATH_ENV=production`.
+2. Terminate TLS in front of it and set `ALGOPATH_COOKIE_SECURE=1`.
+3. Run behind a real ASGI setup (uvicorn workers behind a reverse proxy), not the dev server.
+4. Move off SQLite if more than a handful of people will use it at once — `ALGOPATH_DATABASE_URL`
+   takes a Postgres URL and the models are portable.
+5. Create the first administrator with `manage.py`, rotate the seeded passwords and delete
+   `seed_accounts.json`.

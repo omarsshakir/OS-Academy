@@ -1,0 +1,223 @@
+import { dialogue, examples, fill, grammarBlock, lesson, listen, match, mcq, order, reading, speak, text, tip, translate, wordsBlock } from '../helpers';
+
+/**
+ * B2 lessons: regret, distance and emphasis — plus the reading and writing
+ * habits that carry a learner into academic and professional English.
+ */
+export const B2_LESSONS = [
+  lesson({
+    id: 'b2-01',
+    level: 'b2',
+    order: 1,
+    title: 'What would have happened',
+    titleAr: 'ما كان يمكن أن يحدث',
+    goal: 'Talk about a past that did not happen, and its consequences today.',
+    minutes: 18,
+    blocks: [
+      text(
+        'The grammar of hindsight',
+        'Every review of a decision needs one structure: if we had done X, Y would have happened. English builds it with the past perfect in the condition and would have in the result.',
+        'The mixed conditional is the version people actually use most: a past condition with a present consequence. "If I had taken that job, I would be living in Ankara now."',
+      ),
+      grammarBlock('third-conditional'),
+      grammarBlock('wish'),
+      wordsBlock('Reviewing a decision', ['consequence', 'factor', 'assumption', 'drawback', 'benefit', 'priority', 'reluctant', 'in-terms-of']),
+      examples('Looking back at a project', [
+        { en: 'If we had tested it earlier, we would have found the fault.', ar: 'لو اختبرناه أبكر لاكتشفنا العطل.' },
+        { en: 'I wish we had asked for a longer deadline.' },
+        { en: 'If the budget had been approved, we would be finished by now.' },
+        { en: 'If only someone had said something.' },
+      ]),
+      tip('Would never goes in the if half. "If I would have known" is the mistake that marks a learner fastest at this level.'),
+    ],
+    exercises: [
+      mcq('If we ___ earlier, we would have caught the train.', ['had left', 'left', 'would leave', 'have left'], 0),
+      mcq('I wish I ___ that email.', ['had not sent', 'did not send', 'would not send', 'have not sent'], 0),
+      fill('If she had asked, I ___ have helped.', ['would', 'could', 'might'], 'The result half.'),
+      fill('I wish I ___ more time — I am always rushing.', ['had'], 'A present wish.'),
+      fill('If they had invested then, they ___ be market leaders now.', ['would'], 'Past condition, present result.'),
+      order('Put the words in order.', 'If only we had known about it .'),
+      translate('لو درست أكثر لنجحت في الامتحان.', ['If I had studied more, I would have passed the exam.', "If I had studied harder, I would have passed the exam."]),
+      speak('If we had planned the budget properly, we would not be asking for more money now.'),
+    ],
+  }),
+
+  lesson({
+    id: 'b2-02',
+    level: 'b2',
+    order: 2,
+    title: 'It is said that…',
+    titleAr: 'يُقال إن…',
+    goal: 'Report claims without owning them, and describe work done for you.',
+    minutes: 18,
+    blocks: [
+      text(
+        'Distance, on purpose',
+        'A careful writer often needs to pass on a claim without standing behind it. English does that with the reporting passive: it is said that…, he is believed to have…',
+        'The other half of this lesson is the causative: "I had the car serviced" tells your listener you arranged it and a mechanic did it. Without it, English hears you under the bonnet yourself.',
+      ),
+      grammarBlock('passive-advanced'),
+      wordsBlock('Reporting and hedging', ['claim', 'evidence', 'source', 'deny', 'reveal', 'announce', 'misleading', 'controversial', 'bias']),
+      dialogue('A newsroom conversation', [
+        { who: 'Editor', en: 'Can we say the factory is closing?', ar: 'هل يمكننا القول إن المصنع سيغلق؟' },
+        { who: 'Reporter', en: 'Not yet. It is believed to be closing, but nobody will confirm it.', ar: 'ليس بعد. يُعتقد أنه سيغلق، لكن لا أحد يؤكد.' },
+        { who: 'Editor', en: 'Who told you?', ar: 'من أخبرك؟' },
+        { who: 'Reporter', en: 'Two sources. One of them is said to have seen the letter.', ar: 'مصدران. يُقال إن أحدهما رأى الخطاب.' },
+        { who: 'Editor', en: 'Then we write that it is understood to be under review, and we get the statement checked.', ar: 'إذن نكتب أنه قيد المراجعة، ونتحقق من البيان.' },
+      ]),
+      tip('"It is understood that…" is the most cautious of these forms — it says the newsroom believes it and cannot yet prove it.'),
+    ],
+    exercises: [
+      mcq('The fire ___ to have started in the kitchen.', ['is thought', 'thinks', 'is thinking', 'has thought'], 0),
+      mcq('We ___ the office painted last month.', ['had', 'made', 'did', 'have been'], 0),
+      fill('It is ___ that the company is for sale.', ['said', 'believed', 'thought', 'reported'], 'A reporting passive.'),
+      fill('I need to ___ my visa renewed before June.', ['get', 'have'], 'Somebody else does the work.'),
+      order('Put the words in order.', 'The results will be published in June .'),
+      match('Match the sentence to what it means.', [['I repaired the roof.', 'I did the work myself.'], ['I had the roof repaired.', 'I arranged it; someone else did it.'], ['I had my bag stolen.', 'Something happened to me.']]),
+      translate('يُعتقد أن المبنى يعود إلى القرن التاسع عشر.', ['The building is believed to date from the nineteenth century.', 'It is believed that the building dates from the nineteenth century.']),
+      speak('The report is expected to be published next month, and the figures are being checked now.'),
+    ],
+  }),
+
+  lesson({
+    id: 'b2-03',
+    level: 'b2',
+    order: 3,
+    title: 'Telling a longer story',
+    titleAr: 'سرد أطول',
+    goal: 'Move between four past tenses without losing the thread.',
+    minutes: 17,
+    blocks: [
+      text(
+        'Four tenses, one story',
+        'A story told entirely in the past simple reads like a list. What makes narrative English feel like narrative is the movement: the scene in the continuous, the events in the simple, the backstory in the perfect.',
+      ),
+      grammarBlock('narrative-tenses'),
+      wordsBlock('Narrative vocabulary', ['impact', 'trend', 'aspect', 'tendency', 'distinction', 'nevertheless', 'whereas', 'therefore']),
+      examples('The same night, layered', [
+        { en: 'It had been raining for hours, and the street was empty when I left.', ar: 'كانت السماء تمطر منذ ساعات، وكان الشارع خاليًا عندما غادرت.' },
+        { en: 'By the time the ambulance arrived, the crowd had gone.' },
+        { en: 'She had been working there for a year when the company closed.' },
+      ]),
+      tip('Use the past perfect only where the order would otherwise be unclear. Overusing it makes writing heavy.'),
+    ],
+    exercises: [
+      mcq('By the time we arrived, the meeting ___.', ['had finished', 'finished', 'has finished', 'was finishing'], 0),
+      mcq('It ___ all night, so the pitch was unplayable.', ['had been raining', 'rained', 'has rained', 'was rain'], 0),
+      fill('She ___ been working there for a year when it closed.', ['had'], 'Duration before a past point.'),
+      fill('While I ___ waiting, I read the whole report.', ['was'], 'Background action.'),
+      order('Put the words in order.', 'The crowd had gone by the time we arrived .'),
+      listen('It had been raining all night and the road was still wet.'),
+      translate('كانوا قد انتظروا ساعة قبل أن يصل أحد.', ['They had been waiting for an hour before anyone arrived.', 'They had waited for an hour before anyone arrived.']),
+      speak('We had been driving for three hours when the engine started making a noise.'),
+    ],
+  }),
+
+  lesson({
+    id: 'b2-04',
+    level: 'b2',
+    order: 4,
+    title: 'Although, despite, however',
+    titleAr: 'أدوات التضاد في الكتابة',
+    goal: 'Concede a point in writing without breaking the sentence.',
+    minutes: 16,
+    blocks: [
+      text(
+        'Four words for one idea',
+        'Although, despite, however and whereas all mean roughly "but". They differ in what has to come after them — a clause, a noun, or a new sentence — and that is where B2 writing most often goes wrong.',
+      ),
+      grammarBlock('linking-contrast'),
+      grammarBlock('articles-advanced'),
+      wordsBlock('Academic connectors', ['despite', 'nevertheless', 'therefore', 'whereas', 'extent', 'regarding', 'significant', 'accurate']),
+      examples('The same concession, four ways', [
+        { en: 'Although the data are incomplete, the trend is clear.' },
+        { en: 'Despite the incomplete data, the trend is clear.' },
+        { en: 'The data are incomplete. However, the trend is clear.' },
+        { en: 'The first sample was small, whereas the second covered two cities.' },
+      ]),
+      tip('Never write "despite of". It is either despite or in spite of — and the second is longer for no gain.'),
+    ],
+    exercises: [
+      mcq('___ the rain, the match went ahead.', ['Despite', 'Although', 'However', 'Whereas'], 0, 'Followed by a noun.'),
+      mcq('___ it was raining, the match went ahead.', ['Although', 'Despite', 'In spite of', 'However'], 0, 'Followed by a clause.'),
+      fill('The results were poor. ___, the project continued.', ['However', 'Nevertheless'], 'Starts a new sentence.'),
+      fill('Sales rose in the north, ___ they fell in the south.', ['whereas', 'while'], 'A straight comparison.'),
+      mcq('Which is correct?', ['She studied economics at university.', 'She studied the economics at the university.', 'She studied an economics at university.', 'She studied economics at the university for her degree subject.'], 0, 'Subjects and "university" as an institution take no article.'),
+      order('Put the words in order.', 'Despite the delay the audience stayed .'),
+      translate('رغم التكلفة، وافق المجلس.', ['Despite the cost, the board approved it.', 'In spite of the cost, the board approved it.']),
+      speak('Although the budget was tight, the team delivered the project on time.'),
+    ],
+  }),
+
+  lesson({
+    id: 'b2-05',
+    level: 'b2',
+    order: 5,
+    title: 'You should have told me',
+    titleAr: 'كان ينبغي أن…',
+    goal: 'Criticise, excuse and describe what was expected but never happened.',
+    minutes: 16,
+    blocks: [
+      text(
+        'Modals, pointed backwards',
+        'Should have, could have, might have, need not have — the past modals are how English assigns responsibility after the fact, and how it softens that assignment when it wants to.',
+      ),
+      grammarBlock('modals-past'),
+      grammarBlock('gerund-infinitive-meaning'),
+      wordsBlock('Responsibility and outcome', ['liability', 'penalty', 'agreement', 'permission', 'entitled', 'enforce', 'appeal', 'accuse']),
+      examples('After something went wrong', [
+        { en: 'You should have told me before you signed it.', ar: 'كان عليك أن تخبرني قبل التوقيع.' },
+        { en: 'They need not have paid the penalty — the clause did not apply.' },
+        { en: 'The delivery was supposed to arrive on Tuesday.' },
+        { en: 'I regret telling him, but I do not regret asking.' },
+      ]),
+      tip('"I regret to tell you" delivers bad news now. "I regret telling you" means you wish you had not. Same verb, opposite direction.'),
+    ],
+    exercises: [
+      mcq('You ___ me — I waited for an hour.', ['should have called', 'should call', 'should have call', 'must call'], 0),
+      mcq('I remember ___ the door, but it was open when I got back.', ['locking', 'to lock', 'lock', 'locked'], 0),
+      fill('They ___ not have worried — the flight was on time.', ['need'], 'It happened, and it was unnecessary.'),
+      fill('The meeting was ___ to last twenty minutes.', ['supposed'], 'Expected, but it did not.'),
+      fill('He stopped ___ answer the phone. (to / -ing)', ['to'], 'He paused in order to do it.'),
+      order('Put the words in order.', 'You should have asked for a receipt .'),
+      translate('ما كان ينبغي أن أرسل تلك الرسالة.', ['I should not have sent that message.', "I shouldn't have sent that message.", 'I should not have sent that email.']),
+      speak('We were supposed to finish last week, but we should have asked for more time at the start.'),
+    ],
+  }),
+
+  lesson({
+    id: 'b2-06',
+    level: 'b2',
+    order: 6,
+    title: 'Reading a report',
+    titleAr: 'قراءة تقرير',
+    goal: 'Follow an argument in a real report and predict what will be true by a future point.',
+    minutes: 20,
+    blocks: [
+      text(
+        'Dense text, read in layers',
+        'A report is not read the way a story is. Read the first and last paragraph, then the middle; the writer’s argument usually sits in those two ends, and the middle carries the evidence.',
+      ),
+      reading('b2-city-water'),
+      grammarBlock('future-perfect'),
+      grammarBlock('relative-advanced'),
+      wordsBlock('Reading the numbers', ['estimate', 'analysis', 'data', 'sample', 'significant', 'conclusion', 'approach', 'measure']),
+      examples('Talking about what is ahead', [
+        { en: 'By 2030, the city will have doubled its storage capacity.', ar: 'بحلول ٢٠٣٠ ستكون المدينة قد ضاعفت سعة تخزينها.' },
+        { en: 'This time next year we will be using the new system.' },
+        { en: 'The report, which took two years to compile, runs to 400 pages.' },
+      ]),
+      tip('"Which" can comment on a whole clause: "The train was late, which meant we missed the connection." Note the comma — it is never defining.'),
+    ],
+    exercises: [
+      mcq('By June, they ___ the first phase.', ['will have completed', 'will complete', 'complete', 'will be completing'], 0),
+      mcq('This time tomorrow I ___ to Ankara.', ['will be flying', 'will fly', 'am flying', 'will have flown'], 0),
+      fill('The bridge, ___ was built in 1890, is still in use.', ['which'], 'Non-defining, so not "that".'),
+      fill('He arrived two hours late, ___ did not help.', ['which'], 'Commenting on the whole clause.'),
+      order('Put the words in order.', 'By the end of the year we will have finished .'),
+      translate('يُقدَّر أن التكلفة ستتجاوز المليون.', ['The cost is estimated to exceed a million.', 'It is estimated that the cost will exceed a million.']),
+      listen('By the end of the decade the population will have grown by a third.'),
+      speak('The analysis suggests that, by next year, demand will have risen faster than supply.'),
+    ],
+  }),
+];

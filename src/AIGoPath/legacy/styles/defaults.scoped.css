@@ -1,0 +1,11 @@
+/* AIGoPath was written against the browser's default heading sizes. OS
+   Academy loads Tailwind's preflight for the shell, which resets headings to
+   the body size, so the defaults are restored inside the Programming scope.
+   `:where()` keeps these below every rule in AIGoPath's own stylesheets. */
+.ap-scope :where(h1) { font-size: 2em; }
+.ap-scope :where(h2) { font-size: 1.5em; }
+.ap-scope :where(h3) { font-size: 1.17em; }
+.ap-scope :where(h4) { font-size: 1em; }
+.ap-scope :where(h5) { font-size: 0.83em; }
+.ap-scope :where(h6) { font-size: 0.67em; }
+.ap-scope :where(h1, h2, h3, h4, h5, h6) { font-weight: bold; }

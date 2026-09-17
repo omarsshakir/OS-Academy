@@ -1,0 +1,130 @@
+import type { IrregularVerb } from './types';
+
+/**
+ * The irregular verbs, grouped by the pattern their change follows.
+ *
+ * Learning them as a flat alphabetical list is what makes them feel endless.
+ * Grouped — no change at all, vowel change only, -ought, -ew/-own — most of
+ * them fall into a dozen shapes, and the shape is what the memory holds.
+ */
+export const IRREGULAR_VERBS: IrregularVerb[] = [
+  /* ---- no change ---- */
+  { base: 'cut', past: 'cut', participle: 'cut', ipa: 'kʌt', ar: 'يقطع', level: 'a2', pattern: 'No change', example: 'He cut his hand yesterday.' },
+  { base: 'put', past: 'put', participle: 'put', ipa: 'pʊt', ar: 'يضع', level: 'a1', pattern: 'No change', example: 'I put the keys on the table.' },
+  { base: 'let', past: 'let', participle: 'let', ipa: 'let', ar: 'يسمح', level: 'a2', pattern: 'No change', example: 'They let us leave early.' },
+  { base: 'set', past: 'set', participle: 'set', ipa: 'set', ar: 'يضبط', level: 'a2', pattern: 'No change', example: 'She set an alarm for six.' },
+  { base: 'hit', past: 'hit', participle: 'hit', ipa: 'hɪt', ar: 'يضرب', level: 'a2', pattern: 'No change', example: 'The storm hit the coast at night.' },
+  { base: 'cost', past: 'cost', participle: 'cost', ipa: 'kɒst', ar: 'يكلّف', level: 'a2', pattern: 'No change', example: 'The repair cost a lot.' },
+  { base: 'shut', past: 'shut', participle: 'shut', ipa: 'ʃʌt', ar: 'يغلق', level: 'a2', pattern: 'No change', example: 'They shut the shop at nine.' },
+  { base: 'read', past: 'read', participle: 'read', ipa: 'riːd / red', ar: 'يقرأ', level: 'a1', pattern: 'No change in spelling, vowel change in sound', example: 'I read that book last year.' },
+
+  /* ---- same past and participle ---- */
+  { base: 'buy', past: 'bought', participle: 'bought', ipa: 'baɪ / bɔːt', ar: 'يشتري', level: 'a1', pattern: '-ought', example: 'We bought the tickets online.' },
+  { base: 'bring', past: 'brought', participle: 'brought', ipa: 'brɪŋ / brɔːt', ar: 'يحضر', level: 'a2', pattern: '-ought', example: 'She brought her sister with her.' },
+  { base: 'think', past: 'thought', participle: 'thought', ipa: 'θɪŋk / θɔːt', ar: 'يفكر', level: 'a1', pattern: '-ought', example: 'I thought you were at work.' },
+  { base: 'fight', past: 'fought', participle: 'fought', ipa: 'faɪt / fɔːt', ar: 'يقاتل', level: 'b1', pattern: '-ought', example: 'They fought for better pay.' },
+  { base: 'catch', past: 'caught', participle: 'caught', ipa: 'kætʃ / kɔːt', ar: 'يمسك', level: 'a2', pattern: '-aught', example: 'He caught the last train.' },
+  { base: 'teach', past: 'taught', participle: 'taught', ipa: 'tiːtʃ / tɔːt', ar: 'يعلّم', level: 'a1', pattern: '-aught', example: 'She taught us for two years.' },
+  { base: 'build', past: 'built', participle: 'built', ipa: 'bɪld / bɪlt', ar: 'يبني', level: 'a2', pattern: '-t ending', example: 'They built the bridge in a year.' },
+  { base: 'send', past: 'sent', participle: 'sent', ipa: 'send / sent', ar: 'يرسل', level: 'a2', pattern: '-t ending', example: 'I sent the email this morning.' },
+  { base: 'spend', past: 'spent', participle: 'spent', ipa: 'spend / spent', ar: 'ينفق', level: 'a2', pattern: '-t ending', example: 'We spent the whole day there.' },
+  { base: 'lend', past: 'lent', participle: 'lent', ipa: 'lend / lent', ar: 'يقرض', level: 'b1', pattern: '-t ending', example: 'He lent me his car.' },
+  { base: 'feel', past: 'felt', participle: 'felt', ipa: 'fiːl / felt', ar: 'يشعر', level: 'a2', pattern: '-t ending', example: 'I felt tired all day.' },
+  { base: 'keep', past: 'kept', participle: 'kept', ipa: 'kiːp / kept', ar: 'يحتفظ', level: 'a2', pattern: '-ept', example: 'She kept every letter.' },
+  { base: 'sleep', past: 'slept', participle: 'slept', ipa: 'sliːp / slept', ar: 'ينام', level: 'a1', pattern: '-ept', example: 'The baby slept for three hours.' },
+  { base: 'leave', past: 'left', participle: 'left', ipa: 'liːv / left', ar: 'يغادر', level: 'a1', pattern: '-eft', example: 'They left before the rain.' },
+  { base: 'lose', past: 'lost', participle: 'lost', ipa: 'luːz / lɒst', ar: 'يخسر', level: 'a2', pattern: '-ost', example: 'We lost the match.' },
+  { base: 'meet', past: 'met', participle: 'met', ipa: 'miːt / met', ar: 'يقابل', level: 'a1', pattern: 'Vowel shortens', example: 'I met her at university.' },
+  { base: 'sit', past: 'sat', participle: 'sat', ipa: 'sɪt / sæt', ar: 'يجلس', level: 'a1', pattern: 'Vowel change', example: 'He sat by the window.' },
+  { base: 'stand', past: 'stood', participle: 'stood', ipa: 'stænd / stʊd', ar: 'يقف', level: 'a1', pattern: 'Vowel change', example: 'She stood at the door.' },
+  { base: 'understand', past: 'understood', participle: 'understood', ipa: 'ˌʌn.dəˈstænd / -ˈstʊd', ar: 'يفهم', level: 'a2', pattern: 'Vowel change', example: 'I understood nothing at first.' },
+  { base: 'find', past: 'found', participle: 'found', ipa: 'faɪnd / faʊnd', ar: 'يجد', level: 'a1', pattern: 'Vowel change', example: 'They found the keys under the seat.' },
+  { base: 'hold', past: 'held', participle: 'held', ipa: 'həʊld / held', ar: 'يمسك', level: 'a2', pattern: 'Vowel change', example: 'He held the door open.' },
+  { base: 'tell', past: 'told', participle: 'told', ipa: 'tel / təʊld', ar: 'يخبر', level: 'a1', pattern: 'Vowel change', example: 'She told me the news.' },
+  { base: 'sell', past: 'sold', participle: 'sold', ipa: 'sel / səʊld', ar: 'يبيع', level: 'a2', pattern: 'Vowel change', example: 'They sold the house last spring.' },
+  { base: 'pay', past: 'paid', participle: 'paid', ipa: 'peɪ / peɪd', ar: 'يدفع', level: 'a1', pattern: '-aid', example: 'I paid by card.' },
+  { base: 'say', past: 'said', participle: 'said', ipa: 'seɪ / sed', ar: 'يقول', level: 'a1', pattern: '-aid (said is /sed/)', example: 'He said nothing at all.' },
+  { base: 'have', past: 'had', participle: 'had', ipa: 'hæv / hæd', ar: 'يملك', level: 'a1', pattern: 'Irregular', example: 'We had a long conversation.' },
+  { base: 'make', past: 'made', participle: 'made', ipa: 'meɪk / meɪd', ar: 'يصنع', level: 'a1', pattern: 'Irregular', example: 'She made the whole dinner.' },
+  { base: 'hear', past: 'heard', participle: 'heard', ipa: 'hɪə / hɜːd', ar: 'يسمع', level: 'a2', pattern: 'Vowel change', example: 'I heard you the first time.' },
+  { base: 'lead', past: 'led', participle: 'led', ipa: 'liːd / led', ar: 'يقود', level: 'b1', pattern: 'Vowel shortens', example: 'That road led us back to the city.' },
+  { base: 'feed', past: 'fed', participle: 'fed', ipa: 'fiːd / fed', ar: 'يطعم', level: 'b1', pattern: 'Vowel shortens', example: 'They fed the birds every morning.' },
+  { base: 'win', past: 'won', participle: 'won', ipa: 'wɪn / wʌn', ar: 'يفوز', level: 'a2', pattern: 'Vowel change', example: 'Our team won again.' },
+  { base: 'get', past: 'got', participle: 'got', ipa: 'ɡet / ɡɒt', ar: 'يحصل', level: 'a1', pattern: 'Vowel change', example: 'I got your message.' },
+  { base: 'forget', past: 'forgot', participle: 'forgotten', ipa: 'fəˈɡet / -ˈɡɒt', ar: 'ينسى', level: 'a2', pattern: 'Vowel change + -en', example: 'I have forgotten his name.' },
+
+  /* ---- three different forms ---- */
+  { base: 'be', past: 'was / were', participle: 'been', ipa: 'biː / wɒz / biːn', ar: 'يكون', level: 'a1', pattern: 'Completely irregular', example: 'They were at home all evening.' },
+  { base: 'go', past: 'went', participle: 'gone', ipa: 'ɡəʊ / went / ɡɒn', ar: 'يذهب', level: 'a1', pattern: 'Completely irregular', example: 'She has gone to the market.' },
+  { base: 'do', past: 'did', participle: 'done', ipa: 'duː / dɪd / dʌn', ar: 'يفعل', level: 'a1', pattern: 'Completely irregular', example: 'What have you done?' },
+  { base: 'see', past: 'saw', participle: 'seen', ipa: 'siː / sɔː / siːn', ar: 'يرى', level: 'a1', pattern: '-aw / -een', example: 'I saw them at the station.' },
+  { base: 'eat', past: 'ate', participle: 'eaten', ipa: 'iːt / et / ˈiː.tən', ar: 'يأكل', level: 'a1', pattern: '-en participle', example: 'Have you eaten yet?' },
+  { base: 'give', past: 'gave', participle: 'given', ipa: 'ɡɪv / ɡeɪv / ˈɡɪv.ən', ar: 'يعطي', level: 'a1', pattern: '-en participle', example: 'She gave me her number.' },
+  { base: 'take', past: 'took', participle: 'taken', ipa: 'teɪk / tʊk / ˈteɪ.kən', ar: 'يأخذ', level: 'a1', pattern: '-en participle', example: 'He has taken the car.' },
+  { base: 'write', past: 'wrote', participle: 'written', ipa: 'raɪt / rəʊt / ˈrɪt.ən', ar: 'يكتب', level: 'a1', pattern: '-en participle', example: 'I have written to them twice.' },
+  { base: 'speak', past: 'spoke', participle: 'spoken', ipa: 'spiːk / spəʊk / ˈspəʊ.kən', ar: 'يتكلم', level: 'a1', pattern: '-oke / -oken', example: 'We have spoken about it.' },
+  { base: 'break', past: 'broke', participle: 'broken', ipa: 'breɪk / brəʊk / ˈbrəʊ.kən', ar: 'يكسر', level: 'a2', pattern: '-oke / -oken', example: 'The screen is broken.' },
+  { base: 'choose', past: 'chose', participle: 'chosen', ipa: 'tʃuːz / tʃəʊz / ˈtʃəʊ.zən', ar: 'يختار', level: 'a2', pattern: '-ose / -osen', example: 'They chose the cheaper option.' },
+  { base: 'drive', past: 'drove', participle: 'driven', ipa: 'draɪv / drəʊv / ˈdrɪv.ən', ar: 'يقود', level: 'a2', pattern: '-ove / -iven', example: 'She drove all the way.' },
+  { base: 'rise', past: 'rose', participle: 'risen', ipa: 'raɪz / rəʊz / ˈrɪz.ən', ar: 'يرتفع', level: 'b1', pattern: '-ose / -isen', example: 'Prices have risen again.' },
+  { base: 'ride', past: 'rode', participle: 'ridden', ipa: 'raɪd / rəʊd / ˈrɪd.ən', ar: 'يركب', level: 'a2', pattern: '-ode / -idden', example: 'He rode his bike to work.' },
+  { base: 'know', past: 'knew', participle: 'known', ipa: 'nəʊ / njuː / nəʊn', ar: 'يعرف', level: 'a1', pattern: '-ew / -own', example: 'I have known her for years.' },
+  { base: 'grow', past: 'grew', participle: 'grown', ipa: 'ɡrəʊ / ɡruː / ɡrəʊn', ar: 'ينمو', level: 'a2', pattern: '-ew / -own', example: 'The city has grown quickly.' },
+  { base: 'throw', past: 'threw', participle: 'thrown', ipa: 'θrəʊ / θruː / θrəʊn', ar: 'يرمي', level: 'a2', pattern: '-ew / -own', example: 'He threw the ball back.' },
+  { base: 'fly', past: 'flew', participle: 'flown', ipa: 'flaɪ / fluː / fləʊn', ar: 'يطير', level: 'a2', pattern: '-ew / -own', example: 'We flew to Ankara.' },
+  { base: 'blow', past: 'blew', participle: 'blown', ipa: 'bləʊ / bluː / bləʊn', ar: 'يهب', level: 'b1', pattern: '-ew / -own', example: 'The wind blew all night.' },
+  { base: 'show', past: 'showed', participle: 'shown', ipa: 'ʃəʊ / ʃəʊd / ʃəʊn', ar: 'يُظهر', level: 'a2', pattern: 'Regular past, -own participle', example: 'She has shown me the photos.' },
+  { base: 'draw', past: 'drew', participle: 'drawn', ipa: 'drɔː / druː / drɔːn', ar: 'يرسم', level: 'a2', pattern: '-ew / -awn', example: 'He drew a map on a napkin.' },
+  { base: 'wear', past: 'wore', participle: 'worn', ipa: 'weə / wɔː / wɔːn', ar: 'يرتدي', level: 'a1', pattern: '-ore / -orn', example: 'She wore a blue coat.' },
+  { base: 'tear', past: 'tore', participle: 'torn', ipa: 'teə / tɔː / tɔːn', ar: 'يمزق', level: 'b1', pattern: '-ore / -orn', example: 'He tore the letter in half.' },
+  { base: 'swear', past: 'swore', participle: 'sworn', ipa: 'sweə / swɔː / swɔːn', ar: 'يقسم', level: 'b2', pattern: '-ore / -orn', example: 'She swore she had locked the door.' },
+  { base: 'begin', past: 'began', participle: 'begun', ipa: 'bɪˈɡɪn / -ˈɡæn / -ˈɡʌn', ar: 'يبدأ', level: 'a2', pattern: 'i / a / u', example: 'The film had already begun.' },
+  { base: 'drink', past: 'drank', participle: 'drunk', ipa: 'drɪŋk / dræŋk / drʌŋk', ar: 'يشرب', level: 'a1', pattern: 'i / a / u', example: 'He drank two cups of coffee.' },
+  { base: 'sing', past: 'sang', participle: 'sung', ipa: 'sɪŋ / sæŋ / sʌŋ', ar: 'يغني', level: 'a2', pattern: 'i / a / u', example: 'She sang at the wedding.' },
+  { base: 'swim', past: 'swam', participle: 'swum', ipa: 'swɪm / swæm / swʌm', ar: 'يسبح', level: 'a2', pattern: 'i / a / u', example: 'We swam in the lake.' },
+  { base: 'ring', past: 'rang', participle: 'rung', ipa: 'rɪŋ / ræŋ / rʌŋ', ar: 'يرن', level: 'a2', pattern: 'i / a / u', example: 'The phone rang twice.' },
+  { base: 'run', past: 'ran', participle: 'run', ipa: 'rʌn / ræn / rʌn', ar: 'يركض', level: 'a1', pattern: 'a in the past only', example: 'He ran to catch the bus.' },
+  { base: 'come', past: 'came', participle: 'come', ipa: 'kʌm / keɪm / kʌm', ar: 'يأتي', level: 'a1', pattern: 'Participle returns to the base', example: 'They have come a long way.' },
+  { base: 'become', past: 'became', participle: 'become', ipa: 'bɪˈkʌm / -ˈkeɪm', ar: 'يصبح', level: 'a2', pattern: 'Participle returns to the base', example: 'It has become a habit.' },
+  { base: 'fall', past: 'fell', participle: 'fallen', ipa: 'fɔːl / fel / ˈfɔː.lən', ar: 'يسقط', level: 'a2', pattern: '-ell / -allen', example: 'Prices have fallen this year.' },
+  { base: 'forgive', past: 'forgave', participle: 'forgiven', ipa: 'fəˈɡɪv / -ˈɡeɪv', ar: 'يسامح', level: 'b1', pattern: '-ave / -iven', example: 'She has forgiven him.' },
+  { base: 'hide', past: 'hid', participle: 'hidden', ipa: 'haɪd / hɪd / ˈhɪd.ən', ar: 'يخفي', level: 'b1', pattern: '-id / -idden', example: 'He hid the letter in a drawer.' },
+  { base: 'lie', past: 'lay', participle: 'lain', ipa: 'laɪ / leɪ / leɪn', ar: 'يستلقي', level: 'b2', pattern: 'Irregular', example: 'She lay on the sofa for an hour.' },
+  { base: 'lay', past: 'laid', participle: 'laid', ipa: 'leɪ / leɪd', ar: 'يضع', level: 'b2', pattern: '-aid', example: 'He laid the papers on the desk.' },
+  { base: 'mean', past: 'meant', participle: 'meant', ipa: 'miːn / ment', ar: 'يعني', level: 'a2', pattern: '-eant', example: 'I meant it as a compliment.' },
+  { base: 'shine', past: 'shone', participle: 'shone', ipa: 'ʃaɪn / ʃɒn', ar: 'يلمع', level: 'b1', pattern: '-one', example: 'The sun shone all week.' },
+  { base: 'shoot', past: 'shot', participle: 'shot', ipa: 'ʃuːt / ʃɒt', ar: 'يطلق النار', level: 'b1', pattern: 'Vowel shortens', example: 'The film was shot in Turkey.' },
+  { base: 'sink', past: 'sank', participle: 'sunk', ipa: 'sɪŋk / sæŋk / sʌŋk', ar: 'يغرق', level: 'b1', pattern: 'i / a / u', example: 'The boat sank in minutes.' },
+  { base: 'steal', past: 'stole', participle: 'stolen', ipa: 'stiːl / stəʊl / ˈstəʊ.lən', ar: 'يسرق', level: 'b1', pattern: '-ole / -olen', example: 'Someone stole my bike.' },
+  { base: 'strike', past: 'struck', participle: 'struck', ipa: 'straɪk / strʌk', ar: 'يضرب', level: 'b2', pattern: 'Vowel change', example: 'The idea struck me later.' },
+  { base: 'swing', past: 'swung', participle: 'swung', ipa: 'swɪŋ / swʌŋ', ar: 'يتأرجح', level: 'b2', pattern: 'i / u', example: 'The door swung open.' },
+  { base: 'wake', past: 'woke', participle: 'woken', ipa: 'weɪk / wəʊk / ˈwəʊ.kən', ar: 'يستيقظ', level: 'a2', pattern: '-oke / -oken', example: 'I woke at five.' },
+  { base: 'spread', past: 'spread', participle: 'spread', ipa: 'spred', ar: 'ينتشر', level: 'b1', pattern: 'No change', example: 'The news spread quickly.' },
+  { base: 'quit', past: 'quit', participle: 'quit', ipa: 'kwɪt', ar: 'يستقيل', level: 'b1', pattern: 'No change', example: 'He quit his job in June.' },
+  { base: 'bet', past: 'bet', participle: 'bet', ipa: 'bet', ar: 'يراهن', level: 'b2', pattern: 'No change', example: 'I bet you were tired.' },
+  { base: 'hurt', past: 'hurt', participle: 'hurt', ipa: 'hɜːt', ar: 'يؤلم', level: 'a2', pattern: 'No change', example: 'My back hurt for days.' },
+  { base: 'light', past: 'lit', participle: 'lit', ipa: 'laɪt / lɪt', ar: 'يضيء', level: 'b1', pattern: 'Vowel shortens', example: 'She lit a candle.' },
+  { base: 'seek', past: 'sought', participle: 'sought', ipa: 'siːk / sɔːt', ar: 'يسعى', level: 'c1', pattern: '-ought', example: 'They sought advice from a lawyer.' },
+  { base: 'sweep', past: 'swept', participle: 'swept', ipa: 'swiːp / swept', ar: 'يكنس', level: 'b2', pattern: '-ept', example: 'He swept the floor.' },
+  { base: 'bear', past: 'bore', participle: 'borne', ipa: 'beə / bɔː / bɔːn', ar: 'يتحمّل', level: 'c1', pattern: '-ore / -orne', example: 'The costs were borne by the company.' },
+  { base: 'bind', past: 'bound', participle: 'bound', ipa: 'baɪnd / baʊnd', ar: 'يربط', level: 'c1', pattern: 'Vowel change', example: 'The agreement bound both sides.' },
+  { base: 'burst', past: 'burst', participle: 'burst', ipa: 'bɜːst', ar: 'ينفجر', level: 'b2', pattern: 'No change', example: 'A pipe burst in the night.' },
+  { base: 'deal', past: 'dealt', participle: 'dealt', ipa: 'diːl / delt', ar: 'يتعامل', level: 'b1', pattern: '-ealt', example: 'She dealt with the complaint herself.' },
+  { base: 'dig', past: 'dug', participle: 'dug', ipa: 'dɪɡ / dʌɡ', ar: 'يحفر', level: 'b1', pattern: 'i / u', example: 'They dug a well.' },
+  { base: 'freeze', past: 'froze', participle: 'frozen', ipa: 'friːz / frəʊz / ˈfrəʊ.zən', ar: 'يتجمد', level: 'b1', pattern: '-oze / -ozen', example: 'The lake froze in January.' },
+  { base: 'hang', past: 'hung', participle: 'hung', ipa: 'hæŋ / hʌŋ', ar: 'يعلّق', level: 'b1', pattern: 'a / u', example: 'She hung the picture there.' },
+  { base: 'spell', past: 'spelt', participle: 'spelt', ipa: 'spel / spelt', ar: 'يتهجى', level: 'b1', pattern: '-elt (UK) / -elled (US)', example: 'He spelt his name for me.' },
+  { base: 'spoil', past: 'spoilt', participle: 'spoilt', ipa: 'spɔɪl / spɔɪlt', ar: 'يفسد', level: 'b2', pattern: '-oilt (UK) / -oiled (US)', example: 'The rain spoilt the afternoon.' },
+  { base: 'stick', past: 'stuck', participle: 'stuck', ipa: 'stɪk / stʌk', ar: 'يلتصق', level: 'b1', pattern: 'i / u', example: 'The door is stuck.' },
+  { base: 'wind', past: 'wound', participle: 'wound', ipa: 'waɪnd / waʊnd', ar: 'يلف', level: 'c1', pattern: 'Vowel change', example: 'The road wound through the hills.' },
+];
+
+/** The patterns, with the verbs that follow each — how the list is actually learned. */
+export const VERB_PATTERNS = Array.from(
+  IRREGULAR_VERBS.reduce((groups, verb) => {
+    const list = groups.get(verb.pattern) ?? [];
+    list.push(verb);
+    groups.set(verb.pattern, list);
+    return groups;
+  }, new Map<string, IrregularVerb[]>()),
+).map(([pattern, verbs]) => ({ pattern, verbs }));

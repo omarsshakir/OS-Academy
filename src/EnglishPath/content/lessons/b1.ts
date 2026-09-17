@@ -1,0 +1,225 @@
+import { dialogue, examples, fill, grammarBlock, lesson, listen, match, mcq, order, reading, speak, text, tip, translate, wordsBlock } from '../helpers';
+
+/**
+ * B1 lessons: the level where a learner stops reporting and starts reasoning —
+ * conditions, consequences, other people's words, and the passive voice that
+ * runs through every piece of formal English they will read.
+ */
+export const B1_LESSONS = [
+  lesson({
+    id: 'b1-01',
+    level: 'b1',
+    order: 1,
+    title: 'How long have you been doing that?',
+    titleAr: 'منذ متى وأنت تفعل ذلك؟',
+    goal: 'Talk about how long something has been going on, and what it has produced.',
+    minutes: 17,
+    blocks: [
+      text(
+        'The activity, or the result',
+        'English has two perfect tenses because it cares about two different things. "I have written three emails" counts what exists now. "I have been writing emails all morning" describes how the morning went.',
+        'Neither is more correct. Choosing between them is choosing what you want the listener to notice.',
+      ),
+      grammarBlock('present-perfect-continuous'),
+      wordsBlock('Work and progress', ['career', 'training', 'skill', 'progress', 'achieve', 'manage', 'attend', 'deal-with', 'in-charge-of']),
+      examples('At work, after six months', [
+        { en: 'I have been working here since March.', ar: 'أعمل هنا منذ آذار.' },
+        { en: 'She has finished the report, so we can send it.' },
+        { en: 'They have been training the new staff all week.' },
+        { en: 'How long have you been learning English?' },
+      ]),
+      tip('For and since split the job: for a length of time (for six months), since a starting point (since March).'),
+    ],
+    exercises: [
+      mcq('I ___ for an hour and she still has not arrived.', ['have been waiting', 'wait', 'am waiting', 'waited'], 0),
+      mcq('She ___ three reports this morning — they are on your desk.', ['has written', 'has been writing', 'writes', 'is writing'], 0, 'The result is what matters.'),
+      fill('We have been living here ___ 2021.', ['since'], 'A starting point.'),
+      fill('He has been studying ___ three hours.', ['for'], 'A length of time.'),
+      fill('How long ___ you been working here?', ['have'], 'A perfect question.'),
+      order('Put the words in order.', 'They have been waiting since nine .'),
+      translate('أعمل على هذا المشروع منذ أسبوعين.', ['I have been working on this project for two weeks.', "I've been working on this project for two weeks."]),
+      speak('I have been learning English for two years, and I have just started reading novels.'),
+    ],
+  }),
+
+  lesson({
+    id: 'b1-02',
+    level: 'b1',
+    order: 2,
+    title: 'The past before the past',
+    titleAr: 'الماضي قبل الماضي',
+    goal: 'Put two past events in the right order and report what someone told you.',
+    minutes: 18,
+    blocks: [
+      text(
+        'Reaching further back',
+        'Once a story is already in the past, you sometimes need to step back again: the train had left before we arrived. That extra step is the past perfect, and English uses it only when the order would otherwise be unclear.',
+      ),
+      grammarBlock('past-perfect'),
+      grammarBlock('reported-speech'),
+      wordsBlock('Reporting and explaining', ['mention', 'admit', 'complain', 'apologise', 'suggest', 'point-out', 'reason', 'decision', 'issue']),
+      dialogue('Explaining a missed deadline', [
+        { who: 'Manager', en: 'You said the report would be ready on Monday.', ar: 'قلت إن التقرير سيكون جاهزًا يوم الإثنين.' },
+        { who: 'Dara', en: 'I know. I had finished the first half when the data changed.', ar: 'أعلم. كنت قد أنهيت النصف الأول عندما تغيّرت البيانات.' },
+        { who: 'Manager', en: 'Why did nobody tell me?', ar: 'لماذا لم يخبرني أحد؟' },
+        { who: 'Dara', en: 'I told Sara on Friday, and she said she would pass it on.', ar: 'أخبرت سارة يوم الجمعة، وقالت إنها ستنقل الرسالة.' },
+        { who: 'Manager', en: 'All right. When will it be ready?', ar: 'حسنًا. متى سيكون جاهزًا؟' },
+        { who: 'Dara', en: 'Wednesday. I apologise for the delay.', ar: 'الأربعاء. أعتذر عن التأخير.' },
+      ]),
+      tip('Say takes no person, tell needs one: he said that…, he told me that… Getting this right removes one of the commonest B1 mistakes.'),
+    ],
+    exercises: [
+      mcq('By the time we arrived, the film ___.', ['had started', 'started', 'has started', 'was starting'], 0),
+      mcq('He ___ me that he was busy.', ['told', 'said', 'spoke', 'asked'], 0),
+      fill('She said she ___ already sent the email.', ['had'], 'One step further back.'),
+      fill('They asked ___ I had finished the report.', ['if', 'whether'], 'A reported yes/no question.'),
+      order('Put the words in order.', 'She asked where the office was .'),
+      match('Direct to reported.', [['"I am tired."', 'He said he was tired.'], ['"I will call."', 'He said he would call.'], ['"We finished."', 'They said they had finished.']]),
+      translate('قال إنه لم يستلم الرسالة.', ['He said he had not received the message.', "He said he hadn't received the message.", 'He said that he had not received the message.']),
+      speak('She told me she had already spoken to the client, so I did not call again.'),
+    ],
+  }),
+
+  lesson({
+    id: 'b1-03',
+    level: 'b1',
+    order: 3,
+    title: 'If this, then that',
+    titleAr: 'الشرط: الحقيقي والمتخيَّل',
+    goal: 'Talk about real possibilities and imagined ones, and keep them apart.',
+    minutes: 18,
+    blocks: [
+      text(
+        'Two kinds of if',
+        'One if is about the real world: if it rains, we will stay in. The other is about a world you are imagining: if I had more time, I would learn the guitar.',
+        'English marks the imagined one by stepping the verb back into the past. That past is not about time — it is about distance from what is actually true.',
+      ),
+      grammarBlock('first-conditional'),
+      grammarBlock('second-conditional'),
+      wordsBlock('Weighing things up', ['risk', 'solution', 'avoid', 'depend-on', 'accept', 'refuse', 'deserve', 'on-the-other-hand']),
+      examples('The same decision, twice', [
+        { en: 'If they offer me the job, I will take it.', ar: 'إذا عرضوا عليّ الوظيفة، سآخذها.', note: 'There is a real chance.' },
+        { en: 'If they offered me the job, I would take it.', ar: 'لو عرضوا عليّ الوظيفة، لأخذتها.', note: 'I am imagining it.' },
+        { en: 'Unless we book today, there will be nothing left.' },
+        { en: 'If I were you, I would ask for more time.' },
+      ]),
+      tip('Never put will after if. "If it will rain" is the mistake an examiner notices first.'),
+    ],
+    exercises: [
+      mcq('If it ___ tomorrow, we will cancel the trip.', ['rains', 'will rain', 'rained', 'is raining'], 0),
+      mcq('If I ___ rich, I would buy that flat.', ['were', 'am', 'will be', 'have been'], 0),
+      fill('If you heat water to 100 degrees, it ___.', ['boils'], 'Always true.'),
+      fill('___ we leave now, we will miss the train.', ['Unless'], 'If we do not.'),
+      fill('What would you do if they ___ no? (say)', ['said'], 'The imagined one.'),
+      order('Put the words in order.', 'If I had more time I would travel .'),
+      translate('لو كنت مكانك، لانتظرت حتى الغد.', ['If I were you, I would wait until tomorrow.', "If I were you, I'd wait until tomorrow."]),
+      speak('If the price goes up again, we will look for another supplier.'),
+    ],
+  }),
+
+  lesson({
+    id: 'b1-04',
+    level: 'b1',
+    order: 4,
+    title: 'It was built in 1974',
+    titleAr: 'المبني للمجهول',
+    goal: 'Use the passive to put the important thing first.',
+    minutes: 16,
+    blocks: [
+      text(
+        'When the doer does not matter',
+        'My bike was stolen. Who stole it? Nobody knows, and the sentence does not need to say. The passive lets English put the important thing in the important place — the front.',
+        'This is the voice of news reports, instructions, science and officialdom, which is why reading them without it is hard work.',
+      ),
+      grammarBlock('passive'),
+      wordsBlock('Describing what was done', ['government', 'council', 'law', 'improve', 'reduce', 'protect', 'damage', 'replace', 'cancel', 'facility']),
+      examples('The same fact, two ways', [
+        { en: 'The council repaired the road. → The road was repaired.', note: 'The second drops the doer.' },
+        { en: 'Applications are reviewed within two weeks.' },
+        { en: 'Nothing has been decided yet.' },
+        { en: 'The bridge was designed by a local engineer.', note: 'By, because the designer is the point.' },
+      ]),
+      tip('Some verbs have no passive at all: happen, arrive, sleep, die. Nobody does them to anything.'),
+    ],
+    exercises: [
+      mcq('The office ___ every evening.', ['is cleaned', 'is cleaning', 'cleans', 'has cleaned'], 0),
+      mcq('My phone ___ last week.', ['was stolen', 'was stole', 'is stolen', 'stole'], 0),
+      fill('The results will ___ published in June.', ['be'], 'Future passive.'),
+      fill('The road has ___ repaired twice this year.', ['been'], 'Present perfect passive.'),
+      order('Put the words in order.', 'The building was finished in 1974 .'),
+      match('Active to passive.', [['They sell tickets online.', 'Tickets are sold online.'], ['Someone broke the window.', 'The window was broken.'], ['We will announce it soon.', 'It will be announced soon.']]),
+      translate('أُلغي الاجتماع.', ['The meeting was cancelled.', 'The meeting has been cancelled.']),
+      speak('The report was written by the whole team and will be published next month.'),
+    ],
+  }),
+
+  lesson({
+    id: 'b1-05',
+    level: 'b1',
+    order: 5,
+    title: 'The man who called',
+    titleAr: 'جمل الوصل',
+    goal: 'Join sentences with who, which, that and where.',
+    minutes: 15,
+    blocks: [
+      text(
+        'One sentence instead of two',
+        'A relative clause folds a second sentence inside the first: "The woman called. She is the manager." becomes "The woman who called is the manager."',
+        'The comma decides the meaning. Without commas, the clause says which one. With commas, it adds information you could remove and still know who is meant.',
+      ),
+      grammarBlock('relative-clauses'),
+      wordsBlock('People and places', ['colleague', 'client', 'neighbourhood', 'landmark', 'accommodation', 'community', 'citizen', 'suburb']),
+      examples('Defining, and adding', [
+        { en: 'The colleague who trained me has left.', note: 'Which colleague — no commas.' },
+        { en: 'My manager, who trained me, has left.', note: 'Extra information — commas.' },
+        { en: 'This is the café where we first met.' },
+        { en: 'The student whose laptop broke borrowed mine.' },
+      ]),
+      tip('You can drop the relative word when it is the object: "the email (that) you sent". You cannot when it is the subject: "the email that arrived".'),
+    ],
+    exercises: [
+      mcq('The man ___ called is waiting outside.', ['who', 'which', 'where', 'whose'], 0),
+      mcq('That is the office ___ I used to work.', ['where', 'which', 'who', 'that'], 0),
+      fill('The report ___ you sent arrived this morning.', ['that', 'which'], 'It is the object, so either word works.'),
+      fill('The student ___ bag was stolen reported it.', ['whose'], 'Possession.'),
+      order('Put the words in order.', 'This is the book that I told you about .'),
+      translate('الرجل الذي ساعدني هو جارنا.', ['The man who helped me is our neighbour.', 'The man that helped me is our neighbour.']),
+      listen('The colleague who trained me has left the company.'),
+      speak('The flat that we saw yesterday was smaller than the one where I live now.'),
+    ],
+  }),
+
+  lesson({
+    id: 'b1-06',
+    level: 'b1',
+    order: 6,
+    title: 'Working from anywhere',
+    titleAr: 'قراءة ونقاش',
+    goal: 'Read a real article, deduce from evidence, and give your opinion.',
+    minutes: 20,
+    blocks: [
+      text(
+        'Reading at B1',
+        'This is a text written for adults, not simplified from one. You are not meant to know every word — read it once for the argument, then once with the glossary.',
+      ),
+      reading('b1-remote-work'),
+      grammarBlock('modals-deduction'),
+      wordsBlock('Saying how sure you are', ['opinion', 'argument', 'agree', 'disagree', 'suggest', 'admit', 'as-far-as-i-know', 'attitude']),
+      examples('Guessing from the evidence', [
+        { en: 'The lights are on — they must be at home.', ar: 'الأنوار مضاءة، لا بد أنهم في البيت.' },
+        { en: 'He might have missed the message.' },
+        { en: 'That cannot be right — the total is too high.' },
+      ]),
+      tip('For a confident negative guess, English uses cannot, not must not: "That cannot be true."'),
+    ],
+    exercises: [
+      mcq('Her car is outside, so she ___ be at home.', ['must', 'can', 'should not', 'cannot'], 0),
+      mcq('He is never late. He ___ stuck in traffic.', ['might be', 'must not be', 'cannot be', 'is not'], 0),
+      fill('They ___ have left already — the office is dark.', ['must'], 'An almost certain guess.'),
+      fill('In my ___, the first plan was better.', ['opinion'], 'Giving a view.'),
+      order('Put the words in order.', 'She must have forgotten the meeting .'),
+      translate('لا يمكن أن يكون قد وصل بهذه السرعة.', ['He cannot have arrived so quickly.', "He can't have arrived so quickly."]),
+      speak('In my opinion, working from home suits experienced staff more than new ones.'),
+    ],
+  }),
+];

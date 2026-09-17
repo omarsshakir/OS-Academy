@@ -1,0 +1,575 @@
+{
+  "counts": {
+    "letters": 34,
+    "words": 2579,
+    "grammarTopics": 15,
+    "numberTopics": 12,
+    "listening": 37,
+    "exercises": 299
+  },
+  "topics": [
+    {
+      "id": "pronouns",
+      "title": "الضمائر",
+      "path": "/kurdish/grammar/pronouns",
+      "exercises": [
+        "pronouns-001",
+        "pronouns-002",
+        "pronouns-003",
+        "pronouns-004",
+        "pronouns-005",
+        "pronouns-006",
+        "pronouns-007",
+        "pronouns-008",
+        "pronouns-009",
+        "pronouns-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "nouns",
+      "title": "الأسماء",
+      "path": "/kurdish/grammar/nouns",
+      "exercises": [
+        "nouns-001",
+        "nouns-002",
+        "nouns-003",
+        "nouns-004",
+        "nouns-005",
+        "nouns-006",
+        "nouns-007",
+        "nouns-008",
+        "nouns-009",
+        "nouns-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "plural-nouns",
+      "title": "جمع الأسماء",
+      "path": "/kurdish/grammar/plural-nouns",
+      "exercises": [
+        "plural-nouns-001",
+        "plural-nouns-002",
+        "plural-nouns-003",
+        "plural-nouns-004",
+        "plural-nouns-005",
+        "plural-nouns-006",
+        "plural-nouns-007",
+        "plural-nouns-008",
+        "plural-nouns-009",
+        "plural-nouns-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "adjectives",
+      "title": "الصفات",
+      "path": "/kurdish/grammar/adjectives",
+      "exercises": [
+        "adjectives-001",
+        "adjectives-002",
+        "adjectives-003",
+        "adjectives-004",
+        "adjectives-005",
+        "adjectives-006",
+        "adjectives-007",
+        "adjectives-008",
+        "adjectives-009",
+        "adjectives-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "adverbs",
+      "title": "الظروف",
+      "path": "/kurdish/grammar/adverbs",
+      "exercises": [
+        "adverbs-001",
+        "adverbs-002",
+        "adverbs-003",
+        "adverbs-004",
+        "adverbs-005",
+        "adverbs-006",
+        "adverbs-007",
+        "adverbs-008",
+        "adverbs-009",
+        "adverbs-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "present-tense",
+      "title": "زمن المضارع",
+      "path": "/kurdish/grammar/present-tense",
+      "exercises": [
+        "present-tense-001",
+        "present-tense-002",
+        "present-tense-003",
+        "present-tense-004",
+        "present-tense-005",
+        "present-tense-006",
+        "present-tense-007",
+        "present-tense-008",
+        "present-tense-009",
+        "present-tense-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "past-tense",
+      "title": "زمن الماضي",
+      "path": "/kurdish/grammar/past-tense",
+      "exercises": [
+        "past-tense-001",
+        "past-tense-002",
+        "past-tense-003",
+        "past-tense-004",
+        "past-tense-005",
+        "past-tense-006",
+        "past-tense-007",
+        "past-tense-008",
+        "past-tense-009",
+        "past-tense-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "future-tense",
+      "title": "زمن المستقبل",
+      "path": "/kurdish/grammar/future-tense",
+      "exercises": [
+        "future-tense-001",
+        "future-tense-002",
+        "future-tense-003",
+        "future-tense-004",
+        "future-tense-005",
+        "future-tense-006",
+        "future-tense-007",
+        "future-tense-008",
+        "future-tense-009",
+        "future-tense-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "sentence-structure",
+      "title": "بنية الجملة",
+      "path": "/kurdish/grammar/sentence-structure",
+      "exercises": [
+        "sentence-structure-001",
+        "sentence-structure-002",
+        "sentence-structure-003",
+        "sentence-structure-004",
+        "sentence-structure-005",
+        "sentence-structure-006",
+        "sentence-structure-007",
+        "sentence-structure-008",
+        "sentence-structure-009",
+        "sentence-structure-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "question-forms",
+      "title": "صيغ السؤال",
+      "path": "/kurdish/grammar/question-forms",
+      "exercises": [
+        "question-forms-001",
+        "question-forms-002",
+        "question-forms-003",
+        "question-forms-004",
+        "question-forms-005",
+        "question-forms-006",
+        "question-forms-007",
+        "question-forms-008",
+        "question-forms-009",
+        "question-forms-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "negation",
+      "title": "النفي",
+      "path": "/kurdish/grammar/negation",
+      "exercises": [
+        "negation-001",
+        "negation-002",
+        "negation-003",
+        "negation-004",
+        "negation-005",
+        "negation-006",
+        "negation-007",
+        "negation-008",
+        "negation-009",
+        "negation-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "prepositions",
+      "title": "حروف الجر",
+      "path": "/kurdish/grammar/prepositions",
+      "exercises": [
+        "prepositions-001",
+        "prepositions-002",
+        "prepositions-003",
+        "prepositions-004",
+        "prepositions-005",
+        "prepositions-006",
+        "prepositions-007",
+        "prepositions-008",
+        "prepositions-009",
+        "prepositions-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "conjunctions",
+      "title": "أدوات الربط",
+      "path": "/kurdish/grammar/conjunctions",
+      "exercises": [
+        "conjunctions-001",
+        "conjunctions-002",
+        "conjunctions-003",
+        "conjunctions-004",
+        "conjunctions-005",
+        "conjunctions-006",
+        "conjunctions-007",
+        "conjunctions-008",
+        "conjunctions-009",
+        "conjunctions-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "possessives",
+      "title": "صيغ الملكية",
+      "path": "/kurdish/grammar/possessives",
+      "exercises": [
+        "possessives-001",
+        "possessives-002",
+        "possessives-003",
+        "possessives-004",
+        "possessives-005",
+        "possessives-006",
+        "possessives-007",
+        "possessives-008",
+        "possessives-009",
+        "possessives-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "imperatives",
+      "title": "الأوامر والطلبات (صيغة الأمر)",
+      "path": "/kurdish/grammar/imperatives",
+      "exercises": [
+        "imperatives-001",
+        "imperatives-002",
+        "imperatives-003",
+        "imperatives-004",
+        "imperatives-005",
+        "imperatives-006",
+        "imperatives-007",
+        "imperatives-008",
+        "imperatives-009",
+        "imperatives-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "0-9",
+      "title": "الأعداد ٠-٩",
+      "path": "/kurdish/numbers/0-9",
+      "exercises": [
+        "0-9-001",
+        "0-9-002",
+        "0-9-003",
+        "0-9-004",
+        "0-9-005",
+        "0-9-006",
+        "0-9-007",
+        "0-9-008"
+      ],
+      "section": "numbers"
+    },
+    {
+      "id": "10-19",
+      "title": "الأعداد ١٠-١٩",
+      "path": "/kurdish/numbers/10-19",
+      "exercises": [
+        "10-19-001",
+        "10-19-002",
+        "10-19-003",
+        "10-19-004",
+        "10-19-005",
+        "10-19-006",
+        "10-19-007",
+        "10-19-008"
+      ],
+      "section": "numbers"
+    },
+    {
+      "id": "tens",
+      "title": "مضاعفات العشرة",
+      "path": "/kurdish/numbers/tens",
+      "exercises": [
+        "tens-001",
+        "tens-002",
+        "tens-003",
+        "tens-004",
+        "tens-005",
+        "tens-006",
+        "tens-007",
+        "tens-008"
+      ],
+      "section": "numbers"
+    },
+    {
+      "id": "20-99",
+      "title": "الأعداد ٢٠-٩٩",
+      "path": "/kurdish/numbers/20-99",
+      "exercises": [
+        "20-99-001",
+        "20-99-002",
+        "20-99-003",
+        "20-99-004",
+        "20-99-005",
+        "20-99-006",
+        "20-99-007",
+        "20-99-008"
+      ],
+      "section": "numbers"
+    },
+    {
+      "id": "100-999",
+      "title": "الأعداد ١٠٠-٩٩٩",
+      "path": "/kurdish/numbers/100-999",
+      "exercises": [
+        "100-999-001",
+        "100-999-002",
+        "100-999-003",
+        "100-999-004",
+        "100-999-005",
+        "100-999-006",
+        "100-999-007",
+        "100-999-008"
+      ],
+      "section": "numbers"
+    },
+    {
+      "id": "thousands",
+      "title": "الآلاف",
+      "path": "/kurdish/numbers/thousands",
+      "exercises": [
+        "thousands-001",
+        "thousands-002",
+        "thousands-003",
+        "thousands-004",
+        "thousands-005",
+        "thousands-006",
+        "thousands-007",
+        "thousands-008"
+      ],
+      "section": "numbers"
+    },
+    {
+      "id": "millions-billions",
+      "title": "الملايين والمليارات",
+      "path": "/kurdish/numbers/millions-billions",
+      "exercises": [
+        "millions-billions-001",
+        "millions-billions-002",
+        "millions-billions-003",
+        "millions-billions-004",
+        "millions-billions-005",
+        "millions-billions-006",
+        "millions-billions-007",
+        "millions-billions-008"
+      ],
+      "section": "numbers"
+    },
+    {
+      "id": "combining-large-numbers",
+      "title": "دمج الأعداد الكبيرة",
+      "path": "/kurdish/numbers/combining-large-numbers",
+      "exercises": [
+        "combining-large-numbers-001",
+        "combining-large-numbers-002",
+        "combining-large-numbers-003",
+        "combining-large-numbers-004",
+        "combining-large-numbers-005",
+        "combining-large-numbers-006",
+        "combining-large-numbers-007",
+        "combining-large-numbers-008"
+      ],
+      "section": "numbers"
+    },
+    {
+      "id": "time-dates",
+      "title": "الوقت والتواريخ والتقويم",
+      "path": "/kurdish/numbers/time-dates",
+      "exercises": [
+        "time-dates-001",
+        "time-dates-002",
+        "time-dates-003",
+        "time-dates-004",
+        "time-dates-005",
+        "time-dates-006",
+        "time-dates-007",
+        "time-dates-008"
+      ],
+      "section": "numbers"
+    },
+    {
+      "id": "money-prices",
+      "title": "المال والأسعار والتسوق",
+      "path": "/kurdish/numbers/money-prices",
+      "exercises": [
+        "money-prices-001",
+        "money-prices-002",
+        "money-prices-003",
+        "money-prices-004",
+        "money-prices-005",
+        "money-prices-006",
+        "money-prices-007",
+        "money-prices-008"
+      ],
+      "section": "numbers"
+    },
+    {
+      "id": "phone-addresses",
+      "title": "أرقام الهاتف والعناوين وأرقام الرحلات والغرف",
+      "path": "/kurdish/numbers/phone-addresses",
+      "exercises": [
+        "phone-addresses-001",
+        "phone-addresses-002",
+        "phone-addresses-003",
+        "phone-addresses-004",
+        "phone-addresses-005",
+        "phone-addresses-006",
+        "phone-addresses-007",
+        "phone-addresses-008"
+      ],
+      "section": "numbers"
+    },
+    {
+      "id": "measurements-scores",
+      "title": "الأعمار والقياسات والنسب المئوية والنتائج",
+      "path": "/kurdish/numbers/measurements-scores",
+      "exercises": [
+        "measurements-scores-001",
+        "measurements-scores-002",
+        "measurements-scores-003",
+        "measurements-scores-004",
+        "measurements-scores-005",
+        "measurements-scores-006",
+        "measurements-scores-007",
+        "measurements-scores-008"
+      ],
+      "section": "numbers"
+    },
+    {
+      "id": "memory-games",
+      "title": "لعبة الذاكرة",
+      "path": "/kurdish/numbers/game/memory-games",
+      "exercises": [
+        "mem-001",
+        "mem-002",
+        "mem-003",
+        "mem-004",
+        "mem-005",
+        "mem-006"
+      ],
+      "section": "games"
+    },
+    {
+      "id": "timed-quiz",
+      "title": "اختبار محدد بوقت",
+      "path": "/kurdish/numbers/game/timed-quiz",
+      "exercises": [
+        "tq-001",
+        "tq-002",
+        "tq-003",
+        "tq-004",
+        "tq-005",
+        "tq-006",
+        "tq-007",
+        "tq-008",
+        "tq-009",
+        "tq-010"
+      ],
+      "section": "games"
+    },
+    {
+      "id": "words",
+      "title": "كلمات",
+      "path": "/kurdish/listening/words/listen-word-001",
+      "exercises": [
+        "listen-word-001",
+        "listen-word-002",
+        "listen-word-003",
+        "listen-word-004",
+        "listen-word-005",
+        "listen-word-006",
+        "listen-word-007",
+        "listen-word-008"
+      ],
+      "section": "listening"
+    },
+    {
+      "id": "sentences",
+      "title": "جمل",
+      "path": "/kurdish/listening/sentences/listen-sentence-001",
+      "exercises": [
+        "listen-sentence-001",
+        "listen-sentence-002",
+        "listen-sentence-003",
+        "listen-sentence-004",
+        "listen-sentence-005",
+        "listen-sentence-006",
+        "listen-sentence-007",
+        "listen-sentence-008",
+        "listen-sentence-009",
+        "listen-sentence-010",
+        "listen-sentence-011",
+        "listen-sentence-012",
+        "listen-sentence-013",
+        "listen-sentence-014",
+        "listen-sentence-015",
+        "listen-sentence-016"
+      ],
+      "section": "listening"
+    },
+    {
+      "id": "dialogues",
+      "title": "حوارات",
+      "path": "/kurdish/listening/dialogues/listen-dialogue-001",
+      "exercises": [
+        "listen-dialogue-001",
+        "listen-dialogue-002",
+        "listen-dialogue-003",
+        "listen-dialogue-004",
+        "listen-dialogue-005"
+      ],
+      "section": "listening"
+    },
+    {
+      "id": "stories",
+      "title": "قصص",
+      "path": "/kurdish/listening/stories/listen-story-001",
+      "exercises": [
+        "listen-story-001",
+        "listen-story-002",
+        "listen-story-003",
+        "listen-story-004",
+        "listen-story-005",
+        "listen-story-006",
+        "listen-story-007",
+        "listen-story-008"
+      ],
+      "section": "listening"
+    }
+  ]
+}

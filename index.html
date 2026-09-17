@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en" data-theme="dark" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>OS Academy — Learn. Practice. Build. Master.</title>
+    <meta
+      name="description"
+      content="OS Academy is one learning platform for Programming (AIGoPath), Turkish (TurkishPath) and Kurdish (KurdishPath): interactive lessons, exercises, practice and progress in one place."
+    />
+    <meta name="theme-color" content="#07111f" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script>
+      // Apply the saved theme before the first paint, so there is no flash of
+      // the wrong one. The ThemeProvider takes over once React has loaded and
+      // uses the same rules, including migrating a choice made on AIGoPath,
+      // TurkishPath or KurdishPath before the merge.
+      (function () {
+        var pref = 'dark';
+        try {
+          var ls = window.localStorage;
+          var stored = ls.getItem('os-academy:theme');
+          var valid = function (v) { return v === 'light' || v === 'dark' || v === 'system'; };
+          if (valid(stored)) {
+            pref = stored;
+          } else if (ls.getItem('algopath-theme') === 'light' || ls.getItem('algopath-theme') === 'dark') {
+            pref = ls.getItem('algopath-theme');
+          } else {
+            var tp = JSON.parse(ls.getItem('turkishpath:v1:settings') || 'null');
+            var ku = JSON.parse(ls.getItem('skk:v1:theme') || 'null');
+            if (tp && valid(tp.theme)) pref = tp.theme;
+            else if (valid(ku)) pref = ku;
+          }
+        } catch (e) { /* storage blocked: keep the default */ }
+        var dark = pref === 'system'
+          ? !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+          : pref === 'dark';
+        var root = document.documentElement;
+        root.setAttribute('data-theme', dark ? 'dark' : 'light');
+        root.classList.toggle('dark', dark);
+        root.style.colorScheme = dark ? 'dark' : 'light';
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Fraunces:opsz,wght@9..144,500..700&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Vazirmatn:wght@400;500;600;700&display=swap"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+      <p style="padding:2rem;font-family:sans-serif">OS Academy needs JavaScript enabled to run.</p>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

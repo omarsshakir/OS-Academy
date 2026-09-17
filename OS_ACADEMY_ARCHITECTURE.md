@@ -1,0 +1,534 @@
+# OS Academy — Architecture
+
+This document describes how OS Academy is built: one web application that brings three learning
+sites — AIGoPath, TurkishPath, EnglishPath and KurdishPath — under one interface and one design, with a home page
+leading to each and **separate accounts for each site**. It is written for developers who maintain or
+extend the application.
+
+Contents: [Overview](#overview) · [Technology stack](#technology-stack) ·
+[Folder structure](#folder-structure) · [Routing](#routing) · [Application shell](#application-shell) ·
+[Design system](#design-system) · [Authentication](#authentication) ·
+[Data and progress](#data-and-progress) · [Learning systems](#learning-systems) ·
+[Hosting migrated pages](#hosting-migrated-pages) · [Performance](#performance) ·
+[Accessibility and responsive layout](#accessibility-and-responsive-layout) · [Testing](#testing) ·
+[Deployment](#deployment) · [Adding a site](#adding-a-site)
+
+---
+
+## Overview
+
+```
+                    Browser (one React application)
+ ┌──────────────────────────────────────────────────────────────────────┐
+ │  AppShell: header · site switcher · notifications · theme ·          │
+ │            account menu (one entry per site) · drawer · tab bar      │
+ │ ┌──────────────┬───────────────────┬───────────────┬───────────────┐ │
+ │ │ Academy      │ AIGoPath          │ TurkishPath   │ KurdishPath   │ │
+ │ │ / /login     │ /programming/*    │ /turkish/*    │ /kurdish/*    │ │
+ │ │ /learning    │ own sign-in       │ own sign-in   │ own sign-in   │ │
+ │ │ /profile     │ own accounts      │ own accounts  │ own accounts  │ │
+ │ │ /settings    │ (DOM modules)     │ (React app)   │ (DOM modules) │ │
+ │ └──────────────┴───────────────────┴───────────────┴───────────────┘ │
+ │  shared: theme · per-site auth clients · progress · components       │
+ └───────────────────────────────┬──────────────────────────────────────┘
+                                 │ same origin: /api/{site}/*, dist/ files
+ ┌───────────────────────────────┴──────────────────────────────────────┐
+ │  FastAPI server (backend/)                                           │
+ │  page guard per site · site accounts · progress · Exam Hall · admin  │
+ │  SQLite (or any SQLAlchemy database)                                 │
+ └──────────────────────────────────────────────────────────────────────┘
+   Cloudflare Workers (optional, remote): AI Tutor · Kurdish TTS proxy
+```
+
+The three original projects were built three different ways:
+
+| Original | Stack | How it lives in OS Academy |
+|---|---|---|
+| AIGoPath (`python 21`) | static HTML pages + vanilla JS + FastAPI backend | pages converted to mountable modules, hosted by React routes; backend became the OS Academy server |
+| TurkishPath (`turkish`) | Vite + React + TypeScript + Tailwind | its React tree mounted under `/turkish`, sharing the shell, router, theme and build |
+| KurdishPath (`kurdishhh`) | vanilla JS SPA with a hash router | page modules hosted by React routes with real URLs; hash links redirected |
+
+Each site keeps its content, logic, personality and — since each is its own site — its own accounts.
+What they share is the interface: shell, navigation structure, design system, theme and build.
+
+---
+
+## Technology stack
+
+| Layer | Choice |
+|---|---|
+| Build | Vite 5, TypeScript 5 (strict), PostCSS (Tailwind 3, autoprefixer, a custom scoping plugin) |
+| UI | React 18, React Router 6, lucide-react icons |
+| Styling | Tailwind (TurkishPath and shared utilities), CSS custom properties for the design system, the original stylesheets of AIGoPath and KurdishPath scoped per site |
+| Code editor | CodeMirror 5 from npm (was a CDN script) |
+| In-browser Python | Pyodide in a Web Worker (Bug Bounty, Exam Hall) |
+| Server | Python 3.11, FastAPI, SQLAlchemy 2, Pydantic 2, argon2-cffi, PyJWT, uvicorn |
+| Database | SQLite by default (`backend/algopath.db`); any SQLAlchemy URL |
+| Quality | ESLint 9, `tsc -b`, pytest, Turkish content validators, Puppeteer end-to-end suite and audits |
+| Optional services | Cloudflare Workers AI (AI Tutor), Cloudflare Worker proxy for kurdishtts.com |
+
+---
+
+## Folder structure
+
+```
+OS Academy/
+├── index.html                 single HTML entry (anti-flash theme script, fonts, root)
+├── package.json               one package for the whole web app
+├── vite.config.ts             aliases, dev proxy, per-site chunk folders
+├── postcss.config.js          Tailwind + scoping rules for migrated stylesheets
+├── tailwind.config.js         shared tokens + TurkishPath's palette and type
+├── start-os-academy.bat       one-click start on Windows
+├── src/
+│   ├── main.tsx               installs storage events, mounts the router
+│   ├── app/
+│   │   ├── App.tsx            providers and top-level routes (lazy), per-site gates
+│   │   ├── legacyRedirects.tsx old AIGoPath *.html addresses → new routes
+│   │   └── pages/             Home, site sign-in, sign-in chooser, My Learning, Profile, Settings, Not found
+│   ├── shared/
+│   │   ├── auth/              per-site API clients, AuthProvider (three sessions), RequireSite
+│   │   ├── accounts/          SiteAccountsPage — the accounts console for TurkishPath and KurdishPath
+│   │   ├── layout/            AppShell, PlatformLayout, SidebarNav, ShellContext
+│   │   ├── theme/             tokens.css, ThemeProvider
+│   │   ├── styles/            base, shell, components, pages, theme toggle
+│   │   ├── progress/          site storage map, summaries, achievements, activity, notifications, sync
+│   │   ├── legacy/            LegacyPage host + lifecycle (for DOM-based pages)
+│   │   ├── components/        states, modal, progress, learning widgets, site account list, theme toggle
+│   │   ├── icons/             OS Academy and site logos
+│   │   ├── utilities/         storage, formatting, hooks
+│   │   └── platforms.ts       the four sites: names, paths, sign-in and accounts paths, languages, copy
+│   ├── AIGoPath/              AIGoPath: ProgrammingApp, dashboard, accounts console, legacy/, data/
+│   ├── TurkishPath/           TurkishPath: TurkishApp, pages, components, state, lib, content, router adapter
+│   ├── EnglishPath/           EnglishPath: EnglishApp, pages, components, state, lib, content, styles
+│   ├── KurdishPath/           KurdishPath: KurdishApp, progress page, legacy/
+│   └── generated/             catalogs for the home page (npm run catalogs)
+├── public/                    favicon, brand/ logos, and the files the browser asks for by URL:
+│                              programming/, turkish/, kurdish/ (these are addresses, not folders to rename)
+├── backend/                   FastAPI server (app/, tests/, run.py, manage.py, seed.py, questions.json)
+├── workers/                   ai-tutor/, kurdish-tts/ (Cloudflare Workers)
+├── scripts/                   dev.mjs, generate-catalogs.mjs, postcss/, e2e/, TurkishPath/, EnglishPath/, lib/
+├── documentation/             security and testing notes
+└── _archive/                  untouched copies of the three original projects; database backups
+```
+
+Path alias: `@/…` resolves to `src/…` everywhere (TypeScript, Vite, the content scripts), so a site's
+code is imported as `@/EnglishPath/…`, `@/TurkishPath/…`, `@/KurdishPath/…` or `@/AIGoPath/…`.
+
+**Folders are named for the brands; URLs are not.** The site folders carry the product names, while
+every address the browser knows — `/programming`, `/turkish`, `/kurdish`, `/english`, the gated
+`assets/<site>/` chunks, `/kurdish/data`, `/turkish/audio` and the `/api/<site>/…` routes — keeps the
+short site id. The two are deliberately separate: renaming a folder is a refactor, renaming a URL
+would break bookmarks, sessions and saved progress.
+
+---
+
+## Routing
+
+One `BrowserRouter` (`src/main.tsx`). Top-level routes live in `src/app/App.tsx`; each site defines
+its own nested routes. Every route except the home page is lazy-loaded.
+
+### Academy
+
+| Path | Page | Notes |
+|---|---|---|
+| `/` | Home | the four sites, statistics, My Learning for signed-in sites |
+| `/login` | Choose a site | a `next` inside a site goes straight to that site's sign-in page |
+| `/programming/login`, `/turkish/login`, `/kurdish/login` | a site's sign-in page | public; `next` limited to this site and academy pages |
+| `/learning` | My Learning | progress, streak, continue, recommended, activity, achievements — signed-in sites only |
+| `/dashboard` | → `/learning` | |
+| `/profile` | Profile | each site's account and its statistics and achievements |
+| `/settings` | Settings | appearance; each site's password, sign-out, sync and data reset |
+| `/admin` | → `/programming/accounts` | the single-account admin address |
+| `*` | Not found | |
+
+### AIGoPath (`src/AIGoPath/ProgrammingApp.tsx`) — its own accounts
+
+| Path | Page |
+|---|---|
+| `/programming` | AIGoPath home |
+| `/programming/dashboard` | My Programming progress (XP, badges, tracks, Bug Bounty, Exam Hall) |
+| `/programming/python-basics`, `/applications`, `/user-interface`, `/artificial-intelligence`, `/cyber-security`, `/data-analysis`, `/concept-fusion`, `/concept-clarity` | learning tracks with the lesson player and AI Tutor |
+| `/programming/fundamentals(/:id)`, `/objects(/:id)`, `/libraries(/:id)` | reference libraries (195 / 58 / 1,117 entries) |
+| `/programming/bug-bounty` | Bug Bounty (42 exercises, real Python) |
+| `/programming/exam` | Exam Hall (server-graded papers) |
+| `/programming/accounts` | AIGoPath's admin console: results dashboard, users, activity (administrators) |
+
+Old addresses (`/python-basics.html`, `/concept.html?id=…`, `/ai.html`, `/login.html?next=…`,
+`/admin.html`, …) redirect to their new routes (`src/app/legacyRedirects.tsx`).
+
+### TurkishPath (`src/TurkishPath/TurkishApp.tsx`) — its own accounts
+
+`/turkish` (dashboard), `/turkish/dashboard` (→ `/turkish`), `alphabet`, `numbers`, `vocabulary`,
+`grammar`, `sentences`, `conversations`, `connections`, `arabic-origin`, `syllables`, `themes(/:themeId)`,
+`lesson/:lessonId`, `levels(/:levelId)`, `practice/{vocabulary,grammar,listening,speaking,connections,numbers,origin,pronunciation}`,
+`review`, `progress`, `favorites`, `settings`, `search`, `admin` (teacher tools), `accounts`
+(administrators), `*`.
+
+TurkishPath's components were written for a router at `/`. `src/TurkishPath/router.tsx` re-exports React
+Router with `Link`, `NavLink`, `Navigate` and `useNavigate` wrapped to prefix absolute paths with
+`/turkish`; TurkishPath imports the router from there.
+
+### EnglishPath (`src/EnglishPath/EnglishApp.tsx`) — its own accounts
+
+`/english` (dashboard), `/english/dashboard` (→ `/english`), `levels(/:levelId)`, `lesson/:lessonId`,
+`vocabulary`, `grammar(/:topicId)`, `pronunciation`, `verbs`, `reading(/:textId)`, `review`,
+`practice/{vocabulary,listening,speaking,grammar}`, `progress`, `favourites`, `settings`, `accounts`
+(administrators), `*`.
+
+EnglishPath was written inside OS Academy, so it uses React Router directly with absolute `/english`
+paths — no router adapter is needed.
+
+### KurdishPath (`src/KurdishPath/KurdishApp.tsx`) — its own accounts
+
+`/kurdish` (home), `/kurdish/dashboard` (→ progress), `progress`, `alphabet(/:letterId)`, `vocabulary`,
+`grammar(/:topicId)`, `listening(/:group/:activityId)`, `numbers`, `numbers/:topicId`,
+`numbers/game/:gameId`, `accounts` (administrators), `*`. KurdishPath's hash URLs (`/kurdish#/alphabet`)
+redirect to real paths.
+
+Every site's routes sit inside `<RequireSite site=…>`; a visitor without that site's session is sent
+to the site's sign-in page with `next` set. Direct URLs, refresh and back/forward work everywhere: the
+server answers every page URL with `index.html` (see [Deployment](#deployment)).
+
+---
+
+## Application shell
+
+`src/shared/layout/AppShell.tsx` renders once for the whole app:
+
+- **Header:** OS Academy logo, site switcher (Home, Programming, Turkish, Kurdish), notifications, the
+  theme toggle and the account menu. On a site's pages it also collapses the sidebar.
+- **Account menu:** because accounts are per site, it lists each site with its own action — "Sign out
+  of TurkishPath", "Sign in to KurdishPath" — plus My Learning, Profile, Settings and the accounts
+  pages of the sites where you are an administrator. Inside a site, its button shows that site's
+  account.
+- **Site indicator:** `data-platform` on the app root drives the accent colour, switcher highlight and
+  sidebar identity card.
+- **Mobile:** below 1024 px the sidebar moves into a drawer (the site's navigation is portalled into
+  it); below 768 px a bottom tab bar replaces the switcher.
+- **Footer:** full on academy pages, compact on site pages.
+
+`PlatformLayout` is the frame every site uses: sticky sidebar (a `nav` landmark), optional sticky
+toolbar (TurkishPath's search and translation toggle), content area, `dir`/`lang` (KurdishPath is
+right-to-left Arabic; the document language follows the site), focus management on navigation, and
+visit recording for the activity feed.
+
+**Notifications** (`src/shared/progress/notifications.tsx`) are derived, not stored: server offline, a
+site's administrator asking for a new password, sync conflicts, and TurkishPath reviews that are due.
+
+---
+
+## Design system
+
+### Tokens
+
+`src/shared/theme/tokens.css` defines the academy's variables under an `--os-` namespace (the sites
+already use names like `--surface` and `--accent`, so a namespace avoids collisions):
+
+| Group | Variables |
+|---|---|
+| Colour | `--os-bg`, `--os-surface`, `--os-surface-hover`, `--os-surface-raised`, `--os-text`, `--os-text-muted`, `--os-text-subtle`, `--os-border`, `--os-primary`, `--os-secondary`, `--os-success`, `--os-warning`, `--os-error` |
+| Shape and depth | `--os-radius-sm/md/lg/xl`, `--os-shadow-sm/md/lg`, `--os-glow` |
+| Layout | `--os-header-h`, `--os-sidebar-w`, `--os-content-max`, `--os-tabbar-h` |
+| Site identity | `--os-programming-*`, `--os-turkish-*`, `--os-kurdish-*` (gradient, accent) |
+
+Dark is the default (AIGoPath's navy and cyan are the primary design reference);
+`html[data-theme="light"]` overrides the same tokens. Logos live in `public/brand/`.
+
+### One structure, three identities
+
+| Site | Accent | Character kept from the original |
+|---|---|---|
+| AIGoPath | cyan → violet | its own page designs, track palettes, lesson player |
+| TurkishPath | teal → brass | Fraunces display type, ornament motifs, Turkish/Arabic/Kurdish labels |
+| KurdishPath | amber → green | Arabic-first right-to-left layout, Noto Naskh / Vazirmatn |
+
+Every site has the same structure: identity card and grouped sidebar, the same header, the same
+sign-in page layout in the site's colours, and — for administrators — an accounts page. Shared
+surfaces (cards, buttons, inputs, badges, progress, modals, states) come from
+`src/shared/styles/components.css` as `os-*` classes.
+
+### Theme
+
+`ThemeProvider` owns one preference (`light` / `dark` / `system`, key `os-academy:theme`) and applies
+it as `data-theme` on `<html>`, the `dark` class (Tailwind) and `color-scheme`. An inline script in
+`index.html` applies it before first paint. The first run migrates the sites' old theme keys.
+
+### Keeping three stylesheets from colliding
+
+AIGoPath and KurdishPath shipped global CSS. `scripts/postcss/scope-legacy-css.js` rewrites those files
+at build time so they apply only inside their site's wrapper:
+
+| Original selector | Becomes |
+|---|---|
+| `:root { … }` | `.ap-scope { … }` |
+| `[data-theme="light"] .card` | `html[data-theme="light"] .ap-scope .card` |
+| `body { … }` | `.ap-scope { … }` |
+| `.btn:hover` | `.ap-scope .btn:hover` |
+| `@keyframes fadeIn` | `@keyframes ap-fadeIn` (and every `animation` that uses it) |
+
+AIGoPath content sits in `.ap-scope` (with `data-ap-theme` selecting a track's palette), KurdishPath
+content in `.ku-scope`. TurkishPath's component classes are scoped with `:where(.tp-scope)`, which adds
+no specificity. The academy's accounts page inside KurdishPath is rendered outside `.ku-scope` so
+KurdishPath's element styles do not reach its forms.
+
+---
+
+## Authentication
+
+**OS Academy has real, server-side authentication, and each site has its own accounts.** It is
+AIGoPath's backend, extended to four sites. A frontend-only login would be decoration: anyone can
+read a JavaScript bundle, so the server is what enforces access.
+
+### Separate accounts per site
+
+```
+AIGoPath account      → AIGoPath (/programming) and its Exam Hall; AIGoPath progress
+TurkishPath account   → TurkishPath (/turkish); TurkishPath progress
+KurdishPath account   → KurdishPath (/kurdish); KurdishPath progress
+```
+
+- A learner account belongs to exactly one site (`users.site`). The same address can hold separate
+  learner accounts, with separate passwords, on different sites; within a site it is unique.
+- Each site has its own sign-in page and refresh cookie. One learner signing in to a site never signs
+  them in to another, and signing out of one leaves the others signed in.
+- An administrator's account belongs to every site (`users.site = 'all'`): one address, one password,
+  signed in from any of the three sign-in pages and signed in to all three at once, with one console
+  that manages and adds accounts anywhere. Signing out anywhere ends that one session. Their address
+  is theirs alone across the academy, so a sign-in always means one account.
+- All four sites require signing in. The academy pages (home, `/login`, My Learning, Profile,
+  Settings) are public and show the state of each account.
+- Existing AIGoPath accounts carried over: learners to the programming site, administrators to the
+  academy-wide scope. The first administrator of a new database is created with `backend/manage.py`;
+  after that administrators manage every site's accounts in the web app.
+
+### Sessions
+
+| Piece | Where it lives | Lifetime |
+|---|---|---|
+| Password | argon2id hash in the database, never stored or logged in plain text | — |
+| Access token (JWT, names its scope) | JavaScript memory only: one per site, or one shared by all three for an administrator | 30 minutes |
+| Refresh token | httpOnly, SameSite=Lax cookie per site (`algopath_refresh`, `turkishpath_refresh`, `kurdishpath_refresh`) or `osacademy_refresh` for an administrator; stored server-side as SHA-256; rotated on every use | 14 days |
+| Sign-in hint | `localStorage['os-academy:session:<site>'] = '1'`, or `…:all` for an administrator — a boolean, not a credential | until sign-out |
+
+`src/shared/auth/api.ts` creates one client per site (`SITE_CLIENTS`); `AuthProvider` tracks the three
+sessions side by side (`useSiteAuth(site)`, `useAccounts()`, `useGlobalAccount()`). An administrator's
+session is shared by the three clients rather than held by each, and every refresh is queued behind the
+last: two clients rotating the same refresh token at once is indistinguishable from a stolen token
+being replayed, which would end the session for both. On page load a client trades the cookie for an
+access token only if a hint says this browser has signed in; a site's pages and sign-in page always
+try. A 401 triggers one refresh and a retry. Reusing an old
+refresh token revokes every session of that account. Failed sign-ins lock an account (8 → 15 minutes)
+and are throttled per IP. Wrong password and unknown email get the same answer. Every administrative
+action is audited in the site's log.
+
+### Server-side gates (`backend/app/pageguard.py`)
+
+| Request | Rule |
+|---|---|
+| a page under `/programming`, `/turkish`, `/kurdish` (except `/{site}/login`) | 303 to that site's sign-in page without that site's session or an administrator's |
+| `/assets/{site}/*` (the site's code and lesson content) | 401 without that site's session or an administrator's |
+| `/kurdish/data/*`, `/turkish/audio/*` | 401 without that site's session or an administrator's |
+| `/{site}/accounts` | administrators, whichever site's console it is (learners are sent to the site's home) |
+| `/api/docs`, `/api/openapi.json` | administrators |
+| `/api/{site}/*` | Bearer token from that site's account, or an administrator's |
+| everything else (home, `/login`, sign-in pages, shell assets) | public |
+
+`vite.config.ts` places every chunk made only of one site's modules under `assets/<site>/`, which is
+what makes the chunk gate possible. A narrow grace period lets a chunk requested during a token
+rotation still load; a signed-out or revoked token gets nothing.
+
+The Vite dev server (`npm run dev`) does not apply these gates — use the FastAPI server for anything
+that is not local development.
+
+---
+
+## Data and progress
+
+### Each site owns its storage
+
+The sites keep reading and writing their own browser storage exactly as before, under prefixes that
+never overlap:
+
+| Site | Prefix | Main keys |
+|---|---|---|
+| AIGoPath | `algopath-` | `algopath-progress-v1` (completed lessons, unlocked levels, XP inputs, predictions), `algopath-bugbounty-v1` |
+| TurkishPath | `turkishpath:v1:` | lesson progress, SRS review state, favourites, settings, custom content (teacher mode) |
+| EnglishPath | `englishpath:v1:` | one record: finished lessons and scores, known words, favourites, the review deck, active days; `settings` holds voice and translation preferences |
+| KurdishPath | `skk:v1:` | `exerciseStats`, favourites, difficult words, streak |
+| Academy | `os-academy:` | theme, sidebar, sign-in hints, activity, active days, sync metadata, backups |
+
+`src/shared/progress/platformStorage.ts` is the single map of which keys belong to which site,
+including device-only keys that are never synced.
+
+### The academy reads, it does not invent
+
+`src/shared/progress/summaries.ts` computes each site's summary from its real saved data and build-time
+catalogs (`src/generated/*.json`): AIGoPath levels, XP and badges; TurkishPath's own published summary;
+KurdishPath exercises answered correctly. Percentages are `null` until there is data. The home page, My
+Learning and Profile show a site's progress only while signed in to that site, and "overall" is the
+mean of those sites. Achievements (`achievements.ts`) are derived from the same data.
+
+### Sync to the site account
+
+While signed in to a site, `src/shared/progress/sync.tsx` mirrors that site's keys to the account on
+that site — one record per account (`platform_progress`):
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/{site}/progress` | the account's record (revision 0 when empty) |
+| `PUT /api/{site}/progress` | save `{ data, base_revision }`; 409 if another device saved since |
+| `DELETE /api/{site}/progress` | reset |
+
+The server accepts only the site's own key prefix, caps size, and uses a compare-and-set revision. The
+client uploads a few seconds after changes settle and on tab hide, pulls every five minutes,
+fast-forwards when only the account changed, and asks the learner when both changed — keeping a local
+backup if they choose the account's copy. The four sites sync independently.
+
+### Server data
+
+| Table | Holds |
+|---|---|
+| `users` | accounts (with their site, or `all` for an administrator), roles, lockout state |
+| `refresh_tokens` | hashed refresh tokens, rotation and revocation |
+| `papers`, `answers`, `reveals` | Exam Hall sittings (graded server-side, AIGoPath accounts) |
+| `platform_progress` | synced progress per account and site (an administrator keeps one record per site) |
+| `audit_log` | administrative actions, sign-ins, lockouts, each filed under the site it concerns |
+
+`backend/app/migrations.py` upgrades an older database at startup, after copying it to
+`backend/backups/`: per-site accounts first, then administrators to the academy-wide scope. `questions.json` (the exam bank with answers) never leaves the server.
+
+---
+
+## Learning systems
+
+### AIGoPath — Programming
+
+- **8 learning tracks, 666 levels** (`src/AIGoPath/data/levels/`): step-through code execution,
+  output prediction, terminal view, copy code, level search, unlocking, XP and badges
+  (`legacy/lesson-engine.js`).
+- **AI Tutor** (`legacy/chat-tutor.js`): a lesson-aware chat panel calling the Workers AI worker in
+  `workers/ai-tutor/` (no API key in the app).
+- **Reference libraries:** Python Fundamentals, Objects & Data Model, Python Libraries.
+- **Bug Bounty:** 42 debugging exercises with CodeMirror and real Python (Pyodide worker).
+- **Exam Hall:** 30-question papers drawn from a 300-question server-side bank.
+- **Dashboard:** XP, per-track progress, badges, Bug Bounty and Exam Hall summary.
+- **Accounts console** (`/programming/accounts`): AIGoPath's original admin console — results
+  dashboard, users, activity — now listing every site's accounts and able to add one to any site.
+
+### TurkishPath — Turkish
+
+A1 → C1+ curriculum with 59 lessons, 4,880 vocabulary items, 1,201 sentences, 303 exercises, grammar,
+alphabet, numbers, syllables and stress, conversations, Arabic connections and Arabic-origin words,
+themes, spaced-repetition review, listening, speaking and pronunciation practice, favourites, global
+search, Arabic and Kurdish Sorani translations, progress statistics, level unlocking, teacher tools, and
+an accounts page for administrators (`src/shared/accounts/SiteAccountsPage.tsx`), which manages every
+site's accounts.
+
+### EnglishPath — English
+
+A1 → C1+ course of 36 lessons, 756 words with British IPA and Arabic glosses, 59 grammar points
+(each with its tables, examples and the mistakes Arabic speakers actually make), 287 exercises of
+seven kinds, 104 irregular verbs grouped by pattern, the 44 sounds of English with a minimal-pair
+trainer, graded reading texts, spaced-repetition review, and practice generated from the course
+itself. Every word and sentence can be heard: EnglishPath ships no audio files and uses the
+browser's own speech synthesis, with speech recognition for speaking practice where the browser
+provides it (Chrome and Edge).
+
+The curriculum is data (`src/EnglishPath/content/`), checked by `npm run english:validate`, which
+refuses a lesson that teaches a word the word list does not contain, an answer index outside its
+options, or a duplicated id.
+
+### KurdishPath — Kurdish
+
+Sorani alphabet (34 letters), a searchable 2,579-word dictionary with favourites and difficult words, 15
+grammar topics and 12 number topics with 299 exercises, 37 listening activities, memory and timed games,
+pronunciation through the KurdishTTS proxy with browser speech as fallback, a progress page, and an
+accounts page for administrators.
+
+---
+
+## Hosting migrated pages
+
+AIGoPath and KurdishPath pages are plain DOM code. `src/shared/legacy/LegacyPage.tsx` hosts them inside
+React: a fresh container per mount (async renderers never write into the next page), a lifecycle
+(`lifecycle.ts`) that removes listeners, timers, observers and workers on route change, and link
+routing for plain `<a href>` clicks.
+
+For AIGoPath, each page script became a `mount…(root, context)` function (`legacy/index.js`) and each
+HTML page's `<main>` a fragment (`legacy/fragments/`). The route supplies the fragment, the data (loaded
+on demand), CodeMirror, the AIGoPath API client (whose legacy `/api/exam/…` and `/api/admin/…` paths it
+maps onto `/api/programming/…`), the sign-in path and the lifecycle.
+
+---
+
+## Performance
+
+- **Code splitting.** The home page loads the shell only. TurkishPath (curriculum ≈2.6 MB), KurdishPath
+  and AIGoPath load when their routes are opened — and only for signed-in accounts of that site.
+- **Content on demand.** Each AIGoPath track, reference library and exercise set is its own chunk; the
+  2.8 MB libraries reference loads only on that page. Kurdish data files are fetched per page.
+- **Build-time catalogs.** The home page shows course sizes from small generated JSON files.
+- **Caching.** Hashed public assets are cached for a year; each site's chunks and data are
+  `private, no-cache` and revalidate through the page guard; `index.html` revalidates.
+- **Images.** AIGoPath's images were resized and recompressed (2.1 MB → 0.5 MB).
+
+---
+
+## Accessibility and responsive layout
+
+- Semantic landmarks (`header`, `nav`, `main#os-main`, `aside`, `footer`), one page heading, a skip link,
+  `lang` and `dir` per site (the document language follows the site; the English shell declares `en`).
+- Visible focus styles; keyboard-operable menus, drawer (Escape closes, focus returns) and modals
+  (focus trap).
+- Focus moves to the page on navigation, announcing it to screen readers.
+- `prefers-reduced-motion` disables animations and the theme transition.
+- Layouts: desktop (sidebar), tablet (drawer), phone (drawer + tab bar); no horizontal page scroll
+  (checked by the end-to-end suite and TurkishPath's responsive audit).
+
+---
+
+## Testing
+
+| Suite | Command | Covers |
+|---|---|---|
+| Types | `npm run typecheck` | the whole web app |
+| Lint | `npm run lint` | TypeScript, React hooks, migrated JS, scripts |
+| API | `npm run test:api` | site separation, auth, rotation, exam integrity, admin per site, progress, page/chunk/data gating, SPA serving, migration |
+| Content | `npm run test:content` | TurkishPath curriculum validation, vowel harmony, validator protection |
+| End-to-end | `npm run test:e2e` | sign-in per site, separation, every sidebar page of all four sites, an EnglishPath lesson and its exercises, accounts consoles, My Learning, sync, theme, history, phones |
+| TurkishPath audits | `npm run turkish:*` with `SMOKE_EMAIL`/`SMOKE_PASSWORD` | TurkishPath's original smoke, route, journey, responsive and QA checks |
+| Portability | `npm run check:portability` | case-exact imports and other Windows → Linux issues |
+
+More in [`documentation/TESTING.md`](documentation/TESTING.md).
+
+---
+
+## Deployment
+
+- **One process:** `python backend/run.py` serves the API and `dist/`. Files that exist are served; other
+  page URLs get `index.html`; missing files are real 404s; `/api/*` never falls through to the app.
+- **Required in production:** `ALGOPATH_SECRET_KEY`, `ALGOPATH_ENV=production`, TLS in front with
+  `ALGOPATH_COOKIE_SECURE=1`, a production ASGI setup, and Postgres for more than light use.
+- **Accounts:** create the first administrator with `python backend/manage.py create-user --role admin`
+  (or `copy-user`).
+- **Do not deploy `dist/` to a static host alone:** the sites would lose their server-side gates and
+  sign-in would not work.
+- **Workers:** add the production origin to `workers/ai-tutor/worker.js` and
+  `workers/kurdish-tts/tts-proxy.js`, then redeploy them with Wrangler.
+
+See [`documentation/SECURITY.md`](documentation/SECURITY.md) for the deployment checklist.
+
+---
+
+## Adding a site
+
+1. Add it to `src/shared/platforms.ts` (id, names, path, `loginPath`, `accountsPath`, language, copy) and
+   give it identity tokens in `tokens.css` and `shell.css`, and a logo in `public/brand/`.
+2. Add its id to `SITES` and a cookie name to `COOKIE_NAMES` in `backend/app/config.py`, its key prefix
+   to `PLATFORM_PREFIXES` in `backend/app/routers/progress.py`, and its client to `SITE_CLIENTS` and
+   `AuthProvider`.
+3. Create `src/<site>/<Site>App.tsx` using `PlatformLayout` and `SidebarNav`, with an `accounts` route,
+   and add a lazy route wrapped in `<RequireSite>` plus its sign-in route in `src/app/App.tsx`.
+4. Add a chunk rule in `vite.config.ts` and any private data folders to `PRIVATE_FILES` in the page guard.
+5. If it brings global CSS, add a scoping rule in `postcss.config.js`.
+6. Create its first administrator with `manage.py`, and add its pages to the end-to-end suite.

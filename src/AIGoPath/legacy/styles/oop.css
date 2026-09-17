@@ -1,0 +1,44 @@
+/* AlgoPath — Objects & Data Model: section identity.
+   Loaded AFTER fundamentals.css, which supplies every .fc-* layout rule.
+   This file only re-tints the accent variables, so the Objects section
+   reads as its own place while sharing one set of components with the
+   Python Fundamentals section. Keep it to variables — if you find
+   yourself adding layout here, it belongs in fundamentals.css instead. */
+
+/* ── Objects & Data Model theme: violet / indigo ── */
+:root {
+  --accent-primary:   #a78bfa;
+  --accent-secondary: #818cf8;
+  --accent-tertiary:  #c4b5fd;
+  --border-color:     rgba(167, 139, 250, 0.18);
+  --border-strong:    rgba(167, 139, 250, 0.38);
+  --glow-primary:     0 0 0 1px rgba(167,139,250,0.08), 0 0 22px rgba(167,139,250,0.18);
+  --glow-secondary:   0 0 0 1px rgba(129,140,248,0.12), 0 0 24px rgba(129,140,248,0.16);
+  --gradient-primary: linear-gradient(135deg, #a78bfa 0%, #818cf8 100%);
+  --gradient-secondary: linear-gradient(135deg, rgba(167,139,250,0.12), rgba(129,140,248,0.14));
+  --gradient-hero:
+    radial-gradient(circle at top right, rgba(167,139,250,0.20), transparent 32%),
+    radial-gradient(circle at top left,  rgba(129,140,248,0.14), transparent 30%),
+    linear-gradient(180deg, #0b0a1f 0%, #101026 36%, #131331 100%);
+}
+
+/* ── light theme: same violet/indigo identity, deepened for contrast ── */
+[data-theme="light"] {
+  --accent-primary:   #7c3aed;
+  --accent-secondary: #4f46e5;
+  --accent-tertiary:  #6d28d9;
+  --border-color:     rgba(124, 58, 237, 0.16);
+  --border-strong:    rgba(124, 58, 237, 0.3);
+  --glow-primary:     0 0 0 1px rgba(124,58,237,0.12), 0 0 22px rgba(124,58,237,0.14);
+  --glow-secondary:   0 0 0 1px rgba(79,70,229,0.12), 0 0 24px rgba(79,70,229,0.14);
+  --gradient-primary: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
+  --gradient-secondary: linear-gradient(135deg, rgba(124,58,237,0.08), rgba(79,70,229,0.1));
+  --gradient-hero:
+    radial-gradient(circle at top right, rgba(124,58,237,0.12), transparent 32%),
+    radial-gradient(circle at top left,  rgba(79,70,229,0.1), transparent 30%),
+    linear-gradient(180deg, #faf9ff 0%, #f3f1fd 36%, #eff0fb 100%);
+}
+
+/* Dunder names are long; keep the card titles from overflowing their box. */
+.fc-card-name { word-break: break-word; }
+.fc-detail-name { word-break: break-word; }

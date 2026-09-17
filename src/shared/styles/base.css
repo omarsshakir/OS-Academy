@@ -1,0 +1,115 @@
+/* ==========================================================================
+   Base: the page ground, type and focus — AIGoPath's, for the whole academy.
+   ========================================================================== */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(61, 217, 255, 0.45) rgba(var(--os-tint-rgb), 0.04);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: var(--os-font);
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--os-text);
+    background-color: var(--os-background);
+    /* AIGoPath's blueprint grid over a deep navy wash. */
+    background-image:
+      linear-gradient(rgba(61, 217, 255, 0.022) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(61, 217, 255, 0.022) 1px, transparent 1px),
+      radial-gradient(circle at 15% 20%, rgba(61, 217, 255, 0.08), transparent 20%),
+      radial-gradient(circle at 85% 10%, rgba(124, 92, 255, 0.08), transparent 22%),
+      linear-gradient(180deg, #06101d 0%, #091525 28%, #0a1625 60%, #08111e 100%);
+    background-size: 60px 60px, 60px 60px, auto, auto, auto;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+
+  html[data-theme="light"] body {
+    background-image:
+      linear-gradient(rgba(8, 145, 178, 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(8, 145, 178, 0.035) 1px, transparent 1px),
+      radial-gradient(circle at 15% 20%, rgba(8, 145, 178, 0.07), transparent 20%),
+      radial-gradient(circle at 85% 10%, rgba(109, 40, 217, 0.06), transparent 22%),
+      linear-gradient(180deg, #f9fbfd 0%, #f2f5fa 28%, #eef2f8 60%, #eaeef6 100%);
+  }
+
+  ::selection {
+    background: rgba(61, 217, 255, 0.25);
+    color: var(--os-text);
+  }
+
+  html[data-theme="light"] ::selection {
+    background: rgba(8, 145, 178, 0.18);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--os-primary);
+    outline-offset: 3px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: rgba(var(--os-tint-rgb), 0.04);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(61, 217, 255, 0.6), rgba(124, 92, 255, 0.6));
+  }
+
+  kbd {
+    display: inline-block;
+    min-width: 1.6em;
+    padding: 0.05em 0.45em;
+    border-radius: 6px;
+    border: 1px solid rgba(var(--os-tint-rgb), 0.16);
+    border-bottom-width: 2px;
+    background: rgba(var(--os-tint-rgb), 0.05);
+    font-family: var(--os-font-code);
+    font-size: 0.82em;
+    text-align: center;
+  }
+}
+
+/* AIGoPath's page-wide colour sweep while the theme changes. The provider adds
+   the class for the length of the toggle animation only. */
+html.theme-transitioning,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition: background-color 700ms cubic-bezier(0.65, 0, 0.35, 1),
+    color 700ms cubic-bezier(0.65, 0, 0.35, 1),
+    border-color 700ms cubic-bezier(0.65, 0, 0.35, 1),
+    box-shadow 700ms cubic-bezier(0.65, 0, 0.35, 1),
+    fill 700ms cubic-bezier(0.65, 0, 0.35, 1),
+    stroke 700ms cubic-bezier(0.65, 0, 0.35, 1),
+    transform 700ms cubic-bezier(0.65, 0, 0.35, 1),
+    opacity 700ms cubic-bezier(0.65, 0, 0.35, 1),
+    r 700ms cubic-bezier(0.65, 0, 0.35, 1) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

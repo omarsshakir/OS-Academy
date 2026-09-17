@@ -1,0 +1,227 @@
+import { examples, fill, grammarBlock, lesson, listen, match, mcq, order, speak, text, tip, translate, wordsBlock } from '../helpers';
+
+/**
+ * C1 lessons: sentence architecture. At this level the learner can already say
+ * the thing — these lessons are about deciding which part of it the reader
+ * notices, and how much the claim is allowed to assert.
+ */
+export const C1_LESSONS = [
+  lesson({
+    id: 'c1-01',
+    level: 'c1',
+    order: 1,
+    title: 'Putting the weight where you want it',
+    titleAr: 'توزيع التركيز في الجملة',
+    goal: 'Use cleft sentences and inversion to control emphasis.',
+    minutes: 20,
+    blocks: [
+      text(
+        'English emphasises with structure, not stress alone',
+        'Arabic can move a word to the front and let the sentence keep its shape. English usually has to rebuild the sentence around the word it wants to highlight — which is what clefts and inversion are for.',
+        'Both are formal. Used once, they land hard; used repeatedly, they sound like a speech nobody asked for.',
+      ),
+      grammarBlock('cleft-sentences'),
+      grammarBlock('inversion'),
+      wordsBlock('Precision verbs', ['acknowledge', 'address-an-issue', 'attribute', 'undermine', 'illustrate', 'emerge', 'entail', 'warrant']),
+      examples('The same fact, three ways', [
+        { en: 'The delay caused the overspend.', note: 'Neutral.' },
+        { en: 'It was the delay that caused the overspend.', note: 'The delay, not anything else.' },
+        { en: 'Never had a single decision cost so much.', note: 'Formal, emphatic, and slightly literary.' },
+      ]),
+      tip('If a paragraph contains two inversions, delete one. The structure gets its force from being rare.'),
+    ],
+    exercises: [
+      mcq('___ have I seen such a badly written contract.', ['Never', 'Ever', 'Always', 'Sometimes'], 0),
+      mcq('___ we need is a clear deadline.', ['What', 'That', 'Which', 'It'], 0),
+      fill('It was the cost, not the timing, ___ worried them.', ['that'], 'An it-cleft takes that.'),
+      fill('No sooner had we arrived ___ the power went out.', ['than'], 'No sooner pairs with one word only.'),
+      fill('Under no circumstances ___ the door be left open.', ['must', 'should'], 'The inversion needs an auxiliary.'),
+      order('Put the words in order.', 'All I want is an honest answer .'),
+      translate('لم تكن التكلفة ما أقلقهم، بل التأخير.', ['It was not the cost that worried them, but the delay.', 'It was not the cost that worried them but the delay.']),
+      speak('What surprised me was not the decision itself, but how quickly it was taken.'),
+    ],
+  }),
+
+  lesson({
+    id: 'c1-02',
+    level: 'c1',
+    order: 2,
+    title: 'Claiming exactly as much as you can prove',
+    titleAr: 'التحوّط الأكاديمي',
+    goal: 'Hedge a claim precisely, and recognise when a text is hedging at you.',
+    minutes: 19,
+    blocks: [
+      text(
+        'The most useful habit in academic English',
+        'A research paper almost never says that something is true. It says the data suggest, this may indicate, the effect appears to be limited. That is not weakness — it is an exact statement of how far the evidence reaches.',
+        'Reading it is a skill too. "The results are not inconsistent with the hypothesis" is a much smaller claim than it looks.',
+      ),
+      grammarBlock('hedging'),
+      wordsBlock('Hedging vocabulary', ['arguably', 'tentative', 'plausible', 'marginal', 'prevalent', 'consensus', 'caveat', 'scrutiny', 'to-a-lesser-extent']),
+      examples('Turning a claim down a notch', [
+        { en: 'This proves the theory. → This lends support to the theory.' },
+        { en: 'Everyone agrees. → There is broad agreement.' },
+        { en: 'The policy failed. → The policy appears to have had limited effect.' },
+        { en: 'Prices rose because of the tax. → The rise is largely attributable to the tax.' },
+      ]),
+      tip('One hedge per claim. "It might possibly suggest a slight tendency" has hedged itself into meaninglessness.'),
+    ],
+    exercises: [
+      mcq('The data ___ a seasonal effect.', ['suggest', 'prove', 'demonstrate absolutely', 'confirm definitely'], 0),
+      mcq('Which is the most cautious?', ['The results are consistent with the hypothesis.', 'The results prove the hypothesis.', 'The hypothesis is correct.', 'The results confirm everything.'], 0),
+      fill('There is no ___ on the cause of the decline.', ['consensus'], 'Agreement among experts.'),
+      fill('The improvement was ___ — two per cent at most.', ['marginal'], 'Barely worth noting.'),
+      fill('One ___: the sample covered a single city.', ['caveat'], 'A reservation.'),
+      order('Put the words in order.', 'The findings appear to support the second explanation .'),
+      translate('تشير النتائج إلى وجود صلة، رغم صغر العينة.', ['The findings suggest a link, although the sample was small.', 'The results suggest a link, although the sample was small.']),
+      speak('The evidence is compelling, but it is arguably too narrow to support a general conclusion.'),
+    ],
+  }),
+
+  lesson({
+    id: 'c1-03',
+    level: 'c1',
+    order: 3,
+    title: 'Writing tighter sentences',
+    titleAr: 'كتابة أكثر إحكامًا',
+    goal: 'Compress clauses with participles and nominalisation without losing the actor.',
+    minutes: 19,
+    blocks: [
+      text(
+        'Two ways to compress, one way to ruin it',
+        'Participle clauses remove a subject and an auxiliary: "Because she had read the report, she called a meeting" becomes "Having read the report, she called a meeting."',
+        'Nominalisation packs a whole action into a noun: "they decided to cut spending" becomes "the decision to cut spending". Both tighten prose. Both, overused, produce the airless official English that says nothing and blames nobody.',
+      ),
+      grammarBlock('participle-clauses'),
+      grammarBlock('nominalisation'),
+      wordsBlock('Academic nouns', ['premise', 'paradigm', 'nuance', 'implement', 'allocate', 'mitigate', 'exacerbate', 'infrastructure', 'legislation']),
+      examples('Compressing, step by step', [
+        { en: 'Because it was built in 1890, the bridge needs constant repair.' },
+        { en: 'Built in 1890, the bridge needs constant repair.', note: 'Same meaning, six words shorter.' },
+        { en: 'The committee failed to agree, and the project stopped.' },
+        { en: 'The committee’s failure to agree stopped the project.', note: 'Nominalised, and the actor is still visible.' },
+      ]),
+      tip('Read every participle clause back and ask who is doing it. If the answer is not the subject of the main clause, rewrite it.'),
+    ],
+    exercises: [
+      mcq('___ the report, she called a meeting.', ['Having read', 'Have read', 'Having been read', 'Reading been'], 0),
+      mcq('Which sentence is correct?', ['Walking to the station, I got wet.', 'Walking to the station, the rain started.', 'Walking to the station, it rained on me.', 'Walked to the station, the rain started.'], 0, 'The participle must belong to the subject.'),
+      fill('___ in 1890, the bridge still carries traffic. (build)', ['Built'], 'A passive participle clause.'),
+      fill('The ___ to cancel was taken in March. (decide)', ['decision'], 'Nominalise the verb.'),
+      fill('The ___ of the first design led to a rethink. (fail)', ['failure'], 'Nominalise the verb.'),
+      order('Put the words in order.', 'Given the circumstances the decision was reasonable .'),
+      translate('بعد أن درست اللجنة الأدلة، رفضت الاستئناف.', ['Having considered the evidence, the committee rejected the appeal.', 'Having reviewed the evidence, the committee rejected the appeal.']),
+      speak('Having reviewed the figures, the board allocated additional funding to mitigate the shortfall.'),
+    ],
+  }),
+
+  lesson({
+    id: 'c1-04',
+    level: 'c1',
+    order: 4,
+    title: 'The formal register',
+    titleAr: 'السجل الرسمي',
+    goal: 'Use the subjunctive, inverted conditionals and official phrasing correctly.',
+    minutes: 18,
+    blocks: [
+      text(
+        'The English of committees and contracts',
+        'Formal English keeps a handful of structures that have disappeared from speech: the bare subjunctive after verbs of proposal, and conditionals that invert instead of using if.',
+        'You will meet them in minutes, contracts, references and formal correspondence long before you need to write them — and misreading them is expensive.',
+      ),
+      grammarBlock('subjunctive'),
+      grammarBlock('advanced-modality'),
+      wordsBlock('Official vocabulary', ['legislation', 'sanction', 'incentive', 'deterrent', 'welfare', 'disparity', 'bureaucracy', 'overhaul', 'set-a-precedent']),
+      examples('Reading a formal notice', [
+        { en: 'The committee recommends that the clause be removed.', ar: 'توصي اللجنة بحذف البند.' },
+        { en: 'Should you require further information, please contact the office.' },
+        { en: 'Staff are to report any incident within 24 hours.' },
+        { en: 'Were it not for the funding, the programme would have closed.' },
+      ]),
+      tip('"Are to" is an instruction, not a plan: "Staff are to report" means they must.'),
+    ],
+    exercises: [
+      mcq('The board insists that he ___ present at the hearing.', ['be', 'is', 'will be', 'being'], 0),
+      mcq('___ you need assistance, please write to us.', ['Should', 'Would', 'Could', 'Might'], 0),
+      fill('Were it ___ for the delay, we would have finished in May.', ['not'], 'An inverted conditional.'),
+      fill('I would rather you ___ not mention it. (do)', ['did'], 'Would rather + another subject takes the past.'),
+      fill('You had ___ tell them before they find out.', ['better'], 'A warning.'),
+      order('Put the words in order.', 'Had we known we would have acted sooner .'),
+      translate('توصي اللجنة بأن تُراجع السياسة سنويًا.', ['The committee recommends that the policy be reviewed annually.', 'The committee recommends that the policy should be reviewed annually.']),
+      speak('Should the figures change, the board is to be informed immediately.'),
+    ],
+  }),
+
+  lesson({
+    id: 'c1-05',
+    level: 'c1',
+    order: 5,
+    title: 'Sounding like a speaker, not a textbook',
+    titleAr: 'لغة المتحدث الحقيقي',
+    goal: 'Use ellipsis, substitution and discourse markers the way fluent speakers do.',
+    minutes: 17,
+    blocks: [
+      text(
+        'What fluent speakers leave out',
+        'Advanced learners are often too complete. "Yes, I have finished it" where a native speaker says "Yes, I have." "I would like to go, but I cannot go" where they say "I would like to, but I cannot."',
+        'Leaving the right words out is one of the last things to arrive in a second language — and one of the first things a listener notices.',
+      ),
+      grammarBlock('ellipsis'),
+      grammarBlock('discourse-markers'),
+      wordsBlock('Signposting', ['albeit', 'hence', 'notably', 'ostensibly', 'inevitably', 'by-and-large', 'in-the-long-run', 'bear-in-mind']),
+      examples('Two versions of the same exchange', [
+        { en: 'I have not read it. — Neither have I.', ar: 'لم أقرأه. — ولا أنا.' },
+        { en: 'Are they coming? — I think so.' },
+        { en: 'I meant to reply, but I forgot to.' },
+        { en: 'The plan is expensive. That said, the alternative is worse.' },
+      ]),
+      tip('"I think so" and "I hope not" are fixed. "I think yes" and "I hope no" are not English.'),
+    ],
+    exercises: [
+      mcq('I have never been there. — ___.', ['Neither have I', 'Me neither have', 'Nor I have', 'I have not too'], 0),
+      mcq('Will they agree? — I hope ___.', ['so', 'yes', 'it', 'that'], 0),
+      fill('She works harder than he ___.', ['does'], 'A substitute for the verb phrase.'),
+      fill('I wanted to come, but I was not able ___.', ['to'], 'The rest of the verb is left out.'),
+      fill('The results were poor. ___ said, the method was sound.', ['That'], 'A concession marker.'),
+      match('Match the marker to its job.', [['moreover', 'adding'], ['admittedly', 'conceding'], ['in other words', 'rephrasing'], ['on balance', 'concluding']]),
+      translate('لم أنته بعد. — ولا أنا.', ['I have not finished yet. — Neither have I.', "I haven't finished yet. — Neither have I."]),
+      speak('Admittedly the sample was small; the pattern is nonetheless hard to ignore.'),
+    ],
+  }),
+
+  lesson({
+    id: 'c1-06',
+    level: 'c1',
+    order: 6,
+    title: 'Choosing between near-synonyms',
+    titleAr: 'الفروق بين المترادفات',
+    goal: 'Pick the word whose connotation matches what you mean.',
+    minutes: 18,
+    blocks: [
+      text(
+        'The dictionary will not decide this for you',
+        'Thin, slim, skinny and slender all describe the same body. One is neutral, one is complimentary, one is rude and one is literary. A dictionary gives you the meaning; only usage gives you the connotation.',
+        'At C1, most vocabulary work is no longer about learning new words. It is about choosing between the ones you already have.',
+      ),
+      examples('Same meaning, different weight', [
+        { en: 'a firm decision / a stubborn refusal', note: 'Both describe not changing your mind — one approves, one does not.' },
+        { en: 'a confident answer / an arrogant answer' },
+        { en: 'a cheap flight / an inexpensive flight', note: 'Cheap can imply poor quality; inexpensive never does.' },
+        { en: 'to notice / to spot / to observe', note: 'Neutral, informal, formal.' },
+      ]),
+      wordsBlock('Words that carry an attitude', ['compelling', 'ambiguous', 'subtle', 'profound', 'arbitrary', 'redundant', 'nuance', 'draw-a-distinction', 'carry-weight']),
+      grammarBlock('gerund-infinitive-meaning'),
+      tip('When you meet a new word, record the two or three words that usually sit beside it. A word learned without its collocations is a word you will use slightly wrongly for years.'),
+    ],
+    exercises: [
+      mcq('The wording is ___ — it could mean either thing.', ['ambiguous', 'obvious', 'redundant', 'arbitrary'], 0),
+      mcq('The evidence is ___; I cannot see how to argue with it.', ['compelling', 'plausible', 'tentative', 'marginal'], 0),
+      fill('There is a ___ difference between the two translations.', ['subtle'], 'Small and hard to see.'),
+      fill('Half the paragraph is ___ — it repeats the first sentence.', ['redundant'], 'Not needed.'),
+      fill('The cut-off point is entirely ___ — there is no reason for it.', ['arbitrary'], 'Chosen without a principle.'),
+      match('Match the word to its connotation.', [['firm', 'approving'], ['stubborn', 'critical'], ['inexpensive', 'neutral'], ['cheap', 'possibly poor quality']]),
+      translate('هذه الحجة مقنعة لكنها ضيقة.', ['This argument is compelling but narrow.', 'The argument is compelling but narrow.']),
+      listen('The distinction he draws is subtle but important.'),
+    ],
+  }),
+];

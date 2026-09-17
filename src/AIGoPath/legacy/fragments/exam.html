@@ -1,0 +1,250 @@
+<!-- Migrated from AIGoPath python-exam.html. Links and image paths rewritten for OS Academy. -->
+<!-- Hero -->
+    <section class="cat-hero-section">
+      <div class="container cat-hero-inner">
+        <span class="cat-hero-icon-large"><img src="{{assets}}images/challenge.png" alt="Exam Hall"></span>
+
+        <h1 class="cat-hero-title">Exam Hall</h1>
+
+        <p class="cat-hero-desc">
+          A bank of 300 questions on classes, dunder methods and the Python data model — and
+          every sitting draws a different 30 from it, ordered easy to hard, so the person next
+          to you is not answering your paper. Each question ships a real program, but the
+          interpreter stays sealed until you commit to an answer, because “what does this
+          print?” answers itself the moment you press Run. Predict first. Then the editor
+          unlocks and you can run it, change it and break it to find out whether you were
+          right for the right reason.
+        </p>
+
+        <div class="cat-hero-meta">
+          <span class="cat-hero-count" id="ex-count">30 Questions</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Start gate — shown before Pyodide has loaded -->
+    <section class="cat-levels-section" id="ex-gate-section">
+      <div class="container">
+        <div class="bb-panel bb-gate" id="ex-gate">
+          <img src="{{assets}}images/python.png" alt="Python" class="bb-gate-icon">
+          <h2>Start the Python Engine</h2>
+          <p>
+            This page runs real Python in your browser using Pyodide (WebAssembly) — about a 7MB
+            one-time download. Nothing is sent to any server; every line runs locally on your device.
+          </p>
+          <button class="bb-btn bb-btn-run" id="ex-start-btn">Start the Exam</button>
+        </div>
+
+        <div class="bb-panel bb-gate bb-hidden" id="ex-loading">
+          <div class="bb-spinner"></div>
+          <h2>Loading the Python engine…</h2>
+          <p>Downloading Pyodide for the first time. This only happens once per visit.</p>
+        </div>
+
+        <div class="bb-panel bb-gate bb-hidden" id="ex-load-error">
+          <div class="bb-gate-icon">⚠️</div>
+          <h2>Couldn't load the Python engine</h2>
+          <p id="ex-load-error-text">Something went wrong downloading Pyodide. Check your connection and try again.</p>
+          <button class="bb-btn bb-btn-secondary" id="ex-retry-btn">Try Again</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Exam (hidden until Pyodide is ready) -->
+    <section class="cat-levels-section bb-hidden" id="exam">
+      <div class="container">
+        <div class="section-heading">
+          <p class="section-label">Examination</p>
+          <h2 class="section-title">Predict It. Answer It. Then Break It.</h2>
+        </div>
+
+        <div class="bb-layout">
+
+          <!-- ============ Sidebar ============ -->
+          <aside class="bb-sidebar ex-sidebar-shell" id="ex-sidebar">
+
+            <div class="ex-summary">
+              <div class="ex-summary-top">
+                <div>
+                  <div class="ex-summary-label">Unaided score</div>
+                  <div class="ex-summary-value" id="ex-progress-value">0 / 50</div>
+                </div>
+                <button type="button" class="ex-progress-btn" id="ex-progress-btn">
+                  <span aria-hidden="true">◔</span> Progress
+                </button>
+              </div>
+              <div class="ex-score-track">
+                <span class="ex-score-fill" id="ex-score-bar"></span>
+              </div>
+              <div class="ex-summary-foot">
+                <span id="ex-summary-answered">0 answered</span>
+                <span id="ex-summary-accuracy">not started</span>
+              </div>
+
+              <div class="ex-paper-row">
+                <span class="ex-paper-code" id="ex-paper-code">Paper —</span>
+                <button type="button" class="ex-new-paper-btn" id="ex-new-paper-btn">↻ New paper</button>
+              </div>
+              <p class="ex-pool-note" id="ex-pool-note">30 drawn from a bank of 300, easy to hard</p>
+
+              <div class="ex-identity">
+                <span class="ex-whoami" id="ex-whoami">…</span>
+                <span class="ex-identity-actions">
+                  <a href="/admin" class="ex-admin-link bb-hidden" id="ex-admin-link">Admin</a>
+                  <button type="button" class="ex-signout-btn" id="ex-signout-btn">Sign out</button>
+                </span>
+              </div>
+            </div>
+
+            <div class="ex-filters" id="ex-filters" role="group" aria-label="Filter questions">
+              <button type="button" class="ex-filter is-active" data-filter="all">All <span class="ex-filter-n">50</span></button>
+              <button type="button" class="ex-filter" data-filter="todo">To do <span class="ex-filter-n">0</span></button>
+              <button type="button" class="ex-filter" data-filter="missed">Missed <span class="ex-filter-n">0</span></button>
+              <button type="button" class="ex-filter" data-filter="solved">Done <span class="ex-filter-n">0</span></button>
+            </div>
+
+            <div class="ex-card-list" id="ex-card-list">
+              <!-- question cards injected by exam.js -->
+            </div>
+            <p class="ex-empty bb-hidden" id="ex-empty">Nothing in this filter yet.</p>
+          </aside>
+
+          <!-- ============ Question ============ -->
+          <div class="bb-main">
+            <div class="bb-panel">
+              <div class="bb-exercise-head">
+                <h2 id="ex-title">—</h2>
+                <span class="bb-diff-badge" id="ex-difficulty"></span>
+              </div>
+              <p class="bb-description" id="ex-description"></p>
+              <div class="bb-concepts" id="ex-concepts"></div>
+
+              <div class="bb-editor-shell" id="ex-editor-shell">
+                <div class="bb-editor-topbar">
+                  <span class="window-dot dot-red"></span>
+                  <span class="window-dot dot-yellow"></span>
+                  <span class="window-dot dot-green"></span>
+                  <span class="code-filename">question.py</span>
+                  <span class="ex-lock-badge" id="ex-lock-badge">🔒 SEALED</span>
+                </div>
+                <textarea id="ex-editor"></textarea>
+              </div>
+
+              <div class="bb-controls">
+                <button class="bb-btn bb-btn-run" id="ex-run-btn" disabled>▶ Run code</button>
+                <button class="bb-btn bb-btn-secondary" id="ex-reset-btn" disabled>Reset code</button>
+                <button class="bb-btn ex-btn-reveal" id="ex-reveal-btn">👁 Reveal output — costs the point</button>
+              </div>
+
+              <div class="ex-seal-note" id="ex-seal-note">
+                <span class="ex-seal-note-icon" id="ex-seal-note-icon">🔒</span>
+                <span id="ex-seal-note-text"></span>
+              </div>
+
+              <div class="ex-dirty-note" id="ex-dirty-note">
+                <span aria-hidden="true">✎</span>
+                <span><strong>This is no longer the program you were asked about.</strong>
+                  That's fine — experimenting is the point now. Press <em>Reset code</em> to put it back.</span>
+              </div>
+
+              <!-- The question -->
+              <div class="ex-question-panel">
+                <p class="ex-question-label">Question</p>
+                <p class="ex-question-text" id="ex-question-text"></p>
+
+                <div class="ex-options" id="ex-options" role="group" aria-label="Answer options"></div>
+
+                <div class="ex-actions">
+                  <button class="bb-btn bb-btn-run" id="ex-submit-btn" disabled>Submit answer</button>
+                  <button class="bb-btn bb-btn-secondary bb-hidden" id="ex-next-btn">Next question →</button>
+                </div>
+
+                <div class="ex-verdict" id="ex-verdict">
+                  <div class="ex-verdict-title" id="ex-verdict-title"></div>
+                  <div id="ex-verdict-body"></div>
+                </div>
+
+                <p class="ex-keyhint">
+                  Keyboard: <kbd>A</kbd>–<kbd>D</kbd> or <kbd>1</kbd>–<kbd>4</kbd> to choose,
+                  <kbd>↵</kbd> to submit, <kbd>R</kbd> to run, <kbd>N</kbd> for next,
+                  <kbd>P</kbd> for progress.
+                </p>
+              </div>
+            </div>
+
+            <!-- Terminal output — the site's existing VS Code-style terminal -->
+            <div class="vsc-terminal" id="ex-terminal-wrap">
+              <div class="vsc-terminal-bar">
+                <div class="vsc-terminal-tabs">
+                  <span class="vsc-terminal-dot vsc-dot-red"></span>
+                  <span class="vsc-terminal-dot vsc-dot-yellow"></span>
+                  <span class="vsc-terminal-dot vsc-dot-green"></span>
+                  <span class="vsc-terminal-tab-label">OUTPUT</span>
+                </div>
+                <span class="vsc-terminal-cmd">python question.py</span>
+              </div>
+              <div class="vsc-terminal-body">
+                <div class="vsc-terminal-output" id="ex-terminal-output">
+                  <span class="vsc-out-line">Sealed until you answer.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Progress dashboard ============ -->
+    <div class="ex-modal bb-hidden" id="ex-modal" role="dialog" aria-modal="true" aria-labelledby="ex-modal-title">
+      <div class="ex-modal-backdrop" id="ex-modal-backdrop"></div>
+      <div class="ex-modal-panel" id="ex-modal-panel">
+        <button type="button" class="ex-modal-close" id="ex-modal-close" aria-label="Close progress">×</button>
+
+        <h2 class="ex-modal-title" id="ex-modal-title">Your progress</h2>
+        <p class="ex-modal-sub">
+          This paper's thirty answers, read four ways. A score on its own tells you that you are
+          behind; the map tells you which questions, and the topic bars tell you what to revise
+          next. Below that, the same reading across every paper you have ever sat.
+        </p>
+
+        <div class="ex-prog-top">
+          <div class="ex-ring-wrap">
+            <svg class="ex-ring" viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="ex-ring-track" cx="60" cy="60" r="52"></circle>
+              <circle class="ex-ring-fill" id="ex-ring-fill" cx="60" cy="60" r="52"></circle>
+            </svg>
+            <div class="ex-ring-label">
+              <span id="ex-ring-pct">0%</span>
+              <small id="ex-ring-sub">0 of 50 unaided</small>
+            </div>
+          </div>
+          <div class="ex-stats" id="ex-stats"></div>
+        </div>
+
+        <h3 class="ex-prog-h">Question map</h3>
+        <div class="ex-map" id="ex-map"></div>
+        <div class="ex-legend">
+          <span><i class="k-solved"></i> Solved unaided</span>
+          <span><i class="k-revealed"></i> Answered after a reveal</span>
+          <span><i class="k-missed"></i> Missed</span>
+          <span><i></i> Not answered yet</span>
+        </div>
+
+        <h3 class="ex-prog-h">By difficulty</h3>
+        <div class="ex-bars" id="ex-diff-bars"></div>
+
+        <h3 class="ex-prog-h">By topic</h3>
+        <div class="ex-bars" id="ex-topic-bars"></div>
+
+        <div class="ex-alltime">
+          <h3 class="ex-prog-h">Across every paper you have sat</h3>
+          <p class="ex-modal-sub">
+            Thirty questions is too small a sample to judge a topic on. This section
+            accumulates across every sitting, over the whole bank of 300 — it is the
+            one that can actually tell you what to revise.
+          </p>
+          <div class="ex-stats" id="ex-alltime-stats"></div>
+          <div class="ex-bars" id="ex-alltime-bars"></div>
+        </div>
+      </div>
+    </div>

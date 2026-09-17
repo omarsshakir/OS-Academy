@@ -1,0 +1,1184 @@
+# -*- coding: utf-8 -*-
+"""API tests.
+
+Each test runs against a throwaway SQLite database with its own seeded users
+and a stand-in build of the web application, so the suite never touches the
+real database or dist/, and the order of tests does not matter.
+
+The tests that matter most are the ones asserting what must NOT happen:
+an unanswered question must not carry its answer, a student must not reach
+admin routes, one learner's account must not open another site, a site's pages
+and content must not be delivered without a session that covers them, and
+saved progress must not leak between accounts.
+
+Administrators are academy-wide by design: one account, one password, every
+site. The suite pins both halves of that — what it opens, and the rule that
+keeps it unambiguous (an administrator's address is theirs alone).
+"""
+from __future__ import annotations
+
+import datetime as dt
+import os
+import tempfile
+from pathlib import Path
+from urllib.parse import quote
+
+import pytest
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = BACKEND_DIR.parent
+
+# Point the app at a temporary database and a stand-in build BEFORE importing it.
+_tmpdir = Path(tempfile.mkdtemp(prefix="os-academy-tests-"))
+_site = _tmpdir / "dist"
+STAND_IN_FILES = {
+    "index.html": '<!doctype html><title>OS Academy</title><div id="root"></div>',
+    "favicon.svg": "<svg xmlns='http://www.w3.org/2000/svg'/>",
+    "assets/index-test.js": "console.log('shell');",
+    "assets/programming/lesson-test.js": "export default 'programming lesson content';",
+    "assets/turkish/curriculum-test.js": "export default 'turkish curriculum content';",
+    "assets/kurdish/kurdish-test.js": "export default 'kurdish page content';",
+    "assets/english/english-test.js": "export default 'english curriculum content';",
+    "kurdish/data/words.json": '{"words": "kurdish dictionary content"}',
+    "turkish/audio/manifest.json": '{"merhaba": "turkish recording"}',
+}
+for relative, content in STAND_IN_FILES.items():
+    target = _site / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding="utf-8")
+(_tmpdir / "outside-secret.txt").write_text("not-for-the-web", encoding="utf-8")
+
+os.environ["ALGOPATH_DATABASE_URL"] = f"sqlite:///{_tmpdir.as_posix()}/test.db"
+os.environ["ALGOPATH_SECRET_KEY"] = "test-only-key-not-used-anywhere-else"
+os.environ["ALGOPATH_ENV"] = "development"
+os.environ["ALGOPATH_LOGIN_RATE_LIMIT"] = "1000"     # don't throttle the suite
+os.environ["ALGOPATH_STATIC_ROOT"] = str(_site)
+os.environ["ALGOPATH_SERVE_STATIC"] = "1"
+os.environ["ALGOPATH_PROGRESS_MAX_BYTES"] = "200000"
+os.environ.setdefault("ALGOPATH_QUESTIONS", str(BACKEND_DIR / "questions.json"))
+
+import sys
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from fastapi.testclient import TestClient            # noqa: E402
+from sqlalchemy import create_engine, inspect, text  # noqa: E402
+
+from backend.app.database import SessionLocal, create_all  # noqa: E402
+from backend.app.main import app                     # noqa: E402
+from backend.app.migrations import upgrade           # noqa: E402
+from backend.app.models import PlatformProgress, User  # noqa: E402
+from backend.app.security import hash_password, verify_password  # noqa: E402
+from backend.manage import AccountError, copy_user, create_user, promote  # noqa: E402
+
+# (site, email, password). For an administrator the site is the sign-in page
+# used, not a scope: their account is academy-wide and opens all three.
+ADMIN = ("programming", "admin@algopath-qa.com", "Admin-Password-9!x")
+STUDENT = ("programming", "student@algopath-qa.com", "Student-Password-4#z")
+TURKISH_ADMIN = ("turkish", "second.admin@osacademy-qa.com", "Turkish-Admin-8$m")
+TURKISH_LEARNER = ("turkish", "learner@turkishpath-qa.com", "Turkish-Learner-6&w")
+TURKISH_OTHER = ("turkish", "other@turkishpath-qa.com", "Turkish-Other-5%q")
+KURDISH_LEARNER = ("kurdish", "learner@kurdishpath-qa.com", "Kurdish-Learner-3*p")
+ENGLISH_LEARNER = ("english", "learner@englishpath-qa.com", "English-Learner-7!d")
+# The same address as STUDENT, with a separate account and password on TurkishPath.
+STUDENT_ON_TURKISH = ("turkish", STUDENT[1], "Turkish-Student-2@k")
+
+SEEDED = [
+    (ADMIN, "admin"), (STUDENT, "student"), (TURKISH_ADMIN, "admin"),
+    (TURKISH_LEARNER, "student"), (TURKISH_OTHER, "student"), (KURDISH_LEARNER, "student"),
+    (ENGLISH_LEARNER, "student"), (STUDENT_ON_TURKISH, "student"),
+]
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _seed():
+    create_all()
+    db = SessionLocal()
+    try:
+        if db.query(User).count() == 0:
+            for (site, email, password), role in SEEDED:
+                # Administrators belong to every site, learners to one.
+                db.add(User(site="all" if role == "admin" else site, email=email,
+                            email_display=email, full_name=f"Test {site} {role}", role=role,
+                            password_hash=hash_password(password)))
+            db.commit()
+    finally:
+        db.close()
+
+
+@pytest.fixture
+def client():
+    with TestClient(app) as c:
+        yield c
+
+
+def login(client, account):
+    site, email, password = account
+    return client.post(f"/api/{site}/auth/login", json={"email": email, "password": password})
+
+
+def signin(client, account) -> str:
+    r = login(client, account)
+    assert r.status_code == 200, r.text
+    return r.json()["access_token"]
+
+
+def auth(token: str) -> dict:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def user_id(account) -> int:
+    site, email, _ = account
+    db = SessionLocal()
+    try:
+        rows = db.query(User).filter(User.email == email).all()
+        # An administrator has one academy-wide account; a learner one per site.
+        exact = [row for row in rows if row.site == site] or [row for row in rows if row.site == "all"]
+        return exact[0].id
+    finally:
+        db.close()
+
+
+# ------------------------------------------------------------------ auth ---
+def test_health_is_public(client):
+    r = client.get("/api/health")
+    assert r.status_code == 200
+    assert r.json()["questions"] == 300
+
+
+def test_login_succeeds_and_sets_the_sites_refresh_cookie(client):
+    r = login(client, ADMIN)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["user"]["role"] == "admin"
+    # An administrator belongs to every site, and their session says so.
+    assert body["user"]["site"] == "all"
+    assert body["expires_in"] > 0
+    assert "osacademy_refresh" in r.cookies
+
+    client.cookies.clear()
+    r = login(client, TURKISH_LEARNER)
+    assert r.status_code == 200
+    assert "turkishpath_refresh" in r.cookies and "algopath_refresh" not in r.cookies
+    client.cookies.clear()
+
+
+def test_wrong_password_is_rejected_without_saying_why(client):
+    r = client.post("/api/programming/auth/login", json={"email": ADMIN[1], "password": "wrong-password"})
+    assert r.status_code == 401
+    # The same message for a bad password and a missing account, so the API
+    # cannot be used to enumerate which addresses have accounts.
+    r2 = client.post("/api/programming/auth/login",
+                     json={"email": "nobody@algopath-qa.com", "password": "wrong-password"})
+    assert r2.status_code == 401
+    assert r.json()["detail"] == r2.json()["detail"]
+
+
+def test_protected_routes_need_a_token(client):
+    assert client.get("/api/programming/auth/me").status_code == 401
+    assert client.get("/api/programming/exam/paper").status_code == 401
+    assert client.get("/api/programming/admin/users").status_code == 401
+    assert client.get("/api/turkish/progress").status_code == 401
+    assert client.get("/api/kurdish/admin/users").status_code == 401
+
+
+def test_unknown_sites_do_not_exist(client):
+    assert client.post("/api/chess/auth/login",
+                       json={"email": ADMIN[1], "password": ADMIN[2]}).status_code == 404
+    assert client.get("/api/chess/progress").status_code == 404
+
+
+def test_garbage_token_is_rejected(client):
+    assert client.get("/api/programming/auth/me", headers=auth("not.a.jwt")).status_code == 401
+
+
+def test_refresh_rotates_the_token(client):
+    client.cookies.clear()
+    r = login(client, STUDENT)
+    first = r.cookies["algopath_refresh"]
+    r2 = client.post("/api/programming/auth/refresh")
+    assert r2.status_code == 200
+    assert r2.cookies["algopath_refresh"] != first, "refresh token must rotate"
+
+    # Replaying the old one must fail and kill every session for that user.
+    client.cookies.clear()
+    client.cookies.set("algopath_refresh", first)
+    assert client.post("/api/programming/auth/refresh").status_code == 401
+    client.cookies.clear()
+
+
+# ------------------------------------------------------ separate accounts ---
+def test_the_same_address_has_separate_accounts_on_each_site(client):
+    """STUDENT's address exists on AIGoPath and TurkishPath with different passwords."""
+    assert login(client, STUDENT).status_code == 200
+    assert login(client, STUDENT_ON_TURKISH).status_code == 200
+    # Each password opens only its own site's account.
+    assert client.post("/api/turkish/auth/login",
+                       json={"email": STUDENT[1], "password": STUDENT[2]}).status_code == 401
+    assert client.post("/api/programming/auth/login",
+                       json={"email": STUDENT[1], "password": STUDENT_ON_TURKISH[2]}).status_code == 401
+    # And the Kurdish site has no account for that address at all.
+    assert client.post("/api/kurdish/auth/login",
+                       json={"email": STUDENT[1], "password": STUDENT[2]}).status_code == 401
+    client.cookies.clear()
+
+
+def test_a_token_only_works_on_the_site_that_issued_it(client):
+    programming = signin(client, STUDENT)
+    turkish = signin(client, TURKISH_LEARNER)
+    assert client.get("/api/programming/auth/me", headers=auth(programming)).json()["site"] == "programming"
+    assert client.get("/api/turkish/auth/me", headers=auth(programming)).status_code == 401
+    assert client.get("/api/programming/auth/me", headers=auth(turkish)).status_code == 401
+    assert client.get("/api/kurdish/progress", headers=auth(turkish)).status_code == 401
+    client.cookies.clear()
+
+
+def test_one_administrator_account_signs_in_from_every_site(client):
+    """The same address and password, on every sign-in page."""
+    for site in ("programming", "turkish", "kurdish", "english"):
+        client.cookies.clear()
+        r = client.post(f"/api/{site}/auth/login", json={"email": ADMIN[1], "password": ADMIN[2]})
+        assert r.status_code == 200, f"{site}: {r.text}"
+        assert r.json()["user"]["site"] == "all"
+        # One session in one cookie, whichever page it was opened from.
+        assert "osacademy_refresh" in r.cookies
+        token = r.json()["access_token"]
+        for other in ("programming", "turkish", "kurdish", "english"):
+            me = client.get(f"/api/{other}/auth/me", headers=auth(token))
+            assert me.status_code == 200, f"{site} token -> {other}: {me.text}"
+            assert me.json()["email"] == ADMIN[1]
+    client.cookies.clear()
+
+
+def test_an_administrator_signs_out_of_the_whole_academy_at_once(client):
+    client.cookies.clear()
+    signin(client, ADMIN)
+    assert client.post("/api/kurdish/auth/logout").status_code == 204
+    for site in ("programming", "turkish", "kurdish", "english"):
+        assert client.post(f"/api/{site}/auth/refresh").status_code == 401, site
+    client.cookies.clear()
+
+
+def test_an_administrator_keeps_progress_on_each_site(client):
+    """One academy-wide account, one record per site — never one shared record."""
+    token = signin(client, ADMIN)
+    for site, key in (("turkish", "turkishpath:v1:progress"), ("kurdish", "skk:v1:stats")):
+        client.delete(f"/api/{site}/progress", headers=auth(token))
+        saved = client.put(f"/api/{site}/progress", headers=auth(token),
+                           json={"data": {key: f'"{site}"'}, "base_revision": None})
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["platform"] == site
+
+    turkish = client.get("/api/turkish/progress", headers=auth(token)).json()
+    kurdish = client.get("/api/kurdish/progress", headers=auth(token)).json()
+    assert turkish["data"] == {"turkishpath:v1:progress": '"turkish"'}
+    assert kurdish["data"] == {"skk:v1:stats": '"kurdish"'}
+    # And a site still refuses another site's keys, administrator or not.
+    assert client.put("/api/kurdish/progress", headers=auth(token), json={
+        "data": {"turkishpath:v1:progress": "{}"}, "base_revision": 1}).status_code == 422
+    client.cookies.clear()
+
+
+def test_only_aigopath_accounts_can_sit_the_exam(client):
+    turkish = signin(client, TURKISH_LEARNER)
+    assert client.get("/api/programming/exam/paper", headers=auth(turkish)).status_code == 401
+    client.cookies.clear()
+
+
+def test_signing_in_or_out_of_one_site_leaves_the_others(client):
+    client.cookies.clear()
+    login(client, STUDENT)
+    login(client, TURKISH_LEARNER)
+    assert "algopath_refresh" in client.cookies and "turkishpath_refresh" in client.cookies
+
+    # No Kurdish session exists, whatever else is signed in.
+    assert client.post("/api/kurdish/auth/refresh").status_code == 401
+
+    assert client.post("/api/turkish/auth/logout").status_code == 204
+    assert client.post("/api/turkish/auth/refresh").status_code == 401
+    assert client.post("/api/programming/auth/refresh").status_code == 200, \
+        "signing out of TurkishPath must not sign you out of AIGoPath"
+    client.cookies.clear()
+
+
+# ------------------------------------------------------------------ exam ---
+def test_paper_is_thirty_questions_easy_to_hard(client):
+    token = signin(client, STUDENT)
+    r = client.get("/api/programming/exam/paper", headers=auth(token))
+    assert r.status_code == 200
+    paper = r.json()
+    assert paper["size"] == 30
+    assert paper["bank_size"] == 300
+    assert len(paper["code"]) == 6
+
+    rank = {"Beginner": 0, "Intermediate": 1, "Advanced": 2}
+    ranks = [rank[q["difficulty"]] for q in paper["questions"]]
+    assert ranks == sorted(ranks), "paper must run easy to hard"
+    bands = {b: ranks.count(rank[b]) for b in rank}
+    assert bands == {"Beginner": 8, "Intermediate": 11, "Advanced": 11}
+
+
+def test_unanswered_questions_carry_no_answer_key(client):
+    """The whole reason the backend exists."""
+    token = signin(client, STUDENT)
+    paper = client.get("/api/programming/exam/paper", headers=auth(token)).json()
+    for q in paper["questions"]:
+        assert q.get("answer") is None, f"question {q['id']} leaked its answer"
+        assert q.get("explanation") is None, f"question {q['id']} leaked its explanation"
+    raw = client.get("/api/programming/exam/paper", headers=auth(token)).text
+    assert '"explanation": "' not in raw
+
+
+def test_answering_grades_server_side_and_returns_the_explanation(client):
+    token = signin(client, STUDENT)
+    paper = client.get("/api/programming/exam/paper", headers=auth(token)).json()
+    qid = paper["questions"][0]["id"]
+
+    r = client.post("/api/programming/exam/answer", headers=auth(token),
+                    json={"question_id": qid, "choice_index": 0})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["question_id"] == qid
+    assert isinstance(body["is_correct"], bool)
+    assert 0 <= body["correct_index"] <= 3
+    assert len(body["explanation"]) > 20
+    assert body["answered"] == 1
+
+
+def test_a_question_cannot_be_answered_twice(client):
+    token = signin(client, STUDENT)
+    paper = client.get("/api/programming/exam/paper", headers=auth(token)).json()
+    qid = paper["questions"][1]["id"]
+    assert client.post("/api/programming/exam/answer", headers=auth(token),
+                       json={"question_id": qid, "choice_index": 1}).status_code == 200
+    again = client.post("/api/programming/exam/answer", headers=auth(token),
+                        json={"question_id": qid, "choice_index": 2})
+    assert again.status_code == 409
+
+
+def test_cannot_answer_a_question_not_on_your_paper(client):
+    """Otherwise the whole bank could be walked to harvest explanations."""
+    token = signin(client, STUDENT)
+    paper = client.get("/api/programming/exam/paper", headers=auth(token)).json()
+    on_paper = {q["id"] for q in paper["questions"]}
+    off_paper = next(i for i in range(1, 301) if i not in on_paper)
+
+    r = client.post("/api/programming/exam/answer", headers=auth(token),
+                    json={"question_id": off_paper, "choice_index": 0})
+    assert r.status_code == 400
+    assert "not on your current paper" in r.json()["detail"]
+
+
+def test_answered_questions_keep_their_key_on_reload(client):
+    token = signin(client, STUDENT)
+    paper = client.get("/api/programming/exam/paper", headers=auth(token)).json()
+    answered = {a["question_id"] for a in paper["answers"]}
+    for q in paper["questions"]:
+        if q["id"] in answered:
+            assert q["answer"] is not None
+            assert q["explanation"]
+        else:
+            assert q["answer"] is None
+
+
+def test_reveal_costs_the_point_but_gives_nothing_away(client):
+    token = signin(client, STUDENT)
+    paper = client.get("/api/programming/exam/paper", headers=auth(token)).json()
+    done = {a["question_id"] for a in paper["answers"]}
+    qid = next(q["id"] for q in paper["questions"] if q["id"] not in done)
+
+    r = client.post("/api/programming/exam/reveal", headers=auth(token), json={"question_id": qid})
+    assert r.status_code == 200
+    assert r.json() == {"question_id": qid, "revealed": True}
+    assert "explanation" not in r.text and "correct_index" not in r.text
+
+    correct_before = client.get("/api/programming/exam/progress", headers=auth(token)).json()["unaided"]
+    key = client.post("/api/programming/exam/answer", headers=auth(token),
+                      json={"question_id": qid, "choice_index": 0}).json()
+    right_choice = key["correct_index"]
+    prog = client.get("/api/programming/exam/progress", headers=auth(token)).json()
+    assert qid in client.get("/api/programming/exam/paper", headers=auth(token)).json()["revealed"]
+    if key["is_correct"]:
+        assert prog["unaided"] == correct_before, "a revealed question must not score"
+    assert isinstance(right_choice, int)
+
+
+def test_new_paper_draws_a_different_set(client):
+    token = signin(client, STUDENT)
+    first = client.get("/api/programming/exam/paper", headers=auth(token)).json()
+    second = client.post("/api/programming/exam/paper/new", headers=auth(token)).json()
+    assert second["size"] == 30
+    assert second["code"] != first["code"]
+    assert [q["id"] for q in second["questions"]] != [q["id"] for q in first["questions"]]
+    assert second["answers"] == [], "a new paper starts empty"
+
+
+def test_progress_reports_paper_and_lifetime(client):
+    token = signin(client, STUDENT)
+    r = client.get("/api/programming/exam/progress", headers=auth(token))
+    assert r.status_code == 200
+    p = r.json()
+    assert p["size"] == 30
+    assert p["bank_size"] == 300
+    assert p["papers_sat"] >= 2
+    assert p["lifetime_seen"] >= 1
+    assert len(p["by_difficulty"]) == 3
+    assert sum(t["total"] for t in p["by_topic"]) == 300
+
+
+def test_exam_summary_reads_without_starting_a_paper(client):
+    """Opening a dashboard must not count as sitting an exam."""
+    admin = signin(client, ADMIN)
+    created = client.post("/api/programming/admin/users", headers=auth(admin), json={
+        "email": "summary@algopath-qa.com", "password": "Summary-Password-1!q",
+        "role": "student", "must_change_password": False})
+    assert created.status_code in (201, 409), created.text
+    client.cookies.clear()
+
+    token = signin(client, ("programming", "summary@algopath-qa.com", "Summary-Password-1!q"))
+    before = client.get("/api/programming/exam/summary", headers=auth(token))
+    assert before.status_code == 200
+    assert before.json()["bank_size"] == 300
+    papers_before = before.json()["papers_sat"]
+    again = client.get("/api/programming/exam/summary", headers=auth(token)).json()
+    assert again["papers_sat"] == papers_before, "reading the summary drew a paper"
+
+    client.get("/api/programming/exam/paper", headers=auth(token))
+    after = client.get("/api/programming/exam/summary", headers=auth(token)).json()
+    assert after["current"] is not None
+    assert after["current"]["size"] == 30
+    assert "explanation" not in client.get("/api/programming/exam/summary", headers=auth(token)).text
+    client.cookies.clear()
+
+
+# -------------------------------------------------------------- progress ---
+def test_progress_is_saved_to_the_site_account_with_revisions(client):
+    token = signin(client, TURKISH_LEARNER)
+    client.delete("/api/turkish/progress", headers=auth(token))
+
+    empty = client.get("/api/turkish/progress", headers=auth(token)).json()
+    assert empty == {"platform": "turkish", "revision": 0, "updated_at": None, "data": {}}
+
+    saved = client.put("/api/turkish/progress", headers=auth(token), json={
+        "data": {"turkishpath:v1:progress": '{"completedLessons":["a1-01"]}'},
+        "base_revision": None})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["revision"] == 1
+
+    record = client.get("/api/turkish/progress", headers=auth(token)).json()
+    assert record["data"] == {"turkishpath:v1:progress": '{"completedLessons":["a1-01"]}'}
+    assert record["revision"] == 1
+
+
+def test_a_site_cannot_store_another_sites_keys(client):
+    token = signin(client, TURKISH_LEARNER)
+    current = client.get("/api/turkish/progress", headers=auth(token)).json()["revision"]
+    r = client.put("/api/turkish/progress", headers=auth(token), json={
+        "data": {"algopath-progress-v1": "{}"}, "base_revision": current})
+    assert r.status_code == 422
+    assert client.get("/api/turkish/progress", headers=auth(token)).json()["revision"] == current
+
+
+def test_stale_writes_are_refused_so_devices_cannot_overwrite_each_other(client):
+    token = signin(client, KURDISH_LEARNER)
+    base = client.get("/api/kurdish/progress", headers=auth(token)).json()["revision"]
+    first = client.put("/api/kurdish/progress", headers=auth(token), json={
+        "data": {"skk:v1:exerciseStats": '{"a":1}'}, "base_revision": base})
+    assert first.status_code == 200, first.text
+    assert first.json()["revision"] == base + 1
+
+    stale = client.put("/api/kurdish/progress", headers=auth(token), json={
+        "data": {"skk:v1:exerciseStats": "{}"}, "base_revision": base})
+    assert stale.status_code == 409
+    kept = client.get("/api/kurdish/progress", headers=auth(token)).json()
+    assert kept["data"] == {"skk:v1:exerciseStats": '{"a":1}'}
+
+
+def test_saved_progress_is_private_to_its_account(client):
+    token = signin(client, TURKISH_LEARNER)
+    base = client.get("/api/turkish/progress", headers=auth(token)).json()["revision"]
+    assert client.put("/api/turkish/progress", headers=auth(token), json={
+        "data": {"turkishpath:v1:favorites": '["learner-only-marker"]'},
+        "base_revision": base}).status_code == 200
+    client.cookies.clear()
+    other = signin(client, TURKISH_OTHER)
+    assert "learner-only-marker" not in client.get("/api/turkish/progress", headers=auth(other)).text
+    client.cookies.clear()
+
+
+def test_oversized_progress_is_refused(client):
+    token = signin(client, KURDISH_LEARNER)
+    base = client.get("/api/kurdish/progress", headers=auth(token)).json()["revision"]
+    r = client.put("/api/kurdish/progress", headers=auth(token), json={
+        "data": {"skk:v1:blob": "x" * 250_000}, "base_revision": base})
+    assert r.status_code == 413
+
+
+def test_resetting_progress_clears_the_account(client):
+    token = signin(client, TURKISH_OTHER)
+    base = client.get("/api/turkish/progress", headers=auth(token)).json()["revision"]
+    assert client.put("/api/turkish/progress", headers=auth(token), json={
+        "data": {"turkishpath:v1:progress": "{}"}, "base_revision": base}).status_code == 200
+    assert client.delete("/api/turkish/progress", headers=auth(token)).status_code == 204
+    assert client.get("/api/turkish/progress", headers=auth(token)).json()["revision"] == 0
+
+
+def test_deleting_an_account_deletes_its_saved_progress(client):
+    admin = signin(client, TURKISH_ADMIN)
+    created = client.post("/api/turkish/admin/users", headers=auth(admin), json={
+        "email": "leaving@turkishpath-qa.com", "password": "Leaving-Password-5%t",
+        "role": "student", "must_change_password": False})
+    assert created.status_code == 201, created.text
+    uid = created.json()["id"]
+    assert created.json()["site"] == "turkish"
+
+    client.cookies.clear()
+    token = signin(client, ("turkish", "leaving@turkishpath-qa.com", "Leaving-Password-5%t"))
+    assert client.put("/api/turkish/progress", headers=auth(token), json={
+        "data": {"turkishpath:v1:progress": "{}"}, "base_revision": None}).status_code == 200
+
+    client.cookies.clear()
+    admin = signin(client, TURKISH_ADMIN)
+    assert client.delete(f"/api/turkish/admin/users/{uid}", headers=auth(admin)).status_code == 204
+    db = SessionLocal()
+    try:
+        assert db.query(PlatformProgress).filter(PlatformProgress.user_id == uid).count() == 0
+    finally:
+        db.close()
+    client.cookies.clear()
+
+
+# ----------------------------------------------------------------- admin ---
+def test_students_cannot_reach_admin_routes(client):
+    token = signin(client, STUDENT)
+    assert client.get("/api/programming/admin/users", headers=auth(token)).status_code == 403
+    assert client.get("/api/programming/admin/overview", headers=auth(token)).status_code == 403
+    assert client.post("/api/programming/admin/users", headers=auth(token),
+                       json={"email": "x@y.test", "password": "Whatever-12345!"}
+                       ).status_code == 403
+
+
+def test_an_administrator_manages_every_site_from_any_console(client):
+    token = signin(client, ADMIN)
+    for console in ("programming", "turkish", "kurdish", "english"):
+        rows = client.get(f"/api/{console}/admin/users", headers=auth(token))
+        assert rows.status_code == 200, f"{console}: {rows.text}"
+        sites = {row["site"] for row in rows.json()}
+        assert {"all", "programming", "turkish", "kurdish", "english"} <= sites, console
+
+    # A learner of any site can be read and changed from any console, by id.
+    learner = user_id(KURDISH_LEARNER)
+    assert client.get(f"/api/turkish/admin/users/{learner}", headers=auth(token)).status_code == 200
+    renamed = client.patch(f"/api/programming/admin/users/{learner}", headers=auth(token),
+                           json={"full_name": "Renamed From AIGoPath"})
+    assert renamed.status_code == 200 and renamed.json()["site"] == "kurdish"
+    client.cookies.clear()
+
+
+def test_an_administrator_adds_an_account_to_any_site(client):
+    """The console you are standing in does not limit where an account goes."""
+    token = signin(client, ADMIN)
+    created = client.post("/api/programming/admin/users", headers=auth(token), json={
+        "email": "added.from.aigopath@kurdishpath-qa.com", "password": "Added-Password-5!v",
+        "site": "kurdish", "must_change_password": False})
+    assert created.status_code == 201, created.text
+    assert created.json()["site"] == "kurdish"
+
+    # It is a KurdishPath account: it opens KurdishPath and nothing else.
+    assert client.post("/api/kurdish/auth/login", json={
+        "email": "added.from.aigopath@kurdishpath-qa.com",
+        "password": "Added-Password-5!v"}).status_code == 200
+    assert client.post("/api/turkish/auth/login", json={
+        "email": "added.from.aigopath@kurdishpath-qa.com",
+        "password": "Added-Password-5!v"}).status_code == 401
+
+    # With no site named, the account belongs to the console's own site.
+    here = client.post("/api/turkish/admin/users", headers=auth(token), json={
+        "email": "added.here@turkishpath-qa.com", "password": "Added-Password-6!v"})
+    assert here.status_code == 201 and here.json()["site"] == "turkish"
+    assert client.post("/api/turkish/admin/users", headers=auth(token), json={
+        "email": "added.nowhere@turkishpath-qa.com", "password": "Added-Password-7!v",
+        "site": "chess"}).status_code == 422
+    client.cookies.clear()
+
+
+def test_an_address_is_either_one_administrator_or_learners_on_sites(client):
+    """Otherwise a sign-in could mean two different accounts."""
+    token = signin(client, ADMIN)
+    taken = client.post("/api/kurdish/admin/users", headers=auth(token), json={
+        "email": ADMIN[1], "password": "Another-Password-8!v", "site": "kurdish"})
+    assert taken.status_code == 409
+
+    as_admin = client.post("/api/programming/admin/users", headers=auth(token), json={
+        "email": STUDENT[1], "password": "Another-Password-9!v", "role": "admin"})
+    assert as_admin.status_code == 409
+
+    # Promoting a learner whose address is used on another site is refused too.
+    assert client.patch(f"/api/turkish/admin/users/{user_id(STUDENT_ON_TURKISH)}",
+                        headers=auth(token), json={"role": "admin"}).status_code == 409
+    client.cookies.clear()
+
+
+def test_promoting_makes_an_account_academy_wide_and_demoting_returns_it(client):
+    token = signin(client, ADMIN)
+    learner_id = user_id(TURKISH_LEARNER)
+
+    promoted = client.patch(f"/api/kurdish/admin/users/{learner_id}", headers=auth(token),
+                            json={"role": "admin"})
+    assert promoted.status_code == 200, promoted.text
+    assert promoted.json()["site"] == "all"
+    # The same password now opens a site the account never belonged to.
+    assert client.post("/api/programming/auth/login", json={
+        "email": TURKISH_LEARNER[1], "password": TURKISH_LEARNER[2]}).status_code == 200
+
+    demoted = client.patch(f"/api/kurdish/admin/users/{learner_id}", headers=auth(token),
+                           json={"role": "student", "site": "turkish"})
+    assert demoted.status_code == 200 and demoted.json()["site"] == "turkish"
+    assert client.post("/api/programming/auth/login", json={
+        "email": TURKISH_LEARNER[1], "password": TURKISH_LEARNER[2]}).status_code == 401
+    assert login(client, TURKISH_LEARNER).status_code == 200
+    client.cookies.clear()
+
+
+def test_exam_results_exist_only_on_aigopath(client):
+    turkish_admin = signin(client, TURKISH_ADMIN)
+    assert client.get("/api/turkish/admin/dashboard", headers=auth(turkish_admin)).status_code == 404
+    learner_id = user_id(TURKISH_LEARNER)
+    assert client.post(f"/api/turkish/admin/users/{learner_id}/reset-progress",
+                       headers=auth(turkish_admin)).status_code == 404
+    overview = client.get("/api/turkish/admin/overview", headers=auth(turkish_admin)).json()
+    assert overview["bank_size"] == 0 and overview["users"] >= 4
+    detail = client.get(f"/api/turkish/admin/users/{learner_id}", headers=auth(turkish_admin)).json()
+    assert detail["papers"] == [] and detail["by_topic"] == []
+    client.cookies.clear()
+
+
+def test_admin_can_list_users_with_progress(client):
+    token = signin(client, ADMIN)
+    r = client.get("/api/programming/admin/users", headers=auth(token))
+    assert r.status_code == 200
+    rows = r.json()
+    assert len(rows) >= 2
+    student = next(u for u in rows if u["email"] == STUDENT[1])
+    assert student["papers_sat"] >= 2
+    assert student["answered"] >= 1
+    assert student["current_paper"]
+
+
+def test_admin_can_create_update_and_delete_a_user(client):
+    token = signin(client, ADMIN)
+    created = client.post("/api/programming/admin/users", headers=auth(token), json={
+        "email": "New.Person@algopath-qa.com", "password": "Fresh-Password-7$k",
+        "full_name": "New Person", "role": "student"})
+    assert created.status_code == 201, created.text
+    uid = created.json()["id"]
+
+    # Email is matched case-insensitively.
+    dupe = client.post("/api/programming/admin/users", headers=auth(token), json={
+        "email": "new.person@algopath-qa.com", "password": "Another-Password-8$k"})
+    assert dupe.status_code == 409
+
+    assert client.post("/api/programming/auth/login", json={
+        "email": "new.person@algopath-qa.com", "password": "Fresh-Password-7$k"}
+        ).status_code == 200
+
+    patched = client.patch(f"/api/programming/admin/users/{uid}", headers=auth(token),
+                           json={"full_name": "Renamed", "is_active": False})
+    assert patched.status_code == 200
+    assert patched.json()["full_name"] == "Renamed"
+    assert patched.json()["is_active"] is False
+
+    assert client.post("/api/programming/auth/login", json={
+        "email": "new.person@algopath-qa.com", "password": "Fresh-Password-7$k"}
+        ).status_code == 403
+
+    assert client.delete(f"/api/programming/admin/users/{uid}", headers=auth(token)).status_code == 204
+    assert client.get(f"/api/programming/admin/users/{uid}", headers=auth(token)).status_code == 404
+
+
+def test_admin_cannot_lock_themselves_out(client):
+    for account in (ADMIN, TURKISH_ADMIN):
+        site = account[0]
+        token = signin(client, account)
+        uid = client.get(f"/api/{site}/auth/me", headers=auth(token)).json()["id"]
+        assert client.patch(f"/api/{site}/admin/users/{uid}", headers=auth(token),
+                            json={"is_active": False}).status_code == 400
+        assert client.patch(f"/api/{site}/admin/users/{uid}", headers=auth(token),
+                            json={"role": "student"}).status_code == 400
+        assert client.delete(f"/api/{site}/admin/users/{uid}", headers=auth(token)).status_code == 400
+    client.cookies.clear()
+
+
+def test_weak_passwords_are_refused(client):
+    token = signin(client, ADMIN)
+    r = client.post("/api/programming/admin/users", headers=auth(token),
+                    json={"email": "weak@algopath-qa.com", "password": "short"})
+    assert r.status_code == 422
+    assert "12 characters" in r.json()["detail"]
+
+
+def test_password_reset_revokes_sessions(client):
+    token = signin(client, ADMIN)
+    student_id = user_id(STUDENT)
+
+    r = client.post(f"/api/programming/admin/users/{student_id}/password", headers=auth(token),
+                    json={"new_password": "Reset-Password-3!q", "must_change_password": True})
+    assert r.status_code == 200
+    assert r.json()["must_change_password"] is True
+
+    assert login(client, STUDENT).status_code == 401
+    assert client.post("/api/programming/auth/login", json={
+        "email": STUDENT[1], "password": "Reset-Password-3!q"}).status_code == 200
+    # The TurkishPath account with the same address is untouched.
+    assert login(client, STUDENT_ON_TURKISH).status_code == 200
+
+    # Put the shared fixture back for the tests that follow.
+    client.cookies.clear()
+    admin_token = signin(client, ADMIN)
+    client.post(f"/api/programming/admin/users/{student_id}/password", headers=auth(admin_token),
+                json={"new_password": STUDENT[2], "must_change_password": False})
+    client.cookies.clear()
+
+
+def test_admin_sees_a_users_detail(client):
+    token = signin(client, ADMIN)
+    student_id = user_id(STUDENT)
+    r = client.get(f"/api/programming/admin/users/{student_id}", headers=auth(token))
+    assert r.status_code == 200
+    d = r.json()
+    assert d["user"]["email"] == STUDENT[1]
+    assert len(d["by_difficulty"]) == 3
+    assert sum(t["total"] for t in d["by_topic"]) == 300
+    assert len(d["papers"]) >= 2
+
+
+def test_times_are_sent_as_utc_so_browsers_do_not_shift_them(client):
+    # SQLite returns stored times without a zone; sent unmarked, a browser in
+    # Istanbul shows a sign-in from a moment ago as "3 h ago".
+    def utc(value):
+        parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+        assert parsed.utcoffset() == dt.timedelta(0), value
+        return parsed
+
+    token = signin(client, ADMIN)
+    me = client.get("/api/programming/auth/me", headers=auth(token)).json()
+    utc(me["created_at"])
+    assert dt.datetime.now(dt.timezone.utc) - utc(me["last_login_at"]) < dt.timedelta(minutes=1)
+
+    detail = client.get(f"/api/programming/admin/users/{user_id(STUDENT)}", headers=auth(token)).json()
+    utc(detail["user"]["created_at"])
+    for paper in detail["papers"]:
+        utc(paper["created_at"])
+    for answer in detail["recent"]:
+        utc(answer["answered_at"])
+    for row in client.get("/api/programming/admin/audit", headers=auth(token)).json():
+        utc(row["created_at"])
+    for row in client.get("/api/programming/admin/dashboard", headers=auth(token)).json()["leaderboard"]:
+        if row["last_seen"]:
+            utc(row["last_seen"])
+
+
+def test_reset_progress_keeps_the_account(client):
+    token = signin(client, ADMIN)
+    student_id = user_id(STUDENT)
+    r = client.post(f"/api/programming/admin/users/{student_id}/reset-progress", headers=auth(token))
+    assert r.status_code == 200
+    assert r.json()["answered"] == 0
+    assert r.json()["papers_sat"] == 0
+    assert r.json()["is_active"] is True
+
+
+def test_the_audit_log_covers_every_site_and_files_each_entry_under_one(client):
+    token = signin(client, TURKISH_ADMIN)
+    client.post("/api/turkish/admin/users", headers=auth(token), json={
+        "email": "audited@turkishpath-qa.com", "password": "Audited-Password-4^h",
+        "site": "kurdish"})
+
+    rows = client.get("/api/kurdish/admin/audit", headers=auth(token)).json()
+    assert rows, "administrators read one academy-wide log"
+    filed = {row["target_email"]: row["site"] for row in rows if row["action"] == "user.created"}
+    # The entry is filed under the site the new account belongs to, not the
+    # console it was created from, and never under the academy-wide scope.
+    assert filed.get("audited@turkishpath-qa.com") == "kurdish"
+    assert all(row["site"] in ("programming", "turkish", "kurdish", "english") for row in rows)
+    assert {"user.created", "user.password_reset", "user.progress_reset"} <= {r["action"] for r in rows}
+    client.cookies.clear()
+
+
+def test_change_own_password_requires_the_current_one(client):
+    token = signin(client, ADMIN)
+    bad = client.post("/api/programming/auth/change-password", headers=auth(token),
+                      json={"current_password": "nope", "new_password": "Whatever-New-1!x"})
+    assert bad.status_code == 400
+
+
+def test_api_responses_are_not_cacheable(client):
+    token = signin(client, ADMIN)
+    r = client.get("/api/programming/auth/me", headers=auth(token))
+    assert r.headers.get("cache-control") == "no-store"
+    assert r.headers.get("x-content-type-options") == "nosniff"
+
+
+# ------------------------------------------------------ admin dashboard ---
+def test_dashboard_bundles_what_the_console_needs(client):
+    token = signin(client, ADMIN)
+    r = client.get("/api/programming/admin/dashboard", headers=auth(token))
+    assert r.status_code == 200
+    d = r.json()
+    assert set(d) >= {"overview", "days", "leaderboard", "weakest_topics",
+                      "by_difficulty", "generated_at"}
+    assert len(d["days"]) == 14, "the chart covers a fortnight"
+    assert d["overview"]["bank_size"] == 300
+    assert all(row["email"] != ADMIN[1] for row in d["leaderboard"])
+    for row in d["leaderboard"]:
+        assert 0 <= row["coverage"] <= 100
+        assert row["unaided"] <= row["answered"]
+
+
+def test_students_cannot_read_the_dashboard(client):
+    token = signin(client, STUDENT)
+    assert client.get("/api/programming/admin/dashboard", headers=auth(token)).status_code == 403
+
+
+# ------------------------------------------------ the web application ---
+# The gate is server-side on purpose: a JavaScript redirect fires after the
+# HTML has already been delivered, so it stops a person, not a `curl`.
+PUBLIC_PAGES = ["/", "/login", "/learning", "/profile", "/settings", "/admin",
+                "/programming/login", "/turkish/login", "/english/login",
+                "/kurdish/login?next=%2Fkurdish%2Falphabet", "/python-basics.html"]
+SITE_PAGES = {
+    "programming": ["/programming", "/programming/python-basics", "/programming/fundamentals/print"],
+    "turkish": ["/turkish", "/turkish/levels/a1", "/turkish/lesson/a1-vowel-harmony"],
+    "kurdish": ["/kurdish", "/kurdish/alphabet", "/kurdish/grammar/pronouns"],
+    "english": ["/english", "/english/levels", "/english/lesson/a1-01"],
+}
+PRIVATE_FILES = {
+    "programming": ["/assets/programming/lesson-test.js"],
+    "turkish": ["/assets/turkish/curriculum-test.js", "/turkish/audio/manifest.json"],
+    "kurdish": ["/assets/kurdish/kurdish-test.js", "/kurdish/data/words.json"],
+    "english": ["/assets/english/english-test.js"],
+}
+ACCOUNT_FOR = {
+    "programming": STUDENT, "turkish": TURKISH_LEARNER,
+    "kurdish": KURDISH_LEARNER, "english": ENGLISH_LEARNER,
+}
+
+
+def cookie_session(client, account):
+    client.cookies.clear()
+    assert login(client, account).status_code == 200
+
+
+def test_public_pages_get_the_application_shell(client):
+    client.cookies.clear()
+    for page in PUBLIC_PAGES:
+        r = client.get(page, follow_redirects=False)
+        assert r.status_code == 200, page
+        assert "<title>OS Academy</title>" in r.text, page
+        assert r.headers["cache-control"] == "no-cache", page
+
+
+def test_build_files_are_served_and_missing_files_are_real_404s(client):
+    r = client.get("/assets/index-test.js")
+    assert r.status_code == 200 and "shell" in r.text
+    assert "immutable" in r.headers["cache-control"]
+    assert client.get("/favicon.svg").status_code == 200
+
+    missing = client.get("/assets/index-missing.js")
+    assert missing.status_code == 404
+    assert "<title>" not in missing.text, "a missing script must not receive the HTML shell"
+
+    api = client.get("/api/no-such-endpoint")
+    assert api.status_code == 404
+    assert api.headers["content-type"].startswith("application/json")
+
+
+def test_files_outside_the_build_are_never_served(client):
+    for path in ["/%2e%2e/outside-secret.txt", "/assets/%2e%2e/%2e%2e/outside-secret.txt",
+                 "/..%2foutside-secret.txt"]:
+        r = client.get(path)
+        assert "not-for-the-web" not in r.text, path
+
+
+def test_signed_out_visitors_are_sent_to_each_sites_sign_in_page(client):
+    client.cookies.clear()
+    for site, pages in SITE_PAGES.items():
+        for page in pages:
+            r = client.get(page, follow_redirects=False)
+            assert r.status_code == 303, f"{page} was served to a signed-out visitor"
+            assert r.headers["location"] == f"/{site}/login?next=" + quote(page, safe="")
+
+    r = client.get("/turkish/levels/a1?tab=words", follow_redirects=False)
+    assert r.headers["location"] == "/turkish/login?next=" + quote("/turkish/levels/a1?tab=words", safe="")
+
+
+def test_site_content_needs_that_sites_session(client):
+    client.cookies.clear()
+    for files in PRIVATE_FILES.values():
+        for path in files:
+            r = client.get(path)
+            assert r.status_code == 401, path
+            assert "content" not in r.text and "recording" not in r.text, path
+
+
+def test_a_session_opens_only_its_own_site(client):
+    for site, account in ACCOUNT_FOR.items():
+        cookie_session(client, account)
+        for other, pages in SITE_PAGES.items():
+            for page in pages:
+                r = client.get(page, follow_redirects=False)
+                expected = 200 if other == site else 303
+                assert r.status_code == expected, f"{site} session → {page}: {r.status_code}"
+            for path in PRIVATE_FILES[other]:
+                r = client.get(path)
+                expected = 200 if other == site else 401
+                assert r.status_code == expected, f"{site} session → {path}: {r.status_code}"
+        chunk = client.get(PRIVATE_FILES[site][0])
+        assert chunk.headers["cache-control"] == "private, no-cache"
+    client.cookies.clear()
+
+
+def test_accounts_pages_are_for_administrators_only(client):
+    cookie_session(client, TURKISH_LEARNER)
+    r = client.get("/turkish/accounts", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/turkish"
+
+    # One administrator session opens every console, whichever page it began on.
+    cookie_session(client, ADMIN)
+    for site in ("programming", "turkish", "kurdish", "english"):
+        assert client.get(f"/{site}/accounts", follow_redirects=False).status_code == 200, site
+    client.cookies.clear()
+
+
+def test_an_administrator_session_opens_every_site(client):
+    """Signed in once, an administrator is signed in to all three sites."""
+    cookie_session(client, ADMIN)
+    assert list(client.cookies) == ["osacademy_refresh"]
+    for site, pages in SITE_PAGES.items():
+        for page in pages:
+            assert client.get(page, follow_redirects=False).status_code == 200, page
+        for path in PRIVATE_FILES[site]:
+            r = client.get(path)
+            assert r.status_code == 200, path
+            # Still never cached in a shared cache: it is private content.
+            assert r.headers["cache-control"] == "private, no-cache", path
+    client.cookies.clear()
+
+
+def test_api_docs_need_an_administrator_of_any_site(client):
+    client.cookies.clear()
+    assert client.get("/api/docs", follow_redirects=False).status_code == 303
+    cookie_session(client, STUDENT)
+    r = client.get("/api/docs", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/"
+    cookie_session(client, TURKISH_ADMIN)
+    assert client.get("/api/docs", follow_redirects=False).status_code == 200
+    client.cookies.clear()
+
+
+def test_signing_out_closes_that_site_again(client):
+    cookie_session(client, KURDISH_LEARNER)
+    raw = client.cookies["kurdishpath_refresh"]
+    assert client.get("/kurdish/alphabet", follow_redirects=False).status_code == 200
+    client.post("/api/kurdish/auth/logout")
+
+    assert client.get("/kurdish/alphabet", follow_redirects=False).status_code == 303
+    # Even a copy of the old cookie no longer works: sign-out is server-side.
+    client.cookies.clear()
+    client.cookies.set("kurdishpath_refresh", raw)
+    assert client.get("/kurdish/alphabet", follow_redirects=False).status_code == 303
+    assert client.get("/kurdish/data/words.json").status_code == 401
+    client.cookies.clear()
+
+
+def test_a_request_racing_a_token_refresh_still_loads(client):
+    """Rotation grace: a chunk requested alongside a refresh carries the old token."""
+    chunk = PRIVATE_FILES["programming"][0]
+    cookie_session(client, STUDENT)
+    old = client.cookies["algopath_refresh"]
+    assert client.post("/api/programming/auth/refresh").status_code == 200
+    new = client.cookies["algopath_refresh"]
+
+    client.cookies.clear()
+    client.cookies.set("algopath_refresh", old)
+    assert client.get(chunk).status_code == 200
+
+    # Once the successor is signed out, the replaced token is refused too.
+    client.cookies.clear()
+    client.cookies.set("algopath_refresh", new)
+    client.post("/api/programming/auth/logout")
+    for token in (new, old):
+        client.cookies.clear()
+        client.cookies.set("algopath_refresh", token)
+        assert client.get(chunk).status_code == 401
+    client.cookies.clear()
+
+
+def test_a_deactivated_account_cannot_open_its_site(client):
+    """Deactivating an account must lock the door immediately, not at expiry."""
+    learner_id = user_id(TURKISH_OTHER)
+    cookie_session(client, TURKISH_OTHER)
+    assert client.get("/turkish", follow_redirects=False).status_code == 200
+    learner_cookies = dict(client.cookies)
+
+    client.cookies.clear()
+    admin_token = signin(client, TURKISH_ADMIN)
+    client.patch(f"/api/turkish/admin/users/{learner_id}", headers=auth(admin_token),
+                 json={"is_active": False})
+
+    client.cookies.clear()
+    for name, value in learner_cookies.items():
+        client.cookies.set(name, value)
+    assert client.get("/turkish", follow_redirects=False).status_code == 303
+
+    client.cookies.clear()
+    admin_token = signin(client, TURKISH_ADMIN)
+    client.patch(f"/api/turkish/admin/users/{learner_id}", headers=auth(admin_token),
+                 json={"is_active": True})
+    client.cookies.clear()
+
+
+# ------------------------------------------------------ account tooling ---
+def test_copy_user_gives_a_learner_a_separate_account_on_another_site(client):
+    db = SessionLocal()
+    try:
+        copied = copy_user(db, email=STUDENT[1], source_site="programming", target_site="kurdish")
+        assert copied.site == "kurdish" and copied.role == "student"
+        assert verify_password(STUDENT[2], copied.password_hash)
+        with pytest.raises(AccountError):
+            copy_user(db, email=STUDENT[1], source_site="programming", target_site="kurdish")
+        with pytest.raises(AccountError):
+            copy_user(db, email="nobody@algopath-qa.com", source_site="programming", target_site="turkish")
+        # An administrator already opens every site, so there is nothing to copy.
+        with pytest.raises(AccountError):
+            copy_user(db, email=ADMIN[1], source_site="programming", target_site="kurdish",
+                      role="admin")
+    finally:
+        db.close()
+
+    # The copy signs in to KurdishPath with the same password, as its own account.
+    assert client.post("/api/kurdish/auth/login",
+                       json={"email": STUDENT[1], "password": STUDENT[2]}).status_code == 200
+    client.cookies.clear()
+
+
+def test_the_command_line_makes_academy_wide_administrators(client):
+    db = SessionLocal()
+    try:
+        learner = create_user(db, site="kurdish", email="tooling@kurdishpath-qa.com",
+                              password="Tooling-Password-2!z")
+        assert learner.site == "kurdish"
+        promoted = promote(db, email="tooling@kurdishpath-qa.com")
+        assert promoted.site == "all" and promoted.role == "admin"
+        with pytest.raises(AccountError):
+            promote(db, email="tooling@kurdishpath-qa.com")      # already academy-wide
+        with pytest.raises(AccountError):
+            # The address is an administrator's now, so no site may reuse it.
+            create_user(db, site="turkish", email="tooling@kurdishpath-qa.com",
+                        password="Tooling-Password-3!z")
+        with pytest.raises(AccountError):
+            create_user(db, email="no.site@osacademy-qa.com", password="Tooling-Password-4!z")
+        straight = create_user(db, email="cli.admin@osacademy-qa.com",
+                               password="Tooling-Password-5!z", role="admin")
+        assert straight.site == "all", "an administrator is never made for one site"
+    finally:
+        db.close()
+
+    # The promoted learner now signs in from a site they never belonged to.
+    assert client.post("/api/programming/auth/login", json={
+        "email": "tooling@kurdishpath-qa.com", "password": "Tooling-Password-2!z"}).status_code == 200
+    client.cookies.clear()
+
+
+# ------------------------------------------------------------ migration ---
+OLD_SCHEMA = [
+    """CREATE TABLE users (
+        id INTEGER NOT NULL, email VARCHAR(255) NOT NULL, email_display VARCHAR(255) NOT NULL,
+        full_name VARCHAR(120) NOT NULL, role VARCHAR(16) NOT NULL, password_hash TEXT NOT NULL,
+        is_active BOOLEAN NOT NULL, must_change_password BOOLEAN NOT NULL,
+        failed_attempts INTEGER NOT NULL, locked_until DATETIME, created_at DATETIME NOT NULL,
+        last_login_at DATETIME, PRIMARY KEY (id))""",
+    "CREATE UNIQUE INDEX ix_users_email ON users (email)",
+    """CREATE TABLE audit_log (
+        id INTEGER NOT NULL, actor_id INTEGER, actor_email VARCHAR(255) NOT NULL,
+        action VARCHAR(64) NOT NULL, target_email VARCHAR(255) NOT NULL, detail JSON NOT NULL,
+        ip VARCHAR(64) NOT NULL, created_at DATETIME NOT NULL, PRIMARY KEY (id))""",
+    """INSERT INTO users VALUES (1, 'old@algopath-qa.com', 'Old@algopath-qa.com', 'Old', 'admin',
+        'hash', 1, 0, 0, NULL, '2026-01-01 00:00:00', NULL)""",
+    """INSERT INTO audit_log VALUES (1, 1, 'Old@algopath-qa.com', 'auth.login', '', '{}', '',
+        '2026-01-01 00:00:00')""",
+]
+
+
+def test_an_existing_aigopath_database_is_upgraded_with_a_backup():
+    folder = Path(tempfile.mkdtemp(prefix="os-academy-migration-"))
+    engine = create_engine(f"sqlite:///{(folder / 'old.db').as_posix()}")
+    with engine.begin() as conn:
+        for statement in OLD_SCHEMA:
+            conn.execute(text(statement))
+
+    upgrade(engine)
+    upgrade(engine)  # running it again changes nothing
+
+    inspector = inspect(engine)
+    assert "site" in {c["name"] for c in inspector.get_columns("users")}
+    assert "site" in {c["name"] for c in inspector.get_columns("audit_log")}
+    with engine.begin() as conn:
+        # The one account was AIGoPath's administrator, so it becomes the
+        # academy's: same id, email and password hash, every site.
+        assert conn.execute(text("SELECT site, email, role FROM users")).all() == [
+            ("all", "old@algopath-qa.com", "admin")]
+        assert conn.execute(text("SELECT site FROM audit_log")).scalar() == "programming"
+        # A learner address may exist once per site...
+        conn.execute(text("""INSERT INTO users (id, site, email, email_display, full_name, role,
+            password_hash, is_active, must_change_password, failed_attempts, created_at)
+            VALUES (2, 'turkish', 'learner@algopath-qa.com', 'x', '', 'student', 'h', 1, 0, 0, '2026-01-02')"""))
+    # ...but still only once within a site.
+    with pytest.raises(Exception):
+        with engine.begin() as conn:
+            conn.execute(text("""INSERT INTO users (id, site, email, email_display, full_name, role,
+                password_hash, is_active, must_change_password, failed_attempts, created_at)
+                VALUES (3, 'turkish', 'learner@algopath-qa.com', 'x', '', 'student', 'h', 1, 0, 0, '2026-01-02')"""))
+
+    backups = list((folder / "backups").glob("old-*-before-site-accounts.db"))
+    assert len(backups) == 1, "the database must be copied before it is changed"
+    engine.dispose()
+
+
+def test_site_administrators_become_academy_wide_with_a_backup():
+    """The second upgrade: a database that already has per-site accounts."""
+    folder = Path(tempfile.mkdtemp(prefix="os-academy-admins-"))
+    engine = create_engine(f"sqlite:///{(folder / 'sites.db').as_posix()}")
+    rows = [
+        (1, 'programming', 'boss@osacademy-qa.com', 'admin'),
+        (2, 'turkish', 'shared@osacademy-qa.com', 'admin'),
+        (3, 'kurdish', 'shared@osacademy-qa.com', 'student'),
+        (4, 'turkish', 'learner@osacademy-qa.com', 'student'),
+    ]
+    with engine.begin() as conn:
+        conn.execute(text("""CREATE TABLE users (
+            id INTEGER NOT NULL, site VARCHAR(16) NOT NULL, email VARCHAR(255) NOT NULL,
+            email_display VARCHAR(255) NOT NULL, full_name VARCHAR(120) NOT NULL,
+            role VARCHAR(16) NOT NULL, password_hash TEXT NOT NULL, is_active BOOLEAN NOT NULL,
+            must_change_password BOOLEAN NOT NULL, failed_attempts INTEGER NOT NULL,
+            locked_until DATETIME, created_at DATETIME NOT NULL, last_login_at DATETIME,
+            PRIMARY KEY (id))"""))
+        conn.execute(text("CREATE UNIQUE INDEX uq_users_site_email ON users (site, email)"))
+        for user_id_, site, email, role in rows:
+            conn.execute(text("""INSERT INTO users VALUES (:id, :site, :email, :email, '', :role,
+                'h', 1, 0, 0, NULL, '2026-01-01 00:00:00', NULL)"""),
+                {"id": user_id_, "site": site, "email": email, "role": role})
+
+    upgrade(engine)
+    upgrade(engine)  # running it again changes nothing
+
+    with engine.begin() as conn:
+        after = dict(conn.execute(text("SELECT id, site FROM users")).all())
+    assert after[1] == "all", "an administrator opens every site"
+    # This one shares its address with a learner on another site, so promoting
+    # it would make a sign-in ambiguous: it is left alone and logged instead.
+    assert after[2] == "turkish"
+    assert after[3] == "kurdish" and after[4] == "turkish"
+
+    backups = list((folder / "backups").glob("sites-*-before-global-admins.db"))
+    assert len(backups) == 1, "the database must be copied before it is changed"
+    engine.dispose()

@@ -1,0 +1,230 @@
+<!-- Migrated from AIGoPath admin.html. Links and image paths rewritten for OS Academy. -->
+<div class="ad-shell">
+
+  <div class="ad-top">
+    <a href="/programming" class="ad-brand">
+      <img src="{{assets}}../brand/os-academy.png" alt="">
+      <b>OS Academy</b>
+      <span>Admin</span>
+    </a>
+    <div class="ad-top-actions">
+      <span class="ad-who" id="ad-who">…</span>
+      <a class="ad-btn" href="/programming">Programming</a>
+      <a class="ad-btn" href="/programming/exam">Exam Hall</a>
+      <button class="ad-btn" id="ad-refresh">Refresh</button>
+      <button class="ad-btn" id="ad-signout">Sign out</button>
+    </div>
+  </div>
+
+  <nav class="ad-tabs" id="ad-tabs" aria-label="Sections">
+    <button class="ad-tab is-active" data-view="dashboard">Dashboard</button>
+    <button class="ad-tab" data-view="users">Users</button>
+    <button class="ad-tab" data-view="activity">Activity log</button>
+  </nav>
+
+  <div class="ad-notice" id="ad-notice" role="status" aria-live="polite"></div>
+
+  <!-- ==================== DASHBOARD ==================== -->
+  <div class="ad-view" id="view-dashboard">
+
+    <div class="ad-stats" id="ad-stats"></div>
+
+    <section class="ad-panel">
+      <div class="ad-panel-head">
+        <div>
+          <h2>Activity — last 14 days</h2>
+          <p>Answers submitted per day, with the share answered correctly.</p>
+        </div>
+        <span class="ad-legend">
+          <i class="k-correct"></i> correct
+          <i class="k-wrong"></i> wrong
+        </span>
+      </div>
+      <div class="ad-panel-body">
+        <div class="ad-chart" id="ad-chart"></div>
+      </div>
+    </section>
+
+    <div class="ad-two">
+      <section class="ad-panel">
+        <div class="ad-panel-head">
+          <div>
+            <h2>Student standings</h2>
+            <p>Ranked by unaided answers — correct with the interpreter still sealed.</p>
+          </div>
+        </div>
+        <div class="ad-table-wrap">
+          <table class="ad-table">
+            <thead>
+              <tr>
+                <th>#</th><th>Student</th>
+                <th class="ad-num">Unaided</th>
+                <th class="ad-num">Answered</th>
+                <th class="ad-num">Accuracy</th>
+                <th class="ad-num">Bank seen</th>
+              </tr>
+            </thead>
+            <tbody id="ad-leaderboard"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ad-panel">
+        <div class="ad-panel-head">
+          <div>
+            <h2>Where the group struggles</h2>
+            <p>Cohort accuracy by topic, weakest first. This is what to teach next.</p>
+          </div>
+        </div>
+        <div class="ad-panel-body">
+          <div class="ad-bars" id="ad-weakest"></div>
+          <h3 class="ad-sec-h">By difficulty</h3>
+          <div class="ad-bars" id="ad-cohort-difficulty"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ==================== USERS ==================== -->
+  <div class="ad-view bb-hidden" id="view-users">
+    <section class="ad-panel">
+      <div class="ad-panel-head">
+        <div>
+          <h2>Users</h2>
+          <p>Scores are unaided — questions answered correctly with the interpreter still sealed.</p>
+        </div>
+        <button class="ad-btn ad-btn-primary" id="ad-add-toggle">+ Add user</button>
+      </div>
+
+      <div class="ad-panel-body bb-hidden" id="ad-add-panel">
+        <form class="ad-form" id="ad-add-form" autocomplete="off">
+          <div class="ad-form-grid">
+            <div class="ad-field">
+              <label for="ad-new-email">Email</label>
+              <input type="email" id="ad-new-email" required placeholder="name@aigopath.com">
+            </div>
+            <div class="ad-field">
+              <label for="ad-new-name">Full name</label>
+              <input type="text" id="ad-new-name" placeholder="Optional">
+            </div>
+            <div class="ad-field">
+              <label for="ad-new-password">Password</label>
+              <input type="text" id="ad-new-password" required placeholder="At least 12 characters">
+            </div>
+            <div class="ad-field">
+              <label for="ad-new-role">Role</label>
+              <select id="ad-new-role">
+                <option value="student">Student</option>
+                <option value="admin">Administrator</option>
+              </select>
+            </div>
+            <div class="ad-field">
+              <label for="ad-new-site">Site</label>
+              <select id="ad-new-site">
+                <option value="programming">AIGoPath</option>
+                <option value="turkish">TurkishPath</option>
+                <option value="kurdish">KurdishPath</option>
+              </select>
+              <span class="ad-name" id="ad-new-site-hint">A student signs in to this site only.</span>
+            </div>
+          </div>
+          <label class="ad-check">
+            <input type="checkbox" id="ad-new-must-change" checked>
+            Require a password change at first sign-in
+          </label>
+          <div>
+            <button type="submit" class="ad-btn ad-btn-primary" id="ad-add-submit">Create account</button>
+            <button type="button" class="ad-btn" id="ad-generate">Generate password</button>
+          </div>
+          <p class="ad-hint">
+            The password is shown in plain text so you can pass it on — it is stored only as an
+            argon2id hash and can never be read back from the server.
+          </p>
+        </form>
+      </div>
+
+      <div class="ad-table-wrap">
+        <table class="ad-table">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Site</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th class="ad-num">Papers</th>
+              <th class="ad-num">Answered</th>
+              <th class="ad-num">Accuracy</th>
+              <th>Current paper</th>
+              <th>Last sign-in</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="ad-users"></tbody>
+        </table>
+      </div>
+      <div class="ad-empty bb-hidden" id="ad-users-empty">No accounts yet.</div>
+    </section>
+  </div>
+
+  <!-- ==================== ACTIVITY ==================== -->
+  <div class="ad-view bb-hidden" id="view-activity">
+    <section class="ad-panel">
+      <div class="ad-panel-head">
+        <div>
+          <h2>Activity log</h2>
+          <p>Every administrative action, every sign-in, and every account lockout.</p>
+        </div>
+      </div>
+      <div class="ad-table-wrap">
+        <table class="ad-table">
+          <thead>
+            <tr>
+              <th>When</th>
+              <th>Who</th>
+              <th>Action</th>
+              <th>Target</th>
+              <th>Detail</th>
+            </tr>
+          </thead>
+          <tbody id="ad-audit"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+</div>
+
+<!-- User detail -->
+<div class="ad-modal bb-hidden" id="ad-modal" role="dialog" aria-modal="true"
+     aria-labelledby="ad-modal-title">
+  <div class="ad-modal-backdrop" id="ad-modal-backdrop"></div>
+  <div class="ad-modal-panel" id="ad-modal-panel">
+    <button type="button" class="ad-modal-close" id="ad-modal-close" aria-label="Close">×</button>
+    <h2 class="ad-modal-title" id="ad-modal-title">—</h2>
+    <p class="ad-modal-sub" id="ad-modal-sub"></p>
+
+    <div class="ad-stats" id="ad-detail-stats"></div>
+
+    <h3 class="ad-sec-h">Mastery by topic — across the whole bank</h3>
+    <div class="ad-bars" id="ad-detail-topics"></div>
+
+    <h3 class="ad-sec-h">By difficulty</h3>
+    <div class="ad-bars" id="ad-detail-difficulty"></div>
+
+    <h3 class="ad-sec-h">Papers</h3>
+    <div class="ad-table-wrap">
+      <table class="ad-table">
+        <thead>
+          <tr>
+            <th>Paper</th><th>Started</th><th class="ad-num">Answered</th>
+            <th class="ad-num">Unaided</th><th class="ad-num">Revealed</th><th>State</th>
+          </tr>
+        </thead>
+        <tbody id="ad-detail-papers"></tbody>
+      </table>
+    </div>
+
+    <h3 class="ad-sec-h">Recent answers</h3>
+    <div class="ad-activity" id="ad-detail-recent"></div>
+  </div>
+</div>

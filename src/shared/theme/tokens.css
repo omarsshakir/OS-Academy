@@ -1,0 +1,144 @@
+/* ==========================================================================
+   OS Academy — design tokens
+   --------------------------------------------------------------------------
+   The palette, type, radius and depth of AIGoPath, promoted to the whole
+   academy. Dark is the default (as it was on AIGoPath); light is applied by
+   the theme provider as html[data-theme="light"].
+
+   Every token is prefixed `--os-`. The three learning platforms keep their own
+   internal variable names (`--surface`, `--accent`, `--bg` …) scoped to their
+   wrapper elements, so an unprefixed shell token would silently collide with
+   them. The generic roles (primary, surface, text, border …) are all here —
+   under the one namespace nobody else uses.
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* ---- type ------------------------------------------------------------ */
+  --os-font: "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --os-font-code: "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
+  --os-font-arabic: "Vazirmatn", "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif;
+
+  /* ---- ground & surfaces ---------------------------------------------- */
+  --os-background: #07111f;
+  --os-background-2: #0c1728;
+  --os-surface: rgba(12, 23, 40, 0.8);
+  --os-surface-solid: #0f1c30;
+  --os-surface-strong: #13233a;
+  --os-surface-hover: rgba(22, 38, 62, 0.92);
+  --os-surface-sunken: rgba(4, 11, 21, 0.55);
+  --os-header-bg: rgba(6, 16, 29, 0.78);
+  --os-sidebar-bg: rgba(6, 15, 27, 0.72);
+  --os-overlay: rgba(3, 8, 16, 0.72);
+
+  /* ---- text ------------------------------------------------------------ */
+  --os-text: #eef4ff;
+  --os-text-secondary: #b8c7df;
+  --os-text-muted: #8196b6;
+
+  /* ---- meaning --------------------------------------------------------- */
+  --os-primary: #3dd9ff;
+  --os-secondary: #7c5cff;
+  --os-on-primary: #06111e;
+  --os-success: #4ce3a0;
+  --os-warning: #ffb454;
+  --os-error: #ff6b8a;
+
+  /* ---- lines ----------------------------------------------------------- */
+  --os-border: rgba(115, 153, 255, 0.16);
+  --os-border-strong: rgba(61, 217, 255, 0.34);
+  /* A theme-aware wash: white on dark, near-black on light. */
+  --os-tint-rgb: 255, 255, 255;
+
+  /* ---- gradients ------------------------------------------------------- */
+  --os-gradient: linear-gradient(135deg, #3dd9ff 0%, #7c5cff 100%);
+  --os-gradient-soft: linear-gradient(135deg, rgba(61, 217, 255, 0.12), rgba(124, 92, 255, 0.14));
+  --os-gradient-text: linear-gradient(135deg, #ffffff 0%, #eef4ff 30%, #3dd9ff 70%, #7c5cff 100%);
+  --os-gradient-hero:
+    radial-gradient(circle at top right, rgba(61, 217, 255, 0.18), transparent 32%),
+    radial-gradient(circle at top left, rgba(124, 92, 255, 0.16), transparent 30%);
+
+  /* ---- shape & depth --------------------------------------------------- */
+  --os-radius-sm: 12px;
+  --os-radius: 18px;
+  --os-radius-lg: 24px;
+  --os-radius-xl: 30px;
+  --os-radius-full: 999px;
+  --os-shadow-sm: 0 8px 20px rgba(2, 9, 20, 0.22);
+  --os-shadow: 0 16px 36px rgba(2, 9, 20, 0.34);
+  --os-shadow-lg: 0 26px 60px rgba(2, 9, 20, 0.45);
+  --os-glow: 0 0 0 1px rgba(61, 217, 255, 0.08), 0 0 22px rgba(61, 217, 255, 0.16);
+
+  /* ---- motion & layout ------------------------------------------------- */
+  --os-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --os-duration: 0.3s;
+  --os-header-h: 68px;
+  --os-sidebar-w: 284px;
+  --os-content-max: 1240px;
+
+  /* ---- platform identities -------------------------------------------- */
+  /* Programming: AIGoPath cyan -> violet. */
+  --os-programming: #3dd9ff;
+  --os-programming-2: #7c5cff;
+  /* Turkish: Iznik turquoise -> antique brass. */
+  --os-turkish: #2dd4bf;
+  --os-turkish-2: #f0b35a;
+  /* Kurdish: the sun's gold -> the mountains' green. */
+  --os-kurdish: #fbbf24;
+  --os-kurdish-2: #34d399;
+  /* English: crest rose -> royal blue. */
+  --os-english: #fb7185;
+  --os-english-2: #60a5fa;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+
+  --os-background: #f7f9fc;
+  --os-background-2: #eef2f8;
+  --os-surface: rgba(255, 255, 255, 0.86);
+  --os-surface-solid: #ffffff;
+  --os-surface-strong: #ffffff;
+  --os-surface-hover: #ffffff;
+  --os-surface-sunken: rgba(15, 23, 42, 0.035);
+  --os-header-bg: rgba(255, 255, 255, 0.9);
+  --os-sidebar-bg: rgba(255, 255, 255, 0.72);
+  --os-overlay: rgba(15, 23, 42, 0.45);
+
+  --os-text: #0f1b2e;
+  --os-text-secondary: #435269;
+  --os-text-muted: #5b6b84;
+
+  --os-primary: #0891b2;
+  --os-secondary: #6d28d9;
+  --os-on-primary: #ffffff;
+  --os-success: #15803d;
+  --os-warning: #b45309;
+  --os-error: #be123c;
+
+  --os-border: rgba(15, 23, 42, 0.1);
+  --os-border-strong: rgba(15, 23, 42, 0.2);
+  --os-tint-rgb: 15, 23, 42;
+
+  --os-gradient: linear-gradient(135deg, #0891b2 0%, #6d28d9 100%);
+  --os-gradient-soft: linear-gradient(135deg, rgba(8, 145, 178, 0.08), rgba(109, 40, 217, 0.1));
+  --os-gradient-text: linear-gradient(135deg, #0f1b2e 0%, #1e3a5f 30%, #0891b2 70%, #6d28d9 100%);
+  --os-gradient-hero:
+    radial-gradient(circle at top right, rgba(8, 145, 178, 0.12), transparent 32%),
+    radial-gradient(circle at top left, rgba(109, 40, 217, 0.1), transparent 30%);
+
+  --os-shadow-sm: 0 8px 20px rgba(15, 23, 42, 0.06);
+  --os-shadow: 0 16px 36px rgba(15, 23, 42, 0.08);
+  --os-shadow-lg: 0 26px 60px rgba(15, 23, 42, 0.12);
+  --os-glow: 0 0 0 1px rgba(8, 145, 178, 0.12), 0 0 22px rgba(8, 145, 178, 0.14);
+
+  --os-programming: #0891b2;
+  --os-programming-2: #6d28d9;
+  --os-turkish: #0d9488;
+  --os-turkish-2: #b7791f;
+  --os-kurdish: #b45309;
+  --os-kurdish-2: #047857;
+  --os-english: #e11d48;
+  --os-english-2: #2563eb;
+}

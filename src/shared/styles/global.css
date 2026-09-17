@@ -1,0 +1,26 @@
+/* ==========================================================================
+   OS Academy — global stylesheet
+   --------------------------------------------------------------------------
+   Order matters:
+     1. Tailwind's preflight, component and utility layers (shared by the
+        shell and TurkishPath, which is built with Tailwind).
+     2. The OS Academy design tokens, base styles and shell components.
+     3. TurkishPath's design system, scoped to .tp-scope.
+
+   AIGoPath's and KurdishPath's own stylesheets are not here: they load with
+   their platform's code-split bundle, and PostCSS scopes them to .ap-scope and
+   .ku-scope (see scripts/postcss/scope-legacy-css.js).
+   ========================================================================== */
+@import 'tailwindcss/base';
+@import 'tailwindcss/components';
+@import 'tailwindcss/utilities';
+
+@import '../theme/tokens.css';
+@import './base.css';
+@import './theme-toggle.css';
+@import './shell.css';
+@import './components.css';
+@import './pages.css';
+
+@import '../../TurkishPath/styles/turkish.css';
+@import '../../EnglishPath/styles/english.css';

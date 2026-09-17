@@ -1,0 +1,316 @@
+/* =========================================================================
+   AIGoPath learning-track palettes.
+
+   Each track page used to redefine the accent palette in an inline <style>
+   on :root. Here each palette applies only where the Programming layout sets
+   the matching data-ap-theme. Python Basics uses the default palette.
+   Generated from the original pages during the OS Academy migration.
+   ========================================================================= */
+
+/* ---- applications ---- */
+/* ── Application Development theme: amber / orange ── */
+.ap-scope[data-ap-theme="applications"] {
+  --accent-primary:   #ff9f43;
+  --accent-secondary: #ff6b8a;
+  --accent-tertiary:  #ffb45d;
+  --border-color:     rgba(255, 159, 67, 0.18);
+  --border-strong:    rgba(255, 159, 67, 0.38);
+  --glow-primary:     0 0 0 1px rgba(255,159,67,0.08), 0 0 22px rgba(255,159,67,0.16);
+  --glow-secondary:   0 0 0 1px rgba(255,107,138,0.12), 0 0 24px rgba(255,107,138,0.18);
+  --gradient-primary: linear-gradient(135deg, #ff9f43 0%, #ff6b8a 100%);
+  --gradient-secondary: linear-gradient(135deg, rgba(255,159,67,0.12), rgba(255,107,138,0.14));
+  --gradient-hero:
+    radial-gradient(circle at top right, rgba(255,159,67,0.18), transparent 32%),
+    radial-gradient(circle at top left,  rgba(255,107,138,0.16), transparent 30%),
+    linear-gradient(180deg, #07111f 0%, #091525 36%, #0b1829 100%);
+}
+.ap-scope[data-ap-theme="applications"] .cat-switch-link.is-active {
+  border-color: #ff9f43;
+  box-shadow: 0 0 14px rgba(255,159,67,0.28);
+}
+/* Application Development — light theme (same orange/rose identity, deepened for contrast) */
+html[data-theme="light"] .ap-scope[data-ap-theme="applications"] {
+  --accent-primary:   #c2410c;
+  --accent-secondary: #be123c;
+  --accent-tertiary:  #d94f1a;
+  --border-color:     rgba(194, 65, 12, 0.16);
+  --border-strong:    rgba(194, 65, 12, 0.3);
+  --glow-primary:     0 0 0 1px rgba(194,65,12,0.12), 0 0 22px rgba(194,65,12,0.14);
+  --glow-secondary:   0 0 0 1px rgba(190,18,60,0.12), 0 0 24px rgba(190,18,60,0.14);
+  --gradient-primary: linear-gradient(135deg, #c2410c 0%, #be123c 100%);
+  --gradient-secondary: linear-gradient(135deg, rgba(194,65,12,0.08), rgba(190,18,60,0.1));
+  --gradient-hero:
+    radial-gradient(circle at top right, rgba(194,65,12,0.12), transparent 32%),
+    radial-gradient(circle at top left,  rgba(190,18,60,0.1), transparent 30%),
+    linear-gradient(180deg, #fbf8f6 0%, #f8f0ee 36%, #f6eceb 100%);
+}
+html[data-theme="light"] .ap-scope[data-ap-theme="applications"] .cat-switch-link.is-active {
+  border-color: #c2410c;
+  box-shadow: 0 0 14px rgba(194,65,12,0.3);
+}
+
+/* ---- user-interface ---- */
+/* ── User Interface theme: purple / blue ── */
+.ap-scope[data-ap-theme="user-interface"] {
+  --accent-primary:   #a78bfa;
+  --accent-secondary: #60a5fa;
+  --accent-tertiary:  #818cf8;
+  --border-color:     rgba(167, 139, 250, 0.18);
+  --border-strong:    rgba(167, 139, 250, 0.38);
+  --glow-primary:     0 0 0 1px rgba(167,139,250,0.08), 0 0 22px rgba(167,139,250,0.20);
+  --glow-secondary:   0 0 0 1px rgba(96,165,250,0.12), 0 0 24px rgba(96,165,250,0.16);
+  --gradient-primary: linear-gradient(135deg, #a78bfa 0%, #60a5fa 100%);
+  --gradient-secondary: linear-gradient(135deg, rgba(167,139,250,0.12), rgba(96,165,250,0.14));
+  --gradient-hero:
+    radial-gradient(circle at top right, rgba(167,139,250,0.20), transparent 32%),
+    radial-gradient(circle at top left,  rgba(96,165,250,0.14), transparent 30%),
+    linear-gradient(180deg, #0f0a1f 0%, #130a28 36%, #1a0f3a 100%);
+}
+.ap-scope[data-ap-theme="user-interface"] .cat-switch-link.is-active {
+  border-color: #a78bfa;
+  box-shadow: 0 0 14px rgba(167,139,250,0.35);
+}
+/* User Interface — light theme */
+html[data-theme="light"] .ap-scope[data-ap-theme="user-interface"] {
+  --accent-primary:   #7c3aed;
+  --accent-secondary: #3b82f6;
+  --accent-tertiary:  #6366f1;
+  --border-color:     rgba(124, 58, 237, 0.16);
+  --border-strong:    rgba(124, 58, 237, 0.3);
+  --glow-primary:     0 0 0 1px rgba(124,58,237,0.12), 0 0 22px rgba(124,58,237,0.14);
+  --glow-secondary:   0 0 0 1px rgba(59,130,246,0.12), 0 0 24px rgba(59,130,246,0.14);
+  --gradient-primary: linear-gradient(135deg, #7c3aed 0%, #3b82f6 100%);
+  --gradient-secondary: linear-gradient(135deg, rgba(124,58,237,0.08), rgba(59,130,246,0.1));
+  --gradient-hero:
+    radial-gradient(circle at top right, rgba(124,58,237,0.12), transparent 32%),
+    radial-gradient(circle at top left,  rgba(59,130,246,0.1), transparent 30%),
+    linear-gradient(180deg, #faf8f9 0%, #f4f0ff 36%, #ede9ff 100%);
+}
+html[data-theme="light"] .ap-scope[data-ap-theme="user-interface"] .cat-switch-link.is-active {
+  border-color: #7c3aed;
+  box-shadow: 0 0 14px rgba(124,58,237,0.3);
+}
+/* Code block styling */
+.python-code {
+  background: rgba(15, 10, 31, 0.92) !important;
+}
+.vsc-terminal-body {
+  background: rgba(13, 8, 28, 0.95) !important;
+}
+
+/* ---- artificial-intelligence ---- */
+/* ── Artificial Intelligence theme: violet / purple ── */
+.ap-scope[data-ap-theme="artificial-intelligence"] {
+  --accent-primary:   #a55eea;
+  --accent-secondary: #3dd9ff;
+  --accent-tertiary:  #be8ef0;
+  --border-color:     rgba(165, 94, 234, 0.18);
+  --border-strong:    rgba(165, 94, 234, 0.38);
+  --glow-primary:     0 0 0 1px rgba(165,94,234,0.08), 0 0 22px rgba(165,94,234,0.18);
+  --glow-secondary:   0 0 0 1px rgba(61,217,255,0.12), 0 0 24px rgba(61,217,255,0.16);
+  --gradient-primary: linear-gradient(135deg, #a55eea 0%, #3dd9ff 100%);
+  --gradient-secondary: linear-gradient(135deg, rgba(165,94,234,0.12), rgba(61,217,255,0.14));
+  --gradient-hero:
+    radial-gradient(circle at top right, rgba(165,94,234,0.22), transparent 32%),
+    radial-gradient(circle at top left,  rgba(61,217,255,0.14), transparent 30%),
+    linear-gradient(180deg, #07111f 0%, #091525 36%, #0b1829 100%);
+}
+.ap-scope[data-ap-theme="artificial-intelligence"] .cat-switch-link.is-active {
+  border-color: #a55eea;
+  box-shadow: 0 0 14px rgba(165,94,234,0.32);
+}
+/* Artificial Intelligence — light theme (same violet/cyan identity, deepened for contrast) */
+html[data-theme="light"] .ap-scope[data-ap-theme="artificial-intelligence"] {
+  --accent-primary:   #7e22ce;
+  --accent-secondary: #0891b2;
+  --accent-tertiary:  #9333ea;
+  --border-color:     rgba(126, 34, 206, 0.16);
+  --border-strong:    rgba(126, 34, 206, 0.3);
+  --glow-primary:     0 0 0 1px rgba(126,34,206,0.12), 0 0 22px rgba(126,34,206,0.14);
+  --glow-secondary:   0 0 0 1px rgba(8,145,178,0.12), 0 0 24px rgba(8,145,178,0.14);
+  --gradient-primary: linear-gradient(135deg, #7e22ce 0%, #0891b2 100%);
+  --gradient-secondary: linear-gradient(135deg, rgba(126,34,206,0.08), rgba(8,145,178,0.1));
+  --gradient-hero:
+    radial-gradient(circle at top right, rgba(126,34,206,0.12), transparent 32%),
+    radial-gradient(circle at top left,  rgba(8,145,178,0.1), transparent 30%),
+    linear-gradient(180deg, #f9f7fc 0%, #f2eef8 36%, #eee9f6 100%);
+}
+html[data-theme="light"] .ap-scope[data-ap-theme="artificial-intelligence"] .cat-switch-link.is-active {
+  border-color: #7e22ce;
+  box-shadow: 0 0 14px rgba(126,34,206,0.3);
+}
+
+/* ---- cyber-security ---- */
+/* ── Cyber Security theme: neon green / matrix ── */
+.ap-scope[data-ap-theme="cyber-security"] {
+  --accent-primary:   #4ade80;
+  --accent-secondary: #22d3ee;
+  --accent-tertiary:  #86efac;
+  --border-color:     rgba(74, 222, 128, 0.18);
+  --border-strong:    rgba(74, 222, 128, 0.38);
+  --glow-primary:     0 0 0 1px rgba(74,222,128,0.08), 0 0 22px rgba(74,222,128,0.20);
+  --glow-secondary:   0 0 0 1px rgba(34,211,238,0.12), 0 0 24px rgba(34,211,238,0.16);
+  --gradient-primary: linear-gradient(135deg, #4ade80 0%, #22d3ee 100%);
+  --gradient-secondary: linear-gradient(135deg, rgba(74,222,128,0.12), rgba(34,211,238,0.14));
+  --gradient-hero:
+    radial-gradient(circle at top right, rgba(74,222,128,0.20), transparent 32%),
+    radial-gradient(circle at top left,  rgba(34,211,238,0.14), transparent 30%),
+    linear-gradient(180deg, #050f0a 0%, #071510 36%, #091a12 100%);
+}
+.ap-scope[data-ap-theme="cyber-security"] .cat-switch-link.is-active {
+  border-color: #4ade80;
+  box-shadow: 0 0 14px rgba(74,222,128,0.35);
+}
+/* Cyber Security — light theme (same green/teal identity, deepened for contrast) */
+html[data-theme="light"] .ap-scope[data-ap-theme="cyber-security"] {
+  --accent-primary:   #15803d;
+  --accent-secondary: #0e7490;
+  --accent-tertiary:  #16a34a;
+  --border-color:     rgba(21, 128, 61, 0.16);
+  --border-strong:    rgba(21, 128, 61, 0.3);
+  --glow-primary:     0 0 0 1px rgba(21,128,61,0.12), 0 0 22px rgba(21,128,61,0.14);
+  --glow-secondary:   0 0 0 1px rgba(14,116,144,0.12), 0 0 24px rgba(14,116,144,0.14);
+  --gradient-primary: linear-gradient(135deg, #15803d 0%, #0e7490 100%);
+  --gradient-secondary: linear-gradient(135deg, rgba(21,128,61,0.08), rgba(14,116,144,0.1));
+  --gradient-hero:
+    radial-gradient(circle at top right, rgba(21,128,61,0.12), transparent 32%),
+    radial-gradient(circle at top left,  rgba(14,116,144,0.1), transparent 30%),
+    linear-gradient(180deg, #f7fbf8 0%, #eef7f1 36%, #eaf5ee 100%);
+}
+html[data-theme="light"] .ap-scope[data-ap-theme="cyber-security"] .cat-switch-link.is-active {
+  border-color: #15803d;
+  box-shadow: 0 0 14px rgba(21,128,61,0.3);
+}
+/* Matrix-style code block tint */
+.python-code {
+  background: rgba(5, 20, 10, 0.92) !important;
+}
+.vsc-terminal-body {
+  background: rgba(4, 16, 8, 0.95) !important;
+}
+
+/* ---- data-analysis ---- */
+/* ── Data Analysis theme: amber / emerald ── */
+.ap-scope[data-ap-theme="data-analysis"] {
+  --accent-primary:   #f59e0b;
+  --accent-secondary: #10b981;
+  --accent-tertiary:  #fcd34d;
+  --border-color:     rgba(245, 158, 11, 0.18);
+  --border-strong:    rgba(245, 158, 11, 0.38);
+  --glow-primary:     0 0 0 1px rgba(245,158,11,0.08), 0 0 22px rgba(245,158,11,0.20);
+  --glow-secondary:   0 0 0 1px rgba(16,185,129,0.12), 0 0 24px rgba(16,185,129,0.16);
+  --gradient-primary: linear-gradient(135deg, #f59e0b 0%, #10b981 100%);
+  --gradient-secondary: linear-gradient(135deg, rgba(245,158,11,0.12), rgba(16,185,129,0.14));
+  --gradient-hero:
+    radial-gradient(circle at top right, rgba(245,158,11,0.22), transparent 32%),
+    radial-gradient(circle at top left,  rgba(16,185,129,0.16), transparent 30%),
+    linear-gradient(180deg, #0d0e07 0%, #131408 36%, #161810 100%);
+}
+.ap-scope[data-ap-theme="data-analysis"] .cat-switch-link.is-active {
+  border-color: #f59e0b;
+  box-shadow: 0 0 14px rgba(245,158,11,0.32);
+}
+/* Data Analysis — light theme (same amber/emerald identity, deepened for contrast) */
+html[data-theme="light"] .ap-scope[data-ap-theme="data-analysis"] {
+  --accent-primary:   #b45309;
+  --accent-secondary: #047857;
+  --accent-tertiary:  #c2670a;
+  --border-color:     rgba(180, 83, 9, 0.16);
+  --border-strong:    rgba(180, 83, 9, 0.3);
+  --glow-primary:     0 0 0 1px rgba(180,83,9,0.12), 0 0 22px rgba(180,83,9,0.14);
+  --glow-secondary:   0 0 0 1px rgba(4,120,87,0.12), 0 0 24px rgba(4,120,87,0.14);
+  --gradient-primary: linear-gradient(135deg, #b45309 0%, #047857 100%);
+  --gradient-secondary: linear-gradient(135deg, rgba(180,83,9,0.08), rgba(4,120,87,0.1));
+  --gradient-hero:
+    radial-gradient(circle at top right, rgba(180,83,9,0.12), transparent 32%),
+    radial-gradient(circle at top left,  rgba(4,120,87,0.1), transparent 30%),
+    linear-gradient(180deg, #fbfaf6 0%, #f7f4ec 36%, #f5f1e6 100%);
+}
+html[data-theme="light"] .ap-scope[data-ap-theme="data-analysis"] .cat-switch-link.is-active {
+  border-color: #b45309;
+  box-shadow: 0 0 14px rgba(180,83,9,0.3);
+}
+
+/* ---- concept-fusion ---- */
+/* ── Concept Fusion theme: fuchsia / cyan ── */
+.ap-scope[data-ap-theme="concept-fusion"] {
+  --accent-primary:   #d946ef;
+  --accent-secondary: #22d3ee;
+  --accent-tertiary:  #f0abfc;
+  --border-color:     rgba(217, 70, 239, 0.18);
+  --border-strong:    rgba(217, 70, 239, 0.38);
+  --glow-primary:     0 0 0 1px rgba(217,70,239,0.08), 0 0 22px rgba(217,70,239,0.20);
+  --glow-secondary:   0 0 0 1px rgba(34,211,238,0.12), 0 0 24px rgba(34,211,238,0.16);
+  --gradient-primary: linear-gradient(135deg, #d946ef 0%, #22d3ee 100%);
+  --gradient-secondary: linear-gradient(135deg, rgba(217,70,239,0.12), rgba(34,211,238,0.14));
+  --gradient-hero:
+    radial-gradient(circle at top right, rgba(217,70,239,0.22), transparent 32%),
+    radial-gradient(circle at top left,  rgba(34,211,238,0.16), transparent 30%),
+    linear-gradient(180deg, #12071a 0%, #150a20 36%, #0e1420 100%);
+}
+.ap-scope[data-ap-theme="concept-fusion"] .cat-switch-link.is-active {
+  border-color: #d946ef;
+  box-shadow: 0 0 14px rgba(217,70,239,0.32);
+}
+/* Concept Fusion — light theme (same fuchsia/teal identity, deepened for contrast) */
+html[data-theme="light"] .ap-scope[data-ap-theme="concept-fusion"] {
+  --accent-primary:   #a21caf;
+  --accent-secondary: #0e7490;
+  --accent-tertiary:  #c026d3;
+  --border-color:     rgba(162, 28, 175, 0.16);
+  --border-strong:    rgba(162, 28, 175, 0.3);
+  --glow-primary:     0 0 0 1px rgba(162,28,175,0.12), 0 0 22px rgba(162,28,175,0.14);
+  --glow-secondary:   0 0 0 1px rgba(14,116,144,0.12), 0 0 24px rgba(14,116,144,0.14);
+  --gradient-primary: linear-gradient(135deg, #a21caf 0%, #0e7490 100%);
+  --gradient-secondary: linear-gradient(135deg, rgba(162,28,175,0.08), rgba(14,116,144,0.1));
+  --gradient-hero:
+    radial-gradient(circle at top right, rgba(162,28,175,0.12), transparent 32%),
+    radial-gradient(circle at top left,  rgba(14,116,144,0.1), transparent 30%),
+    linear-gradient(180deg, #fbf7fb 0%, #f7eef8 36%, #f4ebf6 100%);
+}
+html[data-theme="light"] .ap-scope[data-ap-theme="concept-fusion"] .cat-switch-link.is-active {
+  border-color: #a21caf;
+  box-shadow: 0 0 14px rgba(162,28,175,0.3);
+}
+
+/* ---- concept-clarity ---- */
+/* ── Concept Clarity theme: sky blue / slate ── */
+.ap-scope[data-ap-theme="concept-clarity"] {
+  --accent-primary:   #38bdf8;
+  --accent-secondary: #94a3b8;
+  --accent-tertiary:  #7dd3fc;
+  --border-color:     rgba(56, 189, 248, 0.18);
+  --border-strong:    rgba(56, 189, 248, 0.38);
+  --glow-primary:     0 0 0 1px rgba(56,189,248,0.08), 0 0 22px rgba(56,189,248,0.18);
+  --glow-secondary:   0 0 0 1px rgba(148,163,184,0.12), 0 0 24px rgba(148,163,184,0.14);
+  --gradient-primary: linear-gradient(135deg, #38bdf8 0%, #94a3b8 100%);
+  --gradient-secondary: linear-gradient(135deg, rgba(56,189,248,0.12), rgba(148,163,184,0.12));
+  --gradient-hero:
+    radial-gradient(circle at top right, rgba(56,189,248,0.20), transparent 32%),
+    radial-gradient(circle at top left,  rgba(148,163,184,0.12), transparent 30%),
+    linear-gradient(180deg, #07111f 0%, #091525 36%, #0b1829 100%);
+}
+.ap-scope[data-ap-theme="concept-clarity"] .cat-switch-link.is-active {
+  border-color: #38bdf8;
+  box-shadow: 0 0 14px rgba(56,189,248,0.32);
+}
+/* Concept Clarity — light theme (same sky/slate identity, deepened for contrast) */
+html[data-theme="light"] .ap-scope[data-ap-theme="concept-clarity"] {
+  --accent-primary:   #0284c7;
+  --accent-secondary: #475569;
+  --accent-tertiary:  #0369a1;
+  --border-color:     rgba(2, 132, 199, 0.16);
+  --border-strong:    rgba(2, 132, 199, 0.3);
+  --glow-primary:     0 0 0 1px rgba(2,132,199,0.12), 0 0 22px rgba(2,132,199,0.14);
+  --glow-secondary:   0 0 0 1px rgba(71,85,105,0.12), 0 0 24px rgba(71,85,105,0.14);
+  --gradient-primary: linear-gradient(135deg, #0284c7 0%, #475569 100%);
+  --gradient-secondary: linear-gradient(135deg, rgba(2,132,199,0.08), rgba(71,85,105,0.1));
+  --gradient-hero:
+    radial-gradient(circle at top right, rgba(2,132,199,0.12), transparent 32%),
+    radial-gradient(circle at top left,  rgba(71,85,105,0.1), transparent 30%),
+    linear-gradient(180deg, #f7fafc 0%, #eef2f6 36%, #eaeff4 100%);
+}
+html[data-theme="light"] .ap-scope[data-ap-theme="concept-clarity"] .cat-switch-link.is-active {
+  border-color: #0284c7;
+  box-shadow: 0 0 14px rgba(2,132,199,0.3);
+}

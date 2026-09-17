@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="EnglishPath">
+  <title>EnglishPath</title>
+  <defs>
+    <linearGradient id="ep-crest" x1="14" y1="14" x2="238" y2="242" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fb7185"/>
+      <stop offset="0.5" stop-color="#c084fc"/>
+      <stop offset="1" stop-color="#60a5fa"/>
+    </linearGradient>
+    <radialGradient id="ep-field" cx="0.5" cy="0.32" r="0.85">
+      <stop offset="0" stop-color="#1b2c62"/>
+      <stop offset="1" stop-color="#0a1230"/>
+    </radialGradient>
+    <linearGradient id="ep-letter" x1="96" y1="72" x2="164" y2="152" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dbeafe"/>
+    </linearGradient>
+    <linearGradient id="ep-path" x1="66" y1="214" x2="164" y2="158" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fb7185"/>
+      <stop offset="1" stop-color="#93c5fd"/>
+    </linearGradient>
+    <linearGradient id="ep-sheen" x1="128" y1="24" x2="128" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="ep-inner-clip">
+      <path d="M128 30c38 0 77 7 93 14 3 1 5 4 5 8v68c0 50-34 82-98 107-64-25-98-57-98-107V52c0-4 2-7 5-8 16-7 55-14 93-14Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- crest -->
+  <path
+    d="M128 14c42 0 86 8 104 16 4 2 6 5 6 10v80c0 58-38 94-110 122C56 214 18 178 18 120V40c0-5 2-8 6-10C42 22 86 14 128 14Z"
+    fill="url(#ep-crest)"/>
+
+  <!-- inner field -->
+  <path
+    d="M128 30c38 0 77 7 93 14 3 1 5 4 5 8v68c0 50-34 82-98 107-64-25-98-57-98-107V52c0-4 2-7 5-8 16-7 55-14 93-14Z"
+    fill="url(#ep-field)"/>
+
+  <g clip-path="url(#ep-inner-clip)">
+    <!-- light from above, the way the other badges catch it -->
+    <path d="M30 30h196v96H30Z" fill="url(#ep-sheen)"/>
+
+    <!-- ruled lines: a page behind the letter -->
+    <g stroke="#60a5fa" stroke-opacity="0.16" stroke-width="3" stroke-linecap="round">
+      <path d="M48 86h26M48 104h26M48 122h26"/>
+      <path d="M182 86h26M182 104h26M182 122h26"/>
+    </g>
+
+    <!-- the path every OS Academy badge carries -->
+    <path
+      d="M70 216c18-10 22-24 42-30 20-6 34-14 38-28"
+      fill="none" stroke="url(#ep-path)" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="112" cy="186" r="5" fill="#fbcfe8"/>
+    <circle cx="150" cy="158" r="4" fill="#bfdbfe"/>
+  </g>
+
+  <!-- E, slab-serif, the way a crest carries an initial -->
+  <g fill="url(#ep-letter)">
+    <rect x="98" y="72" width="18" height="80" rx="3"/>
+    <rect x="98" y="72" width="60" height="16" rx="3"/>
+    <rect x="98" y="104" width="46" height="15" rx="3"/>
+    <rect x="98" y="136" width="60" height="16" rx="3"/>
+    <rect x="92" y="72" width="7" height="16" rx="2"/>
+    <rect x="92" y="136" width="7" height="16" rx="2"/>
+  </g>
+</svg>

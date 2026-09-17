@@ -1,0 +1,401 @@
+/* AlgoPath — Bug Bounty theme & practice-arena styles.
+   A real Python execution arena: fix a deliberately broken snippet,
+   run it for real (Pyodide/WASM), and pass its hidden test. */
+
+/* ── Bug Bounty theme: green / amber (fix / bug) ── */
+:root {
+  --accent-primary:   #22c55e;
+  --accent-secondary: #f59e0b;
+  --accent-tertiary:  #4ade80;
+  --border-color:     rgba(34, 197, 94, 0.18);
+  --border-strong:    rgba(34, 197, 94, 0.38);
+  --glow-primary:     0 0 0 1px rgba(34,197,94,0.08), 0 0 22px rgba(34,197,94,0.18);
+  --glow-secondary:   0 0 0 1px rgba(245,158,11,0.12), 0 0 24px rgba(245,158,11,0.16);
+  --gradient-primary: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+  --gradient-secondary: linear-gradient(135deg, rgba(34,197,94,0.12), rgba(245,158,11,0.14));
+  --gradient-hero:
+    radial-gradient(circle at top right, rgba(34,197,94,0.20), transparent 32%),
+    radial-gradient(circle at top left,  rgba(245,158,11,0.14), transparent 30%),
+    linear-gradient(180deg, #07111f 0%, #091525 36%, #0b1829 100%);
+}
+
+/* ===== Layout ===== */
+.bb-layout {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (max-width: 880px) {
+  .bb-layout { grid-template-columns: 1fr; }
+}
+
+/* ===== Sidebar ===== */
+.bb-sidebar {
+  position: sticky;
+  top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  padding-right: 0.3rem;
+}
+
+.bb-progress-summary {
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border-color);
+  margin-bottom: 0.3rem;
+}
+
+.bb-progress-summary-label {
+  font-size: 0.75rem;
+  color: var(--text-muted, #7f93b3);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.bb-progress-summary-value {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #fff;
+  margin-top: 2px;
+}
+
+.bb-exercise-card {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  text-align: left;
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  background: rgba(255,255,255,0.025);
+  border: 1px solid var(--border-color);
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  transition: transform .15s, border-color .15s, background .15s;
+}
+
+.bb-exercise-card:hover {
+  border-color: var(--border-strong);
+  background: rgba(255,255,255,0.045);
+}
+
+.bb-exercise-card.is-active {
+  border-color: var(--accent-primary);
+  background: color-mix(in srgb, var(--accent-primary) 10%, transparent);
+  box-shadow: var(--glow-primary);
+}
+
+.bb-exercise-check {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  border: 1px solid rgba(255,255,255,0.15);
+  background: rgba(255,255,255,0.04);
+  color: transparent;
+}
+
+.bb-exercise-card.is-solved .bb-exercise-check {
+  background: var(--gradient-primary);
+  border-color: transparent;
+  color: #06210f;
+}
+
+.bb-exercise-info { flex: 1; min-width: 0; }
+
+.bb-exercise-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bb-diff-badge {
+  display: inline-block;
+  margin-top: 3px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.bb-diff-badge.diff-beginner     { color: #4ade80; background: rgba(74,222,128,0.14); }
+.bb-diff-badge.diff-intermediate { color: #fbbf24; background: rgba(251,191,36,0.14); }
+.bb-diff-badge.diff-advanced     { color: #f87171; background: rgba(248,113,113,0.14); }
+
+/* ===== Main panel ===== */
+.bb-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.bb-panel {
+  padding: 1.4rem;
+  border-radius: 20px;
+  background: rgba(255,255,255,0.02);
+  border: 1px solid var(--border-color);
+}
+
+.bb-exercise-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 0.6rem;
+}
+
+.bb-exercise-head h2 {
+  margin: 0;
+  font-size: 1.4rem;
+  color: #fff;
+}
+
+.bb-description {
+  color: var(--text-secondary, #b8c7df);
+  line-height: 1.65;
+  margin: 0 0 0.9rem;
+}
+
+.bb-concepts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.bb-concept-chip {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent-tertiary);
+  background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 28%, transparent);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+/* Editor chrome — reuses the site's own terminal titlebar look */
+.bb-editor-shell {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+
+.bb-editor-topbar {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 10px 12px;
+  background: #23272e;
+}
+
+.bb-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin-top: 1rem;
+}
+
+.bb-btn {
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 10px 20px;
+  border-radius: 12px;
+  border: none;
+  transition: transform .15s, filter .15s;
+}
+
+.bb-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.bb-btn-run {
+  color: #06210f;
+  background: var(--gradient-primary);
+  box-shadow: var(--glow-primary);
+}
+.bb-btn-run:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+
+.bb-btn-secondary {
+  color: #fff;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--border-color);
+}
+.bb-btn-secondary:hover:not(:disabled) { border-color: var(--border-strong); background: rgba(255,255,255,0.08); }
+
+/* Result banner */
+.bb-result {
+  margin-top: 1rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: 14px;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  display: none;
+}
+
+.bb-result.is-visible { display: block; }
+
+.bb-result.is-success {
+  background: rgba(34,197,94,0.1);
+  border: 1px solid rgba(34,197,94,0.35);
+  color: #86efac;
+}
+
+.bb-result.is-fail {
+  background: rgba(248,113,113,0.08);
+  border: 1px solid rgba(248,113,113,0.32);
+  color: #fca5a5;
+}
+
+.bb-result.is-crash {
+  background: rgba(245,158,11,0.08);
+  border: 1px solid rgba(245,158,11,0.32);
+  color: #fcd34d;
+}
+
+.bb-result-title {
+  font-weight: 800;
+  margin-bottom: 3px;
+  color: #fff;
+}
+
+.bb-hint-box {
+  margin-top: 0.9rem;
+  padding: 0.8rem 1rem;
+  border-radius: 12px;
+  background: rgba(245,158,11,0.07);
+  border: 1px solid rgba(245,158,11,0.25);
+  color: #fde68a;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  display: none;
+}
+.bb-hint-box.is-visible { display: block; }
+
+/* ===== Loading / start gate ===== */
+.bb-gate {
+  text-align: center;
+  padding: 3rem 1.5rem;
+}
+
+.bb-gate-icon {
+  margin: 0 auto 1rem;
+}
+
+img.bb-gate-icon {
+  width: 110px;
+  height: 110px;
+  object-fit: contain;
+  display: block;
+}
+
+div.bb-gate-icon {
+  font-size: 3rem;
+  line-height: 1;
+  text-align: center;
+}
+.bb-gate p {
+  color: var(--text-secondary, #b8c7df);
+  max-width: 480px;
+  margin: 0.6rem auto 1.4rem;
+  line-height: 1.6;
+}
+
+.bb-spinner {
+  width: 34px;
+  height: 34px;
+  margin: 0 auto 1rem;
+  border-radius: 50%;
+  border: 3px solid rgba(255,255,255,0.12);
+  border-top-color: var(--accent-primary);
+  animation: bbSpin 0.8s linear infinite;
+}
+
+@keyframes bbSpin { to { transform: rotate(360deg); } }
+
+.bb-hidden { display: none !important; }
+
+/* =====================================================================
+   CodeMirror theme — "algopath-vscode"
+   Matches, token-for-token, the exact VS Code Dark+ palette the rest of
+   AlgoPath's lesson terminals already use (see syntaxHighlightPython()
+   in script.js): #569CD6 keywords, #CE9178 strings, #4EC9B0 builtins,
+   #DCDCAA def names, #9CDCFE self/cls, #C586C0 decorators, #6A9955
+   italic comments. Verified against CodeMirror's actual python-mode
+   token classes so every color lines up exactly, not approximately.
+   ===================================================================== */
+.CodeMirror {
+  height: auto;
+  min-height: 220px;
+  font-family: var(--font-code, monospace);
+  font-size: 0.95rem;
+  line-height: 1.7;
+  padding: 0.6rem 0;
+  background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0)), #08111d;
+  color: #dce9ff;
+}
+
+.CodeMirror-gutters {
+  background: transparent;
+  border-right: 1px solid rgba(255,255,255,0.06);
+}
+
+.CodeMirror-linenumber {
+  color: #dce9ff;
+  opacity: 0.45;
+  padding-right: 14px;
+}
+
+.CodeMirror-cursor {
+  border-left: 2px solid #fff;
+}
+
+.CodeMirror-selected,
+.CodeMirror-focused .CodeMirror-selected {
+  background: rgba(38, 79, 120, 0.55) !important;
+}
+
+.CodeMirror-activeline-background {
+  background: color-mix(in srgb, var(--accent-primary) 7%, transparent);
+}
+
+.CodeMirror-matchingbracket {
+  color: #fff !important;
+  background: rgba(255,255,255,0.12);
+  border-radius: 3px;
+}
+
+/* Token colors — mapped 1:1 to script.js's syntaxHighlightPython() palette */
+.cm-s-default .cm-keyword    { color: #569CD6; }               /* def, if, return, True/False/None… */
+.cm-s-default .cm-def        { color: #DCDCAA; }               /* function / class names            */
+.cm-s-default .cm-variable-2 { color: #9CDCFE; }                /* self, cls                          */
+.cm-s-default .cm-property   { color: #D4D4D4; }                /* attribute access (self.value)      */
+.cm-s-default .cm-variable   { color: #D4D4D4; }                /* plain identifiers                  */
+.cm-s-default .cm-string,
+.cm-s-default .cm-string-2   { color: #CE9178; }                /* "strings", f-strings                */
+.cm-s-default .cm-number     { color: #B5CEA8; }                /* 3.14, 0x1F, 5j…                     */
+.cm-s-default .cm-comment    { color: #6A9955; font-style: italic; } /* # comments                     */
+.cm-s-default .cm-builtin    { color: #4EC9B0; }                /* print, str, len, ValueError…       */
+.cm-s-default .cm-meta       { color: #C586C0; }                /* @decorators                         */
+.cm-s-default .cm-operator   { color: #dce9ff; }                /* + - = == and/or fall through here  */
+
+@media (max-width: 600px) {
+  .bb-panel { padding: 1rem; }
+  .bb-controls { flex-direction: column; }
+  .bb-btn { width: 100%; text-align: center; }
+}

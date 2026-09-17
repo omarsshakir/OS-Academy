@@ -1,0 +1,178 @@
+/* ============================================================
+   Theme toggle — AIGoPath's premium animated moon / sun switch,
+   promoted to the OS Academy header.
+
+   The moon is a circle (.ttg-core) with a second circle
+   (.ttg-mask-circle) cut out of it via an SVG <mask>. Sliding the
+   bite circle off-canvas turns the crescent into a full sun disc;
+   rays bloom, stars fade and a sparkle burst plays once per click.
+   All timing and colour lives in the custom properties below.
+   ============================================================ */
+:root {
+  --ttg-duration: 700ms;
+  --ttg-ease: cubic-bezier(0.65, 0, 0.35, 1);
+  --ttg-moon-color: #d7e6ff;
+  --ttg-moon-glow: rgba(160, 195, 255, 0.55);
+  --ttg-sun-color: #ffb020;
+  --ttg-sun-glow: rgba(255, 176, 32, 0.65);
+  --ttg-star-color: #eaf2ff;
+  --ttg-particle-color: #ffe9b3;
+}
+
+.os-theme-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1px solid var(--os-border);
+  background: var(--os-surface);
+  cursor: pointer;
+  overflow: visible;
+  transition: border-color 0.2s ease, transform 150ms ease;
+}
+
+.os-theme-toggle:hover {
+  border-color: var(--os-border-strong);
+  transform: translateY(-1px);
+}
+
+.os-theme-toggle:active {
+  transform: translateY(0) scale(0.92);
+}
+
+.os-theme-toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--os-background), 0 0 0 4px var(--os-primary);
+}
+
+.ttg-glow {
+  position: absolute;
+  inset: 5px;
+  z-index: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(8px);
+  background: radial-gradient(circle, var(--ttg-moon-glow) 0%, transparent 72%);
+  opacity: 0.6;
+  animation: ttgBreathe 3.6s ease-in-out infinite;
+  transition: background var(--ttg-duration) var(--ttg-ease), opacity var(--ttg-duration) var(--ttg-ease);
+}
+
+html[data-theme="light"] .ttg-glow {
+  background: radial-gradient(circle, var(--ttg-sun-glow) 0%, transparent 72%);
+  opacity: 0.85;
+}
+
+.os-theme-toggle:hover .ttg-glow {
+  opacity: 0.95;
+}
+
+.ttg-svg {
+  position: relative;
+  z-index: 1;
+  display: block;
+  overflow: visible;
+}
+
+.ttg-core {
+  fill: var(--ttg-moon-color);
+  filter: drop-shadow(0 0 2px var(--ttg-moon-glow)) drop-shadow(0 0 6px var(--ttg-moon-glow));
+  transition: fill var(--ttg-duration) var(--ttg-ease), filter var(--ttg-duration) var(--ttg-ease),
+    r var(--ttg-duration) var(--ttg-ease);
+}
+
+html[data-theme="light"] .ttg-core {
+  fill: var(--ttg-sun-color);
+  filter: drop-shadow(0 0 2px var(--ttg-sun-glow)) drop-shadow(0 0 7px var(--ttg-sun-glow));
+  r: 7px;
+}
+
+.ttg-mask-circle {
+  cx: 24.5px;
+  cy: 15.5px;
+  r: 7.4px;
+  /* Moved with transform: browsers do not reliably tween cx/cy inside a <mask>. */
+  transform: translate(0, 0);
+  transform-box: fill-box;
+  transition: transform var(--ttg-duration) var(--ttg-ease);
+}
+
+html[data-theme="light"] .ttg-mask-circle {
+  transform: translate(21.5px, -13.5px);
+}
+
+.ttg-ray {
+  fill: var(--ttg-sun-color);
+  transform-origin: 20px 20px;
+  transform: rotate(var(--ray-angle)) scale(0);
+  opacity: 0;
+  transition: transform var(--ttg-duration) var(--ttg-ease) var(--ray-delay),
+    opacity calc(var(--ttg-duration) * 0.7) var(--ttg-ease) var(--ray-delay);
+}
+
+html[data-theme="light"] .ttg-ray {
+  transform: rotate(var(--ray-angle)) scale(1);
+  opacity: 1;
+}
+
+.ttg-star {
+  fill: var(--ttg-star-color);
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0.85;
+  transition: opacity var(--ttg-duration) var(--ttg-ease), transform var(--ttg-duration) var(--ttg-ease);
+  animation: ttgTwinkle var(--star-duration) ease-in-out var(--star-delay) infinite;
+}
+
+html[data-theme="light"] .ttg-star {
+  opacity: 0;
+  transform: scale(0.4);
+  animation-play-state: paused;
+}
+
+.ttg-particle {
+  fill: var(--ttg-particle-color);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.ttg-burst .ttg-particle {
+  animation: ttgSparkle 650ms cubic-bezier(0.2, 0.8, 0.2, 1) var(--p-delay) 1 both;
+}
+
+@keyframes ttgTwinkle {
+  0%, 100% { opacity: 0.4; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+@keyframes ttgBreathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+
+@keyframes ttgSparkle {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.3); }
+  35% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ttg-glow,
+  .ttg-core,
+  .ttg-mask-circle,
+  .ttg-ray,
+  .ttg-star {
+    transition-duration: 1ms;
+  }
+
+  .ttg-glow,
+  .ttg-star,
+  .ttg-burst .ttg-particle {
+    animation: none;
+  }
+}

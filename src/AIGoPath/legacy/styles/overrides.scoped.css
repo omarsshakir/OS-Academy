@@ -1,0 +1,106 @@
+/* =========================================================================
+   AIGoPath inside the OS Academy shell.
+   Small adjustments for things that change when pages stop owning the whole
+   window: a sticky OS header above them, a sidebar beside them, and a mobile
+   tab bar below them.
+   ========================================================================= */
+
+.ap-scope {
+  /* style.css put overflow-x:hidden on <body>. On a wrapper that would make it
+     a scroll container and silently break every position:sticky inside. */
+  overflow-x: clip;
+  /* The page ground is the academy's; the wrapper stays transparent. */
+  background: none;
+  min-height: auto;
+}
+
+/* In-page anchors land below the sticky header and sub-navigation. */
+.ap-scope section[id],
+.ap-scope [id="playground"] {
+  scroll-margin-top: calc(var(--os-header-h) + 80px);
+}
+
+/* ---- the per-page navigation that used to live in each page's header ---- */
+.ap-scope .ap-subnav {
+  position: sticky;
+  top: var(--os-header-h);
+  z-index: 45;
+  padding: 0;
+  border-bottom: 1px solid rgba(var(--tint-rgb), 0.05);
+  background: var(--os-header-bg);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.ap-scope .ap-subnav__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1.25rem;
+  min-height: 64px;
+  padding-block: 0.5rem;
+}
+
+.ap-scope .ap-subnav .nav-list {
+  max-width: 100%;
+  flex-wrap: nowrap;
+  /* Start-aligned: a centred row that overflows is clipped at both ends and
+     its first item can never be scrolled into view. */
+  justify-content: flex-start;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ap-scope .ap-subnav .nav-link {
+  min-height: 38px;
+  font-size: 0.9rem;
+}
+
+.ap-scope .ap-subnav .cat-switch {
+  margin-left: 0;
+  flex-wrap: wrap;
+}
+
+.ap-scope .ap-loading {
+  padding: 2rem 1rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* The practice arenas' sticky sidebars clear the OS header. */
+.ap-scope .bb-sidebar {
+  top: calc(var(--os-header-h) + 1rem);
+  max-height: calc(100vh - var(--os-header-h) - 2rem);
+}
+
+/* Reference entries now use h1/h2 headings (they were a span and h3s). */
+.ap-scope .fc-detail-head h1 {
+  margin: 0;
+}
+
+.ap-scope .fc-section h1,
+.ap-scope .fc-section h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 0.7rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+@media (max-width: 767px) {
+  .ap-scope .ap-subnav .cat-switch {
+    display: none;
+  }
+
+  /* Keep the AI Tutor clear of the OS Academy tab bar. */
+  .ap-scope .ct-fab {
+    bottom: calc(16px + var(--os-tabbar-h));
+  }
+
+  .ap-scope .ct-panel {
+    bottom: calc(84px + var(--os-tabbar-h));
+  }
+}

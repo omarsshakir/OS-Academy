@@ -1,0 +1,19 @@
+/* KurdishPath was written against the browser's default heading sizes.
+   OS Academy loads Tailwind's preflight for the shell, which resets headings
+   to the body size, so the defaults are restored inside KurdishPath's scope.
+   `:where()` keeps these below every rule in KurdishPath's own stylesheets. */
+.ku-scope :where(h1) { font-size: 2em; }
+.ku-scope :where(h2) { font-size: 1.5em; }
+.ku-scope :where(h3) { font-size: 1.17em; }
+.ku-scope :where(h4) { font-size: 1em; }
+
+.ku-scope {
+  /* The hero's mesh glow sits at z-index -1; keep it inside KurdishPath. */
+  isolation: isolate;
+  min-height: 100%;
+}
+
+/* Bottom-anchored toasts clear the mobile tab bar. */
+.ku-scope .toast-root {
+  bottom: calc(var(--space-6) + var(--os-tabbar-h, 0px));
+}

@@ -1,0 +1,1150 @@
+/* =========================================================================
+   AlgoPath — Exam Hall
+   -------------------------------------------------------------------------
+   Loaded AFTER bug-bounty.css, and deliberately so. The arena chrome — the
+   panels, the editor shell, the difficulty badges, the run button — is the
+   same machinery, so it is reused rather than rebuilt. What this file adds
+   is everything the exam needs that a debugging arena does not:
+
+     1. Identity. Bug Bounty is green (fix / bug). The Exam Hall is violet —
+        and unlike bug-bounty.css, which sets its palette once on a bare
+        :root, this one declares per theme so the page stays legible on the
+        light canvas too.
+
+     2. A question list that fits its own text. Bug Bounty's sidebar card
+        truncates with `text-overflow: ellipsis` on an inline <span>, where
+        that property does nothing at all — short exercise names never
+        exposed it, longer exam titles do, and the text simply walks out of
+        the card. The exam list is built from scratch below, wrapping.
+
+     3. The seal. The interpreter is locked until the question is answered,
+        so the lock has to look deliberate rather than broken.
+
+     4. A progress dashboard — the score read four ways.
+
+   Only tokens that exist in this project's style.css are used here
+   (--transition-*, --shadow-*, --radius-*, --surface*, --accent-*,
+   --text-*, --tint-rgb, --font-code). --tint-rgb flips between white and
+   near-black with the theme, so rgba(var(--tint-rgb), a) is the portable
+   way to write a wash. Depth that has no token is written out literally
+   rather than invented as a variable — a var() that resolves to nothing
+   takes the whole declaration down with it.
+   ========================================================================= */
+
+
+/* =========================================================================
+   01  IDENTITY
+   ========================================================================= */
+:root {
+  --accent-primary:   #a78bfa;
+  --accent-secondary: #38bdf8;
+  --accent-tertiary:  #c4b5fd;
+  --border-color:     rgba(167, 139, 250, 0.18);
+  --border-strong:    rgba(167, 139, 250, 0.38);
+  --glow-primary:     0 0 0 1px rgba(167, 139, 250, 0.08), 0 0 22px rgba(167, 139, 250, 0.18);
+  --glow-secondary:   0 0 0 1px rgba(56, 189, 248, 0.12), 0 0 24px rgba(56, 189, 248, 0.16);
+  --gradient-primary: linear-gradient(135deg, #a78bfa 0%, #7c3aed 100%);
+  --gradient-secondary: linear-gradient(135deg, rgba(167, 139, 250, 0.12), rgba(56, 189, 248, 0.14));
+  --gradient-hero:
+    radial-gradient(circle at top right, rgba(167, 139, 250, 0.20), transparent 32%),
+    radial-gradient(circle at top left,  rgba(56, 189, 248, 0.14), transparent 30%),
+    linear-gradient(180deg, #07111f 0%, #0b0f22 36%, #0d1226 100%);
+
+  /* Semantic colours for the four question states. Declared once so the
+     sidebar, the question map and the legend cannot drift apart. */
+  --ex-solved:   #4ce3a0;
+  --ex-missed:   #ff6b8a;
+  --ex-revealed: #f5b454;
+  --ex-idle:     rgba(var(--tint-rgb), 0.22);
+}
+
+/* bug-bounty.css never re-declares its greens for the light canvas, so its
+   #22c55e ends up at roughly 2.3:1 on white. These are the deep violet and
+   blue style.css already uses on paper, so they are contrast-proven. */
+[data-theme="light"] {
+  --accent-primary:   #6d28d9;
+  --accent-secondary: #0369a1;
+  --accent-tertiary:  #5b21b6;
+  --border-color:     rgba(109, 40, 217, 0.18);
+  --border-strong:    rgba(109, 40, 217, 0.34);
+  --gradient-primary: linear-gradient(135deg, #6d28d9 0%, #4c1d95 100%);
+
+  --ex-solved:   #0f9d63;
+  --ex-missed:   #be123c;
+  --ex-revealed: #b45309;
+
+  /* The hero has to be re-declared here as well. :root and [data-theme] have
+     the same specificity, so the dark --gradient-hero set above would win on
+     the light canvas purely because this file loads after style.css — which
+     leaves style.css's dark-on-light hero text sitting on a near-black
+     panel. Restating it keeps the hero light when the page is light. */
+  --gradient-hero:
+    radial-gradient(circle at top right, rgba(109, 40, 217, 0.12), transparent 32%),
+    radial-gradient(circle at top left,  rgba(3, 105, 161, 0.10), transparent 30%),
+    linear-gradient(180deg, #f7f9fc 0%, #eef2f8 100%);
+}
+
+
+/* =========================================================================
+   01b  INHERITED RULES THAT ASSUME A DARK PAGE
+   -------------------------------------------------------------------------
+   bug-bounty.css hardcodes `color: #fff` in a few places, which is correct
+   on its own always-dark arena and invisible on this page's light canvas —
+   the question heading disappears into the panel, and an enabled "Next
+   question" button is white on white. Restated here with the token, which
+   is white in dark and near-black in light. Scoped by file: exam.css only
+   loads on python-exam.html, so Bug Bounty itself is untouched.
+   ========================================================================= */
+.bb-exercise-head h2 { color: var(--text-primary); }
+
+.bb-btn-secondary {
+  color: var(--text-primary);
+  background: rgba(var(--tint-rgb), 0.06);
+}
+.bb-btn-secondary:hover:not(:disabled) { background: rgba(var(--tint-rgb), 0.1); }
+
+
+/* =========================================================================
+   02  SIDEBAR SHELL
+   -------------------------------------------------------------------------
+   The summary and the filters stay put; only the list of questions scrolls.
+   That is the flex trick of `flex: 1; min-height: 0` on the scroller — with
+   the default `min-height: auto` a flex child refuses to shrink below its
+   content and the whole column scrolls instead, taking the score with it.
+   ========================================================================= */
+.ex-sidebar-shell {
+  gap: 0.7rem;
+  overflow: hidden;
+  padding-right: 0;
+}
+
+@media (max-width: 880px) {
+  .ex-sidebar-shell { max-height: none; overflow: visible; position: static; }
+}
+
+/* ── Score summary ────────────────────────────────────────────────────── */
+.ex-summary {
+  flex-shrink: 0;
+  padding: 0.95rem 1.05rem 1.05rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background:
+    linear-gradient(180deg, rgba(var(--tint-rgb), 0.035), rgba(var(--tint-rgb), 0)),
+    var(--card-base-bg);
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(var(--tint-rgb), 0.05);
+}
+
+.ex-summary-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.ex-summary-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.ex-summary-value {
+  margin-top: 1px;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Progress" opens the dashboard. It is a real button in the sidebar rather
+   than a link in the header because it is about *this* page's 50 answers. */
+.ex-progress-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: rgba(var(--tint-rgb), 0.04);
+  color: var(--accent-primary);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast),
+    transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+.ex-progress-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-strong);
+  background: rgba(var(--tint-rgb), 0.08);
+  box-shadow: var(--glow-primary);
+}
+
+.ex-summary-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── The paper's identity ─────────────────────────────────────────────────
+   A sitting is 30 questions drawn from a seed, so the code below names this
+   exact paper. It is shown rather than hidden so two students can compare
+   codes and see at a glance that they were not given the same exam. */
+.ex-paper-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid rgba(var(--tint-rgb), 0.07);
+}
+
+.ex-paper-code {
+  font-family: var(--font-code);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--accent-primary);
+}
+
+.ex-new-paper-btn {
+  padding: 0.28rem 0.6rem;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--transition-fast), border-color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+.ex-new-paper-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+  background: rgba(var(--tint-rgb), 0.06);
+}
+
+.ex-pool-note {
+  margin-top: 0.4rem;
+  font-size: 0.7rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* ── Who is sitting this paper ──────────────────────────────────────────── */
+.ex-identity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(var(--tint-rgb), 0.07);
+  font-size: 0.72rem;
+}
+
+.ex-whoami {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 650;
+  color: var(--text-secondary);
+}
+
+.ex-identity-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.ex-admin-link {
+  color: var(--accent-primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+.ex-admin-link:hover { text-decoration: underline; }
+
+.ex-signout-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+.ex-signout-btn:hover { color: var(--text-primary); text-decoration: underline; }
+
+/* ── All-time section of the dashboard ──────────────────────────────────── */
+.ex-alltime {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(var(--tint-rgb), 0.09);
+}
+.ex-alltime .ex-modal-sub { margin-bottom: 1.1rem; }
+.ex-alltime .ex-stats { margin-bottom: 1.5rem; }
+
+/* ── Score meter: a channel cut into the panel, with the score rising in it ── */
+.ex-score-track {
+  height: 6px;
+  margin-top: 0.7rem;
+  border-radius: 999px;
+  background: rgba(var(--tint-rgb), 0.07);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+
+.ex-score-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--gradient-primary);
+  box-shadow: 0 0 12px rgba(167, 139, 250, 0.6);
+  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+
+/* =========================================================================
+   03  FILTERS
+   -------------------------------------------------------------------------
+   Fifty questions is more than a list you scan — it is a list you query.
+   "Missed" is the one that matters when revising.
+   ========================================================================= */
+.ex-filters {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.ex-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.34rem 0.6rem;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: color var(--transition-fast), border-color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+.ex-filter:hover { color: var(--text-primary); border-color: var(--border-strong); }
+
+.ex-filter.is-active {
+  color: var(--text-primary);
+  border-color: var(--accent-primary);
+  background: rgba(167, 139, 250, 0.14);
+}
+[data-theme="light"] .ex-filter.is-active { background: rgba(109, 40, 217, 0.1); }
+
+.ex-filter-n {
+  font-family: var(--font-code);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--accent-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* =========================================================================
+   04  QUESTION CARDS
+   -------------------------------------------------------------------------
+   Built from scratch instead of reusing .bb-exercise-card, whose title is
+   an inline <span> carrying `overflow: hidden; text-overflow: ellipsis`.
+   Neither property has any effect on an inline box, so a title longer than
+   the 300px column does not clip and does not wrap — it just leaves the
+   card. Here the title is a block that wraps, the card is a grid that lets
+   it, and `min-width: 0` on the middle column is what actually permits the
+   text to shrink: a grid item's default `auto` minimum is its content, so
+   without it a long unbroken token would push the card wide again.
+   ========================================================================= */
+.ex-card-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.15rem 0.45rem 0.5rem 0.15rem;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--tint-rgb), 0.16) transparent;
+}
+.ex-card-list::-webkit-scrollbar { width: 8px; }
+.ex-card-list::-webkit-scrollbar-thumb {
+  background: rgba(var(--tint-rgb), 0.16);
+  border-radius: 999px;
+}
+
+@media (max-width: 880px) {
+  .ex-card-list { max-height: 58vh; }
+}
+
+.ex-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.7rem 0.8rem;
+  text-align: left;
+  border: 1px solid var(--border-color);
+  border-radius: 13px;
+  background: rgba(var(--tint-rgb), 0.025);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: transform var(--transition-fast), border-color var(--transition-fast),
+    background-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.ex-card:hover {
+  transform: translateX(2px);
+  border-color: var(--border-strong);
+  background: rgba(var(--tint-rgb), 0.055);
+}
+.ex-card.is-filtered-out { display: none; }
+
+.ex-card.is-active {
+  border-color: var(--accent-primary);
+  background: rgba(167, 139, 250, 0.12);
+  box-shadow: var(--glow-primary);
+}
+[data-theme="light"] .ex-card.is-active { background: rgba(109, 40, 217, 0.08); }
+
+.ex-card-num {
+  padding-top: 1px;
+  font-family: var(--font-code);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--accent-primary);
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+.ex-card.is-active .ex-card-num { opacity: 1; }
+
+.ex-card-body { min-width: 0; }
+
+/* The fix: a block box, wrapping, allowed to break a long identifier. */
+.ex-card-title {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 0.855rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+  color: var(--text-primary);
+}
+
+.ex-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.45rem;
+  margin-top: 0.38rem;
+}
+
+.ex-card-topic {
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  color: var(--text-muted);
+}
+
+/* Status disc: one shape, four readings. */
+.ex-card-state {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 1px solid var(--ex-idle);
+  background: rgba(var(--tint-rgb), 0.04);
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1;
+  color: transparent;
+}
+.ex-card.is-solved   .ex-card-state { border-color: transparent; background: var(--ex-solved); color: #06210f; }
+.ex-card.is-missed   .ex-card-state { border-color: var(--ex-missed);   background: rgba(255, 107, 138, 0.16); color: var(--ex-missed); }
+.ex-card.is-revealed .ex-card-state { border-color: var(--ex-revealed); background: rgba(245, 180, 84, 0.16); color: var(--ex-revealed); font-size: 0.62rem; }
+
+.ex-empty {
+  padding: 1.1rem 0.9rem;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.83rem;
+}
+
+
+/* =========================================================================
+   05  THE SEAL
+   -------------------------------------------------------------------------
+   "What does this print?" answers itself the moment you press Run, so the
+   interpreter stays locked until an answer is committed. The lock has to
+   read as deliberate rather than as a broken button, which is why it is
+   announced in the editor's title bar, restated in a note underneath, and
+   why the escape hatch sits right next to it with its cost written on it.
+   ========================================================================= */
+.ex-lock-badge {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid rgba(245, 180, 84, 0.4);
+  border-radius: 999px;
+  background: rgba(245, 180, 84, 0.12);
+  color: var(--ex-revealed);
+  font-family: var(--font-code);
+  font-size: 0.63rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+/* A sealed program is readable but not takeable: it cannot be edited, run,
+   selected or copied. The syntax colours stay at full strength — you are
+   meant to be reading it closely, just not lifting it out of the page and
+   handing it to something else to answer for you. */
+.bb-editor-shell.is-sealed { border-color: rgba(245, 180, 84, 0.28); }
+.bb-editor-shell.is-sealed .CodeMirror-cursors { display: none; }
+.bb-editor-shell.is-sealed .CodeMirror-activeline-background { background: transparent; }
+
+/* The selection lock. Applied to the subtree rather than the container
+   alone because user-select is inherited but CodeMirror sets its own
+   `user-select: text` on the inner scroller, which would win over an
+   inherited value. Text-cursor affordances go too — a caret over text you
+   cannot select just looks broken. */
+.bb-editor-shell.is-sealed,
+.bb-editor-shell.is-sealed * {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;   /* the iOS long-press "Copy" sheet */
+  cursor: default;
+}
+
+/* Belt and braces: a programmatic Range can still paint a highlight even
+   where user-select is none, so the highlight is made invisible too. */
+.bb-editor-shell.is-sealed ::selection { background: transparent; color: inherit; }
+.bb-editor-shell.is-sealed ::-moz-selection { background: transparent; color: inherit; }
+
+/* Acknowledge a blocked Ctrl+C. A keystroke that silently does nothing
+   reads as a bug; one that makes the explanation flash reads as a rule. */
+@keyframes ex-seal-flash {
+  0%, 100% { border-color: rgba(245, 180, 84, 0.3);  background: rgba(245, 180, 84, 0.07); }
+  25%, 75% { border-color: rgba(245, 180, 84, 0.85); background: rgba(245, 180, 84, 0.2); }
+}
+.ex-seal-note.is-flash { animation: ex-seal-flash 0.65s ease-in-out 2; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ex-seal-note.is-flash { animation: none; border-color: rgba(245, 180, 84, 0.85); }
+}
+
+/* Print-to-PDF is just a slower copy. A sealed program does not print. */
+@media print {
+  .bb-editor-shell.is-sealed .CodeMirror { visibility: hidden; }
+  .bb-editor-shell.is-sealed { position: relative; min-height: 90px; }
+  .bb-editor-shell.is-sealed::after {
+    content: "This program is sealed until the question is answered, and does not print.";
+    position: absolute;
+    inset: 40px 1rem auto;
+    text-align: center;
+    font-size: 0.85rem;
+    color: #666;
+  }
+  .ex-btn-reveal, .bb-controls { display: none !important; }
+}
+
+/* bug-bounty.css disables a button with `opacity: 0.5`, which on the primary
+   gradient still reads as a live, pressable control — exactly the wrong
+   signal for the one button the section is built around locking. A sealed
+   Run has to look inert, not dimmed. */
+#ex-run-btn:disabled,
+#ex-reset-btn:disabled,
+#ex-submit-btn:disabled {
+  opacity: 1;
+  background: rgba(var(--tint-rgb), 0.05);
+  border: 1px solid rgba(var(--tint-rgb), 0.09);
+  box-shadow: none;
+  filter: none;
+  color: var(--text-muted);
+  transform: none;
+}
+
+.ex-btn-reveal {
+  border: 1px solid rgba(245, 180, 84, 0.42);
+  background: rgba(245, 180, 84, 0.1);
+  color: var(--ex-revealed);
+}
+.ex-btn-reveal:hover:not(:disabled) {
+  border-color: rgba(245, 180, 84, 0.7);
+  background: rgba(245, 180, 84, 0.18);
+  transform: translateY(-1px);
+}
+
+.ex-seal-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid rgba(245, 180, 84, 0.3);
+  border-radius: var(--radius-sm);
+  background: rgba(245, 180, 84, 0.07);
+  color: var(--text-secondary);
+  font-size: 0.845rem;
+  line-height: 1.6;
+}
+.ex-seal-note strong { color: var(--ex-revealed); font-weight: 750; }
+
+.ex-seal-note.is-open {
+  border-color: rgba(76, 227, 160, 0.32);
+  background: rgba(76, 227, 160, 0.07);
+}
+.ex-seal-note.is-open strong { color: var(--ex-solved); }
+
+.ex-seal-note.is-revealed { border-style: dashed; }
+
+.ex-seal-note-icon { flex-shrink: 0; font-size: 0.95rem; line-height: 1.5; }
+
+
+/* =========================================================================
+   06  THE EDITED-CODE NOTICE
+   -------------------------------------------------------------------------
+   Once the seal is lifted the editor is fully yours, and pulling a dunder
+   method out to watch what breaks is exactly the point. But if you come
+   back to the question later, the code you are looking at should say
+   whether it is still the program that was asked about.
+   ========================================================================= */
+.ex-dirty-note {
+  display: none;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin-top: 0.6rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: rgba(var(--tint-rgb), 0.03);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+.ex-dirty-note.is-visible { display: flex; }
+.ex-dirty-note strong { color: var(--text-secondary); font-weight: 700; }
+
+
+/* =========================================================================
+   07  THE QUESTION
+   ========================================================================= */
+.ex-question-panel {
+  margin-top: 1.15rem;
+  padding-top: 1.15rem;
+  border-top: 1px solid rgba(var(--tint-rgb), 0.07);
+}
+
+.ex-question-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.65rem;
+  font-family: var(--font-code);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-primary);
+}
+.ex-question-label::before {
+  content: "";
+  width: 16px;
+  height: 1px;
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
+}
+
+.ex-question-text {
+  margin-bottom: 1rem;
+  font-size: 1.05rem;
+  font-weight: 650;
+  line-height: 1.55;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.ex-keyhint {
+  margin-top: 0.75rem;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+.ex-keyhint kbd {
+  display: inline-block;
+  min-width: 1.15em;
+  padding: 1px 5px;
+  border: 1px solid rgba(var(--tint-rgb), 0.14);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: rgba(var(--tint-rgb), 0.05);
+  font-family: var(--font-code);
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+
+/* =========================================================================
+   08  ANSWER OPTIONS
+   -------------------------------------------------------------------------
+   Real <button>s, so the whole set is reachable and operable from the
+   keyboard with no extra wiring. On submit BOTH the correct option and the
+   one that was chosen are marked, so a wrong answer still teaches instead
+   of just going red.
+   ========================================================================= */
+.ex-options {
+  display: grid;
+  gap: 0.55rem;
+  margin-bottom: 1rem;
+}
+
+/* True/false is two choices, so it reads better side by side. */
+.ex-options.is-truefalse { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 560px) {
+  .ex-options.is-truefalse { grid-template-columns: 1fr; }
+}
+
+.ex-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  text-align: left;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.94rem;
+  line-height: 1.55;
+  cursor: pointer;
+  transition: transform var(--transition-fast), border-color var(--transition-fast),
+    box-shadow var(--transition-fast), color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.ex-option:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-md);
+}
+
+.ex-option:disabled { cursor: default; }
+
+/* The key: A/B/C/D, or T/F. Stamped into the plane rather than sitting on it. */
+.ex-option-key {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: rgba(var(--tint-rgb), 0.04);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28);
+  font-family: var(--font-code);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--accent-primary);
+}
+[data-theme="light"] .ex-option-key { box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.06); }
+
+/* Output-prediction answers are code, so they are set as code — and they
+   keep their newlines, because "which of these is the output" is a question
+   about line breaks as much as about characters. */
+.ex-option-text {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ex-option.is-code .ex-option-text {
+  font-family: var(--font-code);
+  font-size: 0.87rem;
+  line-height: 1.65;
+}
+
+.ex-option-mark {
+  flex-shrink: 0;
+  width: 18px;
+  font-weight: 800;
+  text-align: right;
+}
+
+/* ── Picked, before submitting ── */
+.ex-option.is-picked {
+  border-color: var(--accent-primary);
+  color: var(--text-primary);
+  background: rgba(167, 139, 250, 0.12);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.25), var(--glow-primary);
+  transform: translateY(1px);
+}
+[data-theme="light"] .ex-option.is-picked {
+  background: rgba(109, 40, 217, 0.09);
+  box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.07), var(--glow-primary);
+}
+
+/* ── After submitting ── */
+.ex-option.is-correct {
+  border-color: rgba(76, 227, 160, 0.6);
+  background: rgba(76, 227, 160, 0.1);
+  color: #8ff0c6;
+}
+.ex-option.is-correct .ex-option-key {
+  border-color: rgba(76, 227, 160, 0.5);
+  color: var(--accent-success);
+}
+.ex-option.is-correct .ex-option-mark::after { content: "✓"; color: var(--accent-success); }
+
+.ex-option.is-wrong {
+  border-color: rgba(255, 107, 138, 0.55);
+  background: rgba(255, 107, 138, 0.08);
+  color: #ff9db2;
+}
+.ex-option.is-wrong .ex-option-key {
+  border-color: rgba(255, 107, 138, 0.5);
+  color: var(--accent-danger);
+}
+.ex-option.is-wrong .ex-option-mark::after { content: "✗"; color: var(--accent-danger); }
+
+[data-theme="light"] .ex-option.is-correct { color: #15803d; }
+[data-theme="light"] .ex-option.is-wrong { color: #be123c; }
+
+
+/* =========================================================================
+   09  ACTIONS & VERDICT
+   ========================================================================= */
+.ex-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.ex-verdict {
+  display: none;
+  margin-top: 1rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius-md);
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+.ex-verdict.is-visible { display: block; }
+
+.ex-verdict.is-right {
+  background: rgba(76, 227, 160, 0.1);
+  border: 1px solid rgba(76, 227, 160, 0.35);
+  color: #8ff0c6;
+}
+.ex-verdict.is-wrong {
+  background: rgba(255, 107, 138, 0.08);
+  border: 1px solid rgba(255, 107, 138, 0.32);
+  color: #ff9db2;
+}
+
+[data-theme="light"] .ex-verdict.is-right { color: #15803d; }
+[data-theme="light"] .ex-verdict.is-wrong { color: #be123c; }
+
+.ex-verdict-title {
+  margin-bottom: 0.3rem;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+
+
+/* =========================================================================
+   10  TERMINAL
+   -------------------------------------------------------------------------
+   A raised exception is a legitimate result in this section — several
+   questions ask which one a program throws — so tracebacks are printed the
+   way Python prints them rather than being swallowed as a failure.
+   ========================================================================= */
+.ex-traceback { color: var(--accent-danger); }
+
+
+/* =========================================================================
+   11  PROGRESS DASHBOARD
+   -------------------------------------------------------------------------
+   "37 / 50" tells you that you are behind without telling you on what.
+   The same 50 answers are shown four ways: a ring for the headline, tiles
+   for the shape of the attempt, a map for which questions, and bars for
+   which difficulty and which topic — that last one being the reading that
+   actually changes what you revise next.
+   ========================================================================= */
+body.ex-modal-open { overflow: hidden; }
+
+/* Above the site header, which sits at z-index 1000 — at 400 the fixed
+   header painted straight over the dashboard's own title. */
+.ex-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 1.2rem;
+}
+
+.ex-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(3, 7, 18, 0.7);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+[data-theme="light"] .ex-modal-backdrop { background: rgba(15, 23, 42, 0.45); }
+
+.ex-modal-panel {
+  position: relative;
+  width: min(880px, 100%);
+  max-height: calc(100vh - 2.4rem);
+  overflow-y: auto;
+  padding: 1.6rem 1.7rem 1.9rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(180deg, rgba(var(--tint-rgb), 0.035), rgba(var(--tint-rgb), 0)),
+    var(--surface-strong);
+  box-shadow: var(--shadow-lg), 0 0 60px rgba(167, 139, 250, 0.12);
+  scrollbar-width: thin;
+}
+
+@media (max-width: 620px) {
+  .ex-modal { padding: 0; place-items: stretch; }
+  .ex-modal-panel { max-height: 100vh; border-radius: 0; padding: 1.25rem 1.1rem 1.6rem; }
+}
+
+.ex-modal-close {
+  position: absolute;
+  top: 0.9rem;
+  right: 1rem;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border-color);
+  border-radius: 50%;
+  background: rgba(var(--tint-rgb), 0.04);
+  color: var(--text-secondary);
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+.ex-modal-close:hover { color: var(--text-primary); border-color: var(--border-strong); }
+
+.ex-modal-title {
+  margin-bottom: 0.25rem;
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+.ex-modal-sub {
+  margin-bottom: 1.4rem;
+  font-size: 0.87rem;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+/* ── Ring + tiles ─────────────────────────────────────────────────────── */
+.ex-prog-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: center;
+  margin-bottom: 1.9rem;
+}
+@media (max-width: 620px) {
+  .ex-prog-top { grid-template-columns: 1fr; justify-items: center; gap: 1.1rem; }
+}
+
+.ex-ring-wrap { position: relative; width: 132px; height: 132px; }
+.ex-ring { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ex-ring circle { fill: none; stroke-width: 10; }
+.ex-ring-track { stroke: rgba(var(--tint-rgb), 0.08); }
+.ex-ring-fill {
+  stroke: var(--accent-primary);
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px rgba(167, 139, 250, 0.5));
+  transition: stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ex-ring-label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  gap: 2px;
+}
+.ex-ring-label span {
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.ex-ring-label small {
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.ex-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+@media (max-width: 520px) { .ex-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.ex-stat {
+  padding: 0.7rem 0.75rem;
+  border: 1px solid rgba(var(--tint-rgb), 0.07);
+  border-radius: var(--radius-sm);
+  background: rgba(var(--tint-rgb), 0.03);
+}
+.ex-stat-value {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.ex-stat-label {
+  margin-top: 1px;
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}
+
+/* ── Section headings inside the dashboard ────────────────────────────── */
+.ex-prog-h {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-code);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-primary);
+}
+
+/* ── Question map ─────────────────────────────────────────────────────── */
+.ex-map {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: 0.4rem;
+  margin-bottom: 0.85rem;
+}
+
+.ex-map-cell {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ex-idle);
+  border-radius: 9px;
+  background: rgba(var(--tint-rgb), 0.03);
+  color: var(--text-muted);
+  font-family: var(--font-code);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+.ex-map-cell:hover { transform: translateY(-2px) scale(1.04); box-shadow: var(--shadow-md); }
+
+.ex-map-cell.is-solved   { border-color: transparent; background: var(--ex-solved); color: #06210f; }
+.ex-map-cell.is-missed   { border-color: var(--ex-missed);   background: rgba(255, 107, 138, 0.16); color: var(--ex-missed); }
+.ex-map-cell.is-revealed { border-color: var(--ex-revealed); background: rgba(245, 180, 84, 0.18); color: var(--ex-revealed); }
+
+.ex-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.1rem;
+  margin-bottom: 1.9rem;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+.ex-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.ex-legend i {
+  width: 11px;
+  height: 11px;
+  border-radius: 4px;
+  border: 1px solid var(--ex-idle);
+  background: rgba(var(--tint-rgb), 0.03);
+}
+.ex-legend i.k-solved   { border-color: transparent; background: var(--ex-solved); }
+.ex-legend i.k-missed   { border-color: var(--ex-missed);   background: rgba(255, 107, 138, 0.3); }
+.ex-legend i.k-revealed { border-color: var(--ex-revealed); background: rgba(245, 180, 84, 0.35); }
+
+/* ── Bars ─────────────────────────────────────────────────────────────── */
+.ex-bars {
+  display: grid;
+  gap: 0.7rem;
+  margin-bottom: 1.9rem;
+}
+.ex-bars:last-child { margin-bottom: 0; }
+
+.ex-bar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin-bottom: 0.3rem;
+}
+.ex-bar-label {
+  font-size: 0.83rem;
+  font-weight: 650;
+  color: var(--text-secondary);
+}
+.ex-bar-value {
+  font-family: var(--font-code);
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ex-bar-track {
+  position: relative;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(var(--tint-rgb), 0.07);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.22);
+  overflow: hidden;
+}
+.ex-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--gradient-primary);
+  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}

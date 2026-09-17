@@ -1,0 +1,208 @@
+# -*- coding: utf-8 -*-
+"""Server-side gate for the three learning sites.
+
+OS Academy is one web application with three sites, and each site has its own
+learner accounts: AIGoPath (/programming), TurkishPath (/turkish) and
+KurdishPath (/kurdish). A site's pages and content open only with a session
+that covers it, so one learner's AIGoPath account never opens TurkishPath.
+
+Administrators are academy-wide: their account belongs to no single site, and
+their session — the academy-wide cookie — opens all three sites and every
+accounts page. A site's own cookie is checked first, so a learner account on
+a site stays that site's session even in a browser that also holds one.
+
+WHAT NEEDS A SITE SESSION
+
+  /programming, /turkish, /kurdish     the site's pages. Without a session the
+  and everything under them            visitor is redirected to that site's
+                                       sign-in page before any HTML is sent.
+  /{site}/login                        public: you cannot sign in from behind
+                                       the gate.
+  /{site}/accounts                     administrators only (any of them:
+                                       administrators are academy-wide).
+  /assets/{site}/*                     the site's code and lesson content, as
+                                       the build emits it (vite.config.ts).
+  /kurdish/data/*, /turkish/audio/*    the sites' data files.
+                                       Both refused with 401 without a session,
+                                       so content cannot be downloaded by URL.
+  /api/docs, /api/openapi.json         an administrator of any site.
+
+WHAT IS PUBLIC, AND WHY
+
+  /, /login, /learning, /profile,      the academy home and pages that show
+  /settings                            which sites you are signed in to.
+  /api/*                               each router authenticates its own routes
+                                       and answers with a clean 401.
+  other files                          the application shell, stylesheets,
+                                       fonts and images.
+
+The web app also sends signed-out visitors to the sign-in page (RequireSite).
+That is a courtesy for people; this middleware is the control. The Vite dev
+server (`npm run dev`) does not run it — it is a development tool, not a
+deployment.
+"""
+from __future__ import annotations
+
+import datetime as dt
+from typing import Optional
+from urllib.parse import quote
+
+from sqlalchemy import select
+from starlette.responses import JSONResponse, RedirectResponse
+
+from .config import settings
+from .database import SessionLocal
+from .models import RefreshToken, User, utcnow
+from .security import hash_refresh_token
+
+SITE_PATHS = {f"/{site}": site for site in settings.SITES}
+PRIVATE_FILES = {
+    **{f"/assets/{site}/": site for site in settings.SITES},
+    "/kurdish/data/": "kurdish",
+    "/turkish/audio/": "turkish",
+}
+ADMIN_API_PREFIXES = ("/api/docs", "/api/openapi.json", "/api/redoc")
+
+# Refresh tokens rotate on every use. A request that left the browser just
+# before a rotation completed still carries the token that was replaced; see
+# user_from_cookie for how narrowly that is allowed.
+ROTATION_GRACE = dt.timedelta(seconds=60)
+ROTATION_SUCCESSOR_WINDOW = dt.timedelta(seconds=2)
+
+# Anything with one of these extensions is a file, not a page.
+ASSET_SUFFIXES = (
+    ".css", ".js", ".mjs", ".map", ".wasm",
+    ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico", ".avif",
+    ".woff", ".woff2", ".ttf", ".otf", ".eot",
+    ".mp3", ".ogg", ".wav", ".m4a", ".webm", ".mp4",
+    ".json", ".txt", ".xml", ".csv", ".pdf", ".webmanifest",
+)
+
+
+def is_page(path: str) -> bool:
+    """A page is an application URL (routed in the browser), not a file.
+
+    `.html` counts as a page: the old AIGoPath addresses (python-basics.html,
+    login.html, …) are redirected to their new routes by the web app.
+    """
+    if path == "/" or path.endswith("/") or path.endswith(".html"):
+        return True
+    return not path.lower().endswith(ASSET_SUFFIXES)
+
+
+def _under(path: str, prefix: str) -> bool:
+    return path == prefix or path.startswith(prefix + "/")
+
+
+def _aware(value: dt.datetime) -> dt.datetime:
+    return value if value.tzinfo is not None else value.replace(tzinfo=dt.timezone.utc)
+
+
+def session_for(request, site: str) -> Optional[User]:
+    """The account opening this site: its own session, else an administrator's."""
+    user = user_from_cookie(request.cookies.get(settings.COOKIE_NAMES[site]), site)
+    if user is None:
+        user = user_from_cookie(
+            request.cookies.get(settings.COOKIE_NAMES[settings.ADMIN_SITE]), site)
+    return user
+
+
+def user_from_cookie(raw: Optional[str], site: str) -> Optional[User]:
+    """Resolve a session cookie to the account it opens this site with, or None.
+
+    Deliberately strict: the token must exist, be unexpired, belong to an
+    active account of that site, and be unrevoked — with one narrow exception.
+    A token revoked *by rotation* (a successor was issued for the same account
+    in the same instant) stays good at this gate for ROTATION_GRACE, so a page
+    or code chunk requested alongside a token refresh still loads. A token
+    revoked by signing out, a password reset or deactivation has no successor
+    and is refused at once. The grace applies only here; the refresh endpoint
+    still treats any reuse as a replay.
+
+    Middleware runs outside the dependency system, so this opens its own
+    short-lived session.
+    """
+    if not raw:
+        return None
+    db = SessionLocal()
+    try:
+        row = db.scalar(select(RefreshToken).where(
+            RefreshToken.token_hash == hash_refresh_token(raw)))
+        if row is None:
+            return None
+
+        now = utcnow()
+        if row.revoked_at is not None:
+            revoked_at = _aware(row.revoked_at)
+            if now - revoked_at > ROTATION_GRACE:
+                return None
+            live = db.scalars(select(RefreshToken).where(
+                RefreshToken.user_id == row.user_id, RefreshToken.revoked_at.is_(None)))
+            if not any(revoked_at <= _aware(t.created_at) <= revoked_at + ROTATION_SUCCESSOR_WINDOW
+                       for t in live):
+                return None
+
+        if _aware(row.expires_at) <= now:
+            return None
+
+        user = db.get(User, row.user_id)
+        if user is None or not user.is_active or not user.can_open(site):
+            return None
+        # Detached but readable: only id/site/role are used by the caller.
+        db.expunge(user)
+        return user
+    finally:
+        db.close()
+
+
+def _redirect(target: str) -> RedirectResponse:
+    return RedirectResponse(target, status_code=303)
+
+
+def _sign_in_redirect(site: Optional[str], path: str, query: str) -> RedirectResponse:
+    target = path + (("?" + query) if query else "")
+    login = f"/{site}/login" if site else "/login"
+    return _redirect(f"{login}?next=" + quote(target, safe=""))
+
+
+async def page_guard(request, call_next):
+    # Non-GET requests are API calls; the routers authenticate them.
+    if request.method not in ("GET", "HEAD"):
+        return await call_next(request)
+
+    path = request.url.path
+
+    if path.startswith(ADMIN_API_PREFIXES):
+        accounts = [session_for(request, site) for site in settings.SITES]
+        if any(user is not None and user.role == "admin" for user in accounts):
+            return await call_next(request)
+        if any(accounts):
+            return _redirect("/")          # signed in, but not an administrator
+        return _sign_in_redirect(None, path, request.url.query)
+
+    private_site = next((site for prefix, site in PRIVATE_FILES.items()
+                         if path.startswith(prefix)), None)
+    page_site = None
+    if private_site is None and is_page(path):
+        page_site = next((site for prefix, site in SITE_PATHS.items() if _under(path, prefix)), None)
+    site = private_site or page_site
+    if site is None:
+        return await call_next(request)
+
+    if page_site and path.rstrip("/") == f"/{site}/login":
+        return await call_next(request)
+
+    user = session_for(request, site)
+    if user is None:
+        if private_site:
+            # A script or data loader cannot follow a redirect into a sign-in page.
+            return JSONResponse({"detail": "Sign in to continue."}, status_code=401,
+                                headers={"Cache-Control": "no-store"})
+        return _sign_in_redirect(site, path, request.url.query)
+
+    if page_site and _under(path, f"/{site}/accounts") and user.role != "admin":
+        # Not an error from where a learner is standing — just the wrong door.
+        return _redirect(f"/{site}")
+
+    request.state.page_user = user
+    return await call_next(request)

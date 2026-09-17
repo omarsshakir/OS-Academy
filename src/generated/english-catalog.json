@@ -1,0 +1,98 @@
+{
+  "counts": {
+    "levels": 6,
+    "readings": 4,
+    "lessons": 36,
+    "words": 756,
+    "grammar": 59,
+    "verbs": 104,
+    "sounds": 44,
+    "exercises": 287
+  },
+  "levels": [
+    {
+      "id": "a1",
+      "code": "A1",
+      "name": "Beginner",
+      "lessons": [
+        "a1-01",
+        "a1-02",
+        "a1-03",
+        "a1-04",
+        "a1-05",
+        "a1-06"
+      ],
+      "words": 265
+    },
+    {
+      "id": "a2",
+      "code": "A2",
+      "name": "Elementary",
+      "lessons": [
+        "a2-01",
+        "a2-02",
+        "a2-03",
+        "a2-04",
+        "a2-05",
+        "a2-06"
+      ],
+      "words": 176
+    },
+    {
+      "id": "b1",
+      "code": "B1",
+      "name": "Intermediate",
+      "lessons": [
+        "b1-01",
+        "b1-02",
+        "b1-03",
+        "b1-04",
+        "b1-05",
+        "b1-06"
+      ],
+      "words": 127
+    },
+    {
+      "id": "b2",
+      "code": "B2",
+      "name": "Upper intermediate",
+      "lessons": [
+        "b2-01",
+        "b2-02",
+        "b2-03",
+        "b2-04",
+        "b2-05",
+        "b2-06"
+      ],
+      "words": 74
+    },
+    {
+      "id": "c1",
+      "code": "C1",
+      "name": "Advanced",
+      "lessons": [
+        "c1-01",
+        "c1-02",
+        "c1-03",
+        "c1-04",
+        "c1-05",
+        "c1-06"
+      ],
+      "words": 68
+    },
+    {
+      "id": "c1plus",
+      "code": "C1+",
+      "name": "Mastery track",
+      "lessons": [
+        "c1plus-01",
+        "c1plus-02",
+        "c1plus-03",
+        "c1plus-04",
+        "c1plus-05",
+        "c1plus-06"
+      ],
+      "words": 46
+    }
+  ]
+}
