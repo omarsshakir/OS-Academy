@@ -123,7 +123,7 @@ backend/          FastAPI server: site accounts, progress sync, Exam Hall, admin
 workers/          Cloudflare Workers: AI Tutor and Kurdish text-to-speech proxy
 scripts/          dev runner, catalog generator, CSS scoping, QA and audit scripts
 documentation/    security and testing notes
-_archive/         untouched copies of the three original projects and database backups
+_archive/         the pre-merge originals (with their git histories) and database backups
 ```
 
 Full details: **[OS_ACADEMY_ARCHITECTURE.md](OS_ACADEMY_ARCHITECTURE.md)**.

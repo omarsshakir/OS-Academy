@@ -28,14 +28,9 @@ backend/seed_accounts.json
 # The Exam Hall answer bank stays server-side only
 backend/questions.json
 
-# Pre-merge copies of AIGoPath, TurkishPath and KurdishPath (each has its own .git)
+# The pre-merge originals of AIGoPath, TurkishPath and KurdishPath, kept as the
+# backup of the three source projects. Each carries its own .git history, so
+# this repository holds the merged application only.
 _archive/
-
-# The three original projects, still sitting untouched in this workspace. They
-# carry their own git histories and full copies live in _archive/, so this
-# repository holds the merged application only.
-/python 21/
-/turkish/
-/kurdishhh/
 
 .DS_Store

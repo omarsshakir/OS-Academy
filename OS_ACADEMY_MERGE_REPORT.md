@@ -55,8 +55,8 @@ The merge happened in three steps:
   - a static link and asset check
   - a migration dry run on a copy of the real database
   - screenshot review in both themes at desktop and phone sizes
-- **Originals kept.** The three original projects are untouched at the workspace root, with full copies
-  in `_archive/original-projects/`.
+- **Originals kept.** Complete copies of the three original projects, including their own git
+  histories, are in `_archive/original-projects/`.
 
 ---
 
@@ -95,7 +95,8 @@ The merge happened in three steps:
 
 - **Project backups:** before any change, full copies of the three projects (including git histories,
   excluding `node_modules`, build output and caches) were made in `_archive/original-projects/`. The
-  original folders at the workspace root were not modified or deleted.
+  original folders at the workspace root were not modified or deleted while the merge was carried
+  out; they were removed only afterwards, once the archive had been verified (limit 8).
 - **Database backups:**
   - A copy was made before the per-site accounts change:
     `_archive/database-backups/algopath-20260914-143713-before-site-accounts.db`, integrity verified.
@@ -496,26 +497,28 @@ untrue, and now sign in with `SMOKE_EMAIL`/`SMOKE_PASSWORD`.
 7. **Shared browsers.** Each site's progress lives in the browser under that site's keys, as before. Two
    people using the same browser profile on the same site share local progress; signing in asks before
    replacing an account's copy.
-8. **Original folders still at the root.** `python 21/`, `turkish/` and `kurdishhh/` were left in place
-   (a `vite preview` server started outside this work was using one); full copies are in
-   `_archive/original-projects/`. Delete the root copies once you have checked OS Academy.
-9. **Port 5173 in use** by that preview server, so `npm run dev` currently starts on 5174.
-10. **`backend/.env` not reviewed.** Its values were deliberately not printed. If it sets
+8. **Originals live in `_archive/` only.** The root copies of `python 21/`, `turkish/` and
+   `kurdishhh/` were removed after OS Academy was verified, once all 503 source files had been
+   checked SHA-256 identical against `_archive/original-projects/` (git histories included).
+   That archive is now the single backup of the pre-merge projects — keep it.
+9. **`backend/.env` not reviewed.** Its values were deliberately not printed. If it sets
    `ALGOPATH_COOKIE_SECURE=1`, sign-in works only over HTTPS or `localhost`.
-11. **Seeded passwords.** `backend/seed_accounts.json` holds plain-text initial passwords. Rotate them and
+10. **Seeded passwords.** `backend/seed_accounts.json` holds plain-text initial passwords. Rotate them and
     delete the file.
-12. **Two databases.** `backend/algopath.db` is a copy of AIGoPath's database; changes made through the
+11. **Two databases.** `backend/algopath.db` is a copy of AIGoPath's database; changes made through the
     old `python 21` server no longer reach OS Academy.
-13. **Node version.** Node 21.2 works but prints `EBADENGINE` warnings; use Node 20 or 22 LTS.
-14. **Development server is not a security boundary.** Vite does not apply the page guard.
-15. **Content wording.** Some lesson text and code samples still say "AlgoPath"; left as written to avoid
+12. **Node version.** Node 21.2 works but prints `EBADENGINE` warnings; use Node 20 or 22 LTS.
+13. **Development server is not a security boundary.** Vite does not apply the page guard.
+14. **Content wording.** Some lesson text and code samples still say "AlgoPath"; left as written to avoid
     changing lesson outputs.
-16. **Interior styling.** The shell, sign-in pages, account pages and navigation share one design system.
+15. **Interior styling.** The shell, sign-in pages, account pages and navigation share one design system.
     Inside their pages, AIGoPath and KurdishPath keep their own component styling on the shared palette.
-17. **Concurrent edits.** Branding files (logos, `shell.css`, `components.css`, `pages.css`, `Logo.tsx`,
+16. **Concurrent edits.** Branding files (logos, `shell.css`, `components.css`, `pages.css`, `Logo.tsx`,
     `index.html`, `admin.html`) were changed by someone else during this work. They were read and used
     as found, not overwritten.
-18. **No git repository at the workspace root.** A CI workflow is included for when the project is pushed.
+17. **Repository.** The workspace is a git repository holding the merged application only; the
+    originals in `_archive/` keep their own separate histories. A CI workflow is included for when
+    the project is pushed to a remote.
 
 ---
 

@@ -108,7 +108,7 @@ OS Academy/
 ├── workers/                   ai-tutor/, kurdish-tts/ (Cloudflare Workers)
 ├── scripts/                   dev.mjs, generate-catalogs.mjs, postcss/, e2e/, TurkishPath/, EnglishPath/, lib/
 ├── documentation/             security and testing notes
-└── _archive/                  untouched copies of the three original projects; database backups
+└── _archive/                  the pre-merge originals (with git history); database backups
 ```
 
 Path alias: `@/…` resolves to `src/…` everywhere (TypeScript, Vite, the content scripts), so a site's
