@@ -32,6 +32,7 @@
     "turkish:routes": "node scripts/TurkishPath/route-audit.mjs",
     "turkish:journey": "node scripts/TurkishPath/journey-audit.mjs",
     "turkish:responsive": "node scripts/TurkishPath/responsive-audit.mjs",
+    "turkish:bundle": "node scripts/TurkishPath/bundle-audit.mjs",
     "english:validate": "node scripts/EnglishPath/validate-content.mjs"
   },
   "dependencies": {
