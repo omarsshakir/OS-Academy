@@ -166,56 +166,52 @@ def _stratified_sample(questions: Sequence[ExamQuestion], size: int,
                        rng: random.Random) -> list[ExamQuestion]:
     """Stage 1: choose `size` distinct questions, spread over the bank.
 
-    Round-robins across categories, and within a category prefers questions
-    with distinct `source` values, so one word cannot supply four questions
-    while a grammar topic supplies none. `taken` is a set of ids, which is
-    what makes duplicate selection impossible by construction rather than by
-    a later check.
-    """
-    by_category: dict[str, list[ExamQuestion]] = {}
-    for question in questions:
-        by_category.setdefault(question.category or "other", []).append(question)
+    The spread that matters is across *sources* — the word, grammar topic or
+    reading passage a question was built from — because that is what stops a
+    paper asking four questions about one word. So the draw walks the bank in
+    a random order and takes a question only if its (category, source) has not
+    been used yet, then tops up at random if that was too strict to fill the
+    paper.
 
-    # Shuffle the categories and their contents so neither the category order
-    # nor the within-category order is stable between attempts.
-    buckets = list(by_category.values())
-    rng.shuffle(buckets)
-    for bucket in buckets:
-        rng.shuffle(bucket)
+    It deliberately does NOT round-robin across categories. An earlier version
+    did, and it was unfair: EnglishPath's A1 bank holds 125 vocabulary
+    questions but only 8 reading ones, so giving every category an equal share
+    of 40 put all 8 reading questions — and nearly all 9 usage questions — on
+    every single paper. Seventeen of forty questions were effectively fixed,
+    and a candidate could have learned them. Walking a shuffled bank instead
+    makes each category appear in proportion to its real weight, which both
+    reflects the curriculum honestly and keeps every question unpredictable.
+
+    `taken` is a set of ids, which is what makes a duplicate impossible by
+    construction rather than by a check afterwards.
+    """
+    order = list(questions)
+    rng.shuffle(order)
 
     chosen: list[ExamQuestion] = []
     taken: set[int] = set()
     used_sources: set[str] = set()
 
-    # First pass: one question per (category, source), round-robin across
-    # categories. This is the pass that produces a balanced paper.
-    exhausted = False
-    while len(chosen) < size and not exhausted:
-        exhausted = True
-        for bucket in buckets:
-            if len(chosen) >= size:
-                break
-            for question in bucket:
-                if question.id in taken:
-                    continue
-                key = f"{question.category}:{question.source}"
-                if question.source and key in used_sources:
-                    continue
-                chosen.append(question)
-                taken.add(question.id)
-                if question.source:
-                    used_sources.add(key)
-                exhausted = False
-                break
+    # First pass: at most one question per (category, source).
+    for question in order:
+        if len(chosen) >= size:
+            break
+        key = f"{question.category}:{question.source}"
+        if question.source and key in used_sources:
+            continue
+        chosen.append(question)
+        taken.add(question.id)
+        if question.source:
+            used_sources.add(key)
 
-    # Second pass: if spreading could not fill the paper (a small bank, or one
-    # dominated by a few sources), top up at random from whatever is left.
+    # Second pass: a bank dominated by a few sources cannot fill a paper under
+    # that rule, so the remainder is taken at random.
     if len(chosen) < size:
-        rest = [q for q in questions if q.id not in taken]
-        rng.shuffle(rest)
-        for question in rest:
+        for question in order:
             if len(chosen) >= size:
                 break
+            if question.id in taken:
+                continue
             chosen.append(question)
             taken.add(question.id)
 

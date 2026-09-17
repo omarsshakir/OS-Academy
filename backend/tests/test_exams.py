@@ -178,6 +178,54 @@ def test_the_whole_bank_is_reachable():
     assert max(counts) < 120, "some questions are drawn far more often than others"
 
 
+def test_a_small_category_is_not_on_every_paper():
+    """A regression test for a real fairness bug.
+
+    The first version of the draw round-robined across categories, giving each
+    an equal share of the 40. EnglishPath's A1 bank holds 125 vocabulary
+    questions but only 8 reading ones, so an equal share put every reading
+    question — and nearly every usage question — on every single paper.
+    Seventeen of forty were effectively fixed and could simply be learned.
+
+    This builds that shape deliberately: one category with very few questions
+    alongside several large ones, and asserts no question is guaranteed.
+    """
+    db = SessionLocal()
+    try:
+        # A bank of 300 where "reading" holds only 8.
+        questions = []
+        for n in range(1, 301):
+            category = "reading" if n <= 8 else ["vocabulary", "grammar", "usage"][n % 3]
+            questions.append(ExamQuestion(
+                id=900_000 + n, site="english", qid=f"FIX-{n:03d}", level="a1",
+                kind="meaning", category=category, prompt=f"q{n}",
+                options=["a", "b", "c"], answer_index=0, source=f"word:{n}",
+                is_active=True,
+            ))
+    finally:
+        db.close()
+
+    seen = Counter()
+    papers = 200
+    for _ in range(papers):
+        _, ids = exambank.draw(questions, SIZE)
+        seen.update(ids)
+
+    rare = [q.id for q in questions if q.category == "reading"]
+    worst = max(seen[qid] for qid in rare)
+    assert worst < papers * 0.6, (
+        f"a question from the 8-question category appeared in {worst} of {papers} papers — "
+        "small categories are being forced onto every paper again"
+    )
+
+    # And the paper should still reflect the bank: vocabulary is a third of it,
+    # so it should not be a twentieth of the paper.
+    _, ids = exambank.draw(questions, SIZE)
+    by_id = {q.id: q for q in questions}
+    drawn_reading = sum(1 for qid in ids if by_id[qid].category == "reading")
+    assert drawn_reading <= 4, f"{drawn_reading} of 40 came from a category that is 2.7% of the bank"
+
+
 def test_selection_is_not_a_rotation_through_the_bank():
     """Consecutive papers must not be consecutive slices of the bank."""
     questions = pool("kurdish", "a2")

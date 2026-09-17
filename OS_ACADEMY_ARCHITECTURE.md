@@ -475,9 +475,19 @@ rather than replacing them.
 A paper is built in two independent stages, from one per-attempt seed:
 
 1. **Selection** — 40 distinct questions are chosen from the level's 300. The
-   choice is stratified: it round-robins across categories and prefers
-   questions with distinct `source` values, so one word cannot supply four
+   draw walks the bank in a random order and takes a question only if its
+   (category, source) has not been used, so one word cannot supply four
    questions while a whole grammar topic supplies none.
+
+   It deliberately does *not* give each category an equal share. An earlier
+   version did, and it was unfair: EnglishPath's A1 bank holds 125 vocabulary
+   questions but only 8 reading ones, so an equal share put every reading
+   question — and nearly every usage question — on every paper. Seventeen of
+   forty were effectively fixed and could simply be learned. Walking a
+   shuffled bank makes each category appear in proportion to its real weight.
+   Measured over 100 papers per level, mean overlap between two papers fell
+   from 6.5–13.3 to 5.2–5.6, against a theoretical 5.33 for uniform sampling,
+   and no question now appears in more than 27 papers in 100.
 2. **Ordering** — the chosen 40 are then shuffled. This is a separate step on
    purpose. Shuffling alone would hand everyone the same forty in a different
    sequence; selecting alone would put an overlapping question at the same

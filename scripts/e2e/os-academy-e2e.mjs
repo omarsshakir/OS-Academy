@@ -742,7 +742,13 @@ try {
     const page = await newPage(examContext);
     try {
       await signIn(page, 'englishLearner', '/english/exams');
-      expect((await state(page)).h1.includes('Test what you know'), 'the exam hall did not open');
+      // signIn only waits for the shell; the hall fetches its levels after
+      // that, so wait for its heading rather than racing the request.
+      await page.waitForFunction(
+        () => (document.querySelector('#os-main h1')?.textContent ?? '').includes('Test what you know'),
+        { timeout: 30000 },
+      );
+      await page.waitForSelector('.os-exam-level', { timeout: 30000 });
 
       // Start A1.
       await page.evaluate(() => {
@@ -823,6 +829,8 @@ try {
     try {
       await signIn(admin, 'admin', '/turkish', 'turkish');
       await open(admin, '/turkish/exam-bank');
+      await admin.waitForFunction(
+        () => document.querySelectorAll('.os-bank-level').length > 0, { timeout: 30000 });
       const seen = await state(admin);
       expect(seen.h1.includes('Examination banks'), `the bank did not open: "${seen.h1}"`);
       expect(seen.text.includes('TurkishPath') && seen.text.includes('EnglishPath'),

@@ -126,7 +126,16 @@ candidate would notice if it were not:
 - a paper is not a contiguous slice of the bank, and not served in id order
 - a question appearing in several papers does not land at the same position
 - the same seed reproduces the same paper exactly
+- a small category is not forced onto every paper — a regression test for a
+  real fairness bug found by running this analysis against the real banks, in
+  which an equal category share put all 8 of EnglishPath A1's reading
+  questions on every paper
 - the same analysis, repeated for all three sites
+
+Measured over 100 papers per level against the real banks, after that fix:
+every paper 40 unique questions, 100/100 distinct, all 300 questions reached,
+mean overlap 5.2–5.6 (uniform sampling would give 5.33), no question in more
+than 27 papers of 100, and no question ever pinned to one position.
 
 The other half go through the API with real sessions and assert the refusals:
 another learner's paper (404, not 403, so ids cannot be probed), a second
