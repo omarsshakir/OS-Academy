@@ -1,7 +1,8 @@
 import {
-  ArrowLeftRight, AudioLines, BookOpen, Brain, ClipboardList, Flame, GraduationCap, Hash,
-  Headphones, Home, Languages, Layers, LayoutGrid, MessagesSquare, Mic, Repeat,
-  Settings as SettingsIcon, Star, TrendingUp, Type, Users, Waypoints,
+  ArrowLeftRight, AudioLines, BookOpen, Brain, ClipboardCheck, ClipboardList, Flame,
+  GraduationCap, Hash, Headphones, Home, Languages, Layers, LayoutGrid, Library,
+  MessagesSquare, Mic, Repeat, Settings as SettingsIcon, Star, TrendingUp, Type, Users,
+  Waypoints,
 } from 'lucide-react';
 import { useSiteAuth } from '@/shared/auth/AuthProvider';
 import { turkishPath } from '@/TurkishPath/router';
@@ -68,6 +69,7 @@ const GROUPS: Group[] = [
       { to: '/practice/numbers', label: 'Sayı Alıştırması', labelAr: 'تدريب الأرقام', labelKu: 'ڕاهێنانی ژمارە', icon: Hash },
       { to: '/practice/vocabulary', label: 'Kelime Alıştırması', labelAr: 'تدريب المفردات', labelKu: 'ڕاهێنانی وشە', icon: Brain },
       { to: '/practice/grammar', label: 'Dilbilgisi Alıştırması', labelAr: 'تدريب القواعد', labelKu: 'ڕاهێنانی ڕێزمان', icon: ClipboardList },
+      { to: '/exams', label: 'Sınavlar', labelAr: 'الامتحانات', labelKu: 'تاقیکردنەوەکان', icon: ClipboardCheck },
     ],
   },
 ];
@@ -194,6 +196,15 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             label="Hesap Yönetimi"
             lang="tr"
             aside={lang === 'ar' ? 'إدارة الحسابات' : 'بەڕێوەبردنی هەژمارەکان'}
+            asideLang={langCode}
+            onNavigate={onNavigate}
+          />
+          <NavItem
+            to="/turkish/exam-bank"
+            icon={<Library size={17} />}
+            label="Soru Bankası"
+            lang="tr"
+            aside={lang === 'ar' ? 'بنوك الأسئلة' : 'بانکی پرسیارەکان'}
             asideLang={langCode}
             onNavigate={onNavigate}
           />

@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
-  BookOpen, Brain, Hash, Headphones, Home, Layers, Timer, TrendingUp, Type, Users,
+  BookOpen, Brain, ClipboardCheck, Hash, Headphones, Home, Layers, Library, Timer,
+  TrendingUp, Type, Users,
 } from 'lucide-react';
 import { useSiteAuth } from '@/shared/auth/AuthProvider';
 import { RequireSite } from '@/shared/auth/RequireSite';
 import SiteAccountsPage from '@/shared/accounts/SiteAccountsPage';
+import ExamsPage from '@/shared/exams/ExamsPage';
+import ExamSitting from '@/shared/exams/ExamSitting';
+import ExamBankPage from '@/shared/exams/ExamBankPage';
 import { PlatformLayout } from '@/shared/layout/PlatformLayout';
 import { NavGroup, NavItem, PlatformIdentity } from '@/shared/layout/SidebarNav';
 import { LegacyPage, type LegacyRender } from '@/shared/legacy/LegacyPage';
@@ -98,6 +102,9 @@ function KurdishSidebar({ onNavigate }: { onNavigate?: () => void }) {
         <NavItem to="/kurdish/numbers/game/memory-games" icon={<Brain size={17} />} label="لعبة الذاكرة" onNavigate={onNavigate} />
         <NavItem to="/kurdish/numbers/game/timed-quiz" icon={<Timer size={17} />} label="اختبار محدد بوقت" onNavigate={onNavigate} />
       </NavGroup>
+      <NavGroup title="الامتحانات">
+        <NavItem to="/kurdish/exams" icon={<ClipboardCheck size={17} />} label="الامتحانات" onNavigate={onNavigate} />
+      </NavGroup>
       <NavGroup title="تقدّمي">
         <NavItem
           to="/kurdish/progress"
@@ -110,6 +117,7 @@ function KurdishSidebar({ onNavigate }: { onNavigate?: () => void }) {
       {isAdmin && (
         <NavGroup title="الإدارة">
           <NavItem to="/kurdish/accounts" icon={<Users size={17} />} label="الحسابات" onNavigate={onNavigate} />
+          <NavItem to="/kurdish/exam-bank" icon={<Library size={17} />} label="بنوك الأسئلة" onNavigate={onNavigate} />
         </NavGroup>
       )}
     </>
@@ -126,7 +134,7 @@ function KurdishLayout() {
   const section = SECTIONS.has(first) ? first : undefined;
   // The accounts page is an academy screen, not a KurdishPath page: KurdishPath's
   // element styles must not reach its forms and tables.
-  const academyScreen = first === 'accounts';
+  const academyScreen = first === 'accounts' || first === 'exams' || first === 'exam-bank';
 
   // KurdishPath's old hash URLs (#/alphabet/be) still resolve.
   useEffect(() => {
@@ -149,7 +157,14 @@ function KurdishLayout() {
       lang="ar"
       visitTitle="KurdishPath"
       contentClassName={academyScreen ? 'os-academy-screen' : 'ku-scope'}
-      contentAttributes={{ 'data-section': section }}
+      // The academy screens — accounts and the examinations — are written in
+      // English and shared with the other sites. Inside KurdishPath's rtl
+      // frame their sentences would be reordered by the bidi algorithm
+      // ("questions in the bank 300", a full stop leading the line), so the
+      // content box is marked ltr/en while the chrome around it stays rtl.
+      contentAttributes={academyScreen
+        ? { 'data-section': section, dir: 'ltr', lang: 'en' }
+        : { 'data-section': section }}
       sidebar={(close) => <KurdishSidebar onNavigate={close} />}
     >
       <Outlet />
@@ -204,9 +219,15 @@ export default function KurdishApp() {
         <Route path="numbers" element={<KurdishPage page={PAGES.numbers} title="الأرقام · Kurdish" />} />
         <Route path="numbers/game/:gameId" element={<KurdishPage page={PAGES.numbersGame} title="ألعاب الأرقام · Kurdish" />} />
         <Route path="numbers/:topicId" element={<KurdishPage page={PAGES.numbersTopic} title="الأرقام · Kurdish" />} />
+        <Route path="exams" element={<ExamsPage site="kurdish" />} />
+        <Route path="exams/:attemptId" element={<ExamSitting site="kurdish" />} />
         <Route
           path="accounts"
           element={<RequireSite site="kurdish" admin><SiteAccountsPage site="kurdish" /></RequireSite>}
+        />
+        <Route
+          path="exam-bank"
+          element={<RequireSite site="kurdish" admin><ExamBankPage site="kurdish" /></RequireSite>}
         />
         <Route path="*" element={<KurdishNotFound />} />
       </Route>

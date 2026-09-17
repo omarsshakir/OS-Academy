@@ -16,6 +16,7 @@ TurkishPath browser audits, on Ubuntu.
 | `npm test` | Python deps | `test:api` + `test:content` |
 | `npm run test:e2e` | a build, Python deps, Chrome | the end-to-end suite |
 | `npm run turkish:smoke` and the other `turkish:*` browser audits | a running app, a TurkishPath account, Chrome | TurkishPath's original browser QA |
+| `npm run exams:validate` | the banks built (`npm run exams:generate`) | the examination banks: ids, options, answers, duplicates, answer-position spread |
 
 Chrome is found automatically on Windows, macOS and Linux; set `CHROME_PATH` to use another browser.
 
@@ -106,3 +107,52 @@ Give each audit its own QA account, or reset the account's progress between them
 the accounts page). Progress now follows the account, so an audit that clears the browser's storage —
 the empty-state checks in `turkish:qa` do — gets the previous audit's progress back from the server
 within a second, and those checks fail on what is actually correct behaviour.
+
+
+## The graded examinations
+
+`backend/tests/test_exams.py` — 44 tests, run by `npm run test:api` with the
+rest of the suite.
+
+Half of them test the engine directly, over hundreds of draws, because "it
+calls `random()`" is not evidence that a draw is fair. They assert what a
+candidate would notice if it were not:
+
+- every paper is exactly 40 questions, and never repeats one
+- 100 papers for one level produce more than 90 distinct sets
+- overlap between two papers sits near what chance predicts (about 5 of 40)
+- all 300 questions in a bank are reachable, and none is a favourite: over 400
+  papers, no question appears fewer than 15 or more than 120 times
+- a paper is not a contiguous slice of the bank, and not served in id order
+- a question appearing in several papers does not land at the same position
+- the same seed reproduces the same paper exactly
+- the same analysis, repeated for all three sites
+
+The other half go through the API with real sessions and assert the refusals:
+another learner's paper (404, not 403, so ids cannot be probed), a second
+submission (409), a question that is not on your paper (400), an option that
+does not exist (400), a level changed after the draw (impossible — the level
+lives on the attempt), and the answer key before submission (absent).
+
+The end-to-end suite sits a whole exam in a real browser: it starts a paper,
+checks the page does not contain the answer key, answers all forty through the
+question palette, submits through the confirmation dialog and reads the result.
+A second test checks that a learner is turned away from `/{site}/exam-bank`
+while an administrator is not.
+
+### Rebuilding the banks
+
+`npm run exams:generate` is deterministic: the same curriculum produces the
+same banks, byte for byte. That matters because question ids are identities —
+an attempt sat last week names its questions by id — and it is why
+`backend/seed_exams.py` updates in place rather than reinserting, and retires
+questions that disappear rather than deleting them.
+
+### A note on the test database
+
+`backend/tests/test_exams.py` imports `test_api` **first**, before anything
+from `backend.app`. That is not style: `test_api` points the application at a
+throwaway database by setting the environment at import time, and importing
+`backend.app.database` above it would bind the engine to the real database —
+where this suite would then write its 5,400 fixture questions. The bank fixture
+asserts the database path as a second line of defence.

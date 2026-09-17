@@ -433,3 +433,26 @@
     padding: 1rem 1.2rem;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Academy screens inside a platform
+
+   The accounts console and the examination pages are shared academy screens
+   rendered inside a site's frame. Each site supplies its own content container
+   for its own pages (TurkishPath through .tp-scope, EnglishPath through its
+   layout), so a shared screen dropped into that frame would otherwise sit flush
+   against the sidebar with no gutter. This gives it the same measure and
+   padding the sites use.
+   -------------------------------------------------------------------------- */
+.os-academy-screen {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: 2rem 1rem;
+}
+
+@media (min-width: 640px) {
+  .os-academy-screen {
+    padding: 2.5rem 2rem;
+  }
+}

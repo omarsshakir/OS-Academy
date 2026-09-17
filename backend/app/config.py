@@ -90,6 +90,29 @@ class Settings:
     PAPER_SIZE: int = _int("ALGOPATH_PAPER_SIZE", 30)
     BAND_TARGETS = (("Beginner", 8), ("Intermediate", 11), ("Advanced", 11))
 
+    # ---- language examinations ------------------------------------------
+    # The graded exams on TurkishPath, KurdishPath and EnglishPath. Every
+    # number here is a policy decision rather than a constant, so it is read
+    # from the environment once and used everywhere: nothing downstream
+    # hard-codes "40" or "60%".
+    EXAM_SITES: tuple[str, ...] = ("turkish", "kurdish", "english")
+    EXAM_LEVELS: tuple[str, ...] = ("a1", "a2", "b1", "b2", "c1", "c1plus")
+    # Questions drawn per attempt, out of a bank of EXAM_BANK_TARGET.
+    EXAM_SIZE: int = _int("ALGOPATH_EXAM_SIZE", 40)
+    EXAM_BANK_TARGET: int = _int("ALGOPATH_EXAM_BANK_TARGET", 300)
+    # Minutes allowed. 0 disables the timer entirely, for a site or level that
+    # should not be timed.
+    EXAM_MINUTES: int = _int("ALGOPATH_EXAM_MINUTES", 45)
+    # Percentage needed to pass.
+    EXAM_PASS_MARK: int = _int("ALGOPATH_EXAM_PASS_MARK", 60)
+    # A submitted attempt is accepted this many seconds past the deadline, to
+    # cover a slow network on the final request rather than to extend the exam.
+    EXAM_GRACE_S: int = _int("ALGOPATH_EXAM_GRACE", 30)
+
+    @property
+    def exam_time_limit_s(self) -> int:
+        return max(0, self.EXAM_MINUTES) * 60
+
     # ---- serving --------------------------------------------------------
     HOST: str = os.environ.get("ALGOPATH_HOST", "127.0.0.1")
     PORT: int = _int("ALGOPATH_PORT", 8000)

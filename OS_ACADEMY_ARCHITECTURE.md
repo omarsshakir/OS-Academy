@@ -447,6 +447,100 @@ accounts page for administrators.
 
 ---
 
+## Graded examinations
+
+TurkishPath, KurdishPath and EnglishPath each carry a formal examination at
+every CEFR level. It is deliberately a different thing from AIGoPath's Exam
+Hall, and the two do not share code: AIGoPath's is a practice hall (one live
+paper, immediate feedback, a reveal that costs a point), this is an assessment
+(a fixed paper, a deadline, a pass mark, no feedback until it is handed in).
+
+### Where it lives
+
+| | |
+|---|---|
+| `backend/app/exambank.py` | the draw, the public view of a question, marking |
+| `backend/app/routers/exams.py` | `/api/{site}/exams/…` — the learner's routes |
+| `backend/app/routers/examadmin.py` | `/api/{site}/admin/exams/…` — the banks |
+| `backend/seed_exams.py` | loads generated banks into the database |
+| `scripts/exams/` | the generator, the validator and the per-site builders |
+| `src/shared/exams/` | the exam hall, the paper, the result, the bank console |
+
+Three tables: `exam_questions` (the banks), `exam_attempts` (one sitting) and
+`exam_responses` (one answer). They sit beside AIGoPath's `papers`/`answers`
+rather than replacing them.
+
+### Two randomisations, both server-side
+
+A paper is built in two independent stages, from one per-attempt seed:
+
+1. **Selection** — 40 distinct questions are chosen from the level's 300. The
+   choice is stratified: it round-robins across categories and prefers
+   questions with distinct `source` values, so one word cannot supply four
+   questions while a whole grammar topic supplies none.
+2. **Ordering** — the chosen 40 are then shuffled. This is a separate step on
+   purpose. Shuffling alone would hand everyone the same forty in a different
+   sequence; selecting alone would put an overlapping question at the same
+   position for both candidates. Doing both means a question two learners share
+   lands at unrelated positions for each.
+
+The seed is stored on the attempt, so a disputed paper can be reconstructed
+exactly. `secrets` rather than `random` seeds it: the number decides a graded
+paper, so it must not be guessable from another attempt's.
+
+Uniqueness within a paper is structural, not checked afterwards — the draw
+accumulates into a set of ids, so a repeat cannot be produced.
+
+### What the browser is not told
+
+`exambank.public_question()` is the only function that turns a stored question
+into wire data, and it drops `answer_index` and `explanation` unless the
+attempt has been submitted. While a paper is open the browser holds the options
+and nothing that identifies which is right, and `/answer` returns no
+correctness. Marking happens in `exambank.mark()` from the bank, against the
+question ids recorded on the attempt; the only thing taken from the client is
+an option index.
+
+The timer is enforced the same way. The browser counts down for display, but
+`expires_at` is computed server-side when the attempt is created and is what
+decides whether a submission is accepted.
+
+### The banks
+
+The banks are derived from the curricula the sites already teach, so a question
+cannot contain a translation or an example sentence that the site's own content
+validator has not already passed. Fourteen generators per site turn a word into
+a meaning question, a production question, a gap-fill from its own example and
+a pronunciation question — four questions that test different knowledge rather
+than four wordings of one.
+
+Distractor quality is where a derived bank usually fails, so it is explicit:
+wrong answers are drawn from the same part of speech and level as the answer,
+and any candidate whose meaning collides with the answer's is rejected. A
+question that cannot find three good distractors is dropped rather than
+shipped.
+
+EnglishPath's upper levels carry few words by design (C1+ has 46), so its
+Mastery bank leans on `scripts/exams/lib/english-advanced.mjs` — hand-written
+items on idiom, marked grammar, collocation, register and implicature, which is
+what C1+ actually is.
+
+KurdishPath is the one site whose curriculum has no CEFR ladder. Its words
+carry `difficulty` and `topic`, so `assignLevels()` maps the three difficulty
+bands onto six levels and deals each band's words out topic by topic, giving
+both levels of a band a spread of subject matter. That is a judgement standing
+in for an editorial decision KurdishPath has not made; it is documented at the
+top of `scripts/exams/lib/kurdish.mjs` and is meant to be replaced when the
+site gains real level tags.
+
+### Administration
+
+`/{site}/exam-bank` is the banks, behind the same academy-wide administrator
+gate as the accounts console — in the page guard as well as the API, because
+the page shows answer keys. Questions are retired rather than deleted:
+attempts already sat name their questions by id, so removing a row would leave
+those papers unmarkable.
+
 ## Hosting migrated pages
 
 AIGoPath and KurdishPath pages are plain DOM code. `src/shared/legacy/LegacyPage.tsx` hosts them inside

@@ -26,7 +26,7 @@ from .config import settings
 from .database import create_all
 from .pageguard import PRIVATE_FILES, is_page, page_guard
 from .questions import get_bank
-from .routers import admin, auth, exam, progress
+from .routers import admin, auth, exam, examadmin, exams, progress
 
 log = logging.getLogger("os_academy")
 
@@ -35,8 +35,9 @@ log = logging.getLogger("os_academy")
 async def lifespan(app: FastAPI):
     create_all()
     bank = get_bank()
-    log.info("OS Academy API ready — %d exam questions, %d per paper",
+    log.info("OS Academy API ready — %d Exam Hall questions, %d per paper",
              len(bank), settings.PAPER_SIZE)
+    _log_exam_banks()
     if getattr(settings, "_ephemeral_key", False):
         log.warning(
             "ALGOPATH_SECRET_KEY is not set: using a random key for this run, "
@@ -46,6 +47,36 @@ async def lifespan(app: FastAPI):
                     "Run `npm run build`; the API works without it.",
                     settings.STATIC_ROOT / "index.html")
     yield
+
+
+def _log_exam_banks() -> None:
+    """Report each language bank at startup, so a half-seeded bank is visible.
+
+    Read-only and failure-tolerant: a missing table on a database that has not
+    been migrated yet must not stop the server booting.
+    """
+    from sqlalchemy import func, select
+
+    from .database import SessionLocal
+    from .models import ExamQuestion
+
+    try:
+        with SessionLocal() as db:
+            rows = db.execute(
+                select(ExamQuestion.site, func.count(ExamQuestion.id))
+                .where(ExamQuestion.is_active.is_(True))
+                .group_by(ExamQuestion.site)
+            ).all()
+    except Exception:  # noqa: BLE001 — never block startup on a report
+        log.warning("Language exam banks could not be read.")
+        return
+
+    counts = {site: total for site, total in rows}
+    wanted = settings.EXAM_BANK_TARGET * len(settings.EXAM_LEVELS)
+    for site in settings.EXAM_SITES:
+        have = counts.get(site, 0)
+        log.info("  %-8s exam bank: %d / %d questions%s", site, have, wanted,
+                 "" if have >= wanted else "  — run `python backend/seed_exams.py`")
 
 
 app = FastAPI(
@@ -67,6 +98,8 @@ app = FastAPI(
 app.include_router(auth.router)
 app.include_router(progress.router)
 app.include_router(exam.router)
+app.include_router(exams.router)
+app.include_router(examadmin.router)
 app.include_router(admin.router)
 
 

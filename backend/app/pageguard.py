@@ -20,6 +20,8 @@ WHAT NEEDS A SITE SESSION
                                        the gate.
   /{site}/accounts                     administrators only (any of them:
                                        administrators are academy-wide).
+  /{site}/exam-bank                    administrators only: the examination
+                                       bank shows the answer keys.
   /assets/{site}/*                     the site's code and lesson content, as
                                        the build emits it (vite.config.ts).
   /kurdish/data/*, /turkish/audio/*    the sites' data files.
@@ -200,7 +202,11 @@ async def page_guard(request, call_next):
                                 headers={"Cache-Control": "no-store"})
         return _sign_in_redirect(site, path, request.url.query)
 
-    if page_site and _under(path, f"/{site}/accounts") and user.role != "admin":
+    # The accounts console and the examination bank both show things only an
+    # administrator should see — other people's addresses, and answer keys.
+    admin_page = (_under(path, f"/{site}/accounts")
+                  or _under(path, f"/{site}/exam-bank"))
+    if page_site and admin_page and user.role != "admin":
         # Not an error from where a learner is standing — just the wrong door.
         return _redirect(f"/{site}")
 

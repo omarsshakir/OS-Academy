@@ -21,6 +21,11 @@ Design notes worth stating, because they are decisions rather than defaults:
 * Saved progress is one row per (user, platform). Programming, Turkish and
   Kurdish progress never share a row, so one platform cannot overwrite
   another's.
+* The language sites' graded examinations live in exam_questions,
+  exam_attempts and exam_responses. They are deliberately separate from
+  AIGoPath's papers/answers: a Paper is a practice sitting with immediate
+  feedback, an ExamAttempt is an assessment with a deadline, a pass mark and
+  no feedback until it is submitted.
 """
 from __future__ import annotations
 
@@ -28,7 +33,7 @@ import datetime as dt
 from typing import Optional
 
 from sqlalchemy import (
-    Boolean, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint, func
+    Boolean, DateTime, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint, func
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -73,6 +78,8 @@ class User(Base):
     tokens: Mapped[list["RefreshToken"]] = relationship(
         back_populates="user", cascade="all, delete-orphan")
     progress: Mapped[list["PlatformProgress"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan")
+    exam_attempts: Mapped[list["ExamAttempt"]] = relationship(
         back_populates="user", cascade="all, delete-orphan")
 
     @property
@@ -196,6 +203,126 @@ class PlatformProgress(Base):
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     user: Mapped[User] = relationship(back_populates="progress")
+
+
+class ExamQuestion(Base):
+    """One question in a language site's graded examination bank.
+
+    Separate from AIGoPath's `questions.json` bank on purpose. That one is a
+    practice hall: one live paper, immediate feedback, a reveal that costs a
+    point. This is an assessment: a fixed-length paper, no feedback until it
+    is submitted, a pass mark and a permanent record.
+
+    The answer key lives in `answer_index` and `explanation` and is NEVER
+    serialised towards a browser before the attempt is submitted — see
+    exambank.public_question(), which is the only sanctioned way out.
+
+    `qid` is the stable human-readable identity (TR-A1-001). The integer `id`
+    is what attempts store, so renaming a bank cannot silently repoint a
+    sat paper at a different question.
+    """
+    __tablename__ = "exam_questions"
+    __table_args__ = (
+        UniqueConstraint("site", "qid", name="uq_exam_question_site_qid"),
+        # Every draw filters on exactly these three columns.
+        Index("ix_exam_questions_pool", "site", "level", "is_active"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    site: Mapped[str] = mapped_column(String(16), index=True)      # turkish | kurdish | english
+    qid: Mapped[str] = mapped_column(String(32))                   # TR-A1-001
+    level: Mapped[str] = mapped_column(String(8), index=True)      # a1 … c1plus
+    kind: Mapped[str] = mapped_column(String(32))                  # mcq flavour, see exambank.KINDS
+    category: Mapped[str] = mapped_column(String(48), default="")  # vocabulary | grammar | reading | …
+    difficulty: Mapped[str] = mapped_column(String(16), default="core")
+
+    prompt: Mapped[str] = mapped_column(Text)
+    # Supporting text shown above the prompt: a sentence, a short passage.
+    passage: Mapped[str] = mapped_column(Text, default="")
+    options: Mapped[list] = mapped_column(JSON)
+    answer_index: Mapped[int] = mapped_column(Integer)
+    explanation: Mapped[str] = mapped_column(Text, default="")
+
+    # Where this question came from (word id, grammar topic id, …). Lets the
+    # draw avoid asking four questions about one word, and lets an editor
+    # trace a question back to the curriculum it tests.
+    source: Mapped[str] = mapped_column(String(64), default="", index=True)
+    meta: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ExamAttempt(Base):
+    """One sitting of one level's examination by one learner.
+
+    `question_ids` is the paper in presentation order: selection and shuffle
+    both happen server-side, once, here. The client is never told the order
+    to use, so it cannot reorder or re-roll its own paper.
+    """
+    __tablename__ = "exam_attempts"
+    __table_args__ = (
+        Index("ix_exam_attempts_user_site", "user_id", "site", "level"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    site: Mapped[str] = mapped_column(String(16), index=True)
+    level: Mapped[str] = mapped_column(String(8), index=True)
+
+    seed: Mapped[int] = mapped_column(Integer)
+    question_ids: Mapped[list] = mapped_column(JSON)
+
+    started_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Deadline computed at the server when the attempt is created. The client
+    # counts down for display only; expiry is decided against this.
+    expires_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    submitted_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    # in_progress | submitted | expired
+    status: Mapped[str] = mapped_column(String(16), default="in_progress", index=True)
+    score: Mapped[int] = mapped_column(Integer, default=0)
+    percentage: Mapped[int] = mapped_column(Integer, default=0)
+    passed: Mapped[bool] = mapped_column(Boolean, default=False)
+    time_limit_s: Mapped[int] = mapped_column(Integer, default=0)
+    pass_mark: Mapped[int] = mapped_column(Integer, default=60)
+
+    user: Mapped[User] = relationship(back_populates="exam_attempts")
+    responses: Mapped[list["ExamResponse"]] = relationship(
+        back_populates="attempt", cascade="all, delete-orphan")
+
+    @property
+    def code(self) -> str:
+        """Human-readable attempt code, shown on the result page."""
+        n, digits, out = self.seed & 0xFFFFFFFF, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ", ""
+        while n:
+            n, r = divmod(n, 36)
+            out = digits[r] + out
+        return (out or "0").rjust(6, "0")[-6:]
+
+
+class ExamResponse(Base):
+    """A learner's selected option for one question of one attempt.
+
+    Marked at submission from the bank, never from anything the client sends:
+    the request carries a choice index and nothing else.
+    """
+    __tablename__ = "exam_responses"
+    __table_args__ = (
+        UniqueConstraint("attempt_id", "question_id", name="uq_exam_response_attempt_question"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    attempt_id: Mapped[int] = mapped_column(
+        ForeignKey("exam_attempts.id", ondelete="CASCADE"), index=True)
+    question_id: Mapped[int] = mapped_column(Integer, index=True)
+    choice_index: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    is_correct: Mapped[bool] = mapped_column(Boolean, default=False)
+    flagged: Mapped[bool] = mapped_column(Boolean, default=False)
+    answered_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    attempt: Mapped[ExamAttempt] = relationship(back_populates="responses")
 
 
 class AuditLog(Base):

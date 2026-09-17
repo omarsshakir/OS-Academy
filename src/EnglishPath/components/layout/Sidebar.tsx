@@ -1,6 +1,7 @@
 import {
-  BookOpen, Flame, GraduationCap, Headphones, Home, Layers, Library, ListChecks, Mic,
-  Repeat, Settings as SettingsIcon, ShieldCheck, Sparkles, Star, TrendingUp, Volume2,
+  BookOpen, ClipboardCheck, Flame, GraduationCap, Headphones, Home, Layers, Library,
+  ListChecks, Mic, Repeat, Settings as SettingsIcon, ShieldCheck, Sparkles, Star,
+  TrendingUp, Volume2,
 } from 'lucide-react';
 import { useSiteAuth } from '@/shared/auth/AuthProvider';
 import { NavGroup, NavItem, PlatformIdentity } from '@/shared/layout/SidebarNav';
@@ -65,6 +66,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <NavItem to="/english/practice/listening" label="Listening" icon={<Headphones size={17} />} onNavigate={onNavigate} />
         <NavItem to="/english/practice/speaking" label="Speaking" icon={<Mic size={17} />} onNavigate={onNavigate} />
         <NavItem to="/english/reading" label="Reading" icon={<Sparkles size={17} />} onNavigate={onNavigate} />
+        <NavItem to="/english/exams" label="Examinations" icon={<ClipboardCheck size={17} />} onNavigate={onNavigate} />
       </NavGroup>
 
       <NavGroup title="You" aside="أنت" asideLang="ar">
@@ -76,6 +78,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       {isAdmin && (
         <NavGroup title="Administration" aside="الإدارة" asideLang="ar">
           <NavItem to="/english/accounts" label="Accounts" icon={<ShieldCheck size={17} />} onNavigate={onNavigate} />
+          <NavItem to="/english/exam-bank" label="Exam banks" icon={<Library size={17} />} onNavigate={onNavigate} />
         </NavGroup>
       )}
     </>

@@ -28,6 +28,12 @@ backend/seed_accounts.json
 # The Exam Hall answer bank stays server-side only
 backend/questions.json
 
+# The language examination banks, likewise: they hold the answer keys for
+# TurkishPath, KurdishPath and EnglishPath. The generator that builds them is
+# in version control and is deterministic, so they can always be rebuilt:
+#   node scripts/exams/generate-banks.mjs && python backend/seed_exams.py
+backend/exam-banks/
+
 # The pre-merge originals of AIGoPath, TurkishPath and KurdishPath, kept as the
 # backup of the three source projects. Each carries its own .git history, so
 # this repository holds the merged application only.

@@ -61,3 +61,27 @@ them with direct HTTP requests.
 6. Back up the database (`backend/algopath.db` or your Postgres instance) and keep `backend/backups/`
    out of any public location.
 7. Run `npm run test:api` and `npm run test:e2e` against the release build.
+
+
+## The graded examinations
+
+Treated as an assessment, not a quiz.
+
+| Risk | What stops it |
+|---|---|
+| Reading the answer key from the page | `exambank.public_question()` is the only path to the browser and drops `answer_index` and `explanation` until the attempt is submitted. `/answer` returns no correctness. |
+| Editing the score | Nothing about the score is accepted from the client. `/submit` takes no body; an answer carries only an option index; marking reads the bank by the ids stored on the attempt. |
+| Re-rolling an easier paper | Selection happens server-side, once. Asking to start again while a paper is live returns the live paper, whatever level is requested. |
+| Changing level after the draw | The level lives on the attempt; no later request carries one. |
+| Submitting twice | 409. The attempt's status is checked before marking. |
+| Answering a question not on your paper | 400. This is also what stops someone walking a bank to harvest explanations. |
+| Opening another learner's attempt | 404, not 403, so an attempt id cannot be probed for existence. |
+| Stopping the clock | `expires_at` is computed and enforced server-side; the browser's countdown is display only. A late submission is marked on what was answered in time. |
+| Reaching the bank console | `require_admin` on the API and the page guard on `/{site}/exam-bank`, because the page shows answer keys. |
+
+The banks themselves hold answer keys, so `backend/exam-banks/` is git-ignored
+for the same reason `backend/questions.json` is. The generator is in version
+control and is deterministic, so they can always be rebuilt.
+
+Retiring a question deactivates it rather than deleting the row: papers already
+sat name their questions by id and must stay markable.

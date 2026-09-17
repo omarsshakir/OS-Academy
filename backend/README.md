@@ -101,6 +101,8 @@ still works.
 | `auth` | `POST /api/{site}/auth/login`, `/refresh`, `/logout`, `/change-password`; `GET /api/{site}/auth/me` |
 | `progress` | `GET`, `PUT`, `DELETE /api/{site}/progress` |
 | `exam` | `GET /api/programming/exam/paper`, `POST …/paper/new`, `POST …/answer`, `POST …/reveal`, `GET …/progress`, `GET …/summary` |
+| `exams` | `GET /api/{site}/exams`, `POST …/start`, `GET …/attempt`, `GET …/attempt/{id}`, `POST …/attempt/{id}/answer`, `POST …/attempt/{id}/submit`, `GET …/history` — turkish, kurdish and english only |
+| `examadmin` | `GET /api/{site}/admin/exams`, `GET/POST …/questions`, `PATCH/DELETE …/questions/{id}`, `GET …/attempts` |
 | `admin` | `/api/{site}/admin/`: overview, users (create, update, password reset, unlock, delete), audit log; on programming also the results dashboard and exam progress reset |
 
 ### Progress sync
@@ -122,6 +124,34 @@ only in its reply; answering a question that is not on your own paper is refused
 the exam routes.
 
 `questions.json` is generated data; its generator is not part of this repository.
+
+### The graded language examinations
+
+TurkishPath, KurdishPath and EnglishPath have a separate, stricter system
+(`app/exambank.py`, `routers/exams.py`). A paper is 40 questions drawn from a
+level's bank of 300, with a server-side deadline and a pass mark.
+
+- **Selection and ordering are two independent random stages**, both server-side,
+  from one `secrets`-derived seed stored on the attempt. Overlap between two
+  candidates' papers is expected; identical papers, or a shared question at the
+  same position, are not.
+- **The answer key never leaves for an open paper.** `exambank.public_question()`
+  drops `answer_index` and `explanation` until the attempt is submitted, and
+  `POST …/answer` reports no correctness.
+- **Marking reads the bank**, by the question ids stored on the attempt. The only
+  value taken from the client is an option index.
+- **The clock is the server's.** `expires_at` is set when the attempt is created;
+  a late paper is marked on what was answered in time.
+- Starting while a paper is live returns the live paper, so a candidate cannot
+  abandon a hard draw and re-roll.
+
+Load the banks with `python backend/seed_exams.py` after building them with
+`node scripts/exams/generate-banks.mjs`. The load is keyed on `(site, qid)`, so
+it updates in place; questions that vanish from a rebuilt bank are deactivated
+with `--prune` rather than deleted, because sat attempts name them by id.
+
+`backend/exam-banks/` holds answer keys and is git-ignored, like
+`questions.json`. The generator is in the repository and is deterministic.
 
 ## Security posture
 

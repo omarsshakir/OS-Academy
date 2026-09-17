@@ -8,6 +8,9 @@ import { SummaryPublisher } from '@/TurkishPath/components/layout/SummaryPublish
 import { PROGRESS_APPLIED_EVENT } from '@/shared/progress/sync';
 import { RequireSite } from '@/shared/auth/RequireSite';
 import SiteAccountsPage from '@/shared/accounts/SiteAccountsPage';
+import ExamsPage from '@/shared/exams/ExamsPage';
+import ExamSitting from '@/shared/exams/ExamSitting';
+import ExamBankPage from '@/shared/exams/ExamBankPage';
 
 import Dashboard from '@/TurkishPath/pages/Dashboard';
 import Alphabet from '@/TurkishPath/pages/Alphabet';
@@ -96,6 +99,9 @@ export default function TurkishApp() {
               {/* Kept so old links and bookmarks still resolve. */}
               <Route path="practice/pronunciation" element={<Speaking />} />
 
+              <Route path="exams" element={<ExamsPage site="turkish" />} />
+              <Route path="exams/:attemptId" element={<ExamSitting site="turkish" />} />
+
               <Route path="review" element={<Review />} />
               <Route path="progress" element={<Progress />} />
               <Route path="favorites" element={<Favorites />} />
@@ -106,6 +112,10 @@ export default function TurkishApp() {
               <Route
                 path="accounts"
                 element={<RequireSite site="turkish" admin><SiteAccountsPage site="turkish" /></RequireSite>}
+              />
+              <Route
+                path="exam-bank"
+                element={<RequireSite site="turkish" admin><ExamBankPage site="turkish" /></RequireSite>}
               />
 
               <Route path="*" element={<NotFound />} />

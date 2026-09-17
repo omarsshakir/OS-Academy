@@ -89,6 +89,40 @@ and data). See [`OS_ACADEMY_ARCHITECTURE.md`](OS_ACADEMY_ARCHITECTURE.md#authent
 
 ---
 
+## Examinations
+
+TurkishPath, KurdishPath and EnglishPath each have a graded examination at
+every CEFR level, reached from the site's sidebar at `/{site}/exams`.
+
+| | |
+|---|---|
+| Question banks | 300 per level × 6 levels × 3 sites = **5,400** |
+| Questions per attempt | 40, drawn at random from that level's 300 |
+| Time limit | 45 minutes (`ALGOPATH_EXAM_MINUTES`; `0` turns the clock off) |
+| Pass mark | 60% (`ALGOPATH_EXAM_PASS_MARK`) |
+| Marking | server-side, from the bank |
+
+Both the selection and the order are decided on the server, per attempt, from
+a random seed: two learners sitting the same level get a different forty in a
+different order, and the answer key is not sent to the browser until the paper
+is handed in.
+
+The banks are derived from each site's own curriculum, so every translation,
+example sentence and grammar point in a question is content the site already
+teaches and already validates. They are built by a deterministic generator and
+loaded into the database:
+
+```bash
+npm run exams:generate     # build backend/exam-banks/*.json from the curricula
+npm run exams:validate     # check every bank: ids, options, answers, duplicates
+npm run exams:seed         # load them into the database
+npm run exams:report       # how many questions each level holds
+```
+
+Like `backend/questions.json`, the generated banks hold answer keys, so they
+stay server-side and are not committed. Administrators manage them in the
+browser at `/{site}/exam-bank`.
+
 ## Commands
 
 | Command | What it does |

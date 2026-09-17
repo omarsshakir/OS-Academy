@@ -104,6 +104,22 @@ for account in json.loads(os.environ["E2E_ACCOUNTS"]):
     db.add(User(site=site, email=account["email"], email_display=account["email"],
                 full_name="E2E " + account["role"].title(), role=account["role"],
                 password_hash=hash_password(account["password"])))
+
+# A small examination bank, so the exam flow can actually be sat. 60 questions
+# per level is enough to draw a 40-question paper; the real banks hold 300.
+from backend.app.models import ExamQuestion
+for exam_site, prefix in (("turkish", "TR"), ("kurdish", "KU"), ("english", "EN")):
+    for level in ("a1", "a2", "b1", "b2", "c1", "c1plus"):
+        code = level.upper().replace("PLUS", "P")
+        for n in range(1, 61):
+            db.add(ExamQuestion(
+                site=exam_site, qid=f"{prefix}-{code}-{n:03d}", level=level,
+                kind="meaning", category=["vocabulary", "grammar", "reading"][n % 3],
+                prompt=f"E2E {exam_site} {level} question {n}?", passage="",
+                options=[f"correct {n}", f"wrong {n} a", f"wrong {n} b", f"wrong {n} c"],
+                answer_index=0, explanation=f"Because {n}.",
+                source=f"seed:{n % 12}",
+            ))
 db.commit()
 `;
 
@@ -719,6 +735,104 @@ try {
     lastPage = otherDoor;
   });
   await otherDoorContext.close();
+
+  /* ----------------------------------------------------- examinations */
+  await test('a learner sits a graded exam from start to result', async () => {
+    const examContext = await browser.createBrowserContext();
+    const page = await newPage(examContext);
+    try {
+      await signIn(page, 'englishLearner', '/english/exams');
+      expect((await state(page)).h1.includes('Test what you know'), 'the exam hall did not open');
+
+      // Start A1.
+      await page.evaluate(() => {
+        const card = [...document.querySelectorAll('.os-exam-level')]
+          .find((el) => el.textContent.includes('A1'));
+        card.querySelector('button').click();
+      });
+      await page.waitForFunction(() => /\/english\/exams\/\d+$/.test(location.pathname),
+                                 { timeout: 30000 });
+      await page.waitForSelector('.os-exam-option', { timeout: 30000 });
+
+      const paper = await page.evaluate(() => ({
+        pips: document.querySelectorAll('.os-exam-pip').length,
+        options: document.querySelectorAll('.os-exam-option').length,
+        // The answer key must not be anywhere in the delivered page.
+        leaksKey: /answer_index/.test(document.documentElement.innerHTML),
+      }));
+      expect(paper.pips === 40, `the paper has ${paper.pips} questions, expected 40`);
+      expect(paper.options >= 3, 'the question has no options');
+      expect(!paper.leaksKey, 'the answer key reached the browser before submission');
+
+      // Answer every question, walking the palette.
+      for (let i = 0; i < 40; i += 1) {
+        await page.evaluate((index) => {
+          document.querySelectorAll('.os-exam-pip')[index].click();
+        }, i);
+        await page.waitForSelector('.os-exam-option', { timeout: 10000 });
+        await page.evaluate(() => document.querySelector('.os-exam-option').click());
+        await sleep(40);
+      }
+      const answered = await page.evaluate(
+        () => document.querySelectorAll('.os-exam-pip--done').length);
+      expect(answered === 40, `only ${answered} of 40 answers were recorded`);
+
+      // Submit through the confirmation dialog.
+      await page.evaluate(() => {
+        [...document.querySelectorAll('button')]
+          .find((b) => b.textContent.trim() === 'Submit').click();
+      });
+      await page.waitForSelector('.os-modal', { timeout: 10000 });
+      await page.evaluate(() => {
+        [...document.querySelectorAll('.os-modal button')]
+          .find((b) => b.textContent.includes('Submit exam')).click();
+      });
+
+      await page.waitForFunction(
+        () => document.querySelector('.os-exam-verdict') !== null, { timeout: 30000 });
+      const result = await page.evaluate(() => ({
+        verdict: document.querySelector('.os-exam-verdict').textContent,
+        score: document.querySelector('.os-exam-score__value').textContent,
+        reviewed: document.querySelectorAll('.os-exam-review__item').length,
+        showsKey: document.body.innerText.includes('correct answer'),
+      }));
+      expect(result.score === '40', `scored ${result.score}, expected 40 correct`);
+      expect(result.verdict.includes('Passed'), `verdict was "${result.verdict}"`);
+      expect(result.reviewed === 40, 'the review does not list every question');
+      expect(result.showsKey, 'the answer key is missing from the review');
+      assertClean(page, 'exam result');
+    } finally {
+      await examContext.close();
+      lastPage = null;
+    }
+  });
+
+  await test('the examination bank is an administrator’s page only', async () => {
+    const learnerContext = await browser.createBrowserContext();
+    const learner = await newPage(learnerContext);
+    try {
+      await signIn(learner, 'turkishLearner', '/turkish');
+      expect(await landing(learner, '/turkish/exam-bank') === '/turkish',
+             'a learner reached the examination bank');
+    } finally {
+      await learnerContext.close();
+    }
+
+    const adminContext = await browser.createBrowserContext();
+    const admin = await newPage(adminContext);
+    try {
+      await signIn(admin, 'admin', '/turkish', 'turkish');
+      await open(admin, '/turkish/exam-bank');
+      const seen = await state(admin);
+      expect(seen.h1.includes('Examination banks'), `the bank did not open: "${seen.h1}"`);
+      expect(seen.text.includes('TurkishPath') && seen.text.includes('EnglishPath'),
+             'the bank console does not show every site');
+      assertClean(admin, 'examination bank');
+    } finally {
+      await adminContext.close();
+      lastPage = null;
+    }
+  });
 
   /* --------------------------------------------------------------- phones */
   const phoneContext = await browser.createBrowserContext();

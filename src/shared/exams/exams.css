@@ -1,0 +1,487 @@
+/* ==========================================================================
+   Graded examinations — TurkishPath, KurdishPath, EnglishPath
+   --------------------------------------------------------------------------
+   Only what the exam adds. Cards, buttons, badges, stats, progress bars and
+   page headings all come from the shared design system, so an exam page looks
+   like the site it sits in and picks up that site's accent through
+   --platform-accent without naming any site here.
+   ========================================================================== */
+
+.os-exam {
+  display: flex;
+  flex-direction: column;
+  gap: var(--os-space-5, 1.25rem);
+}
+
+/* ---- the level chooser ------------------------------------------------- */
+.os-exam-levels {
+  display: grid;
+  gap: var(--os-space-4, 1rem);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+}
+
+.os-exam-level {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  text-align: start;
+}
+
+.os-exam-level__top {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.os-exam-level__code {
+  display: grid;
+  place-items: center;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding-inline: 0.5rem;
+  border-radius: var(--os-radius-md, 0.75rem);
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #fff;
+  background: linear-gradient(135deg, var(--platform-accent, var(--os-primary)), var(--platform-accent-2, var(--os-secondary)));
+}
+
+.os-exam-level__name {
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.os-exam-level__meta {
+  font-size: 0.8rem;
+  color: var(--os-text-muted);
+}
+
+.os-exam-level__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.5rem;
+}
+
+/* ---- sitting the exam -------------------------------------------------- */
+.os-exam-bar {
+  position: sticky;
+  top: var(--os-shell-top, 0);
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--os-border);
+  border-radius: var(--os-radius-lg, 1rem);
+  background: color-mix(in srgb, var(--os-surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.os-exam-bar__group {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.os-exam-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--os-border);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+/* Under five minutes, then under one. Colour is not the only signal: the
+   label beside it changes too, for anyone who cannot distinguish them. */
+.os-exam-clock--warn {
+  border-color: color-mix(in srgb, var(--os-warning) 55%, transparent);
+  color: var(--os-warning);
+}
+
+.os-exam-clock--danger {
+  border-color: color-mix(in srgb, var(--os-error) 60%, transparent);
+  color: var(--os-error);
+  animation: os-exam-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes os-exam-pulse {
+  50% { opacity: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .os-exam-clock--danger { animation: none; }
+}
+
+/* ---- the question ------------------------------------------------------ */
+.os-exam-question {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.os-exam-passage {
+  padding: 0.9rem 1.1rem;
+  border-inline-start: 3px solid var(--platform-accent, var(--os-primary));
+  border-radius: var(--os-radius-md, 0.75rem);
+  background: color-mix(in srgb, var(--platform-accent, var(--os-primary)) 7%, transparent);
+  font-size: 1.05rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.os-exam-prompt {
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.os-exam-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.os-exam-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--os-border);
+  border-radius: var(--os-radius-md, 0.75rem);
+  background: var(--os-surface);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+}
+
+.os-exam-option:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--platform-accent, var(--os-primary)) 50%, transparent);
+}
+
+.os-exam-option:active:not(:disabled) { transform: translateY(1px); }
+
+.os-exam-option:focus-visible {
+  outline: 2px solid var(--platform-accent, var(--os-primary));
+  outline-offset: 2px;
+}
+
+.os-exam-option--picked {
+  border-color: var(--platform-accent, var(--os-primary));
+  background: color-mix(in srgb, var(--platform-accent, var(--os-primary)) 12%, var(--os-surface));
+}
+
+.os-exam-option__key {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--os-border);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.os-exam-option--picked .os-exam-option__key {
+  border-color: transparent;
+  color: #fff;
+  background: var(--platform-accent, var(--os-primary));
+}
+
+.os-exam-option__text { line-height: 1.55; }
+
+/* After submission, on the review screen. */
+.os-exam-option--right {
+  border-color: color-mix(in srgb, var(--os-success) 65%, transparent);
+  background: color-mix(in srgb, var(--os-success) 12%, var(--os-surface));
+}
+
+.os-exam-option--wrong {
+  border-color: color-mix(in srgb, var(--os-error) 65%, transparent);
+  background: color-mix(in srgb, var(--os-error) 12%, var(--os-surface));
+}
+
+.os-exam-option--right .os-exam-option__key { background: var(--os-success); color: #fff; border-color: transparent; }
+.os-exam-option--wrong .os-exam-option__key { background: var(--os-error); color: #fff; border-color: transparent; }
+
+/* ---- the question palette ---------------------------------------------- */
+.os-exam-palette {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.4rem, 1fr));
+  gap: 0.4rem;
+}
+
+.os-exam-pip {
+  position: relative;
+  aspect-ratio: 1;
+  min-width: 2.2rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--os-border);
+  border-radius: 0.6rem;
+  background: var(--os-surface-2, var(--os-surface));
+  color: var(--os-text-muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.os-exam-pip:hover { border-color: color-mix(in srgb, var(--platform-accent, var(--os-primary)) 50%, transparent); }
+
+.os-exam-pip:focus-visible {
+  outline: 2px solid var(--platform-accent, var(--os-primary));
+  outline-offset: 2px;
+}
+
+/* Answered: filled. Current: ringed. Flagged: a corner mark. The three are
+   independent, so a question can be answered, flagged and current at once. */
+.os-exam-pip--done {
+  color: #fff;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--platform-accent, var(--os-primary)) 78%, transparent);
+}
+
+.os-exam-pip--current {
+  outline: 2px solid var(--platform-accent, var(--os-primary));
+  outline-offset: 1px;
+  color: var(--os-text);
+}
+
+.os-exam-pip--done.os-exam-pip--current { color: #fff; }
+
+.os-exam-pip--flagged::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--os-warning);
+}
+
+.os-exam-pip--right { background: color-mix(in srgb, var(--os-success) 80%, transparent); color: #fff; border-color: transparent; }
+.os-exam-pip--wrong { background: color-mix(in srgb, var(--os-error) 80%, transparent); color: #fff; border-color: transparent; }
+.os-exam-pip--blank { background: var(--os-surface-2, var(--os-surface)); }
+
+.os-exam-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  font-size: 0.78rem;
+  color: var(--os-text-muted);
+}
+
+.os-exam-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.os-exam-legend i {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 0.25rem;
+  border: 1px solid var(--os-border);
+}
+
+/* ---- the layout while sitting ------------------------------------------ */
+.os-exam-grid {
+  display: grid;
+  gap: var(--os-space-4, 1rem);
+  grid-template-columns: minmax(0, 1fr) 15rem;
+  align-items: start;
+}
+
+.os-exam-aside {
+  position: sticky;
+  top: calc(var(--os-shell-top, 0px) + 4.5rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+@media (max-width: 62rem) {
+  .os-exam-grid { grid-template-columns: minmax(0, 1fr); }
+  .os-exam-aside { position: static; order: 2; }
+}
+
+/* ---- the result -------------------------------------------------------- */
+.os-exam-result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.os-exam-score {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-weight: 750;
+  line-height: 1;
+}
+
+.os-exam-score__value { font-size: clamp(2.4rem, 8vw, 3.2rem); }
+.os-exam-score__of { font-size: 1.15rem; color: var(--os-text-muted); }
+
+.os-exam-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 1rem;
+  border-radius: 999px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.os-exam-verdict--pass {
+  color: var(--os-success);
+  background: color-mix(in srgb, var(--os-success) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--os-success) 45%, transparent);
+}
+
+.os-exam-verdict--fail {
+  color: var(--os-error);
+  background: color-mix(in srgb, var(--os-error) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--os-error) 42%, transparent);
+}
+
+.os-exam-review {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.os-exam-review__item { display: flex; flex-direction: column; gap: 0.6rem; }
+
+.os-exam-why {
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--os-radius-md, 0.75rem);
+  background: var(--os-surface-2, color-mix(in srgb, var(--os-text) 5%, transparent));
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+/* ---- history ----------------------------------------------------------- */
+.os-exam-history { display: flex; flex-direction: column; gap: 0.5rem; }
+
+.os-exam-history__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--os-border);
+  border-radius: var(--os-radius-md, 0.75rem);
+}
+
+.os-exam-history__level {
+  min-width: 2.6rem;
+  font-weight: 700;
+}
+
+.os-exam-history__when {
+  margin-inline-start: auto;
+  font-size: 0.8rem;
+  color: var(--os-text-muted);
+}
+
+/* ---- the admin bank console -------------------------------------------- */
+.os-bank-grid {
+  display: grid;
+  gap: var(--os-space-4, 1rem);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+}
+
+.os-bank-levels { display: flex; flex-direction: column; gap: 0.4rem; }
+
+.os-bank-level {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.os-bank-level__code { min-width: 2.4rem; font-weight: 700; }
+.os-bank-level__bar { flex: 1; }
+
+.os-bank-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: flex-end;
+}
+
+.os-bank-question {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--os-border);
+  border-radius: var(--os-radius-md, 0.75rem);
+}
+
+.os-bank-question__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  color: var(--os-text-muted);
+}
+
+.os-bank-question__qid {
+  font-family: var(--os-font-mono, ui-monospace, monospace);
+  font-weight: 650;
+  color: var(--os-text);
+}
+
+.os-bank-options {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.os-bank-options li {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 0.4rem;
+}
+
+.os-bank-options li[data-right='true'] {
+  background: color-mix(in srgb, var(--os-success) 14%, transparent);
+  font-weight: 600;
+}
+
+.os-bank-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+  color: var(--os-text-muted);
+}
+
+/* KurdishPath runs right-to-left; the palette and options follow the writing
+   direction through logical properties, so nothing needs overriding here. */

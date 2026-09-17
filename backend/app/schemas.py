@@ -277,3 +277,194 @@ class AuditRow(BaseModel):
     target_email: str
     detail: dict[str, Any]
     created_at: UtcDateTime
+
+
+# ------------------------------------------------- language examinations ----
+class ExamQuestionPublic(BaseModel):
+    """A question as the learner's browser sees it while sitting the exam.
+
+    `answer_index` and `explanation` are absent until the attempt is
+    submitted; see exambank.public_question(), which builds this.
+    """
+    id: int
+    qid: str
+    kind: str
+    category: str
+    level: str
+    passage: str = ""
+    prompt: str
+    options: list[str]
+    answer_index: Optional[int] = None
+    explanation: Optional[str] = None
+
+
+class ExamResponseOut(BaseModel):
+    question_id: int
+    choice_index: Optional[int] = None
+    flagged: bool = False
+    is_correct: Optional[bool] = None
+
+
+class ExamAttemptOut(BaseModel):
+    id: int
+    code: str
+    site: str
+    level: str
+    status: str
+    size: int
+    started_at: UtcDateTime
+    submitted_at: Optional[UtcDateTime] = None
+    seconds_left: Optional[int] = None
+    time_limit_s: int
+    pass_mark: int
+    score: int
+    percentage: int
+    passed: bool
+    correct: int = 0
+    incorrect: int = 0
+    unanswered: int = 0
+    questions: list[ExamQuestionPublic] = []
+    responses: list[ExamResponseOut] = []
+
+
+class ExamLevelInfo(BaseModel):
+    level: str
+    code: str
+    name: str
+    bank_size: int
+    ready: bool
+    best_percentage: Optional[int] = None
+    attempts: int = 0
+    passed: bool = False
+
+
+class ExamOverviewOut(BaseModel):
+    site: str
+    exam_size: int
+    bank_target: int
+    time_limit_s: int
+    pass_mark: int
+    levels: list[ExamLevelInfo]
+    active_attempt: Optional[ExamAttemptOut] = None
+
+
+class ExamAnswerRequest(BaseModel):
+    question_id: int
+    # None clears an answer, which is how a learner un-picks an option.
+    choice_index: Optional[int] = Field(default=None, ge=0, le=25)
+    flagged: Optional[bool] = None
+
+
+class ExamStartRequest(BaseModel):
+    level: str = Field(min_length=1, max_length=8)
+
+
+class ExamHistoryRow(BaseModel):
+    id: int
+    code: str
+    level: str
+    status: str
+    score: int
+    percentage: int
+    passed: bool
+    started_at: UtcDateTime
+    submitted_at: Optional[UtcDateTime] = None
+    size: int
+
+
+# ---- administration -------------------------------------------------------
+class ExamBankLevel(BaseModel):
+    level: str
+    code: str
+    count: int
+    target: int
+    ready: bool
+
+
+class ExamBankSite(BaseModel):
+    site: str
+    brand: str
+    total: int
+    target: int
+    ready: bool
+    levels: list[ExamBankLevel]
+
+
+class ExamBankOverview(BaseModel):
+    exam_size: int
+    bank_target: int
+    sites: list[ExamBankSite]
+    attempts: int
+    submitted: int
+    pass_rate: Optional[float] = None
+
+
+class AdminExamQuestion(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    site: str
+    qid: str
+    level: str
+    kind: str
+    category: str
+    difficulty: str
+    prompt: str
+    passage: str
+    options: list[str]
+    answer_index: int
+    explanation: str
+    source: str
+    is_active: bool
+    updated_at: UtcDateTime
+
+
+class AdminExamQuestionPage(BaseModel):
+    total: int
+    offset: int
+    limit: int
+    rows: list[AdminExamQuestion]
+
+
+class AdminExamQuestionCreate(BaseModel):
+    site: str
+    level: str
+    kind: str = "meaning"
+    category: str = "vocabulary"
+    difficulty: str = "core"
+    prompt: str = Field(min_length=1, max_length=2000)
+    passage: str = Field(default="", max_length=4000)
+    options: list[str] = Field(min_length=2, max_length=8)
+    answer_index: int = Field(ge=0, le=7)
+    explanation: str = Field(default="", max_length=2000)
+    source: str = Field(default="", max_length=64)
+    qid: Optional[str] = None
+
+
+class AdminExamQuestionUpdate(BaseModel):
+    level: Optional[str] = None
+    kind: Optional[str] = None
+    category: Optional[str] = None
+    difficulty: Optional[str] = None
+    prompt: Optional[str] = Field(default=None, min_length=1, max_length=2000)
+    passage: Optional[str] = Field(default=None, max_length=4000)
+    options: Optional[list[str]] = Field(default=None, min_length=2, max_length=8)
+    answer_index: Optional[int] = Field(default=None, ge=0, le=7)
+    explanation: Optional[str] = Field(default=None, max_length=2000)
+    is_active: Optional[bool] = None
+
+
+class AdminExamAttemptRow(BaseModel):
+    id: int
+    code: str
+    site: str
+    level: str
+    status: str
+    score: int
+    percentage: int
+    passed: bool
+    size: int
+    started_at: UtcDateTime
+    submitted_at: Optional[UtcDateTime] = None
+    user_email: str
+    user_name: str

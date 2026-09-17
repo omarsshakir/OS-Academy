@@ -3,6 +3,9 @@ import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { PROGRESS_APPLIED_EVENT } from '@/shared/progress/sync';
 import { RequireSite } from '@/shared/auth/RequireSite';
 import SiteAccountsPage from '@/shared/accounts/SiteAccountsPage';
+import ExamsPage from '@/shared/exams/ExamsPage';
+import ExamSitting from '@/shared/exams/ExamSitting';
+import ExamBankPage from '@/shared/exams/ExamBankPage';
 import { ProgressProvider } from '@/EnglishPath/state/ProgressContext';
 import { EnglishLayout } from '@/EnglishPath/components/layout/EnglishLayout';
 import Dashboard from '@/EnglishPath/pages/Dashboard';
@@ -62,6 +65,9 @@ export default function EnglishApp() {
           <Route path="practice" element={<Navigate to="/english/practice/vocabulary" replace />} />
           <Route path="practice/:mode" element={<Practice />} />
 
+          <Route path="exams" element={<ExamsPage site="english" />} />
+          <Route path="exams/:attemptId" element={<ExamSitting site="english" />} />
+
           <Route path="progress" element={<Progress />} />
           <Route path="favourites" element={<Favourites />} />
           <Route path="favorites" element={<Navigate to="/english/favourites" replace />} />
@@ -72,6 +78,14 @@ export default function EnglishApp() {
             element={(
               <RequireSite site="english" admin>
                 <SiteAccountsPage site="english" />
+              </RequireSite>
+            )}
+          />
+          <Route
+            path="exam-bank"
+            element={(
+              <RequireSite site="english" admin>
+                <ExamBankPage site="english" />
               </RequireSite>
             )}
           />
