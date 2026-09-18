@@ -20,6 +20,8 @@ backend/*.db
 backend/*.db-wal
 backend/*.db-shm
 backend/backups/
+# Development email, written instead of sent when no SMTP server is configured
+backend/outbox/
 
 # Secrets and initial credentials — never commit these
 backend/.env

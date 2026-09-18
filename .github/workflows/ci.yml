@@ -78,6 +78,9 @@ jobs:
       - name: Load and concurrency (SQLite, 50 students)
         run: python scripts/load/exam-load-test.py --students 50
 
+      - name: Checkout and payment concurrency (SQLite, 100 learners)
+        run: python scripts/load/payment-load-test.py --learners 100 --processors 4
+
       - name: End-to-end
         # ubuntu-latest ships Google Chrome at /usr/bin/google-chrome.
         run: npm run test:e2e

@@ -16,8 +16,10 @@ WHAT NEEDS A SITE SESSION
   /programming, /turkish, /kurdish     the site's pages. Without a session the
   and everything under them            visitor is redirected to that site's
                                        sign-in page before any HTML is sent.
-  /{site}/login                        public: you cannot sign in from behind
-                                       the gate.
+  /{site}/login, /{site}/signup,       public: you cannot sign in, sign up or
+  /{site}/forgot-password,             recover a password from behind the gate.
+  /{site}/reset-password,
+  /{site}/verify-email
   /{site}/accounts                     administrators only (any of them:
                                        administrators are academy-wide).
   /{site}/exam-bank                    administrators only: the examination
@@ -28,6 +30,13 @@ WHAT NEEDS A SITE SESSION
                                        Both refused with 401 without a session,
                                        so content cannot be downloaded by URL.
   /api/docs, /api/openapi.json         an administrator of any site.
+
+A PAID SITE NEEDS THE COURSE AS WELL
+
+  A learner's session opens a site's pages, code and data only when the
+  account holds the site's course — an active enrollment (enrollment.py).
+  Without it, pages redirect to /courses?site=<site> (where the course can be
+  bought) and code and data files answer 403. Administrators open everything.
 
 WHAT IS PUBLIC, AND WHY
 
@@ -54,6 +63,7 @@ from starlette.responses import JSONResponse, RedirectResponse
 
 from .config import settings
 from .database import SessionLocal
+from .deps import COURSE_LOCKED
 from .models import RefreshToken, User, utcnow
 from .security import hash_refresh_token
 
@@ -64,6 +74,10 @@ PRIVATE_FILES = {
     "/turkish/audio/": "turkish",
 }
 ADMIN_API_PREFIXES = ("/api/docs", "/api/openapi.json", "/api/redoc")
+# A site's own account pages: you cannot sign in, sign up or recover a
+# password from behind the gate. They are built from the shared application
+# chunks, never from the site's private ones.
+PUBLIC_SITE_PAGES = ("login", "signup", "forgot-password", "reset-password", "verify-email")
 
 # Refresh tokens rotate on every use. A request that left the browser just
 # before a rotation completed still carries the token that was replaced; see
@@ -186,6 +200,16 @@ async def page_guard(request, call_next):
 
     path = request.url.path
 
+    # Academy-level administration pages (/admin/payments): an administrator's
+    # session, whichever site's cookie carries it.
+    if _under(path, "/admin") and path.rstrip("/") != "/admin" and is_page(path):
+        accounts = [session_for(request, site) for site in settings.SITES]
+        if any(user is not None and user.role == "admin" for user in accounts):
+            return await call_next(request)
+        if any(accounts):
+            return _redirect("/")
+        return _sign_in_redirect("programming", path, request.url.query)
+
     if path.startswith(ADMIN_API_PREFIXES):
         accounts = [session_for(request, site) for site in settings.SITES]
         if any(user is not None and user.role == "admin" for user in accounts):
@@ -203,7 +227,7 @@ async def page_guard(request, call_next):
     if site is None:
         return await call_next(request)
 
-    if page_site and path.rstrip("/") == f"/{site}/login":
+    if page_site and path.rstrip("/") in {f"/{site}/{page}" for page in PUBLIC_SITE_PAGES}:
         return await call_next(request)
 
     user = session_for(request, site)
@@ -222,5 +246,25 @@ async def page_guard(request, call_next):
         # Not an error from where a learner is standing — just the wrong door.
         return _redirect(f"/{site}")
 
+    # A paid site: a session proves who the learner is, an enrollment that
+    # they hold the course (enrollment.has_course_access). Without one, pages
+    # send them to the course's page, and the site's code and data are refused.
+    if user.role != "admin" and not course_access(user, site):
+        if private_site:
+            return JSONResponse({"detail": COURSE_LOCKED}, status_code=403,
+                                headers={"Cache-Control": "no-store"})
+        return _redirect(f"/courses?site={site}&locked=1")
+
     request.state.page_user = user
     return await call_next(request)
+
+
+def course_access(user: User, site: str) -> bool:
+    """Whether this learner holds the site's course. Opens its own session,
+    as middleware runs outside the dependency system."""
+    from .enrollment import has_course_access
+    db = SessionLocal()
+    try:
+        return has_course_access(db, user, site)
+    finally:
+        db.close()

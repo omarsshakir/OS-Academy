@@ -28,7 +28,9 @@ from .database import create_all
 from .headers import security_headers
 from .pageguard import PRIVATE_FILES, is_page, page_guard
 from .questions import get_bank
-from .routers import admin, auth, exam, examadmin, exams, progress
+from .routers import (
+    accounts, admin, auth, commerce, commerceadmin, exam, examadmin, exams, progress,
+)
 
 log = logging.getLogger("os_academy")
 
@@ -68,7 +70,22 @@ async def lifespan(app: FastAPI):
         log.warning("The web application has not been built (%s is missing). "
                     "Run `npm run build`; the API works without it.",
                     settings.STATIC_ROOT / "index.html")
-    yield
+    if not settings.email_configured:
+        log.warning(
+            "Email is not configured (ALGOPATH_SMTP_HOST, ALGOPATH_EMAIL_FROM): %s",
+            "verification and password-reset emails cannot be sent, and the pages say so"
+            if settings.is_production else "development writes emails to %s instead"
+            % settings.EMAIL_OUTBOX_DIR)
+    worker = None
+    if settings.IN_PROCESS_WORKER:
+        from .background import InProcessWorker
+        worker = InProcessWorker()
+        worker.start()
+    try:
+        yield
+    finally:
+        if worker is not None:
+            worker.shutdown()
 
 
 def _log_exam_banks() -> None:
@@ -120,6 +137,10 @@ app = FastAPI(
 )
 
 app.include_router(auth.router)
+app.include_router(accounts.router)
+app.include_router(commerce.public)
+app.include_router(commerce.router)
+app.include_router(commerceadmin.router)
 app.include_router(progress.router)
 app.include_router(exam.router)
 app.include_router(exams.router)
@@ -151,6 +172,16 @@ async def unexpected_error(request: Request, exc: Exception):
     import secrets
 
     reference = secrets.token_hex(4)
+    # A browser that closes mid-request (a tab shut while progress saves)
+    # surfaces from Starlette's middleware as "No response returned". It is
+    # not a fault of the server, and must not look like one in the log.
+    # Starlette raises it (wrapped in an ExceptionGroup by anyio) when the
+    # request's handler ended without a response — the client went away.
+    from .concurrency import client_went_away
+    if client_went_away(exc):
+        log.warning("client closed the connection before %s %s finished", request.method,
+                    request.url.path)
+        return JSONResponse(status_code=499, content={"detail": "Client closed the request."})
     log.error("unhandled error %s on %s %s", reference, request.method, request.url.path,
               exc_info=(type(exc), exc, exc.__traceback__))
     return JSONResponse(

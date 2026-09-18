@@ -16,6 +16,7 @@ TurkishPath browser audits, on Ubuntu.
 | `npm test` | Python deps | `test:api` + `test:content` |
 | `npm run test:e2e` | a build, Python deps, Chrome | the end-to-end suite |
 | `npm run test:load` | Python deps, the banks built | real concurrent load on the examination API (see below) |
+| `npm run test:payments-load` | Python deps | concurrent checkout and payment confirmation (see below) |
 | `npm run turkish:smoke` and the other `turkish:*` browser audits | a running app, a TurkishPath account, Chrome | TurkishPath's original browser QA |
 | `npm run exams:validate` | the banks built (`npm run exams:generate`) | the examination banks: ids, options, answers, duplicates, answer-position spread |
 
@@ -78,6 +79,12 @@ the run and passed to the seeding process through its environment only. It drive
 - students turned away from the accounts page; one administrator opening every site and console;
 - an administrator signing in at TurkishPath and creating a KurdishPath account there, which then
   signs in to KurdishPath only;
+- **buying a course**, in the test payment environment: a new learner signs up on EnglishPath's own
+  page, is sent to the course page when they open the site, verifies their address from the email
+  (read from the test outbox), sees the $300 checkout and then the exact amount with its identifier,
+  the receiving address, the network and a QR code; a simulated deposit arrives, the server's worker
+  confirms it, the page reports the payment confirmed, the course opens and stays open after a
+  reload, and My courses lists it as paid; then an administrator sees the sale in `/admin/payments`;
 - phone layout: tab bar, drawer, Escape to close, and no sideways scrolling on 15 pages.
 
 A test fails on uncaught exceptions, console errors and failed requests from the academy's origin.
@@ -190,6 +197,31 @@ python scripts/load/exam-load-test.py --students 500 --workers 4 \
 
 The deployment readiness audit ran it on PostgreSQL 16 and SQLite, with 1 and 4
 workers, for 10 to 500 students; the results are in `DEPLOYMENT.md` (§13).
+
+### Accounts, courses and payments
+
+`backend/tests/test_accounts.py`, `test_courses.py`, `test_payments.py`, `test_commerce_admin.py`
+and `test_okx.py` cover sign-up (duplicates, weak or mismatched passwords, terms, rate limits),
+email verification and password reset (one-time, hashed, expiring links; production without SMTP
+says so), course access at every gate (new learners locked out of pages, files and APIs; existing
+and administrator-made learners kept in; the other site's account refused), and payments through
+the real processor with the simulated provider: a correct payment through detected → confirming →
+confirmed; exactly 300.000, under- and overpayment, wrong network, token and destination, internal
+transfers, deposits OKX holds, late and cancelled checkouts, second payments and reused transactions
+— every one to review and none opening a course; repeated polls and racing workers confirming once;
+provider outages that neither fail nor expire anything; reconciliation; the administrators' review,
+refund, grant and product actions with their ledger and audit records; and the OKX client (request
+signing, read-only calls only) and account check (read-only key, network, address, EEA, IP binding)
+against a stand-in for the OKX API. The receiving addresses in the suite are deliberately invalid
+strings; no real address or transaction appears.
+
+`scripts/load/payment-load-test.py` (`npm run test:payments-load`) is the concurrency half: every
+learner opens a checkout three times at once, checks it at once, a deposit arrives for every checkout
+and several payment workers — separate processes — confirm them all at the same time, repeatedly;
+then transactions are replayed. It fails unless every checkout has its own amount, every purchase is
+confirmed once with one payment and one enrollment, no transaction settles twice, emails are not
+duplicated and gross sales equal learners × price. Pass `--database-url` (an empty PostgreSQL
+database named `*load*`) to run it on PostgreSQL.
 
 ### A note on the test database
 

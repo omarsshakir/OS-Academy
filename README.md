@@ -90,6 +90,18 @@ and data). See [`OS_ACADEMY_ARCHITECTURE.md`](OS_ACADEMY_ARCHITECTURE.md#authent
 
 ---
 
+## Courses and payments
+
+Each site is a course: AIGoPath, TurkishPath, EnglishPath and KurdishPath, **300 USD** each. Learners
+create an account on a site's sign-up page (`/{site}/signup`), verify their email address, and buy the
+course at `/courses`. Payment is USDT on TRON (TRC-20) straight to the academy's own OKX deposit
+address; the server verifies each deposit with a read-only OKX API key before the course opens.
+Learners whose accounts existed before courses were sold keep their access.
+
+**Payments are off by default** and stay off until the checks in
+**[documentation/PAYMENTS.md](documentation/PAYMENTS.md)** are complete. Administrators manage
+purchases, the review queue, enrollments and prices at `/admin/payments`.
+
 ## Examinations
 
 TurkishPath, KurdishPath and EnglishPath each have a graded examination at

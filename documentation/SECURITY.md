@@ -76,6 +76,22 @@ The full procedure is [DEPLOYMENT.md](DEPLOYMENT.md). The security-relevant step
 6. Run `npm run test:api` and `npm run test:e2e` against the release build.
 
 
+## Accounts, courses and payments
+
+| Risk | What stops it |
+|---|---|
+| Opening a paid course without paying | Access is an enrollment, checked by the server at every gate: the site's pages, its code and data files (page guard), the examinations' API and the Exam Hall's API. A new account opens nothing; hiding buttons is only a courtesy. |
+| A browser claiming a payment | No endpoint accepts a payment status, an amount, a price or an enrollment. A purchase is confirmed only by the worker, from the payment provider's own deposit records. A transaction hash a learner types in is a hint for finding the deposit, never proof. |
+| Changing the price | The checkout request carries a product slug and nothing else; the price is read from the database and copied onto the purchase; the amount is chosen by the server. |
+| One payment for two courses | One deposit settles at most one purchase, one purchase is settled once, one transaction settles once — partial unique indexes, not just code. A replayed transaction goes to review. |
+| Two students paying the same amount | Each open checkout holds a unique amount (price + identifier under $1), reserved for its window and 24 hours more. The amount is a correlation only: token, network, address, on-chain source, window, OKX state and confirmations must all match too. |
+| Wrong network, token, address; late or exact-price payments | Recorded and sent to the review queue; never open a course automatically, never discarded. |
+| Test payments unlocking real courses | Every purchase, payment and payment-granted enrollment carries its environment; a test enrollment never opens anything on a production-payments server. The simulated provider refuses to run in production. |
+| A leaked payment credential | The OKX key must be READ-ONLY (the server checks its permissions and refuses trade or withdraw) and IP-bound in production. The application holds no private key, seed phrase, OKX password or 2FA secret, so it cannot move funds. |
+| Rewriting financial history | `commerce_events` is append-only: database triggers refuse UPDATE, DELETE and TRUNCATE. Every administrative decision needs a written reason, recorded with the administrator, time, and previous and new state. |
+| Account takeover by email | Verification and reset links are one-time, stored only as hashes, expire (48 h / 60 min), and a reset ends every session. A reset request answers the same whether or not the address exists. Sign-up, reset and checkout are rate-limited. |
+| Payments before the account is checked | `PAYMENTS_ENABLED=false` by default. With OKX, checkout also stays closed until the account check has passed recently: network open for deposits on this account, address belongs to the account, key read-only. See [PAYMENTS.md](PAYMENTS.md). |
+
 ## The graded examinations
 
 Treated as an assessment, not a quiz.

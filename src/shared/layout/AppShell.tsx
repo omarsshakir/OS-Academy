@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell, ChevronDown, Home, LogIn, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings,
-  ShieldCheck, Sparkles, User, UserRound, X,
+  BookMarked, GraduationCap, ShieldCheck, Sparkles, User, UserRound, Wallet, X,
 } from 'lucide-react';
 import { LogoMark, PlatformGlyph } from '@/shared/icons/Logo';
 import { ThemeToggle } from '@/shared/components/ThemeToggle';
@@ -215,6 +215,8 @@ function Drawer({ area, onClose, slotRef }: {
         <div ref={slotRef} />
 
         <NavGroup title="You">
+          <NavItem to="/courses" label="Courses" icon={<GraduationCap size={17} />} onNavigate={onClose} />
+          <NavItem to="/my-courses" label="My courses" icon={<BookMarked size={17} />} onNavigate={onClose} />
           <NavItem to="/learning" label="My learning" icon={<Sparkles size={17} />} onNavigate={onClose} />
           <NavItem to="/profile" label="Profile" icon={<User size={17} />} onNavigate={onClose} />
           <NavItem to="/settings" label="Settings" icon={<Settings size={17} />} onNavigate={onClose} />
@@ -230,6 +232,7 @@ function Drawer({ area, onClose, slotRef }: {
                 icon={<ShieldCheck size={17} />}
                 onNavigate={onClose}
               />
+              <NavItem to="/admin/payments" label="Payments" icon={<Wallet size={17} />} onNavigate={onClose} />
               <button
                 type="button"
                 className="os-nav-link w-full"
@@ -409,6 +412,10 @@ function AccountMenu() {
           })}
 
           <div className="os-menu__sep" />
+          <Link role="menuitem" className="os-menu__item" to="/my-courses" onClick={close}>
+            <BookMarked size={16} aria-hidden />
+            My courses
+          </Link>
           <Link role="menuitem" className="os-menu__item" to="/learning" onClick={close}>
             <Sparkles size={16} aria-hidden />
             My learning
@@ -430,6 +437,12 @@ function AccountMenu() {
             >
               <ShieldCheck size={16} aria-hidden />
               Accounts
+            </Link>
+          ) : null}
+          {academy ? (
+            <Link role="menuitem" className="os-menu__item" to="/admin/payments" onClick={close}>
+              <Wallet size={16} aria-hidden />
+              Payments
             </Link>
           ) : PLATFORMS.filter((platform) => accounts[platform.id].isAdmin).map((platform) => (
             <Link key={`${platform.id}-accounts`} role="menuitem" className="os-menu__item" to={platform.accountsPath} onClick={close}>

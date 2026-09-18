@@ -21,6 +21,7 @@
     "test:content": "npm run turkish:validate && npm run turkish:harmony && npm run turkish:protect && npm run english:validate && npm run exams:validate",
     "test:e2e": "node scripts/e2e/os-academy-e2e.mjs",
     "test:load": "python scripts/load/exam-load-test.py",
+    "test:payments-load": "python scripts/load/payment-load-test.py",
     "turkish:validate": "node scripts/TurkishPath/validate-content.mjs",
     "turkish:harmony": "node scripts/TurkishPath/harmony-check.mjs",
     "turkish:protect": "node scripts/TurkishPath/protection-test.mjs",
@@ -43,6 +44,7 @@
   "dependencies": {
     "codemirror": "^5.65.21",
     "lucide-react": "^0.446.0",
+    "qrcode-generator": "^2.0.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.26.2"

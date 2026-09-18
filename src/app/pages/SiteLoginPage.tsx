@@ -35,6 +35,9 @@ const under = (path: string, base: string) => (
   path === base || path.startsWith(`${base}/`) || path.startsWith(`${base}?`) || path.startsWith(`${base}#`)
 );
 
+/** A site's own account pages, reachable without a session. */
+export const ACCOUNT_PAGES = ['login', 'signup', 'forgot-password', 'reset-password', 'verify-email'] as const;
+
 /**
  * Where to go after signing in: a page of this site or of the academy itself
  * (/learning, /settings, …). Never another origin, never a sign-in page, and
@@ -45,7 +48,10 @@ export function safeSiteNext(site: SiteId, raw: string | null): string | null {
   // AIGoPath sent bare page names, e.g. next=python-basics.html
   if (site === 'programming' && /^[\w.-]+\.html/.test(raw)) return `/${raw}`;
   if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes(':') || raw.includes('\\')) return null;
-  if (under(raw, '/login') || PLATFORMS.some((platform) => under(raw, platform.loginPath))) return null;
+  if (under(raw, '/login')
+    || PLATFORMS.some((platform) => ACCOUNT_PAGES.some((page) => under(raw, `${platform.path}/${page}`)))) {
+    return null;
+  }
   if (PLATFORMS.some((platform) => platform.id !== site && under(raw, platform.path))) return null;
   return raw;
 }
@@ -134,9 +140,9 @@ export default function SiteLoginPage({ site }: { site: SiteId }) {
 
         <h1 className="os-auth__title">Sign in to {platform.brand}</h1>
         <p className="os-auth__sub">
-          {platform.brand} has its own learner accounts — use the email address and password you
-          were given for {platform.brand}. Administrators sign in here too: one account for the
-          whole academy.
+          {platform.brand} has its own learner accounts — use the email address and password of your
+          {' '}{platform.brand} account. Administrators sign in here too: one account for the whole
+          academy.
           <span className="mt-2 block" lang={greeting.lang} dir={greeting.dir}>{greeting.text}</span>
         </p>
 
@@ -220,11 +226,14 @@ export default function SiteLoginPage({ site }: { site: SiteId }) {
             <LogIn size={17} aria-hidden />
             {busy ? 'Signing in…' : `Sign in to ${platform.brand}`}
           </button>
+          <p className="text-center text-sm">
+            <Link to={`/${site}/forgot-password`}>Forgot your password?</Link>
+          </p>
         </form>
 
         <p className="os-auth__foot">
-          {platform.brand} accounts are created by {platform.brand}&apos;s administrators. Trouble
-          signing in? Ask them to reset your password.
+          New to {platform.brand}?{' '}
+          <Link to={`/${site}/signup${next ? `?next=${encodeURIComponent(next)}` : ''}`}>Create an account</Link>.
           <br />
           Other sites have their own accounts:{' '}
           {others.map((other, index) => (

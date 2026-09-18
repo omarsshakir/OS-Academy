@@ -53,7 +53,22 @@ def _clear_refresh_cookie(response: Response, site: str) -> None:
     response.delete_cookie(settings.COOKIE_NAMES[site], path=settings.COOKIE_PATH)
 
 
-def _issue_session(db: Session, user: User, request: Request, response: Response) -> LoginResponse:
+def user_out(db: Session, user: User, site: str | None) -> UserOut:
+    """The account as the browser sees it, for the site it is signed in to."""
+    out = UserOut.model_validate(user)
+    if site in settings.SITES:
+        from ..enrollment import has_course_access
+        out.has_course_access = has_course_access(db, user, site)
+    return out
+
+
+def issue_session(db: Session, user: User, request: Request, response: Response,
+                  site: str | None = None) -> LoginResponse:
+    """Sign the account in: a rotating refresh cookie and a short access token.
+
+    The one way a session is created — by signing in, by refreshing, and by
+    signing up — so a new account is signed in exactly as an existing one.
+    """
     raw, token_hash = new_refresh_token()
     db.add(RefreshToken(
         user_id=user.id,
@@ -65,7 +80,7 @@ def _issue_session(db: Session, user: User, request: Request, response: Response
     _set_refresh_cookie(response, user.site, raw)
     access, expires_in = create_access_token(user.id, user.role, user.site)
     return LoginResponse(access_token=access, expires_in=expires_in,
-                         user=UserOut.model_validate(user))
+                         user=user_out(db, user, site))
 
 
 @router.post("/login", response_model=LoginResponse, dependencies=[Depends(same_origin)])
@@ -137,7 +152,7 @@ def login(site: str, payload: LoginRequest, request: Request, response: Response
     if needs_rehash(user.password_hash):
         user.password_hash = hash_password(payload.password)
 
-    result = _issue_session(db, user, request, response)
+    result = issue_session(db, user, request, response, site)
     record_audit(db, actor=user, action="auth.login", site=site,
                  target_email=user.email_display, ip=ip)
     db.commit()
@@ -171,7 +186,7 @@ def refresh(site: str, request: Request, response: Response,
         if user is None or not user.is_active or not user.can_open(site):
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
                                 detail="This account is no longer active.")
-        result = _issue_session(db, user, request, response)
+        result = issue_session(db, user, request, response, site)
         db.commit()
         return result
 
@@ -207,7 +222,7 @@ def refresh(site: str, request: Request, response: Response,
                             detail="This account is no longer active.")
 
     row.revoked_at = utcnow()                    # rotation: one use per token
-    result = _issue_session(db, user, request, response)
+    result = issue_session(db, user, request, response, site)
     db.commit()
     return result
 
@@ -235,8 +250,9 @@ def logout(site: str, request: Request, response: Response,
 
 
 @router.get("/me", response_model=UserOut)
-def me(user: User = Depends(get_current_user)) -> UserOut:
-    return UserOut.model_validate(user)
+def me(site: str, user: User = Depends(get_current_user),
+       db: Session = Depends(get_db)) -> UserOut:
+    return user_out(db, user, site)
 
 
 @router.post("/change-password", response_model=UserOut)

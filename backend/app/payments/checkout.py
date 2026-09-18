@@ -1,0 +1,148 @@
+# -*- coding: utf-8 -*-
+"""Opening and cancelling a checkout.
+
+A checkout (a Purchase in state "pending") fixes, on the server and at the
+moment it is created: the price (copied from the product), the token, the
+network, the receiving address, the exact amount to pay, and the deadline.
+Nothing in the request can influence any of them.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import logging
+import secrets
+
+from fastapi import HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from ..config import settings
+from ..enrollment import has_course_access, record_event
+from ..models import PAYABLE_STATES, Product, Purchase, User, utcnow
+from . import amounts
+
+log = logging.getLogger("os_academy.payments")
+
+_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"     # no 0/O, 1/I/L
+
+
+def new_public_id() -> str:
+    return "OSA-" + "".join(secrets.choice(_ALPHABET) for _ in range(10))
+
+
+def _refuse(code: int, detail: str) -> HTTPException:
+    return HTTPException(status_code=code, detail=detail)
+
+
+def open_checkout(db: Session, *, user: User, site: str, product: Product, ip: str = "") -> Purchase:
+    from ..routers.commerce import payments_open
+    brand = {"programming": "AIGoPath", "turkish": "TurkishPath", "kurdish": "KurdishPath",
+             "english": "EnglishPath"}.get(product.site, product.site)
+
+    if not payments_open():
+        raise _refuse(status.HTTP_503_SERVICE_UNAVAILABLE,
+                      "Course purchases are not open yet. Please check back soon.")
+    if user.is_admin:
+        raise _refuse(status.HTTP_400_BAD_REQUEST,
+                      "Administrators already open every course.")
+    if product.site != site or user.site != site:
+        raise _refuse(status.HTTP_400_BAD_REQUEST,
+                      f"Sign in to {brand} with a {brand} account to buy this course.")
+    if has_course_access(db, user, site):
+        raise _refuse(status.HTTP_409_CONFLICT, "Your account already includes this course.")
+    if (settings.EMAIL_VERIFICATION_REQUIRED and user.signup_source == "self"
+            and user.email_verified_at is None):
+        raise _refuse(status.HTTP_403_FORBIDDEN,
+                      "Verify your email address before buying a course — the payment "
+                      "confirmation is sent there.")
+    in_review = db.scalar(select(Purchase.public_id).where(
+        Purchase.user_id == user.id, Purchase.product_id == product.id,
+        Purchase.status == "manual_review"))
+    if in_review:
+        raise _refuse(status.HTTP_409_CONFLICT,
+                      f"A payment for this course ({in_review}) is being reviewed. Please wait for "
+                      "the review instead of paying again.")
+
+    existing = _open_purchase(db, user, product)
+    if existing is not None:
+        return existing
+    if product.status != "active":
+        raise _refuse(status.HTTP_409_CONFLICT, "This course is not on sale right now.")
+
+    now = utcnow()
+    expires_at = now + dt.timedelta(hours=settings.PAYMENT_WINDOW_HOURS)
+    reserved_until = expires_at + dt.timedelta(hours=settings.PAYMENT_RESERVATION_HOURS)
+    env, network, address = (settings.PAYMENT_ENVIRONMENT, settings.payment_chain,
+                             settings.PAYMENT_RECEIVING_ADDRESS)
+    amount = amounts.reserve_amount(db, environment=env, network=network, address=address,
+                                    price_cents=product.price_cents, reserved_until=reserved_until)
+    if amount is None:
+        db.rollback()
+        log.warning("checkout refused: every payment amount for %s is reserved", product.slug)
+        raise _refuse(status.HTTP_503_SERVICE_UNAVAILABLE,
+                      "Checkout is busy right now. Please try again in a few minutes.")
+
+    purchase = Purchase(
+        public_id=new_public_id(), user_id=user.id, buyer_site=site, buyer_email=user.email_display,
+        buyer_name=user.full_name, product_id=product.id, product_title=product.title,
+        price_cents=product.price_cents, currency=product.currency, payment_method="usdt_okx",
+        token=settings.PAYMENT_TOKEN, network=network, receiving_address=address,
+        amount_due_micros=amount, environment=env, status="pending", status_reason="",
+        claimed_tx_hash="", created_at=now, expires_at=expires_at, updated_at=now)
+    db.add(purchase)
+    try:
+        db.flush()
+    except IntegrityError:
+        # The same learner opened this checkout a moment ago in another tab:
+        # the partial unique index let one through. Release this attempt's
+        # amount and return that one.
+        db.rollback()
+        existing = _open_purchase(db, user, product)
+        if existing is None:
+            raise
+        return existing
+    amounts.attach(db, environment=env, network=network, address=address, amount=amount,
+                   purchase_id=purchase.id)
+    record_event(db, kind="purchase.created", actor=user, user_id=user.id, product_id=product.id,
+                 purchase_id=purchase.id, previous_state="", new_state="pending",
+                 environment=env, detail={"amount_due_micros": amount, "network": network,
+                                          "price_cents": product.price_cents, "ip": ip})
+    db.commit()
+    log.info("checkout opened: purchase=%s user=%s product=%s env=%s",
+             purchase.public_id, user.id, product.slug, env)
+    return purchase
+
+
+def _open_purchase(db: Session, user: User, product: Product):
+    return db.scalar(select(Purchase).where(
+        Purchase.user_id == user.id, Purchase.product_id == product.id,
+        Purchase.status.in_(PAYABLE_STATES)).order_by(Purchase.created_at.desc()))
+
+
+def cancel_checkout(db: Session, purchase: Purchase, user: User) -> None:
+    """A learner abandons a checkout they have not paid.
+
+    Only while nothing has been detected. The amount stays reserved as for an
+    expired checkout: a payment sent anyway is still recognised as theirs and
+    goes to review, rather than to somebody else's checkout.
+    """
+    if purchase.status != "pending":
+        raise _refuse(status.HTTP_409_CONFLICT,
+                      "This purchase can no longer be cancelled."
+                      if purchase.status != "cancelled" else "This purchase is already cancelled.")
+    from sqlalchemy import update
+    changed = db.execute(update(Purchase).where(Purchase.id == purchase.id,
+                                                Purchase.status == "pending")
+                         .values(status="cancelled", closed_at=utcnow(), updated_at=utcnow(),
+                                 status_reason="Cancelled by the learner.")
+                         .execution_options(synchronize_session=False)).rowcount == 1
+    if not changed:
+        db.rollback()
+        raise _refuse(status.HTTP_409_CONFLICT, "This purchase can no longer be cancelled.")
+    record_event(db, kind="purchase.cancelled", actor=user, user_id=user.id,
+                 product_id=purchase.product_id, purchase_id=purchase.id,
+                 previous_state="pending", new_state="cancelled", environment=purchase.environment,
+                 reason="Cancelled by the learner.")
+    db.commit()
+    db.refresh(purchase)

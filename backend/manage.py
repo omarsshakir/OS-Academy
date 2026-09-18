@@ -39,6 +39,7 @@ from backend.app.database import (                               # noqa: E402
     SessionLocal, create_all, migrate, schema_status,
 )
 from backend.app.deps import record_audit                       # noqa: E402
+from backend.app.enrollment import grant_admin_created          # noqa: E402
 from backend.app.models import User                              # noqa: E402
 from backend.app.security import hash_password, password_problems  # noqa: E402
 
@@ -95,6 +96,8 @@ def create_user(db: Session, *, site: Optional[str] = None, email: str, password
                  site=settings.SITES[0] if user.is_global else target,
                  target_email=user.email_display,
                  detail={"role": role, "site": user.site, "via": "manage.py"})
+    # An account made by an administrator opens its site, as it always has.
+    grant_admin_created(db, user, None, "manage.py create-user")
     db.commit()
     return user
 
@@ -151,6 +154,7 @@ def copy_user(db: Session, *, email: str, source_site: str, target_site: str,
     record_audit(db, actor=None, action="user.created", site=target_site,
                  target_email=user.email_display,
                  detail={"role": user.role, "via": "manage.py", "copied_from": source_site})
+    grant_admin_created(db, user, None, "manage.py copy-user")
     db.commit()
     return user
 
@@ -184,6 +188,35 @@ def _migrate(*, skip_backup: bool) -> int:
     before, after = migrate()
     print(f"Schema upgraded: {before or 'none'} -> {after}")
     return 0
+
+
+def _payments_check() -> int:
+    """Run the same check the worker runs before any payment is accepted."""
+    from backend.app.payments.checks import run_configuration_check
+
+    create_all()
+    print(f"  environment : {settings.PAYMENT_ENVIRONMENT}")
+    print(f"  provider    : {settings.PAYMENT_PROVIDER}")
+    print(f"  network     : {settings.payment_chain}")
+    print(f"  address     : {settings.PAYMENT_RECEIVING_ADDRESS or '(not set)'}")
+    print(f"  enabled     : {settings.PAYMENTS_ENABLED}")
+    if settings.PAYMENT_PROVIDER == "okx":
+        print(f"  OKX domain  : {settings.OKX_API_BASE}")
+        print(f"  credentials : {'present' if settings.OKX_API_KEY and settings.OKX_API_SECRET and settings.OKX_API_PASSPHRASE else 'MISSING'}")
+    result = run_configuration_check()
+    for name in ("api_key_permissions", "api_key_ip_bound", "can_deposit", "min_deposit",
+                 "min_dep_arrival_confirm", "min_wd_unlock_confirm", "address_belongs_to_account"):
+        if name in result:
+            print(f"  {name:28}: {result[name]}")
+    if result["ok"]:
+        print("\n  PASSED - the account can receive payments as configured.")
+        if not settings.PAYMENTS_ENABLED:
+            print("  Payments stay OFF until PAYMENTS_ENABLED=true is set.")
+        return 0
+    print("\n  FAILED - payments must stay disabled:")
+    for problem in result["problems"]:
+        print(f"    - {problem}")
+    return 1
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -221,6 +254,10 @@ def main(argv: Optional[list[str]] = None) -> int:
         "--no-backup", action="store_true",
         help="skip the backup (only when the host has already snapshotted the database)")
     commands.add_parser("db-status", help="show the schema revision the database is at")
+    commands.add_parser(
+        "payments-check",
+        help="verify the OKX account for payments (network, address, read-only key); "
+             "prints no secret")
 
     args = parser.parse_args(argv)
 
@@ -233,6 +270,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 0 if current == head else 2
     if args.command == "migrate":
         return _migrate(skip_backup=args.no_backup)
+    if args.command == "payments-check":
+        return _payments_check()
 
     create_all()
     db = SessionLocal()

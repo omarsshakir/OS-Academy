@@ -98,6 +98,7 @@ SEED = r'''
 import json, os, sys
 sys.path.insert(0, os.getcwd())
 from backend.app.database import SessionLocal, create_all
+from backend.app.enrollment import grant_admin_created
 from backend.app.models import ExamQuestion, User
 from backend.app.security import hash_password
 create_all()
@@ -106,8 +107,12 @@ h = hash_password(os.environ["LOAD_PW"])
 for site in ("english", "turkish", "kurdish"):
     for i in range(int(os.environ["LOAD_N"])):
         e = f"load{i:04d}@{site}-load-qa.com"
-        db.add(User(site=site, email=e, email_display=e, full_name=f"Load {i}", role="student",
-                    password_hash=h))
+        user = User(site=site, email=e, email_display=e, full_name=f"Load {i}", role="student",
+                    password_hash=h)
+        db.add(user)
+        db.flush()
+        # The examinations are part of the paid course: these learners hold it.
+        grant_admin_created(db, user, None, "load test")
     for row in json.load(open(f"backend/exam-banks/{site}.json", encoding="utf8")):
         db.add(ExamQuestion(**{k: row[k] for k in ("site", "qid", "level", "kind", "category",
                "difficulty", "prompt", "passage", "options", "answer_index", "explanation", "source")}))

@@ -120,13 +120,39 @@ def get_current_user(
     return _authenticate(check_site(site), request, creds, db)
 
 
+COURSE_LOCKED = "This course is not part of your account yet."
+
+
+def _require_access(user: User, site: str, db: Session) -> User:
+    from .enrollment import has_course_access   # enrollment imports this module
+    if not has_course_access(db, user, site):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=COURSE_LOCKED)
+    return user
+
+
+def require_course_access(
+    site: str,
+    request: Request,
+    creds: Optional[HTTPAuthorizationCredentials] = Depends(bearer),
+    db: Session = Depends(get_db),
+) -> User:
+    """A signed-in account of this site that holds the site's paid course.
+
+    Used as a router-level dependency on the course's own APIs (the language
+    examinations), so every route behind it is paid for without each route
+    having to remember to ask. Administrators pass, as they open every site.
+    """
+    return _require_access(_authenticate(check_site(site), request, creds, db), site, db)
+
+
 def programming_user(
     request: Request,
     creds: Optional[HTTPAuthorizationCredentials] = Depends(bearer),
     db: Session = Depends(get_db),
 ) -> User:
-    """The signed-in AIGoPath account, for routes that exist only on that site."""
-    return _authenticate("programming", request, creds, db)
+    """The signed-in AIGoPath account for AIGoPath's own course APIs (the Exam
+    Hall), which belong to the paid AIGoPath course: the account must hold it."""
+    return _require_access(_authenticate("programming", request, creds, db), "programming", db)
 
 
 def require_admin(user: User = Depends(get_current_user)) -> User:

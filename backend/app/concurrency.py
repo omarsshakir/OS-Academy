@@ -87,8 +87,29 @@ class InflightLimiter:
             return
         try:
             await self.app(scope, receive, send)
+        except BaseException as exc:
+            # A browser that closed mid-request (a tab shut while progress
+            # saves) comes back from Starlette's middleware as "No response
+            # returned". Nobody is left to answer; say so briefly instead of
+            # letting it surface as a crash trace in the server log.
+            if client_went_away(exc):
+                log.warning("client closed the connection before %s %s finished",
+                            scope.get("method"), path)
+                return
+            raise
         finally:
             gate.release()
+
+
+def client_went_away(exc: BaseException) -> bool:
+    """True for Starlette's "No response returned", however deeply anyio has
+    wrapped it in exception groups."""
+    leaves = [exc]
+    while any(isinstance(leaf, BaseExceptionGroup) for leaf in leaves):
+        leaves = [x for leaf in leaves
+                  for x in (leaf.exceptions if isinstance(leaf, BaseExceptionGroup) else [leaf])]
+    return bool(leaves) and all(isinstance(leaf, RuntimeError) and "No response returned" in str(leaf)
+                                for leaf in leaves)
 
 
 def size_thread_pool() -> None:

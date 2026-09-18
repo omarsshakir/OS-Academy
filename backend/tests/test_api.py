@@ -66,6 +66,14 @@ os.environ["ALGOPATH_LOGIN_RATE_LIMIT"] = "1000"     # don't throttle the suite
 os.environ["ALGOPATH_STATIC_ROOT"] = str(_site)
 os.environ["ALGOPATH_SERVE_STATIC"] = "1"
 os.environ["ALGOPATH_PROGRESS_MAX_BYTES"] = "200000"
+# Background work runs when a test asks for it, never on its own mid-test.
+os.environ["ALGOPATH_IN_PROCESS_WORKER"] = "0"
+# Email goes to a throwaway folder; payments to the simulated provider only —
+# never a real OKX account or a real receiving address.
+os.environ["ALGOPATH_EMAIL_OUTBOX_DIR"] = str(_tmpdir / "outbox")
+os.environ["ALGOPATH_SMTP_HOST"] = ""
+os.environ["PAYMENT_ENVIRONMENT"] = "test"
+os.environ["PAYMENT_PROVIDER"] = "simulated"
 os.environ.setdefault("ALGOPATH_QUESTIONS", str(BACKEND_DIR / "questions.json"))
 
 import sys
@@ -75,6 +83,7 @@ from fastapi.testclient import TestClient            # noqa: E402
 from sqlalchemy import create_engine, inspect, text  # noqa: E402
 
 from backend.app.database import SessionLocal, create_all  # noqa: E402
+from backend.app.enrollment import grant_admin_created  # noqa: E402
 from backend.app.main import app                     # noqa: E402
 from backend.app.migrations import upgrade           # noqa: E402
 from backend.app.models import PlatformProgress, User  # noqa: E402
@@ -108,9 +117,14 @@ def _seed():
         if db.query(User).count() == 0:
             for (site, email, password), role in SEEDED:
                 # Administrators belong to every site, learners to one.
-                db.add(User(site="all" if role == "admin" else site, email=email,
+                user = User(site="all" if role == "admin" else site, email=email,
                             email_display=email, full_name=f"Test {site} {role}", role=role,
-                            password_hash=hash_password(password)))
+                            password_hash=hash_password(password))
+                db.add(user)
+                db.flush()
+                # These accounts stand for learners who had access before
+                # courses were sold: migration 0004 enrolls those the same way.
+                grant_admin_created(db, user, None, "test seed")
             db.commit()
     finally:
         db.close()
@@ -1307,3 +1321,23 @@ def test_site_administrators_become_academy_wide_with_a_backup():
     backups = list((folder / "backups").glob("sites-*-before-global-admins.db"))
     assert len(backups) == 1, "the database must be copied before it is changed"
     engine.dispose()
+
+
+def test_a_client_that_went_away_is_not_logged_as_a_crash(caplog):
+    """Starlette reports a request whose client disconnected as "No response
+    returned", wrapped in an ExceptionGroup. That is not a server fault."""
+    import asyncio
+
+    from starlette.requests import Request as StarletteRequest
+
+    from backend.app.main import unexpected_error
+
+    scope = {"type": "http", "method": "PUT", "path": "/api/english/progress", "headers": [],
+             "query_string": b"", "server": ("test", 80), "scheme": "http", "root_path": ""}
+    wrapped = ExceptionGroup("task group", [RuntimeError("No response returned.")])
+    response = asyncio.run(unexpected_error(StarletteRequest(scope), wrapped))
+    assert response.status_code == 499
+    assert "unhandled error" not in caplog.text
+    # A real error is still reported in full.
+    real = asyncio.run(unexpected_error(StarletteRequest(scope), ValueError("boom")))
+    assert real.status_code == 500 and "unhandled error" in caplog.text

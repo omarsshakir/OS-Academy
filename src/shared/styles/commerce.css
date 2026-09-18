@@ -1,0 +1,349 @@
+/* ==========================================================================
+   OS Academy — accounts, courses, checkout, payment status and the
+   administrators' payments console. Built on the shared design tokens, so it
+   follows the theme and each site's accent like every other page.
+   ========================================================================== */
+@layer components {
+  /* ---- consent and legal ------------------------------------------------------ */
+  .os-consent {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--os-text-secondary);
+  }
+
+  .os-consent input {
+    margin-top: 0.2rem;
+    width: 1rem;
+    height: 1rem;
+    accent-color: var(--os-primary);
+    flex-shrink: 0;
+  }
+
+  .os-consent a,
+  .os-link {
+    color: var(--os-primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .os-legal__section {
+    margin-bottom: 1.8rem;
+  }
+
+  .os-legal__placeholder {
+    margin-top: 0.5rem;
+    padding: 0.75rem 1rem;
+    border: 1px dashed var(--os-border-strong);
+    border-radius: var(--os-radius-sm);
+    color: var(--os-text-muted);
+    font-style: italic;
+  }
+
+  .os-legal__facts {
+    margin: 0.75rem 0 0 1.2rem;
+    list-style: disc;
+    color: var(--os-text-secondary);
+    line-height: 1.6;
+  }
+
+  /* ---- course catalogue --------------------------------------------------------- */
+  .os-course-grid {
+    display: grid;
+    gap: 1.25rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  }
+
+  .os-course-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding: 1.4rem;
+    border-radius: var(--os-radius-lg);
+    border: 1px solid var(--os-border);
+    background: var(--os-surface);
+    box-shadow: var(--os-shadow-sm);
+  }
+
+  .os-course-card--highlight {
+    border-color: var(--os-primary);
+    box-shadow: 0 0 0 1px var(--os-primary), var(--os-shadow);
+  }
+
+  .os-course-card__head {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+  }
+
+  .os-course-card__title {
+    font-size: 1.15rem;
+    font-weight: 750;
+    color: var(--os-text);
+  }
+
+  .os-course-card__meta {
+    font-size: 0.8rem;
+    color: var(--os-text-muted);
+  }
+
+  .os-course-card__desc {
+    flex: 1;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    color: var(--os-text-secondary);
+  }
+
+  .os-price {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+  }
+
+  .os-price__amount {
+    font-size: 1.8rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--os-text);
+  }
+
+  .os-price__unit {
+    font-size: 0.85rem;
+    color: var(--os-text-muted);
+  }
+
+  /* ---- checkout and payment ----------------------------------------------------- */
+  .os-checkout {
+    display: grid;
+    gap: 1.5rem;
+    max-width: 760px;
+  }
+
+  .os-summary {
+    display: grid;
+    gap: 0.35rem;
+    padding: 1.25rem;
+    border-radius: var(--os-radius);
+    border: 1px solid var(--os-border);
+    background: var(--os-surface);
+  }
+
+  .os-summary__row {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 0.45rem;
+    border-bottom: 1px solid rgba(var(--os-tint-rgb), 0.06);
+    font-size: 0.92rem;
+  }
+
+  .os-summary__row:last-child {
+    border-bottom: 0;
+  }
+
+  .os-summary__label {
+    color: var(--os-text-muted);
+  }
+
+  .os-summary__value {
+    font-weight: 600;
+    color: var(--os-text);
+    text-align: end;
+    overflow-wrap: anywhere;
+  }
+
+  .os-summary__total .os-summary__value {
+    font-size: 1.15rem;
+  }
+
+  .os-paybox {
+    display: grid;
+    gap: 1.25rem;
+    padding: 1.4rem;
+    border-radius: var(--os-radius-lg);
+    border: 1px solid var(--os-border);
+    background: var(--os-surface);
+  }
+
+  @media (min-width: 720px) {
+    .os-paybox {
+      grid-template-columns: 220px 1fr;
+      align-items: start;
+    }
+  }
+
+  .os-qr {
+    width: 100%;
+    max-width: 220px;
+    aspect-ratio: 1;
+    padding: 12px;
+    border-radius: var(--os-radius);
+    background: #ffffff;
+    justify-self: center;
+  }
+
+  .os-qr svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .os-copyfield {
+    display: flex;
+    gap: 0.5rem;
+    align-items: stretch;
+  }
+
+  .os-copyfield__value {
+    flex: 1;
+    min-width: 0;
+    padding: 0.6rem 0.8rem;
+    border-radius: var(--os-radius-sm);
+    border: 1px solid var(--os-border);
+    background: var(--os-surface-sunken);
+    font-family: var(--os-font-code);
+    font-size: 0.88rem;
+    color: var(--os-text);
+    overflow-wrap: anywhere;
+  }
+
+  .os-copyfield__value--amount {
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  .os-steps {
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .os-step {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.92rem;
+    color: var(--os-text-muted);
+  }
+
+  .os-step__dot {
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 50%;
+    border: 2px solid var(--os-border-strong);
+    flex-shrink: 0;
+  }
+
+  .os-step--done {
+    color: var(--os-text);
+  }
+
+  .os-step--done .os-step__dot {
+    border-color: var(--os-success);
+    background: var(--os-success);
+  }
+
+  .os-step--active {
+    color: var(--os-text);
+    font-weight: 650;
+  }
+
+  .os-step--active .os-step__dot {
+    border-color: var(--os-primary);
+    box-shadow: 0 0 0 4px rgba(124, 92, 255, 0.18);
+  }
+
+  .os-countdown {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+  }
+
+  .os-testmode {
+    padding: 0.55rem 0.9rem;
+    border-radius: var(--os-radius-sm);
+    border: 1px dashed var(--os-warning);
+    color: var(--os-warning);
+    font-weight: 700;
+    font-size: 0.85rem;
+    text-align: center;
+  }
+
+  /* ---- tables (my courses, purchase history, admin) ------------------------------ */
+  .os-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--os-border);
+    border-radius: var(--os-radius);
+  }
+
+  .os-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.86rem;
+  }
+
+  .os-table th,
+  .os-table td {
+    padding: 0.6rem 0.8rem;
+    text-align: start;
+    border-bottom: 1px solid rgba(var(--os-tint-rgb), 0.07);
+    vertical-align: top;
+  }
+
+  .os-table th {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--os-text-muted);
+    background: var(--os-surface-sunken);
+    white-space: nowrap;
+  }
+
+  .os-table tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .os-mono {
+    font-family: var(--os-font-code);
+    font-size: 0.82rem;
+    overflow-wrap: anywhere;
+  }
+
+  .os-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: end;
+    margin-bottom: 1rem;
+  }
+
+  .os-filters .os-field {
+    min-width: 140px;
+  }
+
+  .os-tabs-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-bottom: 1.25rem;
+    border-bottom: 1px solid var(--os-border);
+  }
+
+  .os-tabs-bar button {
+    padding: 0.55rem 0.9rem;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--os-text-muted);
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+
+  .os-tabs-bar button[aria-selected="true"] {
+    color: var(--os-text);
+    border-bottom-color: var(--os-primary);
+  }
+}

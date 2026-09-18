@@ -30,6 +30,7 @@ sys.path.insert(0, str(BACKEND_DIR.parent))
 
 from backend.app.config import settings                          # noqa: E402
 from backend.app.database import SessionLocal, create_all       # noqa: E402
+from backend.app.enrollment import grant_admin_created          # noqa: E402
 from backend.app.models import User                              # noqa: E402
 from backend.app.security import hash_password, password_problems  # noqa: E402
 
@@ -99,7 +100,7 @@ def main() -> None:
                          "an administrator's address is theirs across the academy.")
             label = f"{site}/{email_display}"
             if user is None:
-                db.add(User(
+                user = User(
                     site=site,
                     email=email,
                     email_display=email_display,
@@ -107,7 +108,12 @@ def main() -> None:
                     role=role,
                     password_hash=hash_password(password),
                     must_change_password=False,
-                ))
+                )
+                db.add(user)
+                db.flush()
+                # Seeded accounts are made by the administrator who runs this,
+                # so they open their site, as they always have.
+                grant_admin_created(db, user, None, "seed.py")
                 created.append(label)
             elif args.force_reset:
                 user.password_hash = hash_password(password)

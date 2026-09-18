@@ -40,7 +40,7 @@ from sqlalchemy.orm import Session
 from .. import exambank
 from ..config import settings
 from ..database import get_db
-from ..deps import check_site, get_current_user
+from ..deps import check_site, get_current_user, require_course_access
 from ..ratelimit import per_user
 from ..models import ExamAttempt, ExamQuestion, ExamResponse, User, utcnow
 from ..schemas import (
@@ -48,7 +48,11 @@ from ..schemas import (
     ExamOverviewOut, ExamQuestionPublic, ExamResponseOut, ExamStartRequest,
 )
 
-router = APIRouter(prefix="/api/{site}/exams", tags=["exams"])
+# The graded examinations are part of each site's paid course: every route
+# here requires the course (deps.require_course_access), before and in addition
+# to the route's own checks. Nothing else about the examinations changes.
+router = APIRouter(prefix="/api/{site}/exams", tags=["exams"],
+                   dependencies=[Depends(require_course_access)])
 # Exam events (started, submitted, expired) with ids, level and score only:
 # never an answer, an option or an explanation.
 log = logging.getLogger("os_academy.exams")

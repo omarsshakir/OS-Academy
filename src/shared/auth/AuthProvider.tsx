@@ -3,7 +3,7 @@ import {
 } from 'react';
 import {
   ApiError, SITE_CLIENTS, isGlobalAccount, serverIsUp,
-  type AccountUser, type SiteClient, type SiteId,
+  type AccountUser, type RegisterPayload, type SiteClient, type SiteId, type VerificationEmailState,
 } from './api';
 
 /**
@@ -43,7 +43,11 @@ export interface SiteAuth {
   /** True once this site's refresh cookie has been tried during this page's life. */
   restoreTried: boolean;
   login: (email: string, password: string) => Promise<AccountUser>;
+  /** Creates a learner account on this site and signs it in. */
+  register: (payload: RegisterPayload) => Promise<{ user: AccountUser; verification: VerificationEmailState }>;
   logout: () => Promise<void>;
+  /** Re-reads the account from the server: its verification and course access. */
+  reloadUser: () => Promise<AccountUser | null>;
   /** Tries the site's refresh cookie and re-checks the server, e.g. after the backend was started. */
   recheck: () => Promise<void>;
   /** Changes the password. The server ends every session of the account, so the caller should sign in again. */
@@ -62,6 +66,8 @@ const sameUser = (a: AccountUser | null, b: AccountUser | null) => (
   && a?.full_name === b?.full_name
   && a?.email === b?.email
   && a?.must_change_password === b?.must_change_password
+  && a?.email_verified_at === b?.email_verified_at
+  && a?.has_course_access === b?.has_course_access
 );
 
 function useSiteSession(site: SiteId): SiteAuth {
@@ -134,6 +140,19 @@ function useSiteSession(site: SiteId): SiteAuth {
     return signedIn;
   }, [adopt, client]);
 
+  const register = useCallback(async (payload: RegisterPayload) => {
+    const created = await client.register(payload);
+    adopt(created.user, 'authenticated');
+    setRestoreTried(true);
+    return created;
+  }, [adopt, client]);
+
+  const reloadUser = useCallback(async () => {
+    const me = await client.reloadUser();
+    if (me) adopt(me, 'authenticated');
+    return me;
+  }, [adopt, client]);
+
   const logout = useCallback(async () => {
     await client.logout();
     adopt(null, 'anonymous');
@@ -159,10 +178,12 @@ function useSiteSession(site: SiteId): SiteAuth {
     isGlobal: isGlobalAccount(user),
     restoreTried,
     login,
+    register,
     logout,
+    reloadUser,
     recheck,
     changePassword,
-  }), [site, client, status, user, restoreTried, login, logout, recheck, changePassword]);
+  }), [site, client, status, user, restoreTried, login, register, logout, reloadUser, recheck, changePassword]);
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

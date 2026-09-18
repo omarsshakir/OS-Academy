@@ -87,6 +87,19 @@ const serverEnv = {
   ALGOPATH_SERVE_STATIC: '1',
   ALGOPATH_STATIC_ROOT: path.join(ROOT, 'dist'),
   ALGOPATH_LOGIN_RATE_LIMIT: '500',
+  ALGOPATH_SIGNUP_LIMIT: '100',
+  // The developer's own backend/.env stays out of the run.
+  ALGOPATH_DOTENV: '0',
+  // Payments in the TEST environment only: the simulated provider, a receiving
+  // "address" that is plainly not a wallet, and email written to a folder.
+  PAYMENTS_ENABLED: '1',
+  PAYMENT_ENVIRONMENT: 'test',
+  PAYMENT_PROVIDER: 'simulated',
+  PAYMENT_RECEIVING_ADDRESS: 'TEST-ONLY-E2E-ADDRESS-NOT-A-WALLET',
+  PAYMENT_POLL_INTERVAL_S: '5',
+  ALGOPATH_IN_PROCESS_WORKER: '1',
+  ALGOPATH_SMTP_HOST: '',
+  ALGOPATH_EMAIL_OUTBOX_DIR: path.join(TMP, 'outbox'),
   PYTHONUNBUFFERED: '1',
 };
 
@@ -94,6 +107,7 @@ const SEED = `
 import json, os, sys
 sys.path.insert(0, os.getcwd())
 from backend.app.database import SessionLocal, create_all
+from backend.app.enrollment import grant_admin_created
 from backend.app.models import User
 from backend.app.security import hash_password
 create_all()
@@ -101,9 +115,14 @@ db = SessionLocal()
 for account in json.loads(os.environ["E2E_ACCOUNTS"]):
     # Administrators belong to every site; learners to the one they sign in to.
     site = "all" if account["role"] == "admin" else account["site"]
-    db.add(User(site=site, email=account["email"], email_display=account["email"],
+    user = User(site=site, email=account["email"], email_display=account["email"],
                 full_name="E2E " + account["role"].title(), role=account["role"],
-                password_hash=hash_password(account["password"])))
+                password_hash=hash_password(account["password"]))
+    db.add(user)
+    db.flush()
+    # These learners stand for accounts made by an administrator, which open
+    # their site; the buying journey below uses a brand-new account instead.
+    grant_admin_created(db, user, None, "e2e seed")
 
 # A small examination bank, so the exam flow can actually be sat. 60 questions
 # per level is enough to draw a 40-question paper; the real banks hold 300.
@@ -849,6 +868,142 @@ try {
   });
 
   /* --------------------------------------------------------------- phones */
+  await test('a new learner signs up, pays, and the course opens after verification', async () => {
+    const context = await browser.createBrowserContext();
+    const page = await newPage(context);
+    const email = `e2e-buyer-${randomBytes(4).toString('hex')}@englishpath-qa.com`;
+    const password = secret();
+    let step = 'start';
+    try {
+      // Sign up on EnglishPath's own page.
+      step = "Sign up on EnglishPath's own page.";
+      await open(page, '/english/signup');
+      await page.type('#signup-name', 'E2E Buyer');
+      await page.type('#signup-email', email);
+      await page.type('#signup-password', password);
+      await page.type('#signup-confirm', password);
+      await page.click('#signup-terms');
+      await page.click('form button[type="submit"]');
+      await page.waitForFunction(() => document.body.innerText.includes('Your account is ready'), { timeout: 30000 });
+
+      // Signed in, but the course is locked: the server sends the learner to buy it.
+      step = 'Signed in, but the course is locked: the server sends the learner to buy it.';
+      await page.goto(`${BASE}/english/lessons`, { waitUntil: 'load' });
+      await page.waitForFunction(() => location.pathname === '/courses', { timeout: 30000 });
+      await page.waitForFunction(() => document.body.innerText.includes('does not include EnglishPath yet'), { timeout: 30000 });
+      page.problems.length = 0;
+
+      // The welcome email carries the verification link (written to the outbox in tests).
+      step = 'The welcome email carries the verification link (written to the outbox in tests).';
+      let link = null;
+      for (let i = 0; i < 40 && !link; i += 1) {
+        const dir = path.join(TMP, 'outbox');
+        const files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+        for (const file of files) {
+          // Saved as a real email: quoted-printable, so undo soft line breaks and =XX escapes.
+          const text = fs.readFileSync(path.join(dir, file), 'utf8')
+            .replace(/=\r?\n/g, '')
+            .replace(/=([0-9A-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+          if (!text.includes(email)) continue;
+          const match = text.match(/\/english\/verify-email\?token=([A-Za-z0-9_-]+)/);
+          if (match) link = `/english/verify-email?token=${match[1]}`;
+        }
+        if (!link) await sleep(500);
+      }
+      expect(link, 'no verification email was written');
+      await open(page, link);
+      await page.waitForFunction(() => document.body.innerText.includes('verified'), { timeout: 30000 });
+
+      // Checkout: the price and the payment method, then the exact amount.
+      step = 'Checkout: the price and the payment method, then the exact amount.';
+      await open(page, '/checkout/englishpath');
+      await page.waitForFunction(() => document.body.innerText.includes('Continue to payment'), { timeout: 30000 });
+      const summary = await state(page);
+      expect(summary.text.includes('$300.00'), 'the checkout does not show the $300 price');
+      expect(summary.text.includes('TEST MODE'), 'test mode is not announced');
+      await page.evaluate(() => [...document.querySelectorAll('button')]
+        .find((b) => b.textContent.includes('Continue to payment')).click());
+      await page.waitForSelector('[data-testid="pay-amount"]', { timeout: 30000 });
+      const pay = await page.evaluate(() => ({
+        amount: document.querySelector('[data-testid="pay-amount"]').textContent.trim(),
+        address: document.querySelector('[data-testid="pay-address"]').textContent.trim(),
+        network: document.querySelector('[data-testid="pay-network"]').textContent.trim(),
+        status: document.querySelector('[data-testid="purchase-status"]').textContent.trim(),
+        qr: Boolean(document.querySelector('.os-qr svg rect')),
+      }));
+      expect(/^300\.\d{1,3}$/.test(pay.amount) && pay.amount !== '300.00', `amount ${pay.amount} carries no identifier`);
+      expect(pay.address === 'TEST-ONLY-E2E-ADDRESS-NOT-A-WALLET', `address ${pay.address}`);
+      expect(pay.network.includes('TRC-20'), `network ${pay.network}`);
+      expect(pay.status === 'Waiting for payment', `status ${pay.status}`);
+      expect(pay.qr, 'no QR code');
+
+      // A deposit arrives (the simulated provider) and the server's worker finds it.
+      step = "A deposit arrives (the simulated provider) and the server's worker finds it.";
+      const adminToken = (await (await fetch(`${BASE}/api/programming/auth/login`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: ACCOUNTS.admin.email, password: ACCOUNTS.admin.password }),
+      })).json()).access_token;
+      const simulated = await fetch(`${BASE}/api/programming/admin/commerce/test/deposits`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ amount: pay.amount }),
+      });
+      expect(simulated.status === 201, `simulating the deposit answered ${simulated.status}`);
+
+      await page.waitForFunction(
+        () => document.querySelector('[data-testid="purchase-status"]')?.textContent.includes('Payment confirmed'),
+        { timeout: 60000 },
+      );
+      await page.waitForFunction(() => document.body.innerText.includes('EnglishPath is unlocked'), { timeout: 30000 });
+
+      // The course opens — and stays open after a reload.
+      step = 'The course opens — and stays open after a reload.';
+      await open(page, '/english');
+      const opened = await state(page);
+      expect(opened.pathname.startsWith('/english'), `the course did not open (at ${opened.path})`);
+      await page.reload({ waitUntil: 'load' });
+      await page.waitForSelector('#os-main', { timeout: 30000 });
+      await sleep(500);
+      expect((await state(page)).pathname.startsWith('/english'), 'the course closed again after a reload');
+
+      // My courses shows the course as paid, and the purchase.
+      step = 'My courses shows the course as paid, and the purchase.';
+      await open(page, '/my-courses');
+      await page.waitForFunction(() => document.body.innerText.includes('Payment confirmed'), { timeout: 30000 });
+      expect((await state(page)).text.includes('Paid'), 'My courses does not show the course as paid');
+      assertClean(page, 'buying a course');
+    } catch (error) {
+      throw new Error(`at step "${step}": ${error.message}`);
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test('the administrator sees the sale in the payments console', async () => {
+    const context = await browser.createBrowserContext();
+    const page = await newPage(context);
+    try {
+      await signIn(page, 'admin', '/admin/payments');
+      // The stat labels are styled in capitals, which innerText reports as such.
+      await page.waitForFunction(() => document.body.innerText.toLowerCase().includes('gross confirmed sales'),
+        { timeout: 30000 });
+      const overview = await state(page);
+      expect(overview.text.includes('$300.00'), 'the confirmed sale is not in the overview');
+      expect(overview.text.includes('TEST ENVIRONMENT'), 'the test environment is not announced');
+      await page.evaluate(() => [...document.querySelectorAll('[role="tab"]')]
+        .find((t) => t.textContent === 'Purchases').click());
+      await page.waitForFunction(() => document.body.innerText.includes('OSA-'), { timeout: 30000 });
+      assertClean(page, 'payments console');
+    } catch (error) {
+      const seen = await page.evaluate(() => `${location.pathname} :: ${document.body.innerText.slice(0, 600)}`)
+        .catch(() => '(page closed)');
+      throw new Error(`${error.message}
+      page: ${seen.replace(/\s+/g, ' ')}
+      problems: ${page.problems.join(' | ')}`);
+    } finally {
+      await context.close();
+    }
+  });
+
   const phoneContext = await browser.createBrowserContext();
   const phone = await newPage(phoneContext, { mobile: true });
 

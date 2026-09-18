@@ -108,6 +108,9 @@ still works.
 | `auth` | `POST /api/{site}/auth/login`, `/refresh`, `/logout`, `/change-password`; `GET /api/{site}/auth/me` |
 | `progress` | `GET`, `PUT`, `DELETE /api/{site}/progress` |
 | `exam` | `GET /api/programming/exam/paper`, `POST …/paper/new`, `POST …/answer`, `POST …/reveal`, `GET …/progress`, `GET …/summary` |
+| `accounts` | `POST /api/{site}/auth/register`, `POST …/verify-email`, `POST …/verify-email/resend`, `POST …/password-reset`, `POST …/password-reset/confirm` — the same account and session as `login` |
+| `commerce` | `GET /api/commerce/products[/{slug}]` (public); `GET /api/{site}/commerce/access`, `…/enrollments`, `…/purchases[/{id}]`, `POST …/checkout`, `POST …/purchases/{id}/cancel`, `POST …/purchases/{id}/tx-hash` |
+| `commerceadmin` | `/api/{site}/admin/commerce/…`: overview, products, purchases, payments, reviews (resolve), refunds, enrollments (grant/revoke), reconcile, provider check, ledger — administrators only; see documentation/PAYMENTS.md |
 | `exams` | `GET /api/{site}/exams`, `POST …/start`, `GET …/attempt`, `GET …/attempt/{id}`, `POST …/attempt/{id}/answer`, `POST …/attempt/{id}/submit`, `GET …/history` — turkish, kurdish and english only |
 | `examadmin` | `GET /api/{site}/admin/exams`, `GET/POST …/questions`, `PATCH/DELETE …/questions/{id}`, `GET …/attempts` |
 | `admin` | `/api/{site}/admin/`: overview, users (create, update, password reset, unlock, delete), audit log; on programming also the results dashboard and exam progress reset |

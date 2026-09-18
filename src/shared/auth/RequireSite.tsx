@@ -47,5 +47,12 @@ export function RequireSite({ site, admin = false, children }: {
     return <Navigate to={`/${site}`} replace />;
   }
 
+  // A paid site: signed in, but the account does not hold the course. The
+  // server refuses the site's pages, code and data anyway; this only sends
+  // the learner to where the course can be bought.
+  if (user.role !== 'admin' && user.has_course_access === false) {
+    return <Navigate to={`/courses?site=${site}&locked=1`} replace />;
+  }
+
   return <>{children}</>;
 }

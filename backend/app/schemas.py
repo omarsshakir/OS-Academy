@@ -49,6 +49,12 @@ class UserOut(BaseModel):
     must_change_password: bool
     created_at: UtcDateTime
     last_login_at: Optional[UtcDateTime] = None
+    # "admin" (created by an administrator) or "self" (the sign-up page).
+    signup_source: str = "admin"
+    email_verified_at: Optional[UtcDateTime] = None
+    # Whether this account opens the site's paid course: an active enrollment,
+    # or an administrator. Filled in by the auth routes, which know the site.
+    has_course_access: Optional[bool] = None
 
 
 class LoginResponse(BaseModel):
@@ -61,6 +67,42 @@ class LoginResponse(BaseModel):
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(min_length=1, max_length=200)
     new_password: str = Field(min_length=1, max_length=200)
+
+
+class RegisterRequest(BaseModel):
+    full_name: str = Field(min_length=1, max_length=120)
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=200)
+    password_confirmation: str = Field(min_length=1, max_length=200)
+    accept_terms: bool = False
+
+    @field_validator("full_name")
+    @classmethod
+    def _name(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if not value:
+            raise ValueError("Enter your name.")
+        return value
+
+
+class RegisterResponse(LoginResponse):
+    # "queued" when the verification email is on its way; "unavailable" when
+    # this server cannot send email — said plainly rather than pretended.
+    verification_email: Literal["queued", "unavailable", "not_required"]
+
+
+class TokenRequest(BaseModel):
+    token: str = Field(min_length=16, max_length=200)
+
+
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetConfirm(BaseModel):
+    token: str = Field(min_length=16, max_length=200)
+    new_password: str = Field(min_length=1, max_length=200)
+    new_password_confirmation: str = Field(min_length=1, max_length=200)
 
 
 # ---------------------------------------------------------------- exam ----
@@ -202,6 +244,10 @@ class AdminUserCreate(BaseModel):
     # Which site the learner belongs to; defaults to the console's own site.
     # Administrators are academy-wide, so this is ignored for them.
     site: Optional[str] = None
+    # A learner created here opens their site's course, as accounts made by
+    # an administrator always have (recorded as an admin-granted enrollment).
+    # False creates the account without access: it can then buy the course.
+    grant_access: bool = True
 
     @field_validator("full_name")
     @classmethod
@@ -473,3 +519,76 @@ class AdminExamAttemptRow(BaseModel):
     submitted_at: Optional[UtcDateTime] = None
     user_email: str
     user_name: str
+
+
+# ------------------------------------------------------------- commerce ---
+class ProductOut(BaseModel):
+    slug: str
+    site: str
+    title: str
+    description: str
+    language: str
+    level: str
+    # A decimal string ("300.00"): money never travels as a float.
+    price_usd: str
+    currency: str
+    on_sale: bool
+
+
+class EnrollmentOut(BaseModel):
+    product: ProductOut
+    source: str
+    status: str
+    enrolled_at: UtcDateTime
+    purchase_id: Optional[str] = None
+
+
+class SiteAccessOut(BaseModel):
+    site: str
+    has_access: bool
+    is_admin: bool
+    product: Optional[ProductOut] = None
+    enrollment: Optional[EnrollmentOut] = None
+
+
+class PaymentPublicOut(BaseModel):
+    """What a learner may see of the deposit that settles their purchase."""
+    tx_hash: Optional[str] = None
+    amount: str
+    confirmations: int
+    final: bool
+
+
+class PurchaseOut(BaseModel):
+    id: str
+    product: Optional[ProductOut] = None
+    product_title: str
+    site: str
+    status: str
+    status_label: str
+    status_reason: str = ""
+    price_usd: str
+    currency: str
+    amount_due: str
+    token: str
+    network: str
+    network_label: str
+    environment: str
+    receiving_address: Optional[str] = None
+    created_at: UtcDateTime
+    expires_at: UtcDateTime
+    detected_at: Optional[UtcDateTime] = None
+    confirmed_at: Optional[UtcDateTime] = None
+    claimed_tx_hash: Optional[str] = None
+    payment: Optional[PaymentPublicOut] = None
+
+
+class CheckoutRequest(BaseModel):
+    # The product, by slug — and nothing else. Any price or amount a client
+    # adds is ignored by construction: the model has nowhere to put it.
+    model_config = ConfigDict(extra="ignore")
+    product: str = Field(min_length=1, max_length=64)
+
+
+class TxHashRequest(BaseModel):
+    tx_hash: str = Field(min_length=10, max_length=130)

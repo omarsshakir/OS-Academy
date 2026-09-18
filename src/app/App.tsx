@@ -22,6 +22,16 @@ import { legacyRedirectRoutes } from './legacyRedirects';
  */
 const LoginPage = lazy(() => import('@/app/pages/LoginPage'));
 const SiteLoginPage = lazy(() => import('@/app/pages/SiteLoginPage'));
+const SignUpPage = lazy(() => import('@/app/pages/SignUpPage'));
+const ForgotPasswordPage = lazy(() => import('@/app/pages/PasswordResetPages').then((m) => ({ default: m.ForgotPasswordPage })));
+const ResetPasswordPage = lazy(() => import('@/app/pages/PasswordResetPages').then((m) => ({ default: m.ResetPasswordPage })));
+const VerifyEmailPage = lazy(() => import('@/app/pages/VerifyEmailPage'));
+const LegalPage = lazy(() => import('@/app/pages/LegalPage'));
+const CoursesPage = lazy(() => import('@/app/pages/CoursesPage'));
+const CheckoutPage = lazy(() => import('@/app/pages/CheckoutPages').then((m) => ({ default: m.CheckoutPage })));
+const PurchasePage = lazy(() => import('@/app/pages/CheckoutPages').then((m) => ({ default: m.PurchasePage })));
+const MyCoursesPage = lazy(() => import('@/app/pages/MyCoursesPage'));
+const AdminPaymentsPage = lazy(() => import('@/app/pages/AdminPaymentsPage'));
 const LearningPage = lazy(() => import('@/app/pages/LearningPage'));
 const ProfilePage = lazy(() => import('@/app/pages/ProfilePage'));
 const SettingsPage = lazy(() => import('@/app/pages/SettingsPage'));
@@ -55,14 +65,44 @@ export default function App() {
               <Route path="profile" element={<Page area="profile"><ProfilePage /></Page>} />
               <Route path="settings" element={<Page area="settings"><SettingsPage /></Page>} />
 
-              {/* Each site's own sign-in page, reachable without a session. */}
-              {PLATFORMS.map((platform) => (
+              <Route path="courses" element={<Page area="courses"><CoursesPage /></Page>} />
+              <Route path="courses/:slug" element={<Page area="courses"><CoursesPage /></Page>} />
+              <Route path="checkout/:slug" element={<Page area="checkout"><CheckoutPage /></Page>} />
+              <Route path="checkout/:slug/:purchaseId" element={<Page area="checkout"><PurchasePage /></Page>} />
+              <Route path="my-courses" element={<Page area="my-courses"><MyCoursesPage /></Page>} />
+              <Route path="admin/payments" element={<Page area="admin-payments"><AdminPaymentsPage /></Page>} />
+              <Route path="terms" element={<Page area="legal"><LegalPage kind="terms" /></Page>} />
+              <Route path="privacy" element={<Page area="legal"><LegalPage kind="privacy" /></Page>} />
+              <Route path="refunds" element={<Page area="legal"><LegalPage kind="refunds" /></Page>} />
+
+              {/* Each site's own account pages, reachable without a session. */}
+              {PLATFORMS.flatMap((platform) => [
                 <Route
                   key={`${platform.id}-login`}
                   path={`${platform.id}/login`}
                   element={<Page area={`${platform.id}-login`}><SiteLoginPage site={platform.id} /></Page>}
-                />
-              ))}
+                />,
+                <Route
+                  key={`${platform.id}-signup`}
+                  path={`${platform.id}/signup`}
+                  element={<Page area={`${platform.id}-signup`}><SignUpPage site={platform.id} /></Page>}
+                />,
+                <Route
+                  key={`${platform.id}-forgot`}
+                  path={`${platform.id}/forgot-password`}
+                  element={<Page area={`${platform.id}-forgot`}><ForgotPasswordPage site={platform.id} /></Page>}
+                />,
+                <Route
+                  key={`${platform.id}-reset`}
+                  path={`${platform.id}/reset-password`}
+                  element={<Page area={`${platform.id}-reset`}><ResetPasswordPage site={platform.id} /></Page>}
+                />,
+                <Route
+                  key={`${platform.id}-verify`}
+                  path={`${platform.id}/verify-email`}
+                  element={<Page area={`${platform.id}-verify`}><VerifyEmailPage site={platform.id} /></Page>}
+                />,
+              ])}
 
               <Route
                 path="programming/*"

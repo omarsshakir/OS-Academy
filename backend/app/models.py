@@ -70,6 +70,20 @@ class User(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     last_login_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    # How the account came to exist: "admin" (the accounts console,
+    # manage.py, the seeder — every account from before self-service sign-up)
+    # or "self" (the learner's own sign-up page).
+    signup_source: Mapped[str] = mapped_column(String(16), default="admin",
+                                               server_default="admin")
+    # Set when the learner follows the link in their verification email. Left
+    # empty for accounts an administrator created: nobody verified those
+    # addresses, and the column does not pretend otherwise.
+    email_verified_at: Mapped[Optional[dt.datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True)
+    # When a self-registered learner accepted the terms on the sign-up page.
+    terms_accepted_at: Mapped[Optional[dt.datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True)
+
     papers: Mapped[list["Paper"]] = relationship(
         back_populates="user", cascade="all, delete-orphan")
     answers: Mapped[list["Answer"]] = relationship(
@@ -386,3 +400,412 @@ class AuditLog(Base):
     detail: Mapped[dict] = mapped_column(JSON, default=dict)
     ip: Mapped[str] = mapped_column(String(64), default="")
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class AccountToken(Base):
+    """A one-time link sent by email: verify an address, or reset a password.
+
+    Only a SHA-256 of the token is stored, like refresh tokens, so a copy of
+    the database cannot be used to take over an account. A token is spent by
+    a conditional update, so it works once even if two requests race.
+    """
+    __tablename__ = "account_tokens"
+    __table_args__ = (
+        CheckConstraint("purpose IN ('verify_email', 'reset_password')",
+                        name="ck_account_tokens_purpose"),
+        UniqueConstraint("token_hash", name="uq_account_tokens_token_hash"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    purpose: Mapped[str] = mapped_column(String(24))
+    token_hash: Mapped[str] = mapped_column(String(128))
+    # The address the link was sent to: a verification proves THAT address.
+    email: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class EmailOutbox(Base):
+    """Email waiting to be sent, and the record of what was.
+
+    Requests never talk to the mail server: they queue a row here and the
+    worker sends it, retrying a mail server that is down. A body that carried
+    a one-time link is blanked once the message has gone (or finally failed),
+    so the table does not keep usable reset links around.
+    """
+    __tablename__ = "email_outbox"
+    __table_args__ = (
+        Index("ix_email_outbox_due", "status", "next_attempt_at"),
+        CheckConstraint("status IN ('pending', 'sending', 'sent', 'failed')",
+                        name="ck_email_outbox_status"),
+        UniqueConstraint("dedupe_key", name="uq_email_outbox_dedupe_key"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # One message per event: a payment confirmed twice still sends one email.
+    dedupe_key: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    kind: Mapped[str] = mapped_column(String(48))
+    to_address: Mapped[str] = mapped_column(String(255))
+    subject: Mapped[str] = mapped_column(String(255))
+    body_text: Mapped[str] = mapped_column(Text, default="")
+    body_html: Mapped[str] = mapped_column(Text, default="")
+    sensitive: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    next_attempt_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    claimed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    sent_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ServiceStatus(Base):
+    """The last run of each background job, for the administrators' dashboard.
+
+    One row per job: payment polling, the OKX configuration check, email
+    sending, reconciliation. "When did this last work, and what went wrong
+    since" is the question an operator asks first.
+    """
+    __tablename__ = "service_status"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    ok: Mapped[bool] = mapped_column(Boolean, default=False)
+    last_run_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_ok_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error: Mapped[str] = mapped_column(Text, default="")
+    detail: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+# --------------------------------------------------------------------------
+# commerce: products, enrollments and the ledger
+# --------------------------------------------------------------------------
+class Product(Base):
+    """Something a learner can buy. Today: one whole site at 300 USD each.
+
+    Products are rows, not code: nothing in the payment system names
+    AIGoPath or TurkishPath, so another product is an INSERT, not a release.
+    `site` is what the product opens — the existing site gate, extended with
+    an enrollment check, does the rest.
+
+    Prices are integer cents. The price a learner pays is copied onto their
+    purchase when it is created, so changing a price never changes a checkout
+    already made, and the browser's idea of the price is never consulted.
+    """
+    __tablename__ = "products"
+    __table_args__ = (
+        UniqueConstraint("slug", name="uq_products_slug"),
+        CheckConstraint("price_cents > 0", name="ck_products_price_positive"),
+        CheckConstraint("status IN ('active', 'inactive')", name="ck_products_status"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    slug: Mapped[str] = mapped_column(String(64))
+    # The site this product opens (programming | turkish | kurdish | english).
+    site: Mapped[str] = mapped_column(String(16), index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    description: Mapped[str] = mapped_column(Text, default="")
+    language: Mapped[str] = mapped_column(String(80), default="")
+    level: Mapped[str] = mapped_column(String(80), default="")
+    price_cents: Mapped[int] = mapped_column(Integer)
+    currency: Mapped[str] = mapped_column(String(8), default="USD")
+    # active: can be bought. inactive: withdrawn from sale — buyers keep access.
+    status: Mapped[str] = mapped_column(String(16), default="active")
+    published: Mapped[bool] = mapped_column(Boolean, default=True)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CourseEnrollment(Base):
+    """A learner's access to a product. The ONLY thing that opens a paid site.
+
+    source:
+      purchase       granted by a verified payment (purchase_id says which)
+      admin_granted  granted by an administrator — including every learner who
+                     had access before the commercial system existed, recorded
+                     by migration 0004 with that reason
+    status: active | revoked. One row per (learner, product); a revoked
+    enrollment that is granted again is reactivated, never duplicated.
+
+    `environment` is set for purchase-granted enrollments to the payment
+    environment the purchase was made in; an enrollment from a TEST payment
+    never opens a course while the server runs production payments.
+    """
+    __tablename__ = "course_enrollments"
+    __table_args__ = (
+        UniqueConstraint("user_id", "product_id", name="uq_course_enrollments_user_product"),
+        CheckConstraint("source IN ('purchase', 'admin_granted')", name="ck_course_enrollments_source"),
+        CheckConstraint("status IN ('active', 'revoked')", name="ck_course_enrollments_status"),
+        Index("ix_course_enrollments_product", "product_id", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"))
+    purchase_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("purchases.id", ondelete="SET NULL"), nullable=True)
+    source: Mapped[str] = mapped_column(String(24))
+    environment: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default="active")
+    reason: Mapped[str] = mapped_column(Text, default="")
+    granted_by_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    enrolled_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    revoked_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CommerceEvent(Base):
+    """The commercial ledger: every change of state, by whom, and why. Append-only.
+
+    A purchase created, a payment detected or confirmed, an enrollment granted
+    or revoked, a review resolved — each writes one row with the previous and
+    new state. Deliberately no foreign keys: the record of what happened must
+    outlive the account, purchase or payment it describes. Database triggers
+    (migration 0004) refuse UPDATE and DELETE on this table, so the
+    application cannot rewrite history even by mistake.
+    """
+    __tablename__ = "commerce_events"
+    __table_args__ = (
+        Index("ix_commerce_events_purchase", "purchase_id"),
+        Index("ix_commerce_events_created", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    kind: Mapped[str] = mapped_column(String(48))
+    environment: Mapped[str] = mapped_column(String(16), default="")
+    actor_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    actor_email: Mapped[str] = mapped_column(String(255), default="")
+    user_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    product_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    purchase_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    payment_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    enrollment_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    review_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    previous_state: Mapped[str] = mapped_column(String(32), default="")
+    new_state: Mapped[str] = mapped_column(String(32), default="")
+    reason: Mapped[str] = mapped_column(Text, default="")
+    detail: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+PURCHASE_STATES = ("pending", "detected", "confirming", "confirmed", "manual_review", "failed",
+                   "expired", "cancelled", "refund_requested", "refund_pending", "refunded")
+# A checkout that can still be settled by a payment.
+PAYABLE_STATES = ("pending", "detected", "confirming")
+
+
+class Purchase(Base):
+    """One checkout: a learner, a product, and the exact amount that pays for it.
+
+    The amount is the product's price plus a small identifier below one
+    dollar (300.437 USDT for a 300 USD course), chosen by the server and
+    reserved for this checkout alone (payment_amount_slots). It is how a
+    deposit to the academy's single address is matched to this purchase — a
+    correlation, never proof on its own; see payments/processor.py for
+    everything else a payment must satisfy.
+
+    Token amounts are integer micro-units (6 decimals, as USDT has), prices
+    integer cents: floating point never touches money.
+
+    The buyer's address and name are copied here, and the learner reference is
+    SET NULL on account deletion, so the financial record survives the account.
+    """
+    __tablename__ = "purchases"
+    __table_args__ = (
+        UniqueConstraint("public_id", name="uq_purchases_public_id"),
+        # One open checkout per learner per product: asking again returns it.
+        Index("uq_purchases_one_open", "user_id", "product_id", unique=True,
+              sqlite_where=text("status IN ('pending', 'detected', 'confirming')"),
+              postgresql_where=text("status IN ('pending', 'detected', 'confirming')")),
+        Index("ix_purchases_match", "environment", "network", "receiving_address",
+              "amount_due_micros"),
+        Index("ix_purchases_status", "status", "created_at"),
+        Index("ix_purchases_user", "user_id", "created_at"),
+        CheckConstraint(
+            "status IN (" + ", ".join(f"'{s}'" for s in PURCHASE_STATES) + ")",
+            name="ck_purchases_status"),
+        CheckConstraint("amount_due_micros > price_cents * 10000", name="ck_purchases_amount"),
+        CheckConstraint("amount_due_micros < price_cents * 10000 + 1000000",
+                        name="ck_purchases_identifier_below_one"),
+        CheckConstraint("environment IN ('test', 'production')", name="ck_purchases_environment"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    public_id: Mapped[str] = mapped_column(String(24))
+    user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    buyer_site: Mapped[str] = mapped_column(String(16))
+    buyer_email: Mapped[str] = mapped_column(String(255))
+    buyer_name: Mapped[str] = mapped_column(String(120), default="")
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"))
+    product_title: Mapped[str] = mapped_column(String(160))
+    price_cents: Mapped[int] = mapped_column(Integer)
+    currency: Mapped[str] = mapped_column(String(8), default="USD")
+    payment_method: Mapped[str] = mapped_column(String(32), default="usdt_okx")
+    token: Mapped[str] = mapped_column(String(16))
+    network: Mapped[str] = mapped_column(String(32))            # OKX chain name, e.g. USDT-TRC20
+    receiving_address: Mapped[str] = mapped_column(String(128))
+    amount_due_micros: Mapped[int] = mapped_column(BigInteger)
+    environment: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(24), default="pending")
+    status_reason: Mapped[str] = mapped_column(String(255), default="")
+    # A transaction hash the learner typed in. Only ever a hint for finding
+    # the deposit faster and for an administrator's review — never proof.
+    claimed_tx_hash: Mapped[str] = mapped_column(String(128), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    detected_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    confirmed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    closed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PaymentAmountSlot(Base):
+    """Which checkout holds an exact amount at the academy's address, and until when.
+
+    One row per possible amount (price + 0.001 … price + 0.999) per
+    environment, network and address. A checkout claims a free slot with a
+    conditional UPDATE, so two checkouts created in the same instant can never
+    get the same amount. A slot stays held for the payment window plus
+    PAYMENT_RESERVATION_HOURS, so a late payment is never attributed to a
+    newer checkout that happens to reuse its amount.
+    """
+    __tablename__ = "payment_amount_slots"
+    __table_args__ = (
+        UniqueConstraint("environment", "network", "receiving_address", "amount_micros",
+                         name="uq_payment_amount_slots_amount"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    environment: Mapped[str] = mapped_column(String(16))
+    network: Mapped[str] = mapped_column(String(32))
+    receiving_address: Mapped[str] = mapped_column(String(128))
+    amount_micros: Mapped[int] = mapped_column(BigInteger)
+    purchase_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("purchases.id", ondelete="SET NULL"), nullable=True)
+    reserved_until: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Payment(Base):
+    """A deposit as the payment provider reported it — never as a browser did.
+
+    Every USDT deposit OKX reports to the academy's account is recorded, once
+    (unique per provider deposit id), and kept up to date as its
+    confirmations grow. `purchase_id` is set when — and only when — this
+    deposit settles that purchase; the partial unique indexes make it
+    impossible for one deposit to settle two purchases, for one purchase to
+    be settled twice, or for one blockchain transaction to settle more than
+    one purchase.
+
+    match_status: unmatched (just seen) | matched (settles purchase_id) |
+    review (an administrator must decide) | unrelated (not a course payment,
+    e.g. the owner's own deposit to another address) | rejected.
+    """
+    __tablename__ = "payments"
+    __table_args__ = (
+        UniqueConstraint("environment", "provider", "provider_ref", name="uq_payments_provider_ref"),
+        Index("uq_payments_settles_one_purchase", "purchase_id", unique=True,
+              sqlite_where=text("purchase_id IS NOT NULL"),
+              postgresql_where=text("purchase_id IS NOT NULL")),
+        Index("uq_payments_tx_settles_once", "environment", "network", "tx_hash", unique=True,
+              sqlite_where=text("purchase_id IS NOT NULL AND tx_hash <> ''"),
+              postgresql_where=text("purchase_id IS NOT NULL AND tx_hash <> ''")),
+        Index("ix_payments_tx", "tx_hash"),
+        Index("ix_payments_state", "match_status", "provider_ts"),
+        CheckConstraint("match_status IN ('unmatched', 'matched', 'review', 'unrelated', 'rejected')",
+                        name="ck_payments_match_status"),
+        CheckConstraint("environment IN ('test', 'production')", name="ck_payments_environment"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    environment: Mapped[str] = mapped_column(String(16))
+    provider: Mapped[str] = mapped_column(String(16))             # okx | simulated
+    provider_ref: Mapped[str] = mapped_column(String(64))         # OKX depId
+    tx_hash: Mapped[str] = mapped_column(String(128), default="")
+    token: Mapped[str] = mapped_column(String(16))
+    network: Mapped[str] = mapped_column(String(32))
+    to_address: Mapped[str] = mapped_column(String(128), default="")
+    # OKX reports a sender only for internal transfers (masked email/phone).
+    from_ref: Mapped[str] = mapped_column(String(255), default="")
+    is_onchain: Mapped[bool] = mapped_column(Boolean, default=True)
+    amount_micros: Mapped[int] = mapped_column(BigInteger)
+    provider_state: Mapped[str] = mapped_column(String(8), default="")
+    confirmations: Mapped[int] = mapped_column(Integer, default=0)
+    provider_ts: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    first_seen_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    final_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    purchase_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("purchases.id", ondelete="RESTRICT"), nullable=True)
+    match_status: Mapped[str] = mapped_column(String(16), default="unmatched")
+
+
+REVIEW_KINDS = (
+    "exact_base_amount", "underpayment", "overpayment", "unknown_amount", "late", "duplicate",
+    "wrong_network", "wrong_token", "wrong_destination", "internal_transfer", "provider_hold",
+    "purchase_not_payable", "reconciliation", "provider_issue",
+)
+
+
+class PaymentReview(Base):
+    """Something an administrator has to decide. Nothing here opens a course by itself.
+
+    Created whenever a payment cannot be confirmed automatically — the wrong
+    amount, a late payment, the wrong network, a duplicate — and when
+    reconciliation or the provider reports a problem. `dedupe_key` makes
+    creation idempotent: the worker seeing the same deposit a hundred times
+    opens one review.
+    """
+    __tablename__ = "payment_reviews"
+    __table_args__ = (
+        UniqueConstraint("dedupe_key", name="uq_payment_reviews_dedupe_key"),
+        Index("ix_payment_reviews_open", "status", "created_at"),
+        CheckConstraint("status IN ('open', 'resolved')", name="ck_payment_reviews_status"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dedupe_key: Mapped[str] = mapped_column(String(160))
+    kind: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(16), default="open")
+    environment: Mapped[str] = mapped_column(String(16))
+    payment_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("payments.id", ondelete="SET NULL"), nullable=True, index=True)
+    purchase_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("purchases.id", ondelete="SET NULL"), nullable=True, index=True)
+    summary: Mapped[str] = mapped_column(String(255))
+    detail: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    resolved_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolved_by_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    resolved_by_email: Mapped[str] = mapped_column(String(255), default="")
+    resolution: Mapped[str] = mapped_column(String(32), default="")
+    resolution_reason: Mapped[str] = mapped_column(Text, default="")
+
+
+class TestDeposit(Base):
+    """Deposits for the SIMULATED provider — the test environment only.
+
+    Shaped like an OKX deposit-history record. The simulated provider reads
+    this table; it refuses to exist when PAYMENT_ENVIRONMENT=production, so a
+    row here can never become a production payment.
+    """
+    __tablename__ = "test_deposits"
+    __table_args__ = (UniqueConstraint("dep_id", name="uq_test_deposits_dep_id"),)
+    __test__ = False     # not a pytest test class, despite the name
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dep_id: Mapped[str] = mapped_column(String(64))
+    tx_hash: Mapped[str] = mapped_column(String(128), default="")
+    ccy: Mapped[str] = mapped_column(String(16))
+    chain: Mapped[str] = mapped_column(String(32))
+    to_address: Mapped[str] = mapped_column(String(128), default="")
+    from_ref: Mapped[str] = mapped_column(String(255), default="")
+    amount: Mapped[str] = mapped_column(String(40))
+    state: Mapped[str] = mapped_column(String(8), default="2")
+    confirmations: Mapped[int] = mapped_column(Integer, default=0)
+    ts: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

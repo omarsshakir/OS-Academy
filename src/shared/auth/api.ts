@@ -52,7 +52,23 @@ export interface AccountUser {
   must_change_password: boolean;
   created_at: string;
   last_login_at: string | null;
+  /** 'admin' when an administrator created the account, 'self' for the sign-up page. */
+  signup_source?: 'admin' | 'self' | string;
+  email_verified_at?: string | null;
+  /** Whether this account opens the site's paid course (an enrollment, or an administrator). */
+  has_course_access?: boolean | null;
 }
+
+export interface RegisterPayload {
+  full_name: string;
+  email: string;
+  password: string;
+  password_confirmation: string;
+  accept_terms: boolean;
+}
+
+/** 'queued': the verification email is on its way; 'unavailable': this server cannot send email. */
+export type VerificationEmailState = 'queued' | 'unavailable' | 'not_required';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -201,7 +217,11 @@ export interface SiteClient {
   /** Calls the API with this site's access token (paths are absolute: /api/…). */
   request: <T = unknown>(path: string, options?: RequestOptions) => Promise<T>;
   login: (email: string, password: string) => Promise<AccountUser>;
+  /** Creates a learner account on this site and signs it in, exactly as signing in does. */
+  register: (payload: RegisterPayload) => Promise<{ user: AccountUser; verification: VerificationEmailState }>;
   logout: () => Promise<void>;
+  /** Re-reads the signed-in account from the server (e.g. after a course was unlocked). */
+  reloadUser: () => Promise<AccountUser | null>;
   /**
    * Restores the session that opens this site — its own, or an administrator's
    * academy-wide one — from the refresh cookie. Resolves the user or null.
@@ -322,6 +342,27 @@ function createSiteClient(site: SiteId): SiteClient {
     return session.user;
   };
 
+  const register = async (payload: RegisterPayload) => {
+    const response = await send(`${base}/auth/register`, { method: 'POST', body: payload }, null);
+    const data = await parse(response);
+    if (!response.ok) throw new ApiError(response.status, detailOf(data));
+    const session = data as { access_token: string; user: AccountUser; verification_email: VerificationEmailState };
+    adopt(session.access_token, session.user);
+    return { user: session.user, verification: session.verification_email };
+  };
+
+  const reloadUser = async (): Promise<AccountUser | null> => {
+    if (!sessionToken()) return null;
+    const me = await request<AccountUser>(`${base}/auth/me`);
+    if (isGlobalAccount(me)) {
+      setGlobalSession(globalToken, me);
+    } else if (currentUser) {
+      currentUser = me;
+      announce();
+    }
+    return me;
+  };
+
   const logout = async (): Promise<void> => {
     // An administrator has one session for the academy, so the server ends it
     // everywhere; a learner's sign-out touches this site alone.
@@ -367,6 +408,8 @@ function createSiteClient(site: SiteId): SiteClient {
     site,
     request,
     login,
+    register,
+    reloadUser,
     logout,
     ensureSession,
     hasSessionHint,
@@ -382,6 +425,17 @@ export const SITE_CLIENTS: Record<SiteId, SiteClient> = {
   kurdish: createSiteClient('kurdish'),
   english: createSiteClient('english'),
 };
+
+/**
+ * A call that needs no session (password reset, email verification). The
+ * caller's page is public; the server decides what the request may do.
+ */
+export async function publicRequest<T = unknown>(path: string, body?: unknown): Promise<T> {
+  const response = await send(path, { method: body === undefined ? 'GET' : 'POST', body }, null);
+  const data = await parse(response);
+  if (!response.ok) throw new ApiError(response.status, detailOf(data));
+  return data as T;
+}
 
 let lastHealthCheck: { at: number; result: Promise<boolean> } | null = null;
 

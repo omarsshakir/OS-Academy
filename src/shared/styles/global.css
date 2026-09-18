@@ -21,6 +21,7 @@
 @import './shell.css';
 @import './components.css';
 @import './pages.css';
+@import './commerce.css';
 
 @import '../../TurkishPath/styles/turkish.css';
 @import '../../EnglishPath/styles/english.css';

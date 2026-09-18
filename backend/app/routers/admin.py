@@ -38,6 +38,7 @@ from ..schemas import (
     AdminOverview, AdminPasswordReset, AdminUserCreate, AdminUserDetail,
     AdminUserRow, AdminUserUpdate, AuditRow, SiteCount, TopicStat, as_utc,
 )
+from ..enrollment import grant_admin_created
 from ..security import hash_password, password_problems
 
 router = APIRouter(prefix="/api/{site}/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -311,6 +312,8 @@ def create_user(site: str, payload: AdminUserCreate, request: Request,
     record_audit(db, actor=admin, action="user.created", target_email=user.email_display,
                  detail={"role": user.role, "site": user.site}, ip=client_ip(request),
                  site=site if user.is_global else user.site)
+    if payload.grant_access:
+        grant_admin_created(db, user, admin, "accounts console", ip=client_ip(request))
     db.commit()
     db.refresh(user)
     return _row(db, user)

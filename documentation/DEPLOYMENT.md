@@ -88,7 +88,20 @@ DATABASE_URL=postgresql+psycopg2://os_academy:<password>@<db-host>:5432/os_acade
 ALGOPATH_TRUSTED_PROXIES=127.0.0.1
 ALGOPATH_WORKERS=4
 ALGOPATH_BACKUP_DIR=/var/backups/os-academy
+ALGOPATH_PUBLIC_URL=https://academy.example.org
+# email (password reset, verification, payment notices)
+ALGOPATH_SMTP_HOST=<smtp host>
+ALGOPATH_SMTP_USERNAME=<smtp user>
+ALGOPATH_SMTP_PASSWORD=<from your secret store>
+ALGOPATH_EMAIL_FROM=OS Academy <no-reply@academy.example.org>
+# payments stay OFF until documentation/PAYMENTS.md "Before enabling payments" is complete
+PAYMENTS_ENABLED=false
 ```
+
+Payments have their own guide, **[PAYMENTS.md](PAYMENTS.md)**, with the checklist that must be
+complete before `PAYMENTS_ENABLED=true` (OKX region, network, address, a read-only API key, legal
+pages). Without SMTP, production says "email is not configured" where email is needed — password
+reset, for one — rather than pretending to have sent a message.
 
 `backend/.env.example` lists every variable with its default, including the examination rules
 (`ALGOPATH_EXAM_SIZE=40`, `ALGOPATH_EXAM_MINUTES=45`, `ALGOPATH_EXAM_PASS_MARK=60`). Never commit
@@ -174,11 +187,44 @@ ProtectHome=true
 WantedBy=multi-user.target
 ```
 
+**The background worker** — email delivery, payment verification, expiry and reconciliation —
+runs as its own service beside the web server. It needs the same environment. Payment verification
+must never depend on a learner's browser, and this is what does it.
+
+`/etc/systemd/system/os-academy-worker.service`:
+
+```ini
+[Unit]
+Description=OS Academy background worker (email, payments)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=os-academy
+Group=os-academy
+WorkingDirectory=/srv/os-academy
+EnvironmentFile=/etc/os-academy/os-academy.env
+Environment=ALGOPATH_IN_PROCESS_WORKER=0
+ExecStart=/srv/os-academy/.venv/bin/python backend/worker.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
+```
+
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable --now os-academy
+sudo systemctl enable --now os-academy os-academy-worker
 journalctl -u os-academy -f          # "OS Academy API ready" once per worker
+journalctl -u os-academy-worker -f   # "background worker started: email.send, payments.poll, …"
 ```
+
+Running two workers by accident is safe (every job is idempotent), just wasteful.
 
 `run.py` starts uvicorn with `ALGOPATH_WORKERS` processes, trusts `X-Forwarded-For` only from
 `ALGOPATH_TRUSTED_PROXIES`, and keeps idle connections for `ALGOPATH_KEEPALIVE` (75) seconds.
@@ -272,8 +318,14 @@ curl -sSI $BASE/ | grep -iE 'content-security-policy|strict-transport|x-frame-op
 curl -s -o /dev/null -w '%{http_code}\n' $BASE/english/exams          # 303: signed-out visitors go to sign-in
 curl -s -o /dev/null -w '%{http_code}\n' $BASE/api/english/exams      # 401
 curl -s -o /dev/null -w '%{http_code}\n' $BASE/turkish/levels/a1/x    # 303, not 404: direct URLs work
+curl -s -o /dev/null -w '%{http_code}\n' $BASE/assets/english/         # 401: course files need a session
+curl -fsS $BASE/api/commerce/products | head -c 300                    # the four courses, 300.00 USD
 .venv/bin/python backend/seed_exams.py --list                          # 300 / 300 everywhere
+.venv/bin/python backend/manage.py payments-check                      # before PAYMENTS_ENABLED=true only
 ```
+
+A new, self-registered learner who signs in and opens a site's page must land on
+`/courses?site=<site>&locked=1`; an existing learner must open their site as before.
 
 Then, in a browser, as a test learner of each language site: sign in, start an A1 examination, answer
 a question, reload the page (the same paper, answers and clock return), submit, and see the result.
@@ -348,7 +400,7 @@ set -a; . /etc/os-academy/os-academy.env; set +a
 .venv/bin/python backend/manage.py migrate         # backs up first; no-op when current
 # only when the examination generator changed:
 node scripts/exams/generate-banks.mjs && npm run exams:validate && .venv/bin/python backend/seed_exams.py
-sudo systemctl restart os-academy
+sudo systemctl restart os-academy os-academy-worker
 ```
 
 A learner sitting an examination during the restart keeps every answer already saved — answers are
