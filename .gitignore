@@ -23,8 +23,17 @@ backend/backups/
 # Development email, written instead of sent when no SMTP server is configured
 backend/outbox/
 
-# Secrets and initial credentials — never commit these
+# Secrets and initial credentials — never commit these. Any .env file, at any
+# level (.env, .env.production, …), except the documented examples; and TLS
+# keys or certificates copied into the checkout.
 backend/.env
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
 backend/seed_accounts.json
 
 # The Exam Hall answer bank stays server-side only

@@ -5,9 +5,16 @@ PostgreSQL database, and a reverse proxy that terminates HTTPS.
 
 The application commands in this guide (install from `requirements.txt` into a clean environment,
 build, migrate, seed, run with several workers, back up, restore) were run in the deployment readiness
-audit against PostgreSQL 16 with Python 3.11 and Node 20. The audit ran on Windows, so the **systemd
-units and the nginx configuration are standard templates that were not executed**; test them on your
-server before the first class.
+audit against PostgreSQL 16 with Python 3.11 and Node 20.
+
+The production rehearsal then ran the §8 nginx configuration for real (nginx 1.31.6, HTTPS with a
+self-signed certificate) in front of the application in production mode on PostgreSQL 16, with the
+worker as its own process: a pre-payments database migrated with `manage.py migrate`, the proxy
+checks listed in §8, learner journeys, stopping and restarting the worker, and `go-live-check`. It found and fixed
+two problems (a sign-in made on the server itself through nginx crashed; see §8) and the changes
+below are in this guide. It ran on **Windows**, because no Linux server was available: **the systemd
+units have still not been executed**, and nginx has not run on Linux. Test both on your server before
+the first class.
 
 ```
    learners ──HTTPS──▶  nginx (TLS, HTTP/1.1 keep-alive to the app)
@@ -96,7 +103,15 @@ ALGOPATH_SMTP_PASSWORD=<from your secret store>
 ALGOPATH_EMAIL_FROM=OS Academy <no-reply@academy.example.org>
 # payments stay OFF until documentation/PAYMENTS.md "Before enabling payments" is complete
 PAYMENTS_ENABLED=false
+PAYMENT_ENVIRONMENT=production
+# OKX (documentation/PAYMENTS.md): set by the owner, from the OKX account itself
+# OKX_API_BASE=<the domain for your account's OKX entity>
+# OKX_API_KEY=… OKX_API_SECRET=… OKX_API_PASSPHRASE=…   (a READ-ONLY key, IP-bound)
+# PAYMENT_RECEIVING_ADDRESS=<the account's USDT-TRC20 deposit address>
 ```
+
+Keep this file **outside the checkout**. The repository ignores every `.env` and `.env.*` file and
+any `*.pem` / `*.key`, but a file that is never in the checkout cannot be committed by mistake.
 
 Payments have their own guide, **[PAYMENTS.md](PAYMENTS.md)**, with the checklist that must be
 complete before `PAYMENTS_ENABLED=true` (OKX region, network, address, a read-only API key, legal
@@ -247,6 +262,8 @@ upstream os_academy {
 # Sign-in attempts per address, on top of the application's own limits.
 limit_req_zone $binary_remote_addr zone=signin:10m rate=30r/m;
 
+server_tokens off;                     # do not announce the nginx version
+
 server {
     listen 80;
     server_name academy.example.org;
@@ -254,7 +271,7 @@ server {
 }
 
 server {
-    listen 443 ssl http2;
+    listen 443 ssl http2;              # nginx 1.25.1 and newer: "listen 443 ssl;" plus "http2 on;"
     server_name academy.example.org;
     ssl_certificate     /etc/letsencrypt/live/academy.example.org/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/academy.example.org/privkey.pem;
@@ -263,6 +280,7 @@ server {
 
     location ~ ^/api/[a-z]+/auth/login$ {
         limit_req zone=signin burst=60 nodelay;   # a classroom signing in together fits in the burst
+        limit_req_status 429;                     # "too many requests", not nginx's default 503
         proxy_pass http://os_academy;
         include /etc/nginx/os-academy-proxy.conf;
     }
@@ -294,15 +312,38 @@ Why these matter:
   (a second lock behind the SameSite cookie). The check compares against `Host` (or
   `X-Forwarded-Host`), so the proxy must pass the public host name.
 - **`X-Forwarded-For`.** Rate limits and the audit log use the client address. The application
-  believes the header only from `ALGOPATH_TRUSTED_PROXIES`, and only the entry the proxy added.
+  believes the header only from `ALGOPATH_TRUSTED_PROXIES`, and only the entry the proxy added. A
+  request made on the server itself through nginx (a smoke test, a monitor) arrives with only
+  trusted addresses in the header; uvicorn 0.30/0.31 then reports no address at all, which made
+  sign-in fail with a 500 until the rehearsal found it (`backend/tests/test_proxy.py`). It is
+  recorded as 127.0.0.1 now.
 - **Security headers** (Content-Security-Policy, HSTS, X-Frame-Options, X-Content-Type-Options,
   Referrer-Policy, Permissions-Policy) are set by the application; the proxy does not need to add them.
   If you add a CDN or another third-party script, extend the policy with
   `ALGOPATH_CONTENT_SECURITY_POLICY` (the built-in one is in `backend/app/headers.py`).
 
+**What the rehearsal checked through this configuration**, all passing: HTTP → HTTPS redirect
+keeping path and query; TLS with the certificate verified; HTTP/2; the six security headers on pages
+and on the API, and a CSP without wildcard or inline scripts; no nginx version in `Server`; the
+public `/api/health` revealing nothing but its three fields; signed-out redirects (303), direct deep
+links, course files and the API refusing without a session (401); the four courses at 300.00; shared
+assets cached as immutable, no source maps published; the health dashboard closed to the public;
+sign-in refused from a foreign `Origin` (403) and accepted with the site's own; the refresh cookie
+`Secure; HttpOnly; SameSite`; the access token never in a cookie; a forged `X-Forwarded-For` from an
+untrusted address ignored in favour of the real one; the application unreachable except through
+nginx; a 7 MB body refused by nginx (413) and a 5.5 MB one refused by the application (413) while
+4.9 MB is accepted; the sign-in location limited by nginx after its burst of 60 (429) with no
+500/502 in the burst, and other locations unaffected.
+
 **External services.** The AI Tutor and Kurdish text-to-speech Cloudflare Workers only answer
 origins on their allow-lists. Add your production origin to `workers/ai-tutor/worker.js` and
-`workers/kurdish-tts/tts-proxy.js` and redeploy them (their READMEs explain how).
+`workers/kurdish-tts/tts-proxy.js` and redeploy them (their READMEs explain how). Then
+`python backend/manage.py health --probe` asks both, from the server, whether they accept the
+domain — and whether they wrongly accept any other: a Worker that answers `*` is reported as
+"answers ANY origin". **The rehearsal found exactly that on the Kurdish speech Worker currently
+deployed** (`kurdish-tts-proxy.omar-algopath.workers.dev` answers `Access-Control-Allow-Origin: *`),
+while the repository's version answers only its allow-list: the deployed copy is older than the
+repository. Redeploying `workers/kurdish-tts` with the production origin added fixes both.
 
 ## 9. Health checks and smoke tests
 
@@ -326,6 +367,49 @@ curl -fsS $BASE/api/commerce/products | head -c 300                    # the fou
 
 A new, self-registered learner who signs in and opens a site's page must land on
 `/courses?site=<site>&locked=1`; an existing learner must open their site as before.
+
+**Production health.** Three commands, run with the production environment loaded:
+
+```bash
+.venv/bin/python backend/manage.py health [--probe]      # exit 0 healthy, 1 degraded, 2 unavailable
+.venv/bin/python backend/manage.py email-check [--send-to you@example.org]
+.venv/bin/python backend/manage.py go-live-check        # every automatic go-live gate
+```
+
+`health` reports six components — application, database, payment worker, OKX API, SMTP and the
+Cloudflare Workers — each HEALTHY, DEGRADED, UNAVAILABLE or NOT_CONFIGURED, plus the signals an
+operator acts on: purchases confirming for over 2 hours, deposits unprocessed for over 10 minutes,
+the review queue, and how long payment verification has been failing. The same report is at the top
+of `/admin/payments` for administrators; the public `/api/health` reveals none of it. In the
+rehearsal, stopping the worker process turned the worker UNAVAILABLE ("stopped", exit 2) within
+two minutes, and restarting it made it HEALTHY again in seconds.
+
+**Monitoring.** Run `health` every few minutes and alert a person on any non-zero exit — a systemd
+timer, cron, or your monitoring agent's command check:
+
+```ini
+# /etc/systemd/system/os-academy-health.service
+[Service]
+Type=oneshot
+User=os-academy
+WorkingDirectory=/srv/os-academy
+EnvironmentFile=/etc/os-academy/os-academy.env
+ExecStart=/srv/os-academy/.venv/bin/python backend/manage.py health
+# add OnFailure=<your alerting unit> under [Unit]
+
+# /etc/systemd/system/os-academy-health.timer
+[Timer]
+OnCalendar=*:0/5
+[Install]
+WantedBy=timers.target
+```
+
+`go-live-check` is the gate for payments (documentation/PAYMENTS.md, "Before enabling payments"):
+Linux, production mode, PostgreSQL, migrations, a readable recent backup, a real public domain,
+HTTPS through the proxy with its headers, secure cookies, the worker, SMTP, the Cloudflare Workers,
+the payment configuration, the OKX account, existing learners' access, the ledger's invariants,
+final policy pages, and the controlled purchase. It exits 0 only when all pass, 3 when only the
+controlled purchase is left, and 1 otherwise; it never prints a secret.
 
 Then, in a browser, as a test learner of each language site: sign in, start an A1 examination, answer
 a question, reload the page (the same paper, answers and clock return), submit, and see the result.

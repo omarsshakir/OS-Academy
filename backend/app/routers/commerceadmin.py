@@ -173,6 +173,17 @@ def overview(db: Session = Depends(get_db)) -> dict:
     }
 
 
+@router.get("/health")
+def health(probe: bool = False) -> dict:
+    """Application, database, worker, OKX, SMTP and Cloudflare, with the
+    monitoring signals (backlog, reviews, repeated failures). `probe` also asks
+    the Cloudflare Workers now whether they accept the production origin."""
+    from .. import health as health_mod
+    if probe:
+        health_mod.probe_cloudflare()
+    return health_mod.report()
+
+
 # --------------------------------------------------------------------------
 # products
 # --------------------------------------------------------------------------

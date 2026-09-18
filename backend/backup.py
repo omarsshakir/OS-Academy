@@ -119,6 +119,26 @@ def create(label: str = "manual", url: Optional[str] = None) -> Path:
     return target
 
 
+def verify(path: Path) -> str:
+    """Read a backup back without restoring it. Returns what was found; raises
+    BackupError if the file cannot be read as a complete backup."""
+    if path.suffix == ".db":
+        con = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+        try:
+            ok = con.execute("PRAGMA integrity_check").fetchone()[0]
+            tables = con.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
+        finally:
+            con.close()
+        if ok != "ok":
+            raise BackupError(f"{path.name} fails its integrity check: {ok}")
+        return f"SQLite backup, integrity ok, {tables} tables"
+    check = subprocess.run([_tool("ALGOPATH_PG_RESTORE", "pg_restore"), "--list", str(path)],
+                           capture_output=True, text=True)
+    if check.returncode != 0 or "TABLE DATA" not in check.stdout:
+        raise BackupError(f"{path.name} could not be read back by pg_restore.")
+    return f"PostgreSQL dump, {check.stdout.count('TABLE DATA')} tables of data"
+
+
 def backups() -> list[Path]:
     if not BACKUP_DIR.exists():
         return []

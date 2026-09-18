@@ -19,7 +19,7 @@ be done before it faces the internet.
 | Exam answer keys | never sent for an unanswered question; grading server-side; answers limited to your own paper; AIGoPath accounts only | server (`backend/app/routers/exam.py`) |
 | Administration | the admin role on every admin API route and on `/{site}/accounts` and `/{site}/exam-bank`; `/api/docs` for administrators, and off in production unless enabled. One administrator credential opens every site and manages every site's accounts — the deliberate trade-off of an academy-wide administrator | server |
 | Saved progress | per account; key prefixes of the account's site validated; compare-and-set revisions | server (`backend/app/routers/progress.py`) |
-| Secrets | none in source code; `backend/.env` and `backend/seed_accounts.json` are git-ignored; `manage.py` reads passwords at a hidden prompt; worker API keys live in Cloudflare secrets | repository layout |
+| Secrets | none in source code; every `.env` / `.env.*` file (except the examples), `*.pem`, `*.key` and `backend/seed_accounts.json` are git-ignored; `manage.py` reads passwords at a hidden prompt; worker API keys live in Cloudflare secrets | repository layout |
 | Existing data | `manage.py migrate` takes a verified backup before any schema upgrade; migrations never drop or recreate a table; production refuses to start on an out-of-date schema instead of migrating itself | server (`backend/manage.py`, `backend/alembic/`) |
 
 The browser also hides what an account cannot use (`RequireSite`, admin links). That is for the
@@ -47,6 +47,9 @@ them with direct HTTP requests.
 - **Cloudflare Workers.** The AI Tutor and Kurdish TTS workers restrict browsers with CORS allow-lists.
   CORS does not stop scripts outside a browser, so the workers can be called directly and spend their
   quotas. Add Cloudflare rate limiting if that matters, and keep the allow-lists to your real origins.
+  The production rehearsal found the **deployed** Kurdish TTS worker answering
+  `Access-Control-Allow-Origin: *` — an older copy than the repository's, which answers only its
+  allow-list. Redeploy it; `manage.py health --probe` reports a worker that answers any origin.
 - **In-process rate limits.** The counters live in each worker process, so with N workers a client
   can reach N times a limit. Account lockout is in the database and is exact. For several machines,
   move the counters to a shared store (e.g. Redis) and keep the proxy's own `limit_req`.

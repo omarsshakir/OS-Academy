@@ -60,8 +60,18 @@ def client_ip(request: Request) -> str:
     It used to read the FIRST X-Forwarded-For entry directly. That entry is
     written by the client: anyone could send a different address on every
     request and never be throttled, whatever the proxy set up.
+
+    One case needs help: when every X-Forwarded-For entry is itself a trusted
+    proxy — a request made on the server through nginx, such as a smoke test
+    or a monitor — uvicorn 0.30/0.31 sets the host to None. The last entry is
+    then the address nginx saw, which is necessarily a trusted one.
     """
-    return (request.client.host if request.client else "")[:64]
+    if request.client is None:
+        return ""
+    host = request.client.host
+    if host is None:
+        host = request.headers.get("x-forwarded-for", "").rsplit(",", 1)[-1].strip()
+    return host[:64]
 
 
 def check_site(site: str) -> str:

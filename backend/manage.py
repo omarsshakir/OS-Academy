@@ -219,6 +219,64 @@ def _payments_check() -> int:
     return 1
 
 
+def _health(probe: bool) -> int:
+    from backend.app import health
+
+    if probe:
+        health.probe_cloudflare()
+    result = health.report()
+    print(f"\n  overall: {result['overall']}\n")
+    for c in result["components"]:
+        print(f"  {c['name']:12} {c['status']:15} {c['summary']}")
+    print("\n  signals:")
+    for name, value in result["signals"].items():
+        print(f"    {name:52} {value}")
+    for alert in result["alerts"]:
+        print(f"  ALERT: {alert}")
+    return {"HEALTHY": 0, "NOT_CONFIGURED": 0, "DEGRADED": 1}.get(result["overall"], 2)
+
+
+def _email_check(send_to: Optional[str]) -> int:
+    from backend.app.golive import smtp_probe
+
+    if not settings.email_configured:
+        print("  FAILED - ALGOPATH_SMTP_HOST / ALGOPATH_EMAIL_FROM are not configured.")
+        return 1
+    try:
+        _, detail = smtp_probe(send_to)
+    except Exception as exc:  # noqa: BLE001 — report the failure, never the credentials
+        print(f"  FAILED - {type(exc).__name__}: {str(exc)[:200]}")
+        return 1
+    print(f"  PASSED - {detail}")
+    return 0
+
+
+def _go_live_check() -> int:
+    from backend.app import golive
+
+    gates, ok = golive.run()
+    print("\n  OS Academy go-live gate\n")
+    for gate in gates:
+        print(f"  [{gate.status:7}] {gate.name}")
+        print(f"            {gate.detail}")
+    print("\n  To confirm by hand (not checkable by a program):")
+    for item in golive.MANUAL_GATES:
+        print(f"  [MANUAL ] {item}")
+    passed = sum(g.status == golive.PASS for g in gates)
+    only_purchase_left = not ok and [g.status for g in gates if g.status != golive.PASS] == [golive.PENDING]
+    if ok:
+        verdict = "All automatic gates pass; complete the manual ones before announcing the courses."
+    elif only_purchase_left:
+        verdict = ("Every gate passes except the controlled purchase. You may set PAYMENTS_ENABLED=true, "
+                   "without announcing the courses, for that one staff purchase "
+                   "(documentation/PAYMENTS.md, step 13). If it does not confirm end to end, set "
+                   "PAYMENTS_ENABLED=false again at once.")
+    else:
+        verdict = "NO-GO: leave PAYMENTS_ENABLED=false."
+    print(f"\n  {passed} of {len(gates)} automatic gates passed. {verdict}")
+    return 0 if ok else 3 if only_purchase_left else 1
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Manage OS Academy accounts and its database.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -258,6 +316,18 @@ def main(argv: Optional[list[str]] = None) -> int:
         "payments-check",
         help="verify the OKX account for payments (network, address, read-only key); "
              "prints no secret")
+    health = commands.add_parser(
+        "health", help="application, database, worker, OKX, SMTP and Cloudflare health, "
+                       "with backlog and review-queue signals (exit 1 degraded, 2 unavailable)")
+    health.add_argument("--probe", action="store_true",
+                        help="also ask the Cloudflare Workers now whether they accept the domain")
+    email = commands.add_parser(
+        "email-check", help="connect and sign in to the SMTP server; --send-to also sends a test")
+    email.add_argument("--send-to", default=None, help="an address to send one test message to")
+    commands.add_parser(
+        "go-live-check",
+        help="every automatic go-live gate against the real system; exit 0 only if all pass, "
+             "3 if only the controlled staff purchase is left, 1 otherwise")
 
     args = parser.parse_args(argv)
 
@@ -272,6 +342,12 @@ def main(argv: Optional[list[str]] = None) -> int:
         return _migrate(skip_backup=args.no_backup)
     if args.command == "payments-check":
         return _payments_check()
+    if args.command == "health":
+        return _health(args.probe)
+    if args.command == "email-check":
+        return _email_check(args.send_to)
+    if args.command == "go-live-check":
+        return _go_live_check()
 
     create_all()
     db = SessionLocal()

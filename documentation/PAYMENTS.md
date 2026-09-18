@@ -190,15 +190,29 @@ Do these in order. If any cannot be completed or verified, **leave `PAYMENTS_ENA
     `ALGOPATH_PUBLIC_URL`; send yourself a password reset to test it.
 11. **Production environment**: HTTPS, PostgreSQL, `manage.py migrate`, the worker running as its
     own service (`backend/worker.py`), backups (documentation/DEPLOYMENT.md).
-12. **Run the check** on the server: `python backend/manage.py payments-check` must print PASSED.
-13. **Make one real purchase** with a staff learner account before announcing the courses, and
-    confirm it end to end (checkout → deposit → confirmed → course opens → email). Record the refund
-    by hand afterwards if you want the money back. Do not create a cheap "test" product for this: a
-    product opens its whole site, at whatever price it has.
+12. **Run the checks** on the server, with `PAYMENTS_ENABLED=false` and
+    `PAYMENT_ENVIRONMENT=production`:
+    - `python backend/manage.py payments-check` must print PASSED;
+    - `python backend/manage.py email-check --send-to <your address>` must print PASSED, and the
+      message must arrive;
+    - `python backend/manage.py go-live-check` must pass every gate except "Real controlled purchase
+      confirmed" (PENDING). It then says so and exits with code 3. Any FAIL means stop here.
+13. **The controlled purchase.** There is no staff-only or test checkout in production, on purpose,
+    so this is done with payments switched on, before the courses are announced:
+    1. set `PAYMENTS_ENABLED=true` and restart the server and the worker;
+    2. with a staff learner account, buy one course at its real price and pay exactly the amount
+       shown, on TRC20, to the address shown;
+    3. confirm it end to end: checkout → deposit detected → confirmed → the course opens → the
+       confirmation email arrives, and the deposit in the OKX app shows the same amount, network,
+       address and transaction id;
+    4. `go-live-check` must now pass every gate (exit 0).
 
-Then set `PAYMENTS_ENABLED=true`, `PAYMENT_ENVIRONMENT=production` and restart the server and the
-worker. The worker re-checks the OKX configuration every hour; if a check fails, checkout closes
-again on its own.
+    If any step fails, set `PAYMENTS_ENABLED=false` again at once and find out why before trying
+    again. Record the refund by hand afterwards if you want the money back. Do not create a cheap
+    "test" product for this: a product opens its whole site, at whatever price it has.
+
+Then complete the manual items `go-live-check` lists, and announce the courses. The worker
+re-checks the OKX configuration every hour; if a check fails, checkout closes again on its own.
 
 ## What the application stores — and never stores
 

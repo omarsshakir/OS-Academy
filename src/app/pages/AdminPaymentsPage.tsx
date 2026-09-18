@@ -29,9 +29,9 @@ const TABS = ['Overview', 'Review queue', 'Purchases', 'Payments', 'Enrollments'
 type Tab = (typeof TABS)[number];
 
 function Badge({ value }: { value: string }) {
-  const tone = ['confirmed', 'matched', 'active', 'resolved', 'ok'].includes(value) ? 'success'
-    : ['manual_review', 'review', 'open', 'pending', 'detected', 'confirming', 'refund_requested', 'refund_pending'].includes(value) ? 'warning'
-      : ['failed', 'rejected', 'revoked', 'expired', 'cancelled', 'refunded'].includes(value) ? 'error' : 'muted';
+  const tone = ['confirmed', 'matched', 'active', 'resolved', 'ok', 'HEALTHY'].includes(value) ? 'success'
+    : ['manual_review', 'review', 'open', 'pending', 'detected', 'confirming', 'refund_requested', 'refund_pending', 'DEGRADED'].includes(value) ? 'warning'
+      : ['failed', 'rejected', 'revoked', 'expired', 'cancelled', 'refunded', 'UNAVAILABLE'].includes(value) ? 'error' : 'muted';
   return <span className={`os-badge os-badge--${tone}`}>{value.replace(/_/g, ' ')}</span>;
 }
 
@@ -68,6 +68,39 @@ function askReason(what: string): string | null {
 }
 
 // --------------------------------------------------------------------------
+function SystemHealth() {
+  const [probe, setProbe] = useState(false);
+  const { data, error, reload } = useLoad<Row>(`/health${probe ? '?probe=1' : ''}`);
+  if (error) return <ErrorState message={error} onRetry={reload} />;
+  if (!data) return <LoadingState label="Checking the system…" />;
+  return (
+    <section aria-labelledby="system-health">
+      <h3 id="system-health" className="os-section-title mb-2">
+        System health — <Badge value={data.overall} />
+      </h3>
+      {data.alerts.length > 0 && (
+        <div className="os-alert os-alert--warning mb-3" role="status">
+          <AlertTriangle size={18} aria-hidden />
+          <ul>{data.alerts.map((a: string) => <li key={a}>{a}</li>)}</ul>
+        </div>
+      )}
+      <Table head={['Component', 'Status', 'Detail']}>
+        {data.components.map((c: Row) => (
+          <tr key={c.name}><td>{c.name}</td><td><Badge value={c.status} /></td><td>{c.summary}</td></tr>
+        ))}
+      </Table>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" className="os-btn os-btn--ghost os-btn--sm" onClick={reload}>
+          <RefreshCcw size={14} aria-hidden /> Check again
+        </button>
+        <button type="button" className="os-btn os-btn--ghost os-btn--sm" onClick={() => setProbe(true)}>
+          Probe the Cloudflare Workers
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function Overview() {
   const { data, error, reload } = useLoad<Row>('/overview');
   const [note, setNote] = useState<string | null>(null);
@@ -95,6 +128,7 @@ function Overview() {
           <p><strong>Payments are enabled but not accepted</strong>: the OKX configuration has not passed its check.</p></div>
       )}
       {c.environment === 'test' && <p className="os-testmode">TEST ENVIRONMENT — {c.provider} provider</p>}
+      <SystemHealth />
 
       <div className="os-stat-grid">
         {[
