@@ -274,7 +274,7 @@ class Settings:
 
     # ---- payments (USDT to the academy's own OKX deposit address) --------
     # OFF by default, and off it stays until every production check in
-    # documentation/PAYMENTS.md has passed. Off means: no payment instructions
+    # README.md ("Production Go-Live Checklist") has passed. Off means: no payment instructions
     # are shown, no checkout is created, nothing is granted from a payment.
     # PAYMENTS_ENABLED (ALGOPATH_PAYMENTS_ENABLED is accepted too).
     PAYMENTS_ENABLED: bool = bool(_flag("PAYMENTS_ENABLED") or _flag("ALGOPATH_PAYMENTS_ENABLED"))

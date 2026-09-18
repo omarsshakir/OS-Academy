@@ -6,7 +6,7 @@
     python backend/worker.py --only email.send,payments.poll
 
 Production runs this as its own service beside the web server (see
-documentation/DEPLOYMENT.md). It needs the same environment as the server.
+README.md, "systemd services and the worker"). It needs the same environment as the server.
 Payment verification never depends on a learner's browser being open: this
 process does it.
 """

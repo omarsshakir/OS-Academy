@@ -21,7 +21,7 @@ request and never be throttled.
 The counters live in each worker process. With several workers a determined
 client can reach up to (workers x limit) before being refused, which is still
 abuse protection; the reverse proxy's own rate limiting is the global layer
-(documentation/DEPLOYMENT.md shows both).
+(README.md, "nginx", shows both).
 """
 from __future__ import annotations
 

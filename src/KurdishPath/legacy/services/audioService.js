@@ -24,7 +24,7 @@ function fetchRemoteAudioUrl(text) {
     const ttsSafeText = text.replace(/\s*\n+\s*/g, " ");
 
     // The API key is never sent from the browser — it lives only in the
-    // Cloudflare Worker's secret store (see cloudflare-worker/README.md),
+    // Cloudflare Worker's secret store (README.md, "Cloudflare Workers"),
     // which attaches it server-side before forwarding to kurdishtts.com.
     const response = await fetch(CONFIG.TTS_API_URL, {
       method: "POST",

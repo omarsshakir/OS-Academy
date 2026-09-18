@@ -6,8 +6,8 @@ import { useDocumentTitle } from '@/shared/utilities/hooks';
  *
  * DELIBERATELY NOT LEGAL TEXT. These pages hold the headings a policy of each
  * kind needs and mark every place where the academy's own, approved wording
- * must go. Launch is blocked until that wording exists (documentation/
- * PAYMENTS.md, "Before enabling payments"). Nothing here should be read as a
+ * must go. Launch is blocked until that wording exists (README.md,
+ * "Production Go-Live Checklist"). Nothing here should be read as a
  * promise, a legal term or legal advice.
  */
 

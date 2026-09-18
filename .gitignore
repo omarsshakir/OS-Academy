@@ -24,14 +24,16 @@ backend/backups/
 backend/outbox/
 
 # Secrets and initial credentials — never commit these. Any .env file, at any
-# level (.env, .env.production, …), except the documented examples; and TLS
-# keys or certificates copied into the checkout.
+# level (.env, .env.production, os-academy.env, …), except the documented
+# examples; and TLS keys or certificates copied into the checkout.
 backend/.env
 .env
 .env.*
+*.env
 !.env.example
 *.pem
 *.key
+*.crt
 *.p12
 *.pfx
 backend/seed_accounts.json

@@ -129,8 +129,8 @@ def test_cloudflare_needs_a_production_domain(monkeypatch):
 
 
 @pytest.mark.parametrize("answers, status, words", [
-    ({"ours": "https://academy.omar.dev", "stranger": "https://omarsshakir.github.io"}, health.HEALTHY, "and no other"),
-    ({"ours": "https://omarsshakir.github.io", "stranger": "https://omarsshakir.github.io"}, health.DEGRADED, "does NOT allow"),
+    ({"ours": "https://academy.omar.dev", "stranger": "https://some-other-site.example"}, health.HEALTHY, "and no other"),
+    ({"ours": "https://some-other-site.example", "stranger": "https://some-other-site.example"}, health.DEGRADED, "does NOT allow"),
     ({"ours": "*", "stranger": "*"}, health.DEGRADED, "ANY origin"),
     ({"ours": "https://academy.omar.dev", "stranger": health.STRANGER_ORIGIN}, health.DEGRADED, "ANY origin"),
 ])

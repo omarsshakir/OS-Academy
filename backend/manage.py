@@ -167,6 +167,14 @@ def _ask_password() -> str:
     return first
 
 
+def _database_is_empty() -> bool:
+    """True when the database has no tables at all — not even pre-Alembic ones."""
+    from sqlalchemy import inspect
+
+    from backend.app.database import engine
+    return not inspect(engine).get_table_names()
+
+
 def _migrate(*, skip_backup: bool) -> int:
     """Back up, then upgrade. The deliberate, production path for schema changes."""
     current, head = schema_status()
@@ -175,6 +183,10 @@ def _migrate(*, skip_backup: bool) -> int:
         return 0
     if skip_backup:
         print("Skipping the backup, as asked.")
+    elif _database_is_empty():
+        # A first installation: there is nothing to protect, and a dump of an
+        # empty database has no table data for the backup check to verify.
+        print("The database is empty (a first installation): nothing to back up.")
     else:
         from backend.backup import BackupError, create as create_backup
         try:
@@ -269,7 +281,7 @@ def _go_live_check() -> int:
     elif only_purchase_left:
         verdict = ("Every gate passes except the controlled purchase. You may set PAYMENTS_ENABLED=true, "
                    "without announcing the courses, for that one staff purchase "
-                   "(documentation/PAYMENTS.md, step 13). If it does not confirm end to end, set "
+                   "(README.md, Production Deployment, steps 23-27). If it does not confirm end to end, set "
                    "PAYMENTS_ENABLED=false again at once.")
     else:
         verdict = "NO-GO: leave PAYMENTS_ENABLED=false."

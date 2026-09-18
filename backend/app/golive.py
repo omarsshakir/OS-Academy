@@ -319,7 +319,7 @@ def controlled_purchase():
     if n:
         return PASS, f"{n} production purchase(s) confirmed from real OKX deposits"
     return PENDING, ("no real purchase yet — make one controlled staff purchase "
-                     "(documentation/PAYMENTS.md, step 13)")
+                     "(README.md, Production Deployment, steps 23-27)")
 
 
 def policies():

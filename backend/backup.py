@@ -17,7 +17,7 @@ What a backup is, per engine:
 This is the logical, application-level layer. Production PostgreSQL should also
 have the host's own continuous protection — a managed service's automated
 snapshots and point-in-time recovery, or WAL archiving on a self-hosted server.
-A nightly dump alone can lose up to a day. documentation/DEPLOYMENT.md sets out
+A nightly dump alone can lose up to a day. README.md ("Backups and restore") sets out
 both layers and the restore drill.
 
 Passwords never appear on a command line (where any user of the machine could
@@ -165,7 +165,7 @@ def restore(file: Path, into: str) -> None:
     For PostgreSQL the target must exist and be EMPTY; restoring over live data
     is refused, because a half-finished restore on top of a live database is
     worse than either. Restore into a new database, check it, then repoint
-    DATABASE_URL at it (documentation/DEPLOYMENT.md, "Restoring").
+    DATABASE_URL at it (README.md, "Backups and restore").
     """
     if into == settings.DATABASE_URL:
         raise BackupError(

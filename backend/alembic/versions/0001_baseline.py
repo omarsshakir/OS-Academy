@@ -239,7 +239,7 @@ def upgrade() -> None:
 def downgrade() -> None:
     # Going below the baseline means dropping every table, including every
     # account and every result. That is not a migration; it is data loss.
-    # Restore from a backup instead (documentation/DEPLOYMENT.md).
+    # Restore from a backup instead (README.md, "Backups and restore").
     raise RuntimeError(
         "Refusing to downgrade below the baseline: it would drop every table. "
         "Restore a backup instead.")

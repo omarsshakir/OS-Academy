@@ -164,8 +164,9 @@ def get_bank() -> QuestionBank:
     if not path.exists():
         raise RuntimeError(
             f"Question bank not found at {path}.\n"
-            "Generate it with the build script in the scratchpad, or set "
-            "ALGOPATH_QUESTIONS to point at questions.json."
+            "It is not in the repository: copy questions.json from your secure "
+            "store (README.md, \"The question banks\"), or set ALGOPATH_QUESTIONS "
+            "to where it is."
         )
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, list) or not data:

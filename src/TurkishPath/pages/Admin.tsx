@@ -691,9 +691,8 @@ function StudentProgress() {
         </h2>
         <p className="mb-4 text-sm text-ink-500">
           Sınıf genelinde takip için her öğrenci kendi cihazından “Yedekleme” sekmesindeki
-          JSON'u sana gönderebilir. Kalıcı ve merkezî takip bir arka uç gerektirir;
-          ilerleme katmanı bunun için hazır (<code className="rounded bg-ink-100 px-1 font-mono text-xs dark:bg-ink-800">ProgressRepository</code>),
-          ancak sunucu tarafı henüz yazılmadı.
+          JSON'u sana gönderebilir. Hesabıyla giriş yapan öğrencilerin ilerlemesi ayrıca
+          sunucuya kaydedilir; hesapları “Hesap Yönetimi” sayfasından yönetebilirsin.
         </p>
 
         <div className="grid gap-4 sm:grid-cols-4">
