@@ -13,6 +13,7 @@
  * language, not on their English.
  */
 import { Bank, blank, clean, distractors, key, mcq, rng, shuffle } from './kit.mjs';
+import { TR } from './strings.mjs';
 
 export function buildTurkish(content, { levels, target }) {
   const {
@@ -43,9 +44,9 @@ export function buildTurkish(content, { levels, target }) {
       if (!wrong) continue;
       bank.add(level, mcq({
         kind: 'meaning', category: 'vocabulary', difficulty: 'core', next,
-        prompt: `What does “${word.tr}” mean?`,
+        prompt: TR.meaning(word.tr),
         answer: word.ar, wrong,
-        explanation: `“${word.tr}” (${word.pron}) means ${word.ar}.`,
+        explanation: TR.meansThat(word.tr, word.pron, word.ar),
         source: `word:${word.id}`,
       }));
     }
@@ -58,9 +59,9 @@ export function buildTurkish(content, { levels, target }) {
       if (!wrong) continue;
       bank.add(level, mcq({
         kind: 'reverse', category: 'vocabulary', difficulty: 'core', next,
-        prompt: `Which Turkish word means “${word.ar}”?`,
+        prompt: TR.reverse(word.ar),
         answer: word.tr, wrong,
-        explanation: `${word.ar} is “${word.tr}” (${word.pron}).`,
+        explanation: TR.glossIs(word.ar, word.tr, word.pron),
         source: `word:${word.id}`,
       }));
     }
@@ -76,7 +77,7 @@ export function buildTurkish(content, { levels, target }) {
       if (!wrong) continue;
       bank.add(level, mcq({
         kind: 'cloze', category: 'vocabulary', difficulty: 'core', next,
-        prompt: 'Choose the word that completes the sentence.',
+        prompt: TR.cloze(),
         passage: gapped,
         answer: word.tr, wrong,
         explanation: `${word.example.tr} — ${word.example.ar}`,
@@ -93,9 +94,9 @@ export function buildTurkish(content, { levels, target }) {
       if (!wrong) continue;
       bank.add(level, mcq({
         kind: 'pronunciation', category: 'pronunciation', difficulty: 'core', next,
-        prompt: `Where does the stress fall in “${word.tr}”?`,
+        prompt: TR.stress(word.tr),
         answer: word.pron, wrong,
-        explanation: `“${word.tr}” is pronounced ${word.pron} — the capitalised syllable carries the stress.`,
+        explanation: TR.isPronounced(word.tr, word.pron),
         source: `word:${word.id}`,
       }));
     }
@@ -109,9 +110,9 @@ export function buildTurkish(content, { levels, target }) {
         if (!wrong) continue;
         bank.add(level, mcq({
           kind: 'antonym', category: 'vocabulary', difficulty: 'stretch', next,
-          prompt: `What is the opposite of “${word.tr}” (${word.ar})?`,
+          prompt: TR.opposite(word.tr, word.ar),
           answer: opposite, wrong,
-          explanation: `The opposite of “${word.tr}” is “${opposite}”.`,
+          explanation: TR.oppositeIs(word.tr, opposite),
           source: `word:${word.id}`,
         }));
       }
@@ -129,9 +130,9 @@ export function buildTurkish(content, { levels, target }) {
         if (!wrong) continue;
         bank.add(level, mcq({
           kind: 'usage', category: 'usage', difficulty: 'stretch', next,
-          prompt: `Which phrase is the correct Turkish pairing with “${word.tr}”?`,
+          prompt: TR.collocation(word.tr),
           answer: collocation, wrong,
-          explanation: `Turkish says “${collocation}”. Fixed pairings like this are what separate fluent Turkish from translated Turkish.`,
+          explanation: TR.collocationNote(collocation),
           source: `word:${word.id}`,
         }));
       }
@@ -148,7 +149,7 @@ export function buildTurkish(content, { levels, target }) {
       if (!wrong) continue;
       bank.add(level, mcq({
         kind: 'usage', category: 'usage', difficulty: 'stretch', next,
-        prompt: `Which note is true of “${word.tr}”?`,
+        prompt: TR.noteTrue(word.tr),
         answer: note, wrong,
         explanation: `${word.tr}: ${note}`,
         source: `word:${word.id}`,
@@ -166,7 +167,7 @@ export function buildTurkish(content, { levels, target }) {
         if (wrongAr) {
           bank.add(level, mcq({
             kind: 'translate', category: 'translation', difficulty: 'core', next,
-            prompt: 'What does this sentence mean?',
+            prompt: TR.sentenceMeaning(),
             passage: sentence.tr,
             answer: sentence.ar, wrong: wrongAr,
             explanation: `${sentence.tr} (${sentence.pron}) — ${sentence.ar}`,
@@ -179,7 +180,7 @@ export function buildTurkish(content, { levels, target }) {
         if (wrongTr) {
           bank.add(level, mcq({
             kind: 'translate', category: 'translation', difficulty: 'stretch', next,
-            prompt: 'Which Turkish sentence says this?',
+            prompt: TR.whichSentence(),
             passage: sentence.ar,
             answer: sentence.tr, wrong: wrongTr,
             explanation: `${sentence.ar} — ${sentence.tr} (${sentence.pron})`,
@@ -208,9 +209,9 @@ export function buildTurkish(content, { levels, target }) {
         if (!wrong) continue;
         bank.add(level, mcq({
           kind: 'meaning', category: 'alphabet', difficulty: 'core', next,
-          prompt: `Which word begins with the Turkish letter “${letter.upper}${letter.lower}”?`,
+          prompt: TR.letterWord(letter.upper, letter.lower),
           answer: letter.example.tr, wrong,
-          explanation: `“${letter.example.tr}” (${letter.example.ar}). The letter ${letter.upper}${letter.lower} is called “${letter.name}” and sounds like ${letter.sound}.`,
+          explanation: TR.letterNote(letter.example.tr, letter.example.ar, letter.upper, letter.lower, letter.name, letter.sound),
           source: `letter:${letter.id}`,
         }));
       }
@@ -229,9 +230,9 @@ export function buildTurkish(content, { levels, target }) {
         if (!wrong) continue;
         bank.add(level, mcq({
           kind: 'number', category: 'numbers', difficulty: 'core', next,
-          prompt: `How do you say “${entry.figure}” in Turkish?`,
+          prompt: TR.number(entry.figure),
           answer: entry.tr, wrong,
-          explanation: `${entry.figure} = ${entry.tr} (${entry.pron}).`,
+          explanation: TR.numberIs(entry.figure, entry.tr, entry.pron),
           source: `number:${entry.id}`,
         }));
       }
@@ -259,9 +260,9 @@ export function buildTurkish(content, { levels, target }) {
         if (!wrong) continue;
         bank.add(level, mcq({
           kind: 'usage', category: 'usage', difficulty: 'stretch', next,
-          prompt: `Which phrase is correct Turkish with “${headword}” (${word.ar})?`,
+          prompt: TR.pairing(headword, word.ar),
           answer: phrase, wrong,
-          explanation: `Turkish says “${phrase}”. Fixed pairings like this are what separate fluent Turkish from word-by-word translation.`,
+          explanation: TR.collocationNote(phrase),
           source: `collocation:${headword}`,
         }));
       }
@@ -280,12 +281,19 @@ function fromExercise(exercise, { VOCABULARY, next, lesson }) {
     case 'mcq': {
       const options = exercise.options.map(clean);
       if (new Set(options.map(key)).size !== options.length) return null;
+      // Not every authored exercise carries an explanation. Rather than ship a
+      // blank one, say what the answer was — a learner reviewing a paper needs
+      // at least that much.
+      const answer = options[exercise.answer];
       return {
         kind: 'grammar', category: 'grammar', difficulty: 'core',
-        prompt: clean(exercise.prompt?.ar || exercise.prompt?.en || 'Choose the correct answer.'),
+        prompt: clean(exercise.prompt?.ar || exercise.prompt?.en || TR.chooseAnswer()),
         passage: clean(exercise.tr ?? ''),
         options, answer_index: exercise.answer,
-        explanation: why, source,
+        explanation: why || (exercise.tr
+          ? `${clean(exercise.tr)} — “${answer}”.`
+          : TR.correctAnswerIs(answer)),
+        source,
       };
     }
     case 'translate': {
@@ -294,7 +302,7 @@ function fromExercise(exercise, { VOCABULARY, next, lesson }) {
       const toTurkish = exercise.direction.endsWith('-tr');
       return {
         kind: 'translate', category: 'translation', difficulty: 'core',
-        prompt: toTurkish ? 'Which Turkish sentence says this?' : 'What does this mean?',
+        prompt: toTurkish ? TR.whichSentence() : TR.sentenceMeaning(),
         passage: clean(exercise.source),
         options, answer_index: exercise.answer,
         explanation: why, source,
@@ -305,12 +313,15 @@ function fromExercise(exercise, { VOCABULARY, next, lesson }) {
       // Turkish that would have been spoken is shown instead.
       const options = exercise.options.map(clean);
       if (new Set(options.map(key)).size !== options.length) return null;
+      const answer = options[exercise.answer];
+      const reveal = exercise.reveal?.tr ? ` (${clean(exercise.reveal.tr)})` : '';
       return {
         kind: 'context', category: 'translation', difficulty: 'core',
-        prompt: 'What does this Turkish sentence mean?',
+        prompt: TR.turkishSentenceMeaning(),
         passage: clean(exercise.audio),
         options, answer_index: exercise.answer,
-        explanation: why, source,
+        explanation: why || `${clean(exercise.audio)}${reveal} — ${answer}`,
+        source,
       };
     }
     case 'order': {
@@ -326,7 +337,7 @@ function fromExercise(exercise, { VOCABULARY, next, lesson }) {
       if (scrambles.size < 3) return null;
       return mcq({
         kind: 'order', category: 'grammar', difficulty: 'core', next,
-        prompt: 'Which word order makes a correct Turkish sentence?',
+        prompt: TR.wordOrder(),
         answer: right,
         wrong: [...scrambles].map((s) => `${s}${tail}`),
         explanation: why || `${right} — ${exercise.ar ?? ''}`.trim(),
@@ -341,11 +352,15 @@ function fromExercise(exercise, { VOCABULARY, next, lesson }) {
         valueOf: (w) => w.tr, meaningOf: (w) => w.ar, next,
       });
       if (!wrong) return null;
+      const sentence = clean(exercise.sentence ?? exercise.prompt?.ar ?? '')
+        .replace(/_{2,}/g, '_____');
       return mcq({
         kind: 'cloze', category: 'grammar', difficulty: 'core', next,
-        prompt: 'Complete the sentence.',
-        passage: clean(exercise.sentence ?? exercise.prompt?.ar ?? '').replace(/_{2,}/g, '_____'),
-        answer, wrong, explanation: why, source,
+        prompt: TR.complete(),
+        passage: sentence,
+        answer, wrong,
+        explanation: why || `${sentence.replace('_____', `“${answer}”`)}`,
+        source,
       });
     }
     default:

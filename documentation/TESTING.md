@@ -111,7 +111,7 @@ within a second, and those checks fail on what is actually correct behaviour.
 
 ## The graded examinations
 
-`backend/tests/test_exams.py` — 44 tests, run by `npm run test:api` with the
+`backend/tests/test_exams.py` — 59 tests, run by `npm run test:api` with the
 rest of the suite.
 
 Half of them test the engine directly, over hundreds of draws, because "it
@@ -165,3 +165,28 @@ throwaway database by setting the environment at import time, and importing
 `backend.app.database` above it would bind the engine to the real database —
 where this suite would then write its 5,400 fixture questions. The bank fixture
 asserts the database path as a second line of defence.
+
+
+### The production audit (2026-09-18)
+
+Run against the real banks and a throwaway copy of the application, before the
+exam system was declared ready. The scripts are one-off and not in the
+repository; what they established is pinned by the tests above.
+
+| Area | Result |
+|---|---|
+| Database | 5,400 questions, 300 at each of 18 levels, 5,400 unique ids, no fixtures, no orphans, the 5 pre-existing accounts and their data untouched |
+| Randomisation | 1,000 papers × 18 levels = 18,000 papers: every paper 40 unique questions; 1,000/1,000 distinct at every level, 0 repeated sets; mean overlap 5.34–5.65 (uniform sampling gives 5.33); all 300 questions reached at every level; 0 questions pinned to a position |
+| Frequency | median appearances on the expected 133 per 1,000 papers; the spread (≈3%–19%) follows source-group size — questions sharing a crowded source compete for one slot — which is the balancing working, not a bias |
+| Security | 30 checks against raw API responses |
+| Timer | 14 checks at 45 minutes and at 0 (disabled) |
+| Pass mark | 42 checks: 0, 1, 23, 24, 25, 39, 40 of 40 at 60% and at 75% |
+| Exam size | 21 checks at 25, 40 and 60 |
+| Data integrity | 12 checks: a sat paper survives option reordering, prompt rewriting, retirement and hard deletion |
+| Admin | 20 checks, including a scan of every admin response for credential-shaped fields |
+| Interface | 207 checks: three sites × desktop, tablet, phone, sitting a real paper on each — direction, language, overflow, palette states, refresh, confirmation, result, history |
+
+Fixes it produced: 142 missing explanations filled; length-giveaway answers cut
+from 2.65% to 0.91% by preferring distractors of similar length; the paper
+snapshot; the exact pass decision; Arabic instructions and interface for
+TurkishPath and KurdishPath; bidi isolation of tested content.

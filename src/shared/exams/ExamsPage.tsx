@@ -8,9 +8,10 @@ import { ErrorState, LoadingState } from '@/shared/components/States';
 import { ProgressBar } from '@/shared/components/Progress';
 import { cx, timeAgo } from '@/shared/utilities/format';
 import {
-  EXAM_LANGUAGE, formatClock, getHistory, getOverview, startExam,
+  formatClock, getHistory, getOverview, startExam,
   type ExamHistoryRow, type ExamLevelId, type ExamOverview, type ExamSite,
 } from './api';
+import { LANGUAGE_NAME, SITE_LANG, strings } from './strings';
 import './exams.css';
 
 /**
@@ -23,6 +24,12 @@ import './exams.css';
  * instead of failing when the learner presses Start.
  */
 export default function ExamsPage({ site }: { site: ExamSite }) {
+  // The site decides the language of its own interface, exactly as it does
+  // for its lessons: EnglishPath speaks English, TurkishPath and KurdishPath
+  // speak Arabic — and so do their exam questions.
+  const lang = SITE_LANG[site] ?? 'en';
+  const t = strings(lang);
+  const languageName = LANGUAGE_NAME[lang][site] ?? site;
   const navigate = useNavigate();
   const [overview, setOverview] = useState<ExamOverview | null>(null);
   const [history, setHistory] = useState<ExamHistoryRow[]>([]);
@@ -37,9 +44,9 @@ export default function ExamsPage({ site }: { site: ExamSite }) {
         setHistory(past);
       })
       .catch((cause: unknown) => {
-        setError(cause instanceof ApiError ? cause.message : 'The exam hall could not be loaded.');
+        setError(cause instanceof ApiError ? cause.message : t.hallFailed);
       });
-  }, [site]);
+  }, [site, t]);
 
   useEffect(load, [load]);
 
@@ -50,27 +57,24 @@ export default function ExamsPage({ site }: { site: ExamSite }) {
       const attempt = await startExam(site, level);
       navigate(`/${site}/exams/${attempt.id}`);
     } catch (cause: unknown) {
-      setError(cause instanceof ApiError ? cause.message : 'The exam could not be started.');
+      setError(cause instanceof ApiError ? cause.message : t.startFailed);
       setBusy(null);
     }
   };
 
   if (error && !overview) return <ErrorState message={error} onRetry={load} />;
-  if (!overview) return <LoadingState label="Opening the exam hall…" />;
+  if (!overview) return <LoadingState label={t.openingHall} />;
 
   const active = overview.active_attempt;
   const minutes = Math.round(overview.time_limit_s / 60);
 
   return (
-    <div className="os-exam">
+    <div className="os-exam" dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang}>
       <header className="os-page-header">
-        <p className="os-eyebrow">{EXAM_LANGUAGE[site]} examinations</p>
-        <h1 className="os-page-title">Test what you know</h1>
+        <p className="os-eyebrow">{t.eyebrow(languageName)}</p>
+        <h1 className="os-page-title">{t.hallTitle}</h1>
         <p className="os-page-desc">
-          Each paper is {overview.exam_size} questions drawn at random from that level’s bank
-          of {overview.bank_target}
-          {overview.time_limit_s > 0 && <>, with {minutes} minutes to finish</>}.
-          You need {overview.pass_mark}% to pass. No two papers are the same.
+          {t.hallIntro(overview.exam_size, overview.bank_target, minutes, overview.pass_mark)}
         </p>
       </header>
 
@@ -80,27 +84,27 @@ export default function ExamsPage({ site }: { site: ExamSite }) {
         <section className="os-card os-card--pad" aria-labelledby="os-exam-live">
           <div className="os-exam-result-head">
             <div>
-              <p className="os-eyebrow">In progress</p>
+              <p className="os-eyebrow">{t.inProgress}</p>
               <h2 id="os-exam-live" className="os-section-title">
-                {levelName(overview, active.level)} — paper {active.code}
+                {t.levelName[active.level] ?? levelName(overview, active.level)} — {t.paperLabel} <bdi>{active.code}</bdi>
               </h2>
               <p className="os-section-desc">
-                Started {timeAgo(active.started_at)}
+                {timeAgo(active.started_at)}
                 {active.seconds_left != null && active.time_limit_s > 0 && (
-                  <> · {formatClock(active.seconds_left)} left</>
+                  <> · {formatClock(active.seconds_left)}</>
                 )}
               </p>
             </div>
             <Link to={`/${site}/exams/${active.id}`} className="os-btn os-btn--platform">
               <Play size={16} aria-hidden />
-              Continue
+              {t.continueExam}
             </Link>
           </div>
         </section>
       )}
 
       <section aria-labelledby="os-exam-levels-heading">
-        <h2 id="os-exam-levels-heading" className="os-section-heading">Choose a level</h2>
+        <h2 id="os-exam-levels-heading" className="os-section-heading">{t.chooseLevel}</h2>
         <div className="os-exam-levels">
           {overview.levels.map((level) => {
             const ready = level.ready;
@@ -113,11 +117,9 @@ export default function ExamsPage({ site }: { site: ExamSite }) {
                 <div className="os-exam-level__top">
                   <span className="os-exam-level__code" aria-hidden>{level.code}</span>
                   <div>
-                    <p className="os-exam-level__name">{level.name}</p>
+                    <p className="os-exam-level__name">{t.levelName[level.level] ?? level.name}</p>
                     <p className="os-exam-level__meta">
-                      {ready
-                        ? `${level.bank_size} questions in the bank`
-                        : `${level.bank_size} questions — not ready yet`}
+                      {ready ? t.inBank(level.bank_size) : t.notReady(level.bank_size)}
                     </p>
                   </div>
                 </div>
@@ -126,21 +128,21 @@ export default function ExamsPage({ site }: { site: ExamSite }) {
                   <div>
                     <ProgressBar
                       value={best}
-                      label={`Best result in ${level.code}`}
+                      label={t.bestResultIn(level.code)}
                       size="sm"
                     />
                     <p className="os-exam-level__meta" style={{ marginTop: '0.35rem' }}>
-                      Best {best}% · {level.attempts} attempt{level.attempts === 1 ? '' : 's'}
+                      {t.bestOf(best, level.attempts)}
                     </p>
                   </div>
                 ) : (
-                  <p className="os-exam-level__meta">Not attempted yet</p>
+                  <p className="os-exam-level__meta">{t.notAttempted}</p>
                 )}
 
                 <div className="os-exam-level__foot">
                   {level.passed ? (
                     <span className="os-badge os-badge--success">
-                      <CheckCircle2 size={13} aria-hidden /> Passed
+                      <CheckCircle2 size={13} aria-hidden /> {t.passedBadge}
                     </span>
                   ) : <span />}
                   <button
@@ -148,14 +150,11 @@ export default function ExamsPage({ site }: { site: ExamSite }) {
                     className="os-btn os-btn--platform os-btn--sm"
                     disabled={!ready || busy !== null || Boolean(active)}
                     onClick={() => begin(level.level)}
-                    title={
-                      active ? 'Finish the paper you have open first'
-                        : ready ? undefined : 'This level does not have enough questions yet'
-                    }
+                    title={active ? t.finishFirst : ready ? undefined : t.levelNotReady}
                   >
                     {!ready && <Lock size={14} aria-hidden />}
-                    {busy === level.level ? 'Starting…'
-                      : level.attempts > 0 ? 'Sit again' : 'Start exam'}
+                    {busy === level.level ? t.starting
+                      : level.attempts > 0 ? t.sitAgain : t.start}
                   </button>
                 </div>
               </article>
@@ -166,32 +165,22 @@ export default function ExamsPage({ site }: { site: ExamSite }) {
 
       <section className="os-card os-card--pad" aria-labelledby="os-exam-rules">
         <h2 id="os-exam-rules" className="os-section-title">
-          <ShieldCheck size={17} aria-hidden style={{ verticalAlign: '-2px' }} /> How the exam works
+          <ShieldCheck size={17} aria-hidden style={{ verticalAlign: '-2px' }} /> {t.howItWorks}
         </h2>
         <ul className="os-list">
           <li className="os-list-item">
             <ClipboardList size={15} aria-hidden />
-            <span>
-              Your {overview.exam_size} questions are chosen at random, then shuffled. Two people
-              sitting the same level get different papers in a different order.
-            </span>
+            <span>{t.ruleRandom(overview.exam_size)}</span>
           </li>
           {overview.time_limit_s > 0 && (
             <li className="os-list-item">
               <Clock size={15} aria-hidden />
-              <span>
-                You have {minutes} minutes. The clock runs on the server, so closing the tab does
-                not stop it — but your answers are saved as you go, and you can carry on where you
-                left off.
-              </span>
+              <span>{t.ruleTimer(minutes)}</span>
             </li>
           )}
           <li className="os-list-item">
             <Award size={15} aria-hidden />
-            <span>
-              You can move between questions freely and change any answer until you hand the paper
-              in. Nothing is marked, and no answer is revealed, until you submit.
-            </span>
+            <span>{t.ruleFree}</span>
           </li>
         </ul>
       </section>
@@ -199,7 +188,7 @@ export default function ExamsPage({ site }: { site: ExamSite }) {
       {history.length > 0 && (
         <section aria-labelledby="os-exam-history-heading">
           <h2 id="os-exam-history-heading" className="os-section-heading">
-            <History size={17} aria-hidden style={{ verticalAlign: '-3px' }} /> Your attempts
+            <History size={17} aria-hidden style={{ verticalAlign: '-3px' }} /> {t.yourAttempts}
           </h2>
           <div className="os-exam-history">
             {history.map((row) => (
@@ -207,10 +196,10 @@ export default function ExamsPage({ site }: { site: ExamSite }) {
                 <span className="os-exam-history__level">{levelCode(overview, row.level)}</span>
                 <span>{row.score} / {row.size}</span>
                 <span className={cx('os-badge', row.passed ? 'os-badge--success' : 'os-badge--error')}>
-                  {row.percentage}% {row.passed ? 'Passed' : 'Failed'}
+                  {row.percentage}% {row.passed ? t.passed : t.notPassed}
                 </span>
                 {row.status === 'expired' && (
-                  <span className="os-badge os-badge--warning">Time ran out</span>
+                  <span className="os-badge os-badge--warning">{t.timeRanOut}</span>
                 )}
                 <span className="os-exam-history__when">
                   {timeAgo(row.submitted_at ?? row.started_at)}

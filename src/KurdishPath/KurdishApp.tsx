@@ -134,7 +134,10 @@ function KurdishLayout() {
   const section = SECTIONS.has(first) ? first : undefined;
   // The accounts page is an academy screen, not a KurdishPath page: KurdishPath's
   // element styles must not reach its forms and tables.
+  // Shared academy screens do not take KurdishPath's element styling.
   const academyScreen = first === 'accounts' || first === 'exams' || first === 'exam-bank';
+  // Of those, the ones whose text is English and must be read left to right.
+  const englishScreen = first === 'accounts' || first === 'exam-bank';
 
   // KurdishPath's old hash URLs (#/alphabet/be) still resolve.
   useEffect(() => {
@@ -157,12 +160,15 @@ function KurdishLayout() {
       lang="ar"
       visitTitle="KurdishPath"
       contentClassName={academyScreen ? 'os-academy-screen' : 'ku-scope'}
-      // The academy screens — accounts and the examinations — are written in
-      // English and shared with the other sites. Inside KurdishPath's rtl
-      // frame their sentences would be reordered by the bidi algorithm
-      // ("questions in the bank 300", a full stop leading the line), so the
-      // content box is marked ltr/en while the chrome around it stays rtl.
-      contentAttributes={academyScreen
+      // The accounts console is a shared academy screen written in English.
+      // Left in KurdishPath's rtl frame its sentences are reordered by the
+      // bidi algorithm ("questions in the bank 300", a full stop leading the
+      // line), so that one box is marked ltr/en while the chrome stays rtl.
+      //
+      // The examinations are NOT in that group: their interface and their
+      // questions are both Arabic, so they keep the site's own direction and
+      // set it themselves.
+      contentAttributes={englishScreen
         ? { 'data-section': section, dir: 'ltr', lang: 'en' }
         : { 'data-section': section }}
       sidebar={(close) => <KurdishSidebar onNavigate={close} />}

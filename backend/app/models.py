@@ -282,6 +282,20 @@ class ExamAttempt(Base):
 
     # in_progress | submitted | expired
     status: Mapped[str] = mapped_column(String(16), default="in_progress", index=True)
+    # The paper as it was actually sat, written once when the attempt is marked:
+    # one entry per question with the prompt, passage, options, answer index and
+    # explanation exactly as the learner saw them.
+    #
+    # Without this, reviewing an old paper reads the live bank, so an editor
+    # correcting a question afterwards would silently rewrite history — the
+    # learner's stored choice index would point at a different option and the
+    # review would show a question they never sat. The score was always safe
+    # (it is stored), but a result nobody can review is not much of a record.
+    #
+    # Empty for attempts still in progress (they are rendered from the live
+    # bank, so a typo fixed mid-paper reaches the learner) and for attempts
+    # submitted before this column existed, which fall back to a live read.
+    paper: Mapped[list] = mapped_column(JSON, default=list)
     score: Mapped[int] = mapped_column(Integer, default=0)
     percentage: Mapped[int] = mapped_column(Integer, default=0)
     passed: Mapped[bool] = mapped_column(Boolean, default=False)

@@ -9,9 +9,10 @@ import { ProgressBar } from '@/shared/components/Progress';
 import { ErrorState, LoadingState } from '@/shared/components/States';
 import { cx } from '@/shared/utilities/format';
 import {
-  EXAM_LANGUAGE, answerQuestion, formatClock, getAttempt, submitExam,
+  answerQuestion, formatClock, getAttempt, submitExam,
   type ExamAttempt, type ExamSite,
 } from './api';
+import { LANGUAGE_NAME, SITE_LANG, strings } from './strings';
 import './exams.css';
 
 const LETTERS = 'ABCDEFGH';
@@ -29,6 +30,8 @@ const LETTERS = 'ABCDEFGH';
  * debugger buys nothing.
  */
 export default function ExamSitting({ site }: { site: ExamSite }) {
+  const lang = SITE_LANG[site] ?? 'en';
+  const t = strings(lang);
   const { attemptId } = useParams();
   const id = Number(attemptId);
 
@@ -47,7 +50,7 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
 
   const load = useCallback(() => {
     if (!Number.isFinite(id)) {
-      setError('That exam address is not valid.');
+      setError(t.badAddress);
       return;
     }
     setError(null);
@@ -59,9 +62,9 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
         setLeft(data.seconds_left);
       })
       .catch((cause: unknown) => {
-        setError(cause instanceof ApiError ? cause.message : 'This exam could not be opened.');
+        setError(cause instanceof ApiError ? cause.message : t.examFailed);
       });
-  }, [site, id]);
+  }, [site, id, t]);
 
   useEffect(load, [load]);
 
@@ -95,7 +98,7 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
       // Put it back: the server is the record, so a failed save must not leave
       // the learner believing an answer was stored.
       setPicked((current) => ({ ...current, [questionId]: picked[questionId] ?? null }));
-      setError(cause instanceof ApiError ? cause.message : 'That answer could not be saved.');
+      setError(cause instanceof ApiError ? cause.message : t.saveFailed);
     } finally {
       setSaving(false);
     }
@@ -125,12 +128,12 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
       if (cause instanceof ApiError && cause.status === 409) {
         load();      // already submitted elsewhere — show the result
       } else {
-        setError(cause instanceof ApiError ? cause.message : 'The exam could not be submitted.');
+        setError(cause instanceof ApiError ? cause.message : t.submitFailed);
       }
     } finally {
       setSubmitting(false);
     }
-  }, [attempt, site, load]);
+  }, [attempt, site, load, t]);
 
   submitRef.current = hand_in;
 
@@ -163,7 +166,7 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
   );
 
   if (error && !attempt) return <ErrorState message={error} onRetry={load} />;
-  if (!attempt) return <LoadingState label="Opening your paper…" />;
+  if (!attempt) return <LoadingState label={t.openingPaper} />;
 
   if (!live) return <Result site={site} attempt={attempt} />;
 
@@ -174,23 +177,23 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
       : left <= 300 ? 'os-exam-clock--warn' : '';
 
   return (
-    <div className="os-exam">
+    <div className="os-exam" dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang}>
       <div className="os-exam-bar">
         <div className="os-exam-bar__group">
-          <strong>Question {at + 1} / {questions.length}</strong>
+          <strong>{t.questionOf(at + 1, questions.length)}</strong>
           <span className="os-badge os-badge--muted">{attempt.level.toUpperCase().replace('PLUS', '+')}</span>
         </div>
         <div className="os-exam-bar__group">
           <span aria-live="polite" className="os-exam-level__meta">
-            {answeredCount} answered · {unanswered} left
-            {saving && <> · saving…</>}
+            {t.answeredLeft(answeredCount, unanswered)}
+            {saving && <> · {t.saving}</>}
           </span>
           {attempt.time_limit_s > 0 && left != null && (
             <span className={cx('os-exam-clock', clockClass)} role="timer" aria-live="off">
               <Clock size={14} aria-hidden />
               {formatClock(left)}
               <span className="sr-only">
-                {left <= 60 ? ' remaining — less than a minute' : ' remaining'}
+                {left <= 60 ? t.underAMinute : t.timeRemaining}
               </span>
             </span>
           )}
@@ -200,14 +203,14 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
             onClick={() => setConfirming(true)}
             disabled={submitting}
           >
-            {submitting ? 'Submitting…' : 'Submit'}
+            {submitting ? t.submitting : t.submit}
           </button>
         </div>
       </div>
 
       <ProgressBar
         value={(answeredCount / (questions.length || 1)) * 100}
-        label="Questions answered"
+        label={t.questionsAnswered}
         size="sm"
       />
 
@@ -218,7 +221,7 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
           {current && (
             <>
               <div className="os-exam-bar__group" style={{ justifyContent: 'space-between' }}>
-                <span className="os-eyebrow">{current.category}</span>
+                <span className="os-eyebrow">{t.category(current.category)}</span>
                 <button
                   type="button"
                   className={cx('os-btn os-btn--ghost os-btn--sm')}
@@ -226,14 +229,14 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
                   aria-pressed={Boolean(flags[current.id])}
                 >
                   <Flag size={14} aria-hidden />
-                  {flags[current.id] ? 'Flagged for review' : 'Flag for review'}
+                  {flags[current.id] ? t.flagged : t.flag}
                 </button>
               </div>
 
-              {current.passage && <p className="os-exam-passage">{current.passage}</p>}
+              {current.passage && <p className="os-exam-passage" dir="auto">{current.passage}</p>}
               <h1 className="os-exam-prompt">{current.prompt}</h1>
 
-              <div className="os-exam-options" role="group" aria-label="Answer options">
+              <div className="os-exam-options" role="group" aria-label={t.answerOptions}>
                 {current.options.map((option, index) => {
                   const chosen = picked[current.id] === index;
                   return (
@@ -245,7 +248,7 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
                       onClick={() => choose(current.id, index)}
                     >
                       <span className="os-exam-option__key" aria-hidden>{LETTERS[index]}</span>
-                      <span className="os-exam-option__text">{option}</span>
+                      <span className="os-exam-option__text" dir="auto">{option}</span>
                     </button>
                   );
                 })}
@@ -258,7 +261,7 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
                   onClick={() => setAt((value) => Math.max(0, value - 1))}
                   disabled={at === 0}
                 >
-                  <ArrowLeft size={15} aria-hidden /> Previous
+                  <ArrowLeft size={15} aria-hidden /> {t.previous}
                 </button>
                 <button
                   type="button"
@@ -266,7 +269,7 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
                   onClick={() => setAt((value) => Math.min(questions.length - 1, value + 1))}
                   disabled={at === questions.length - 1}
                 >
-                  Next <ArrowRight size={15} aria-hidden />
+                  {t.next} <ArrowRight size={15} aria-hidden />
                 </button>
               </div>
             </>
@@ -275,8 +278,8 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
 
         <aside className="os-exam-aside">
           <div className="os-card os-card--pad">
-            <h2 className="os-section-title" style={{ fontSize: '0.95rem' }}>Your paper</h2>
-            <div className="os-exam-palette" role="group" aria-label="Go to question">
+            <h2 className="os-section-title" style={{ fontSize: '0.95rem' }}>{t.yourPaper}</h2>
+            <div className="os-exam-palette" role="group" aria-label={t.goToQuestion}>
               {questions.map((question, index) => (
                 <button
                   key={question.id}
@@ -290,9 +293,9 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
                   onClick={() => setAt(index)}
                   aria-current={index === at ? 'true' : undefined}
                   aria-label={
-                    `Question ${index + 1}`
-                    + (picked[question.id] != null ? ', answered' : ', not answered')
-                    + (flags[question.id] ? ', flagged' : '')
+                    `${t.questionN(index + 1)} — `
+                    + (picked[question.id] != null ? t.legendAnswered : t.legendUnanswered)
+                    + (flags[question.id] ? `, ${t.legendFlagged}` : '')
                   }
                 >
                   {index + 1}
@@ -300,17 +303,17 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
               ))}
             </div>
             <div className="os-exam-legend" style={{ marginTop: '0.75rem' }}>
-              <span><i style={{ background: 'var(--platform-accent, var(--os-primary))' }} /> Answered</span>
-              <span><i /> Not answered</span>
-              <span><i style={{ background: 'var(--os-warning)' }} /> Flagged</span>
+              <span><i style={{ background: 'var(--platform-accent, var(--os-primary))' }} /> {t.legendAnswered}</span>
+              <span><i /> {t.legendUnanswered}</span>
+              <span><i style={{ background: 'var(--os-warning)' }} /> {t.legendFlagged}</span>
             </div>
           </div>
 
           {(unanswered > 0 || flagged > 0) && (
             <div className="os-card os-card--pad">
               <p className="os-exam-level__meta">
-                {unanswered > 0 && <>{unanswered} question{unanswered === 1 ? '' : 's'} unanswered. </>}
-                {flagged > 0 && <>{flagged} flagged for review.</>}
+                {unanswered > 0 && <>{t.unansweredCount(unanswered)} </>}
+                {flagged > 0 && <>{t.flaggedCount(flagged)}</>}
               </p>
               {unanswered > 0 && (
                 <button
@@ -322,7 +325,7 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
                     if (next >= 0) setAt(next);
                   }}
                 >
-                  Go to the first unanswered
+                  {t.goToFirstUnanswered}
                 </button>
               )}
             </div>
@@ -332,29 +335,26 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
 
       <Modal
         open={confirming}
-        title="Hand in your paper?"
+        title={t.confirmTitle}
         onClose={() => setConfirming(false)}
         actions={(
           <>
             <button type="button" className="os-btn os-btn--ghost" onClick={() => setConfirming(false)}>
-              Keep working
+              {t.keepWorking}
             </button>
             <button type="button" className="os-btn os-btn--platform" onClick={hand_in}>
-              Submit exam
+              {t.submitExam}
             </button>
           </>
         )}
       >
-        <p>
-          You have answered {answeredCount} of {questions.length} questions.
-        </p>
+        <p>{t.confirmAnswered(answeredCount, questions.length)}</p>
         {unanswered > 0 && (
           <p className="os-hint">
-            <AlertTriangle size={14} aria-hidden /> {unanswered} question
-            {unanswered === 1 ? ' is' : 's are'} still blank and will be marked as wrong.
+            <AlertTriangle size={14} aria-hidden /> {t.confirmBlank(unanswered)}
           </p>
         )}
-        <p className="os-hint">Once you submit you cannot change your answers.</p>
+        <p className="os-hint">{t.confirmFinal}</p>
       </Modal>
     </div>
   );
@@ -365,6 +365,9 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
 /* ------------------------------------------------------------------ */
 
 function Result({ site, attempt }: { site: ExamSite; attempt: ExamAttempt }) {
+  const lang = SITE_LANG[site] ?? 'en';
+  const t = strings(lang);
+  const languageName = LANGUAGE_NAME[lang][site] ?? site;
   const chosen = useMemo(
     () => Object.fromEntries(attempt.responses.map((r) => [r.question_id, r.choice_index])),
     [attempt.responses],
@@ -372,17 +375,16 @@ function Result({ site, attempt }: { site: ExamSite; attempt: ExamAttempt }) {
   const when = attempt.submitted_at ?? attempt.started_at;
 
   return (
-    <div className="os-exam">
+    <div className="os-exam" dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang}>
       <header className="os-page-header">
-        <p className="os-eyebrow">{EXAM_LANGUAGE[site]} examination · {attempt.level.toUpperCase().replace('PLUS', '+')}</p>
-        <h1 className="os-page-title">Your result</h1>
+        <p className="os-eyebrow">
+          {t.resultEyebrow(languageName, attempt.level.toUpperCase().replace('PLUS', '+'))}
+        </p>
+        <h1 className="os-page-title">{t.resultTitle}</h1>
       </header>
 
       {attempt.status === 'expired' && (
-        <div className="os-alert os-alert--warning" role="status">
-          Time ran out, so the paper was handed in automatically. It has been marked on the
-          answers you gave.
-        </div>
+        <div className="os-alert os-alert--warning" role="status">{t.expiredNotice}</div>
       )}
 
       <section className="os-card os-card--pad">
@@ -393,44 +395,48 @@ function Result({ site, attempt }: { site: ExamSite; attempt: ExamAttempt }) {
           </div>
           <div className={cx('os-exam-verdict', attempt.passed ? 'os-exam-verdict--pass' : 'os-exam-verdict--fail')}>
             {attempt.passed ? <CheckCircle2 size={18} aria-hidden /> : <XCircle size={18} aria-hidden />}
-            {attempt.percentage}% — {attempt.passed ? 'Passed' : 'Not passed'}
+            {attempt.percentage}% — {attempt.passed ? t.passed : t.notPassed}
           </div>
         </div>
 
-        <ProgressBar value={attempt.percentage} label="Your score" size="lg" />
+        <ProgressBar value={attempt.percentage} label={t.yourScore} size="lg" />
 
         <div className="os-stat-grid" style={{ marginTop: '1rem' }}>
           <div className="os-stat-card">
-            <p className="os-stat__label">Correct</p>
+            <p className="os-stat__label">{t.correct}</p>
             <p className="os-stat__value">{attempt.correct}</p>
           </div>
           <div className="os-stat-card">
-            <p className="os-stat__label">Incorrect</p>
+            <p className="os-stat__label">{t.incorrect}</p>
             <p className="os-stat__value">{attempt.incorrect}</p>
           </div>
           <div className="os-stat-card">
-            <p className="os-stat__label">Unanswered</p>
+            <p className="os-stat__label">{t.unanswered}</p>
             <p className="os-stat__value">{attempt.unanswered}</p>
           </div>
           <div className="os-stat-card">
-            <p className="os-stat__label">Pass mark</p>
+            <p className="os-stat__label">{t.passMark}</p>
             <p className="os-stat__value">{attempt.pass_mark}%</p>
           </div>
         </div>
 
         <p className="os-exam-level__meta" style={{ marginTop: '1rem' }}>
-          Paper {attempt.code} · {new Date(when).toLocaleString()}
+          {/* The code is Latin and the date is digits and slashes: left bare in
+              right-to-left text they merge into one run and scramble. */}
+          {t.paperLabel} <bdi>{attempt.code}</bdi>
+          {' · '}
+          <bdi>{new Date(when).toLocaleString(lang === 'ar' ? 'ar' : 'en-GB')}</bdi>
         </p>
 
         <div className="os-exam-bar__group" style={{ marginTop: '1rem' }}>
           <Link to={`/${site}/exams`} className="os-btn os-btn--platform os-btn--sm">
-            <RotateCcw size={15} aria-hidden /> Back to the exam hall
+            <RotateCcw size={15} aria-hidden /> {t.backToHall}
           </Link>
         </div>
       </section>
 
       <section aria-labelledby="os-exam-review-heading">
-        <h2 id="os-exam-review-heading" className="os-section-heading">Every question</h2>
+        <h2 id="os-exam-review-heading" className="os-section-heading">{t.everyQuestion}</h2>
         <div className="os-exam-review">
           {attempt.questions.map((question, index) => {
             const mine = chosen[question.id] ?? null;
@@ -438,19 +444,19 @@ function Result({ site, attempt }: { site: ExamSite; attempt: ExamAttempt }) {
             return (
               <article key={question.id} className="os-card os-card--pad os-exam-review__item">
                 <div className="os-bank-question__head">
-                  <span>Question {index + 1}</span>
+                  <span>{t.questionN(index + 1)}</span>
                   <span>·</span>
-                  <span>{question.category}</span>
+                  <span>{t.category(question.category)}</span>
                   {mine == null ? (
-                    <span className="os-badge os-badge--warning">Not answered</span>
+                    <span className="os-badge os-badge--warning">{t.notAnswered}</span>
                   ) : mine === right ? (
-                    <span className="os-badge os-badge--success">Correct</span>
+                    <span className="os-badge os-badge--success">{t.correct}</span>
                   ) : (
-                    <span className="os-badge os-badge--error">Incorrect</span>
+                    <span className="os-badge os-badge--error">{t.incorrect}</span>
                   )}
                 </div>
 
-                {question.passage && <p className="os-exam-passage">{question.passage}</p>}
+                {question.passage && <p className="os-exam-passage" dir="auto">{question.passage}</p>}
                 <p className="os-exam-prompt">{question.prompt}</p>
 
                 <div className="os-exam-options">
@@ -465,9 +471,10 @@ function Result({ site, attempt }: { site: ExamSite; attempt: ExamAttempt }) {
                     >
                       <span className="os-exam-option__key" aria-hidden>{LETTERS[optionIndex]}</span>
                       <span className="os-exam-option__text">
-                        {option}
-                        {optionIndex === right && <strong> — correct answer</strong>}
-                        {optionIndex === mine && optionIndex !== right && <strong> — your answer</strong>}
+                        {/* isolated, so the verdict after it stays in the page's direction */}
+                        <bdi>{option}</bdi>
+                        {optionIndex === right && <strong>{t.correctAnswer}</strong>}
+                        {optionIndex === mine && optionIndex !== right && <strong>{t.yourAnswer}</strong>}
                       </span>
                     </div>
                   ))}

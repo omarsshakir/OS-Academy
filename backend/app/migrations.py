@@ -18,6 +18,12 @@ ones, so changes to existing tables are applied here, once, at startup.
    logged, because moving it would make a sign-in ambiguous; resolve it by
    renaming the other account and promoting from the accounts console.
 
+3. The examination paper snapshot. `exam_attempts` gains a `paper` column
+   holding the questions exactly as they were sat, so an administrator
+   correcting the bank afterwards cannot change what an old result says.
+   Attempts sat before the column existed keep an empty snapshot and are
+   still read from the live bank.
+
 Before a SQLite database is changed, it is copied with SQLite's online backup
 API into a `backups/` folder next to the database file, so the previous state
 can always be restored.
@@ -70,9 +76,34 @@ def _site_bound_admins(conn) -> list[tuple[int, str]]:
         "ORDER BY created_at, id")).all()]
 
 
+def _exam_paper_column(engine: Engine) -> None:
+    """Step 3: give exam_attempts its paper snapshot.
+
+    Attempts sat before this column existed keep an empty snapshot and are
+    still rendered from the live bank, exactly as they were. Only papers sat
+    from now on are frozen at submission.
+
+    Separate from the main upgrade below because it neither needs a backup nor
+    touches a row: adding a nullable JSON column to SQLite is a metadata-only
+    change, and running it on every start is how a database that skipped a
+    release still catches up.
+    """
+    inspector = inspect(engine)
+    if "exam_attempts" not in set(inspector.get_table_names()):
+        return  # create_all will build it with the column already present
+    columns = {column["name"] for column in inspector.get_columns("exam_attempts")}
+    if "paper" in columns:
+        return
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE exam_attempts ADD COLUMN paper JSON"))
+    log.warning("exam_attempts gained its paper snapshot; papers sat from now on "
+                "are frozen at submission.")
+
+
 def upgrade(engine: Engine) -> None:
     inspector = inspect(engine)
     tables = set(inspector.get_table_names())
+    _exam_paper_column(engine)
     if "users" not in tables:
         return  # a new database: create_all builds the current schema
 

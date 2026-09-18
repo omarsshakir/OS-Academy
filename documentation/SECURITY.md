@@ -78,6 +78,9 @@ Treated as an assessment, not a quiz.
 | Opening another learner's attempt | 404, not 403, so an attempt id cannot be probed for existence. |
 | Stopping the clock | `expires_at` is computed and enforced server-side; the browser's countdown is display only. A late submission is marked on what was answered in time. |
 | Reaching the bank console | `require_admin` on the API and the page guard on `/{site}/exam-bank`, because the page shows answer keys. |
+| An editor rewriting history | A submitted paper is snapshotted onto the attempt; its review and breakdown read the snapshot and the stored marks, never the live bank. |
+| Rounding a failing score up to a pass | The pass decision uses the exact ratio, not the displayed percentage. |
+| Admin responses leaking account data | Attempt listings carry name, address and result only — no password hash, token, session, seed or paper internals (checked by scanning every admin response). |
 
 The banks themselves hold answer keys, so `backend/exam-banks/` is git-ignored
 for the same reason `backend/questions.json` is. The generator is in version

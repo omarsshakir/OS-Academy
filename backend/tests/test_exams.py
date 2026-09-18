@@ -733,6 +733,142 @@ def test_marking_ignores_anything_the_client_claims(client):
     assert again["correct"] == 5
 
 
+def test_a_submitted_paper_is_frozen_against_later_edits(client):
+    """A result must stay reviewable after an editor changes the bank.
+
+    The score was always safe — it is stored — but the review used to be
+    rendered from a live lookup, so reordering a question's options made the
+    learner's stored choice index point at a different answer, and rewriting a
+    prompt showed them a question they had never sat. The paper is now
+    photographed at submission.
+    """
+    token, r = start(client, ENGLISH_LEARNER, level="a2")
+    attempt = r.json()
+    target = attempt["questions"][0]
+    original_prompt = target["prompt"]
+    original_options = list(target["options"])
+
+    db = SessionLocal()
+    try:
+        key = db.get(ExamQuestion, target["id"]).answer_index
+    finally:
+        db.close()
+    chosen_text = original_options[key]
+
+    client.post(f"/api/english/exams/attempt/{attempt['id']}/answer",
+                json={"question_id": target["id"], "choice_index": key}, headers=auth(token))
+    done = client.post(f"/api/english/exams/attempt/{attempt['id']}/submit",
+                       headers=auth(token)).json()
+    assert done["score"] == 1
+
+    # An administrator now rotates the options and rewrites the prompt.
+    admin = signin(client, ADMIN)
+    rotated = [original_options[-1]] + original_options[:-1]
+    client.patch(f"/api/english/admin/exams/questions/{target['id']}", headers=auth(admin),
+                 json={"options": rotated, "answer_index": rotated.index(chosen_text),
+                       "prompt": "A COMPLETELY DIFFERENT QUESTION?"})
+
+    after = client.get(f"/api/english/exams/attempt/{attempt['id']}", headers=auth(token)).json()
+    shown = next(q for q in after["questions"] if q["id"] == target["id"])
+    response = next(x for x in after["responses"] if x["question_id"] == target["id"])
+
+    assert shown["prompt"] == original_prompt, "the review shows a question the learner never sat"
+    assert shown["options"] == original_options, "the review shows options the learner never saw"
+    assert shown["options"][response["choice_index"]] == chosen_text,         "the learner's recorded answer now points at a different option"
+    assert after["score"] == 1 and after["correct"] == 1
+
+
+def test_an_open_paper_still_follows_the_live_bank(client):
+    """The freeze starts at submission, not at the draw.
+
+    An editor fixing a typo while a paper is open should reach the learner;
+    only a handed-in paper stops moving.
+    """
+    token, r = start(client, TURKISH_OTHER, level="b1")
+    attempt = r.json()
+    target = attempt["questions"][0]
+
+    admin = signin(client, ADMIN)
+    client.patch(f"/api/turkish/admin/exams/questions/{target['id']}", headers=auth(admin),
+                 json={"prompt": "A CORRECTED PROMPT?"})
+
+    live = client.get(f"/api/turkish/exams/attempt/{attempt['id']}", headers=auth(token)).json()
+    shown = next(q for q in live["questions"] if q["id"] == target["id"])
+    assert shown["prompt"] == "A CORRECTED PROMPT?"
+
+    db = SessionLocal()
+    try:
+        assert not db.get(ExamAttempt, attempt["id"]).paper, "an open paper should not be frozen"
+    finally:
+        db.close()
+
+
+def test_the_breakdown_does_not_drift_when_the_key_changes(client):
+    """correct/incorrect/unanswered come from the stored mark, not the bank."""
+    token, r = start(client, KURDISH_LEARNER, level="c1")
+    attempt = r.json()
+    db = SessionLocal()
+    try:
+        wanted = {q["id"] for q in attempt["questions"]}
+        keys = {q.id: q.answer_index
+                for q in db.query(ExamQuestion).all() if q.id in wanted}
+    finally:
+        db.close()
+    for question in attempt["questions"][:6]:
+        client.post(f"/api/kurdish/exams/attempt/{attempt['id']}/answer",
+                    json={"question_id": question["id"], "choice_index": keys[question["id"]]},
+                    headers=auth(token))
+    done = client.post(f"/api/kurdish/exams/attempt/{attempt['id']}/submit",
+                       headers=auth(token)).json()
+    assert done["correct"] == 6
+
+    # Move the key on every question of the paper.
+    admin = signin(client, ADMIN)
+    for question in attempt["questions"][:6]:
+        options = question["options"]
+        client.patch(f"/api/kurdish/admin/exams/questions/{question['id']}", headers=auth(admin),
+                     json={"answer_index": (keys[question["id"]] + 1) % len(options)})
+
+    after = client.get(f"/api/kurdish/exams/attempt/{attempt['id']}", headers=auth(token)).json()
+    assert after["score"] == 6 and after["correct"] == 6, "the breakdown drifted with the bank"
+
+
+@pytest.mark.parametrize("correct,size,pass_mark,expected", [
+    (0, 40, 60, False), (1, 40, 60, False), (23, 40, 60, False),
+    (24, 40, 60, True), (25, 40, 60, True), (39, 40, 60, True), (40, 40, 60, True),
+    # The case that motivated deciding on the exact ratio: 119 of 200 is 59.5%,
+    # which Python's round() turns into 60 — a pass on the rounded figure, a
+    # fail on the real one.
+    (119, 200, 60, False), (120, 200, 60, True),
+    # And a boundary at another pass mark.
+    (29, 40, 75, False), (30, 40, 75, True),
+])
+def test_the_pass_decision_uses_the_exact_ratio(correct, size, pass_mark, expected):
+    db = SessionLocal()
+    try:
+        questions = db.query(ExamQuestion).filter(
+            ExamQuestion.site == "english", ExamQuestion.level == "b2").limit(size).all()
+        if len(questions) < size:
+            pytest.skip("fixture bank smaller than this size")
+        learner = db.query(User).filter(User.site == "english").first()
+        attempt = ExamAttempt(user_id=learner.id, site="english", level="b2", seed=7,
+                              question_ids=[q.id for q in questions], status="in_progress",
+                              pass_mark=pass_mark)
+        db.add(attempt)
+        db.flush()
+        for q in questions[:correct]:
+            db.add(ExamResponse(attempt_id=attempt.id, question_id=q.id,
+                                choice_index=q.answer_index))
+        db.flush()
+        exambank.mark(db, attempt)
+        assert attempt.score == correct
+        assert attempt.passed is expected, (
+            f"{correct}/{size} at {pass_mark}% shows {attempt.percentage}% and passed={attempt.passed}")
+        db.rollback()
+    finally:
+        db.close()
+
+
 def test_a_deleted_question_does_not_make_an_old_paper_unmarkable():
     """An editor's change must not penalise a candidate retrospectively."""
     db = SessionLocal()

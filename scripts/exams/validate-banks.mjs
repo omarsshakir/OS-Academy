@@ -85,6 +85,19 @@ for (const site of SITES) {
     perLevel[row.level].push(row);
   }
 
+  /* ---- instruction language ------------------------------------------ */
+  // TurkishPath and KurdishPath speak Arabic to their learners, and so must
+  // their exam instructions. The generator once wrote English ones for them;
+  // this keeps it from happening again. Content inside quotes is exempt — it
+  // is the language being tested.
+  if (site !== 'english') {
+    const english = rows.filter((row) =>
+      /^(What|Which|Choose|Complete|How|Where|In the)\b/.test(row.prompt.trim()));
+    if (english.length) {
+      fail(BRAND[site], `${english.length} question(s) have English instructions, e.g. ${english[0].qid}`);
+    }
+  }
+
   /* ---- per level ---------------------------------------------------- */
   console.log(`  ${BRAND[site]}  —  ${rows.length} questions`);
   for (const level of LEVELS) {

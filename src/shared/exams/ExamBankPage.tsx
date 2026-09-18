@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  CheckCircle2, ClipboardList, Filter, Library, ListChecks, Pencil, Plus, Search,
-  Trash2, X,
+  AlertTriangle, CheckCircle2, ClipboardList, Filter, Library, ListChecks, Pencil,
+  Plus, Search, Trash2, X,
 } from 'lucide-react';
 import { ApiError } from '@/shared/auth/api';
 import { Modal } from '@/shared/components/Modal';
@@ -127,6 +127,18 @@ function Banks({ overview }: { overview: ExamBankOverview }) {
             {overview.pass_rate == null ? '—' : `${overview.pass_rate}%`}
           </p>
         </div>
+      </div>
+
+      <div className="os-alert os-alert--warning" role="note">
+        <AlertTriangle size={16} aria-hidden />
+        <span>
+          <strong>KurdishPath’s levels are provisional.</strong> KurdishPath’s
+          curriculum carries no CEFR ladder, so its six levels are derived from
+          a three-way difficulty tag: beginner → A1/A2, intermediate → B1/B2,
+          advanced → C1/C+. The three bands are ordered correctly, but the two
+          levels inside each band are of the same difficulty and need editorial
+          review before they are presented as CEFR.
+        </span>
       </div>
 
       <div className="os-bank-grid">
@@ -331,17 +343,17 @@ function Questions({ site, onChanged }: { site: ExamSite; onChanged: () => void 
                     </button>
                   )}
                 </div>
-                {question.passage && <p className="os-exam-passage">{question.passage}</p>}
-                <p style={{ fontWeight: 600 }}>{question.prompt}</p>
+                {question.passage && <p className="os-exam-passage" dir="auto">{question.passage}</p>}
+                <p style={{ fontWeight: 600 }} dir="auto">{question.prompt}</p>
                 <ul className="os-bank-options">
                   {question.options.map((option, index) => (
                     <li key={index} data-right={index === question.answer_index}>
                       <span aria-hidden>{'ABCDEFGH'[index]}</span>
-                      <span>{option}</span>
+                      <span dir="auto">{option}</span>
                     </li>
                   ))}
                 </ul>
-                {question.explanation && <p className="os-exam-why">{question.explanation}</p>}
+                {question.explanation && <p className="os-exam-why" dir="auto">{question.explanation}</p>}
               </article>
             ))}
           </div>

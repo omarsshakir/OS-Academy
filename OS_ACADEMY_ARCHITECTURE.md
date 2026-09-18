@@ -535,13 +535,61 @@ Mastery bank leans on `scripts/exams/lib/english-advanced.mjs` — hand-written
 items on idiom, marked grammar, collocation, register and implicature, which is
 what C1+ actually is.
 
-KurdishPath is the one site whose curriculum has no CEFR ladder. Its words
-carry `difficulty` and `topic`, so `assignLevels()` maps the three difficulty
-bands onto six levels and deals each band's words out topic by topic, giving
-both levels of a band a spread of subject matter. That is a judgement standing
-in for an editorial decision KurdishPath has not made; it is documented at the
-top of `scripts/exams/lib/kurdish.mjs` and is meant to be replaced when the
-site gains real level tags.
+**KurdishPath's six levels are provisional.** It is the one site whose
+curriculum has no CEFR ladder: its words carry only `difficulty` (beginner,
+intermediate, advanced) and `topic`. `assignLevels()` maps beginner → A1/A2,
+intermediate → B1/B2 and advanced → C1/C1+, dealing each band's words out topic
+by topic so both levels of a band get a spread of subject matter. The result is
+three genuine difficulty tiers presented as six levels. Across the bands the
+order is sound (an audit of the assigned words gives "I / dog / book" at A1-A2
+and "income / infection / to legislate" at C1-C1+); within a band it is
+arbitrary, so A1 and A2 are the same difficulty on different words, as are
+B1/B2 and C1/C1+. The mapping is deterministic, assigns all 2,579 words, and
+confines no topic of 20+ words to a single level. It is not a CEFR
+classification, the bank console says so, and `scripts/exams/lib/kurdish.mjs`
+lists what editorial review would need to settle.
+
+### A sat paper is a record
+
+When a paper is handed in, `exambank.snapshot()` writes the questions exactly
+as they were sat — prompt, passage, options, key and explanation — onto
+`exam_attempts.paper`. A finished attempt is reviewed from that snapshot, and
+its correct/incorrect breakdown comes from the `is_correct` flag stored at
+marking, never from the live bank. Before this, the score was always safe but
+the review was not: an editor reordering a question's options made a learner's
+stored choice point at a different answer, and rewriting a prompt showed them a
+question they never sat. Open papers still read the live bank, so a typo fixed
+mid-paper reaches the learner. Attempts submitted before the column existed
+(migration step 3) have an empty snapshot and fall back to the live read.
+
+### Marking
+
+`percentage` is `round(correct × 100 / size)` and is what the learner sees.
+`passed` is decided on the exact ratio — `correct × 100 ≥ pass_mark × size` —
+not on the rounded figure, because Python rounds halves to even and a score
+genuinely below the mark could otherwise round up to it (119 of 200 is 59.5%,
+which `round()` makes 60). At the defaults the two agree: 24 of 40 passes,
+23 of 40 does not.
+
+### Language of the exam
+
+Each site speaks to its learners in its own language, in the interface and in
+the question instructions. EnglishPath is English. TurkishPath and KurdishPath
+are Arabic: `src/shared/exams/strings.ts` holds the interface in `en` and `ar`
+(a plain record following TurkishPath's `{ ar, ku }` convention — the project
+has no i18n library and two languages on one screen do not need one), and
+`scripts/exams/lib/strings.mjs` holds the generated instructions. Only
+instructions are translated; the Turkish, Kurdish and English being tested,
+and the Arabic glosses, come from the curricula untouched. The validator fails
+an Arabic-first bank that contains an English instruction.
+
+Tested content is written in three scripts and two directions, so it is
+isolated rather than left to the page: options and passages carry
+`dir="auto"`, review options are wrapped in `<bdi>`, and a value quoted inside
+an Arabic instruction is wrapped in Unicode isolates (FSI…PDI) inside Arabic
+guillemets, so «Merdivenden indik.» keeps its full stop where it belongs.
+Curly quotes are not used in Arabic text: they are not bidi-mirrored, so the
+opening one lands where the closing one should be.
 
 ### Administration
 

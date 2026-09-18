@@ -100,7 +100,9 @@ every CEFR level, reached from the site's sidebar at `/{site}/exams`.
 | Questions per attempt | 40, drawn at random from that level's 300 |
 | Time limit | 45 minutes (`ALGOPATH_EXAM_MINUTES`; `0` turns the clock off) |
 | Pass mark | 60% (`ALGOPATH_EXAM_PASS_MARK`) |
-| Marking | server-side, from the bank |
+| Marking | server-side, from the bank; a handed-in paper is frozen as a record |
+| Language | EnglishPath in English; TurkishPath and KurdishPath in Arabic, interface and instructions |
+| KurdishPath levels | **provisional** — derived from a three-way difficulty tag, not a CEFR ladder |
 
 Both the selection and the order are decided on the server, per attempt, from
 a random seed: two learners sitting the same level get a different forty in a

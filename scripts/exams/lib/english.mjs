@@ -383,7 +383,8 @@ function fromExercise(exercise, { WORDS, next, lesson }) {
         kind: 'grammar', category: 'grammar', difficulty: 'core',
         prompt: clean(exercise.prompt), passage: '',
         options, answer_index: exercise.answer,
-        explanation: exercise.why ?? '', source,
+        explanation: exercise.why || `The correct answer is “${options[exercise.answer]}”.`,
+        source,
       };
     }
     case 'fill': {
@@ -394,11 +395,14 @@ function fromExercise(exercise, { WORDS, next, lesson }) {
         valueOf: (w) => w.en, meaningOf: (w) => w.ar, next,
       });
       if (!wrong) return null;
+      const sentence = clean(exercise.prompt).replace(/_{2,}/g, '_____');
       return mcq({
         kind: 'cloze', category: 'grammar', difficulty: 'core', next,
         prompt: 'Complete the sentence.',
-        passage: clean(exercise.prompt).replace(/_{2,}/g, '_____'),
-        answer, wrong, explanation: exercise.why ?? '', source,
+        passage: sentence,
+        answer, wrong,
+        explanation: exercise.why || sentence.replace('_____', `“${answer}”`),
+        source,
       });
     }
     case 'translate': {

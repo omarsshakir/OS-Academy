@@ -144,6 +144,11 @@ level's bank of 300, with a server-side deadline and a pass mark.
   a late paper is marked on what was answered in time.
 - Starting while a paper is live returns the live paper, so a candidate cannot
   abandon a hard draw and re-roll.
+- **A handed-in paper is a record.** Submission snapshots the questions onto
+  `exam_attempts.paper`; later edits to the bank change neither the review nor
+  the breakdown. The schema step is applied automatically at startup.
+- **Pass or fail is decided on the exact ratio** (`correct × 100 ≥ pass_mark ×
+  size`), not on the rounded percentage shown to the learner.
 
 Load the banks with `python backend/seed_exams.py` after building them with
 `node scripts/exams/generate-banks.mjs`. The load is keyed on `(site, qid)`, so

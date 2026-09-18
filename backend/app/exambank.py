@@ -221,6 +221,39 @@ def _stratified_sample(questions: Sequence[ExamQuestion], size: int,
 # ---------------------------------------------------------------------------
 # marking
 # ---------------------------------------------------------------------------
+def snapshot(db: Session, attempt: ExamAttempt) -> list[dict[str, Any]]:
+    """The paper exactly as it was sat, for storing on the attempt.
+
+    Taken when the paper is marked, not when it is drawn: while a paper is open
+    an editor's correction should still reach the learner, but once it is handed
+    in the paper becomes a record and must stop moving.
+    """
+    by_id = {
+        q.id: q for q in db.scalars(
+            select(ExamQuestion).where(ExamQuestion.id.in_(attempt.question_ids or []))
+        )
+    }
+    out: list[dict[str, Any]] = []
+    for qid in attempt.question_ids or []:
+        question = by_id.get(qid)
+        if question is None:
+            # Deleted between the draw and the submission. Recorded as a gap so
+            # the paper still has 40 entries and the numbering does not shift.
+            out.append({"id": qid, "qid": "", "kind": "", "category": "", "level": "",
+                        "passage": "", "prompt": "", "options": [],
+                        "answer_index": None, "explanation": "", "missing": True})
+            continue
+        out.append({
+            "id": question.id, "qid": question.qid, "kind": question.kind,
+            "category": question.category, "level": question.level,
+            "passage": question.passage or "", "prompt": question.prompt,
+            "options": list(question.options or ()),
+            "answer_index": question.answer_index,
+            "explanation": question.explanation or "",
+        })
+    return out
+
+
 def mark(db: Session, attempt: ExamAttempt) -> dict[str, int]:
     """Grade a submitted attempt from the bank and write the result.
 
@@ -262,7 +295,13 @@ def mark(db: Session, attempt: ExamAttempt) -> dict[str, int]:
     total = len(attempt.question_ids or []) or 1
     attempt.score = correct
     attempt.percentage = round(correct * 100 / total)
-    attempt.passed = attempt.percentage >= attempt.pass_mark
+    # The pass decision is made on the exact ratio, not on the rounded
+    # percentage that is displayed. They agree at the defaults (24 of 40 is
+    # 60% either way), but rounding a borderline score before comparing it
+    # would let a paper that is genuinely below the pass mark round up to it —
+    # and Python rounds halves to even, so it would not even do so
+    # consistently. A pass should not depend on how the number is printed.
+    attempt.passed = correct * 100 >= attempt.pass_mark * total
     return {"correct": correct, "incorrect": incorrect, "unanswered": unanswered}
 
 
@@ -294,23 +333,31 @@ def seconds_left(attempt: ExamAttempt) -> Optional[int]:
 
 
 def summarise(db: Session, attempt: ExamAttempt) -> dict[str, int]:
-    """Correct / incorrect / unanswered for an already-marked attempt."""
-    questions = {
-        q.id: q for q in db.scalars(
-            select(ExamQuestion).where(ExamQuestion.id.in_(attempt.question_ids or []))
-        )
-    }
+    """Correct / incorrect / unanswered for an attempt.
+
+    For a finished attempt this reads the `is_correct` flag written when the
+    paper was marked, NOT the live bank. Recomputing against the bank would
+    make an old result drift whenever an editor corrected a question — the
+    stored score would say one thing and the breakdown beside it another.
+
+    While an attempt is still open there is nothing marked yet, so everything
+    answered simply counts as answered.
+    """
     responses = {
         r.question_id: r for r in db.scalars(
             select(ExamResponse).where(ExamResponse.attempt_id == attempt.id)
         )
     }
+    finished = attempt.status in ("submitted", "expired")
     correct = incorrect = unanswered = 0
     for qid in attempt.question_ids or []:
         response = responses.get(qid)
         if response is None or response.choice_index is None:
             unanswered += 1
-        elif qid in questions and response.choice_index == questions[qid].answer_index:
+        elif not finished:
+            # Unmarked: counted as answered, and deliberately not as correct.
+            incorrect += 1
+        elif response.is_correct:
             correct += 1
         else:
             incorrect += 1

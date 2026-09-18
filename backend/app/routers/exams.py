@@ -100,8 +100,13 @@ def _live_attempt(db: Session, user: User, site: str) -> Optional[ExamAttempt]:
 
 
 def _finalise(db: Session, attempt: ExamAttempt, *, expired: bool) -> None:
-    """Mark and close an attempt. Idempotent by the caller's status check."""
+    """Mark and close an attempt. Idempotent by the caller's status check.
+
+    The paper is photographed here, before anything else can change it, so the
+    result stays reviewable however the bank is edited afterwards.
+    """
     counts = exambank.mark(db, attempt)
+    attempt.paper = exambank.snapshot(db, attempt)
     attempt.submitted_at = utcnow()
     attempt.status = "expired" if expired else "submitted"
     db.flush()
@@ -114,18 +119,28 @@ def _serialise(db: Session, attempt: ExamAttempt, *, include_questions: bool = T
 
     questions: list[ExamQuestionPublic] = []
     if include_questions:
-        by_id = {
-            q.id: q for q in db.scalars(
-                select(ExamQuestion).where(ExamQuestion.id.in_(attempt.question_ids or []))
-            )
-        }
-        # Presentation order is the stored order, not the database's.
-        for qid in attempt.question_ids or []:
-            question = by_id.get(qid)
-            if question is None:
-                continue
-            questions.append(ExamQuestionPublic(
-                **exambank.public_question(question, reveal=finished)))
+        if finished and attempt.paper:
+            # A finished paper is served from its own snapshot, so an editor
+            # correcting a question afterwards cannot rewrite what a learner
+            # sat. Questions deleted before the snapshot was taken are kept as
+            # blank entries, so the numbering still matches the paper.
+            for entry in attempt.paper:
+                if entry.get("missing"):
+                    continue
+                questions.append(ExamQuestionPublic(**entry))
+        else:
+            by_id = {
+                q.id: q for q in db.scalars(
+                    select(ExamQuestion).where(ExamQuestion.id.in_(attempt.question_ids or []))
+                )
+            }
+            # Presentation order is the stored order, not the database's.
+            for qid in attempt.question_ids or []:
+                question = by_id.get(qid)
+                if question is None:
+                    continue
+                questions.append(ExamQuestionPublic(
+                    **exambank.public_question(question, reveal=finished)))
 
     responses = [
         ExamResponseOut(

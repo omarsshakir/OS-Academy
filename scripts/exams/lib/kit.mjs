@@ -115,21 +115,40 @@ export function distractors(answer, candidates,
     }
   };
 
-  for (const candidate of shuffle(candidates, next)) {
-    if (out.length >= count) break;
-    const value = clean(valueOf(candidate));
-    if (!value) continue;
-    const k = key(value);
-    if (seen.has(k)) continue;
-    // Two options that mean the same thing make the question unanswerable.
-    if (meaningOf) {
-      const m = meaningKey(candidate);
-      if (!m || meanings.has(m)) continue;
-      meanings.add(m);
+  // Length matters. "How do you say 10 in Turkish?" with the answer "on" and
+  // three long phrases beside it can be answered by anyone who can count
+  // characters, without knowing a word of Turkish. So candidates of a similar
+  // length to the answer are offered first, and the rest are only a fallback —
+  // a preference, never a hard filter, so a question is not lost for want of a
+  // same-length distractor.
+  const answerLength = clean(answer).length;
+  const similar = (value) => {
+    const d = Math.abs(value.length - answerLength);
+    return d <= 4 || (value.length >= answerLength * 0.5 && value.length <= answerLength * 2);
+  };
+
+  const pool = shuffle(candidates, next);
+  const take = (wantSimilar) => {
+    for (const candidate of pool) {
+      if (out.length >= count) return;
+      const value = clean(valueOf(candidate));
+      if (!value) continue;
+      if (similar(value) !== wantSimilar) continue;
+      const k = key(value);
+      if (seen.has(k)) continue;
+      // Two options that mean the same thing make the question unanswerable.
+      if (meaningOf) {
+        const m = meaningKey(candidate);
+        if (!m || meanings.has(m)) continue;
+        meanings.add(m);
+      }
+      seen.add(k);
+      out.push(value);
     }
-    seen.add(k);
-    out.push(value);
-  }
+  };
+  take(true);
+  take(false);
+
   return out.length === count ? out : null;
 }
 

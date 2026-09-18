@@ -22,12 +22,37 @@
  * level a spread of subject matter at a consistent difficulty, which is what a
  * CEFR level is supposed to mean.
  *
- * This is a judgement call standing in for an editorial decision that the
- * KurdishPath curriculum has not yet made. It is deterministic and documented
- * so it can be replaced: when KurdishPath gains real level tags, delete
- * `assignLevels` and read the tag.
+ * PROVISIONAL — READ THIS BEFORE TREATING THESE LEVELS AS CEFR
+ *
+ * This is NOT a CEFR classification. CEFR levels are defined by what a learner
+ * can do, and KurdishPath's content carries no such judgement; all that exists
+ * is a three-way difficulty tag. What this mapping actually produces is:
+ *
+ *   three genuine difficulty tiers, presented as six levels.
+ *
+ * Across the bands the ordering is sound — an audit of the assigned words
+ * gives "I / dog / book / to speak" at A1-A2, "cabbage / photographer /
+ * customs" at B1-B2 and "income / infection / to legislate / to prosecute" at
+ * C1-C1+. Within a band it is arbitrary: A1 and A2 are two halves of the same
+ * beginner pool, so they are not distinguishable from one another in
+ * difficulty, and the same is true of B1/B2 and C1/C1+. A learner who passes
+ * A1 and then sits A2 is sitting a paper of the same difficulty on different
+ * words.
+ *
+ * That is a deliberate, documented stand-in for an editorial decision the
+ * KurdishPath curriculum has not made, not a claim about the learner's CEFR
+ * level. It is deterministic so it can be audited, and isolated in
+ * `assignLevels` so it can be replaced: when KurdishPath gains real level
+ * tags, delete this function and read the tag.
+ *
+ * What editorial review would need to settle:
+ *   - which beginner words are A1 and which are A2 (and likewise B1/B2, C1/C1+)
+ *   - whether the three bands themselves sit at the right CEFR heights
+ *   - whether the grammar topics, currently dealt across the six levels in
+ *     their taught order, belong where they land
  */
 import { Bank, blank, clean, distractors, key, mcq, rng, shuffle } from './kit.mjs';
+import { KU, KU_WORD_CLASS } from './strings.mjs';
 
 const BANDS = {
   beginner: ['a1', 'a2'],
@@ -100,9 +125,9 @@ export function buildKurdish(data, { levels, target }) {
       if (!wrong) continue;
       bank.add(level, mcq({
         kind: 'meaning', category: 'vocabulary', difficulty: 'core', next,
-        prompt: `What does “${word.kurdish}” mean?`,
+        prompt: KU.meaning(word.kurdish),
         answer: word.arabic, wrong,
-        explanation: `“${word.kurdish}” (${word.pronunciation}) means ${word.arabic} — “${word.english}” in English.`,
+        explanation: KU.meansThat(word.kurdish, word.pronunciation, word.arabic, word.english),
         source: `word:${word.id}`,
       }));
     }
@@ -115,9 +140,9 @@ export function buildKurdish(data, { levels, target }) {
       if (!wrong) continue;
       bank.add(level, mcq({
         kind: 'reverse', category: 'vocabulary', difficulty: 'core', next,
-        prompt: `Which Kurdish word means “${word.arabic}”?`,
+        prompt: KU.reverse(word.arabic),
         answer: word.kurdish, wrong,
-        explanation: `${word.arabic} is “${word.kurdish}” (${word.pronunciation}).`,
+        explanation: KU.glossIs(word.arabic, word.kurdish, word.pronunciation),
         source: `word:${word.id}`,
       }));
     }
@@ -130,9 +155,9 @@ export function buildKurdish(data, { levels, target }) {
       if (!wrong) continue;
       bank.add(level, mcq({
         kind: 'translate', category: 'translation', difficulty: 'core', next,
-        prompt: `What is “${word.kurdish}” in English?`,
+        prompt: KU.toEnglish(word.kurdish),
         answer: word.english, wrong,
-        explanation: `“${word.kurdish}” = ${word.english} (${word.arabic}).`,
+        explanation: KU.equalsEnglish(word.kurdish, word.english, word.arabic),
         source: `word:${word.id}`,
       }));
     }
@@ -149,7 +174,7 @@ export function buildKurdish(data, { levels, target }) {
       if (!wrong) continue;
       bank.add(level, mcq({
         kind: 'cloze', category: 'vocabulary', difficulty: 'core', next,
-        prompt: 'Choose the word that completes the sentence.',
+        prompt: KU.cloze(),
         passage: gapped,
         answer: word.kurdish, wrong,
         explanation: `${example} — ${word.example.arabic}`,
@@ -170,7 +195,7 @@ export function buildKurdish(data, { levels, target }) {
       if (!wrong) continue;
       bank.add(level, mcq({
         kind: 'context', category: 'translation', difficulty: 'stretch', next,
-        prompt: 'What does this sentence mean?',
+        prompt: KU.sentenceMeaning(),
         passage: example.kurdish,
         answer: example.arabic, wrong,
         explanation: `${example.kurdish} — ${example.arabic}`,
@@ -188,9 +213,9 @@ export function buildKurdish(data, { levels, target }) {
       if (!wrong) continue;
       bank.add(level, mcq({
         kind: 'pronunciation', category: 'pronunciation', difficulty: 'core', next,
-        prompt: `How is “${word.kurdish}” transliterated?`,
+        prompt: KU.transliteration(word.kurdish),
         answer: word.pronunciation, wrong,
-        explanation: `“${word.kurdish}” is written ${word.pronunciation} in Latin letters (${word.arabic}).`,
+        explanation: KU.transliterationIs(word.kurdish, word.pronunciation, word.arabic),
         source: `word:${word.id}`,
       }));
     }
@@ -208,9 +233,9 @@ export function buildKurdish(data, { levels, target }) {
       if (others.length < 3) continue;
       bank.add(level, mcq({
         kind: 'usage', category: 'grammar', difficulty: 'core', next,
-        prompt: `What word class does “${word.kurdish}” (${word.arabic}) belong to?`,
-        answer: word.category, wrong: others,
-        explanation: `“${word.kurdish}” is a ${word.category}.`,
+        prompt: KU.wordClass(word.kurdish, word.arabic),
+        answer: KU_WORD_CLASS[word.category], wrong: others.map((cls) => KU_WORD_CLASS[cls]),
+        explanation: KU.wordClassIs(word.kurdish, KU_WORD_CLASS[word.category]),
         source: `word:${word.id}`,
       }));
     }
@@ -237,7 +262,7 @@ export function buildKurdish(data, { levels, target }) {
         if (!wrong) continue;
         bank.add(level, mcq({
           kind: 'grammar', category: 'grammar', difficulty: 'core', next,
-          prompt: 'What does this sentence mean?',
+          prompt: KU.sentenceMeaning(),
           passage: kurdish,
           answer: arabic, wrong,
           explanation: `${kurdish} — ${arabic} (${topic.title})`,
@@ -259,9 +284,9 @@ export function buildKurdish(data, { levels, target }) {
         if (!wrong) continue;
         bank.add(level, mcq({
           kind: 'number', category: 'numbers', difficulty: 'core', next,
-          prompt: `How do you say “${figure}” in Kurdish?`,
+          prompt: KU.number(figure),
           answer: entry.kurdish, wrong,
-          explanation: `${figure} = ${entry.kurdish}${entry.pronunciation ? ` (${entry.pronunciation})` : ''}.`,
+          explanation: KU.numberIs(figure, entry.kurdish, entry.pronunciation),
           source: `number:${entry.id ?? figure}`,
         }));
       }
@@ -280,9 +305,9 @@ export function buildKurdish(data, { levels, target }) {
         if (!wrong) continue;
         bank.add(level, mcq({
           kind: 'meaning', category: 'alphabet', difficulty: 'core', next,
-          prompt: `Which word contains the Kurdish letter “${letter.letter ?? letter.character}”?`,
+          prompt: KU.letterWord(letter.letter ?? letter.character),
           answer: example, wrong,
-          explanation: `The letter ${letter.letter ?? letter.character}${letter.name ? ` (${letter.name})` : ''} appears in “${example}”.`,
+          explanation: KU.letterNote(letter.letter ?? letter.character, letter.name, example),
           source: `letter:${letter.id ?? letter.letter}`,
         }));
       }
@@ -302,7 +327,7 @@ export function buildKurdish(data, { levels, target }) {
       if (!wrong) continue;
       bank.add(level, mcq({
         kind: 'listening', category: 'listening', difficulty: 'stretch', next,
-        prompt: 'What does this say?',
+        prompt: KU.saysWhat(),
         passage: kurdish,
         answer: arabic, wrong,
         explanation: `${kurdish} — ${arabic}`,
