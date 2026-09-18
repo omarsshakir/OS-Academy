@@ -153,6 +153,25 @@ export function distractors(answer, candidates,
 }
 
 /**
+ * The `count` labels from a CLOSED set whose length is nearest the answer's.
+ *
+ * Only for sets whose members are mutually exclusive by definition — word
+ * classes, number words — where any member is a correct-looking but plainly
+ * wrong option. Picking by length there cannot create a second right answer,
+ * and it stops "noun" standing out among "conjunction", "preposition" and
+ * "determiner". For open vocabulary, `distractors()` above is used instead,
+ * because matching length there risks choosing a near-synonym.
+ */
+export function nearestByLength(answer, labels, count, next) {
+  const target = clean(answer).length;
+  return shuffle(labels, next)
+    .map((label, order) => ({ label, order, gap: Math.abs(clean(label).length - target) }))
+    .sort((a, b) => a.gap - b.gap || a.order - b.order)
+    .slice(0, count)
+    .map((entry) => entry.label);
+}
+
+/**
  * Assemble a finished question: shuffle the options and record where the
  * answer landed. Options are shuffled per question with the same seeded
  * generator, so the correct answer is not always in the same position —

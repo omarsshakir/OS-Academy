@@ -33,7 +33,8 @@ import datetime as dt
 from typing import Optional
 
 from sqlalchemy import (
-    Boolean, DateTime, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint, func
+    BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, JSON, String, Text,
+    UniqueConstraint, func, text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -111,7 +112,10 @@ class Paper(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    seed: Mapped[int] = mapped_column(Integer)
+    # 32 random bits (secrets.randbits(32)) reach 4,294,967,295, past a signed
+    # 32-bit INTEGER's 2,147,483,647. SQLite stores any integer, so this never
+    # showed in development; PostgreSQL rejected about half of all draws.
+    seed: Mapped[int] = mapped_column(BigInteger)
     question_ids: Mapped[list] = mapped_column(JSON)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     completed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -226,6 +230,7 @@ class ExamQuestion(Base):
         UniqueConstraint("site", "qid", name="uq_exam_question_site_qid"),
         # Every draw filters on exactly these three columns.
         Index("ix_exam_questions_pool", "site", "level", "is_active"),
+        CheckConstraint("answer_index >= 0", name="ck_exam_questions_answer_index"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -263,7 +268,22 @@ class ExamAttempt(Base):
     """
     __tablename__ = "exam_attempts"
     __table_args__ = (
-        Index("ix_exam_attempts_user_site", "user_id", "site", "level"),
+        # At most one live paper per learner per site, enforced by the
+        # database. The API already returns the live paper instead of drawing a
+        # second one, but two "start" requests arriving in the same instant
+        # would both see "no live paper" and both insert; this index makes the
+        # second insert fail, and the API answers it with the first paper.
+        Index("uq_exam_attempts_one_live", "user_id", "site", unique=True,
+              sqlite_where=text("status = 'in_progress'"),
+              postgresql_where=text("status = 'in_progress'")),
+        # The learner's own queries: the live paper, and history newest first.
+        Index("ix_exam_attempts_history", "user_id", "site", "status", "started_at"),
+        # The administrators' list of recent sittings, newest first.
+        Index("ix_exam_attempts_started_at", "started_at"),
+        CheckConstraint("status IN ('in_progress', 'submitted', 'expired')",
+                        name="ck_exam_attempts_status"),
+        CheckConstraint("percentage >= 0 AND percentage <= 100",
+                        name="ck_exam_attempts_percentage"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -271,7 +291,10 @@ class ExamAttempt(Base):
     site: Mapped[str] = mapped_column(String(16), index=True)
     level: Mapped[str] = mapped_column(String(8), index=True)
 
-    seed: Mapped[int] = mapped_column(Integer)
+    # 32 random bits (secrets.randbits(32)) reach 4,294,967,295, past a signed
+    # 32-bit INTEGER's 2,147,483,647. SQLite stores any integer, so this never
+    # showed in development; PostgreSQL rejected about half of all draws.
+    seed: Mapped[int] = mapped_column(BigInteger)
     question_ids: Mapped[list] = mapped_column(JSON)
 
     started_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -279,6 +302,10 @@ class ExamAttempt(Base):
     # counts down for display only; expiry is decided against this.
     expires_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     submitted_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    # When the learner last saved an answer or a flag. Distinguishes a paper
+    # being worked on from one abandoned in a closed tab.
+    last_activity_at: Mapped[Optional[dt.datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True)
 
     # in_progress | submitted | expired
     status: Mapped[str] = mapped_column(String(16), default="in_progress", index=True)
@@ -324,13 +351,19 @@ class ExamResponse(Base):
     """
     __tablename__ = "exam_responses"
     __table_args__ = (
+        # Also the index for every lookup of an attempt's responses (its
+        # leading column), which is why attempt_id carries no index of its own.
         UniqueConstraint("attempt_id", "question_id", name="uq_exam_response_attempt_question"),
+        CheckConstraint("choice_index IS NULL OR choice_index >= 0",
+                        name="ck_exam_responses_choice_index"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     attempt_id: Mapped[int] = mapped_column(
-        ForeignKey("exam_attempts.id", ondelete="CASCADE"), index=True)
-    question_id: Mapped[int] = mapped_column(Integer, index=True)
+        ForeignKey("exam_attempts.id", ondelete="CASCADE"))
+    # Deliberately not a foreign key: a question can be retired or edited after
+    # a paper was sat, and the paper's own snapshot is the record of it.
+    question_id: Mapped[int] = mapped_column(Integer)
     choice_index: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     is_correct: Mapped[bool] = mapped_column(Boolean, default=False)
     flagged: Mapped[bool] = mapped_column(Boolean, default=False)

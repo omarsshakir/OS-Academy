@@ -8,11 +8,13 @@
  * production question, a pronunciation question and a gap-fill drawn from its
  * own example sentence, and none of those four is a rewording of another.
  *
- * Prompts are written in English, matching the academy shell, while everything
- * being tested stays in Turkish and Arabic — the learner is examined on the
- * language, not on their English.
+ * Instructions are written in Arabic (strings.mjs), the language TurkishPath
+ * already speaks to its learners, while everything being tested stays in
+ * Turkish — the learner is examined on the language, not on a third one.
  */
-import { Bank, blank, clean, distractors, key, mcq, rng, shuffle } from './kit.mjs';
+import {
+  Bank, blank, clean, distractors, key, mcq, nearestByLength, rng, shuffle,
+} from './kit.mjs';
 import { TR } from './strings.mjs';
 
 export function buildTurkish(content, { levels, target }) {
@@ -223,10 +225,16 @@ export function buildTurkish(content, { levels, target }) {
         ? numbers.filter((n) => ['units', 'teens', 'tens'].includes(n.group))
         : numbers.filter((n) => !['units', 'teens', 'tens'].includes(n.group));
       for (const entry of slice) {
-        const others = numbers.filter((n) => n.id !== entry.id);
-        const wrong = distractors(entry.tr, others, {
-          valueOf: (n) => n.tr, meaningOf: (n) => n.figure, answerMeaning: entry.figure, next,
-        });
+        // Wrong answers come from the same set of number words, not from the
+        // whole numbers chapter: "How do you say 10?" used to offer "dolar"
+        // and "çeyrek" (a quarter past) beside "on", which is answerable
+        // without knowing a single number. Number words are mutually exclusive
+        // by value, so choosing the nearest in length cannot make a second
+        // right answer.
+        const peers = [...new Set(slice
+          .filter((n) => n.id !== entry.id && n.figure !== entry.figure && key(n.tr) !== key(entry.tr))
+          .map((n) => clean(n.tr)))];
+        const wrong = peers.length >= 3 ? nearestByLength(entry.tr, peers, 3, next) : null;
         if (!wrong) continue;
         bank.add(level, mcq({
           kind: 'number', category: 'numbers', difficulty: 'core', next,

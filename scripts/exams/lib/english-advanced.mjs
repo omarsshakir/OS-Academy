@@ -19,7 +19,11 @@ export const EXTRA_ENGLISH_ADVANCED = [
   cp({
     prompt: 'What does “to bite the bullet” mean?',
     answer: 'to force yourself to do something unpleasant that cannot be avoided',
-    wrong: ['to speak angrily to someone', 'to make a sudden decision', 'to injure yourself carelessly'],
+    wrong: [
+      'to lose your temper and say something you later come to regret',
+      'to give up on a difficult task before it has been properly finished',
+      'to act quickly so that nobody has time to object to your plan',
+    ],
     why: 'From battlefield surgery before anaesthetic. It names accepting an ordeal you cannot escape.',
     source: 'idiom',
   }),
@@ -40,7 +44,11 @@ export const EXTRA_ENGLISH_ADVANCED = [
   cp({
     prompt: 'What does “to be on thin ice” mean?',
     answer: 'to be in a risky position where a small error would have consequences',
-    wrong: ['to be physically cold', 'to be moving very slowly', 'to be completely safe'],
+    wrong: [
+      'to be in a comfortable position with nothing left to worry about',
+      'to be too cold and tired to carry on working properly for long',
+      'to be waiting patiently for a decision that other people will make',
+    ],
     why: 'The ice may hold, but it might not — the phrase names precariousness, not certain failure.',
     source: 'idiom',
   }),
@@ -114,7 +122,11 @@ export const EXTRA_ENGLISH_ADVANCED = [
   cp({
     prompt: 'What does “to go down a rabbit hole” mean in current usage?',
     answer: 'to become absorbed in an increasingly detailed and distracting line of enquiry',
-    wrong: ['to hide from a difficulty', 'to fail suddenly and completely', 'to descend into poverty'],
+    wrong: [
+      'to hide from a difficult situation until it has quietly passed by itself',
+      'to fail suddenly and completely after a long and very public run of success',
+      'to fall slowly into debt after a series of poorly judged financial decisions',
+    ],
     why: 'From Alice in Wonderland; the modern sense is about losing proportion while investigating something.',
     source: 'idiom',
   }),
@@ -534,6 +546,18 @@ export const EXTRA_ENGLISH_ADVANCED = [
     why: '“Whole” keeps its -l and adds -ly, giving “wholly” with a double l.',
     source: 'word-form', kind: 'forms', category: 'grammar',
   }),
+  cp({
+    prompt: 'What does “to pay lip service to something” mean?',
+    answer: 'to express support for something without doing anything about it',
+    wrong: [
+      'to criticise something openly in front of the people responsible for it',
+      'to spend money on something that nobody in the organisation really needs',
+      'to repeat what someone else has said without thinking about what it means',
+    ],
+    why: 'Lip service is support given with the lips only: said, never acted on.',
+    source: 'idiom',
+  }),
+
   /* ---- phrasal and prepositional verbs ----------------------------- */
   cp({
     prompt: 'What does “to account for something” mean here?',

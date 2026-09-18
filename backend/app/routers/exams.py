@@ -11,7 +11,10 @@ What this router refuses, and why each one matters:
 
 * answering or submitting someone else's attempt        -> 404, not 403, so an
   id cannot be probed for existence
-* a second submission of the same attempt               -> 409
+* a second submission of the same attempt               -> the stored result,
+  unchanged: submission is idempotent, so a retry after a dropped connection
+  gets the learner their result, and nothing is ever marked twice
+* answering after the paper is in                       -> 409
 * answering a question that is not on your paper        -> 400
 * changing the level after the paper was drawn          -> impossible: the
   level lives on the attempt, and the request never carries one again
@@ -24,16 +27,21 @@ What this router refuses, and why each one matters:
 from __future__ import annotations
 
 import datetime as dt
+import logging
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import Integer, func, select
+from sqlalchemy import Integer, func, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import exambank
 from ..config import settings
 from ..database import get_db
 from ..deps import check_site, get_current_user
+from ..ratelimit import per_user
 from ..models import ExamAttempt, ExamQuestion, ExamResponse, User, utcnow
 from ..schemas import (
     ExamAnswerRequest, ExamAttemptOut, ExamHistoryRow, ExamLevelInfo,
@@ -41,6 +49,9 @@ from ..schemas import (
 )
 
 router = APIRouter(prefix="/api/{site}/exams", tags=["exams"])
+# Exam events (started, submitted, expired) with ids, level and score only:
+# never an answer, an option or an explanation.
+log = logging.getLogger("os_academy.exams")
 
 # CEFR labels, shown wherever a level is named. The ids match the three sites'
 # curricula (content/levels.ts in each), so the exam ladder and the learning
@@ -99,18 +110,47 @@ def _live_attempt(db: Session, user: User, site: str) -> Optional[ExamAttempt]:
     )
 
 
-def _finalise(db: Session, attempt: ExamAttempt, *, expired: bool) -> None:
-    """Mark and close an attempt. Idempotent by the caller's status check.
+def _finalise(db: Session, attempt: ExamAttempt, *, expired: bool) -> bool:
+    """Close and mark an attempt, exactly once. Returns True if this call did it.
 
-    The paper is photographed here, before anything else can change it, so the
-    result stays reviewable however the bank is edited afterwards.
+    The close is a single conditional UPDATE — "in_progress becomes submitted"
+    — and only the request whose UPDATE matched a row goes on to mark. Two
+    submissions of one paper arriving together (a double-click, a retry after a
+    dropped connection, the deadline passing while two tabs poll) therefore
+    produce one mark, one score and one submission time, whichever arrives
+    first; the others find the row already closed and read the result.
+
+    The UPDATE holds the attempt's row lock (PostgreSQL) or the write lock
+    (SQLite) until commit, and `answer()` takes the same lock before saving, so
+    an answer is either in before the marking or refused after it — never
+    written into a paper that has already been marked.
+
+    Marking and the snapshot happen in the same transaction as the close. If
+    anything fails part-way, the whole transaction rolls back and the paper is
+    still in progress: there is no state in which it is closed but unmarked.
     """
+    now = utcnow()
+    claimed = db.execute(
+        update(ExamAttempt)
+        .where(ExamAttempt.id == attempt.id, ExamAttempt.status == "in_progress")
+        .values(status="expired" if expired else "submitted", submitted_at=now)
+        .execution_options(synchronize_session=False)
+    ).rowcount == 1
+    if not claimed:
+        db.rollback()
+        db.refresh(attempt)
+        return False
+    db.refresh(attempt)
     counts = exambank.mark(db, attempt)
     attempt.paper = exambank.snapshot(db, attempt)
-    attempt.submitted_at = utcnow()
-    attempt.status = "expired" if expired else "submitted"
-    db.flush()
+    db.commit()
+    db.refresh(attempt)
     attempt._counts = counts  # type: ignore[attr-defined]
+    log.info("exam %s: attempt=%s user=%s site=%s level=%s score=%s/%s (%s%%) %s",
+             attempt.status, attempt.id, attempt.user_id, attempt.site, attempt.level,
+             attempt.score, len(attempt.question_ids or []), attempt.percentage,
+             "pass" if attempt.passed else "fail")
+    return True
 
 
 def _serialise(db: Session, attempt: ExamAttempt, *, include_questions: bool = True) -> ExamAttemptOut:
@@ -187,8 +227,10 @@ def _expire_if_due(db: Session, attempt: Optional[ExamAttempt]) -> Optional[Exam
     if attempt is None or attempt.status != "in_progress":
         return attempt
     if exambank.is_expired(attempt):
+        # Many requests can notice the same deadline at once (a class whose
+        # time ran out together, two tabs of one learner); _finalise lets
+        # exactly one of them mark the paper and the rest read the result.
         _finalise(db, attempt, expired=True)
-        db.commit()
     return attempt
 
 
@@ -241,7 +283,7 @@ def overview(site: str, user: User = Depends(get_current_user),
 
 @router.post("/start", response_model=ExamAttemptOut, status_code=status.HTTP_201_CREATED)
 def start(site: str, payload: ExamStartRequest, request: Request,
-          user: User = Depends(get_current_user),
+          user: User = Depends(per_user("exam-start", "EXAM_START_LIMIT", 60)),
           db: Session = Depends(get_db)) -> ExamAttemptOut:
     """Draw a paper for a level.
 
@@ -274,8 +316,21 @@ def start(site: str, payload: ExamStartRequest, request: Request,
         status="in_progress",
     )
     db.add(attempt)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Another request from this learner drew a paper in the same instant
+        # (a double-click, two tabs). The one-live-paper index let only one of
+        # them in; this learner gets that paper, not an error and not a second.
+        db.rollback()
+        live = _live_attempt(db, user, site)
+        if live is None:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                                detail="The exam could not be started. Please try again.")
+        return _serialise(db, live)
     db.refresh(attempt)
+    log.info("exam started: attempt=%s user=%s site=%s level=%s questions=%s limit=%ss",
+             attempt.id, user.id, site, level, len(ids), limit)
     return _serialise(db, attempt)
 
 
@@ -301,7 +356,7 @@ def read_attempt(site: str, attempt_id: int, user: User = Depends(get_current_us
 
 @router.post("/attempt/{attempt_id}/answer", response_model=ExamAttemptOut)
 def answer(site: str, attempt_id: int, payload: ExamAnswerRequest,
-           user: User = Depends(get_current_user),
+           user: User = Depends(per_user("exam-answer", "EXAM_ANSWER_LIMIT", 60)),
            db: Session = Depends(get_db)) -> ExamAttemptOut:
     """Record (or clear, or flag) one answer. No feedback comes back."""
     site = exam_site(site)
@@ -322,39 +377,72 @@ def answer(site: str, attempt_id: int, payload: ExamAnswerRequest,
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                             detail="That option does not exist for this question.")
 
-    response = db.scalar(select(ExamResponse).where(
-        ExamResponse.attempt_id == attempt.id,
-        ExamResponse.question_id == payload.question_id))
-    if response is None:
-        response = ExamResponse(attempt_id=attempt.id, question_id=payload.question_id)
-        db.add(response)
+    now = utcnow()
+    # Take the attempt's lock and confirm, under it, that the paper is still
+    # open. The same lock is what _finalise takes to close it, so a save and a
+    # submission can never interleave: whichever commits second sees the
+    # other's result. Checking status on a plain SELECT beforehand is not
+    # enough — the paper could be marked between that read and this write.
+    still_open = db.execute(
+        update(ExamAttempt)
+        .where(ExamAttempt.id == attempt.id, ExamAttempt.status == "in_progress")
+        .values(last_activity_at=now)
+        .execution_options(synchronize_session=False)
+    ).rowcount == 1
+    if not still_open:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="This exam has already been submitted.")
 
-    # An answer may be changed as often as the learner likes until they submit;
-    # `is_correct` stays False throughout and is only written by mark().
-    if payload.choice_index is not None or payload.flagged is None:
-        response.choice_index = payload.choice_index
+    # One atomic insert-or-update, so two saves of the same question arriving
+    # together (a double-click, a retry) cannot both try to insert.
+    #
+    # The rules match what a learner can do: choosing an option sets it;
+    # sending no option and no flag clears the answer; sending only a flag
+    # changes the flag and leaves the answer alone. `is_correct` is never
+    # written here — only mark() writes it, when the paper is handed in.
+    sets_choice = payload.choice_index is not None or payload.flagged is None
+    values = {
+        "attempt_id": attempt.id,
+        "question_id": payload.question_id,
+        "choice_index": payload.choice_index,
+        "flagged": bool(payload.flagged),
+        "is_correct": False,
+        "answered_at": now,
+    }
+    on_conflict: dict = {"answered_at": now}
+    if sets_choice:
+        on_conflict["choice_index"] = payload.choice_index
     if payload.flagged is not None:
-        response.flagged = payload.flagged
-    response.answered_at = utcnow()
+        on_conflict["flagged"] = payload.flagged
+    insert = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
+    statement = insert(ExamResponse).values(**values)
+    db.execute(statement.on_conflict_do_update(
+        index_elements=[ExamResponse.attempt_id, ExamResponse.question_id],
+        set_=on_conflict,
+    ))
     db.commit()
     db.refresh(attempt)
     return _serialise(db, attempt, include_questions=False)
 
 
 @router.post("/attempt/{attempt_id}/submit", response_model=ExamAttemptOut)
-def submit(site: str, attempt_id: int, user: User = Depends(get_current_user),
+def submit(site: str, attempt_id: int,
+           user: User = Depends(per_user("exam-submit", "EXAM_SUBMIT_LIMIT", 60)),
            db: Session = Depends(get_db)) -> ExamAttemptOut:
-    """Hand the paper in. Grading happens here, from the bank."""
+    """Hand the paper in. Grading happens here, from the bank.
+
+    Idempotent. Submitting a paper that is already in returns its stored result
+    rather than an error: the learner whose connection dropped after pressing
+    Submit, and who presses it again, must get their result — not a second
+    marking and not a failure. Nothing is re-marked; the score, the submission
+    time and the snapshot are the ones written the first time.
+    """
     site = exam_site(site)
     attempt = _owned_attempt(db, attempt_id, user, site)
 
-    if attempt.status != "in_progress":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
-                            detail="This exam has already been submitted.")
-
-    _finalise(db, attempt, expired=exambank.is_expired(attempt))
-    db.commit()
-    db.refresh(attempt)
+    if attempt.status == "in_progress":
+        _finalise(db, attempt, expired=exambank.is_expired(attempt))
     return _serialise(db, attempt)
 
 

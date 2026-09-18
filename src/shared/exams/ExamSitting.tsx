@@ -24,10 +24,13 @@ const LETTERS = 'ABCDEFGH';
  * in its life — and because it means a learner can reopen a finished paper from
  * their history at the address they sat it at.
  *
- * The timer here is display only. It counts down from the `seconds_left` the
- * server sent and asks the server to submit when it reaches zero, but the
- * server decides whether a submission is late; pausing this countdown in a
- * debugger buys nothing.
+ * The timer here is display only. It counts down to the deadline implied by
+ * the `seconds_left` the server sent and asks the server to submit when it
+ * reaches zero, but the server decides whether a submission is late; pausing
+ * this countdown in a debugger buys nothing. It reads the wall clock on every
+ * tick rather than subtracting a second per tick, because a browser slows the
+ * timers of a tab in the background: counting ticks, a learner who switched
+ * tabs for ten minutes would come back to a clock ten minutes slow.
  */
 export default function ExamSitting({ site }: { site: ExamSite }) {
   const lang = SITE_LANG[site] ?? 'en';
@@ -47,6 +50,15 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
   // immediately; the server copy is authoritative and is what gets marked.
   const [picked, setPicked] = useState<Record<number, number | null>>({});
   const [flags, setFlags] = useState<Record<number, boolean>>({});
+  // When the server says time is up, as a wall-clock time in milliseconds.
+  const deadline = useRef<number | null>(null);
+
+  const adopt = useCallback((data: ExamAttempt) => {
+    setPicked(Object.fromEntries(data.responses.map((r) => [r.question_id, r.choice_index])));
+    setFlags(Object.fromEntries(data.responses.map((r) => [r.question_id, r.flagged])));
+    deadline.current = data.seconds_left == null ? null : Date.now() + data.seconds_left * 1000;
+    setLeft(data.seconds_left);
+  }, []);
 
   const load = useCallback(() => {
     if (!Number.isFinite(id)) {
@@ -57,16 +69,30 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
     getAttempt(site, id)
       .then((data) => {
         setAttempt(data);
-        setPicked(Object.fromEntries(data.responses.map((r) => [r.question_id, r.choice_index])));
-        setFlags(Object.fromEntries(data.responses.map((r) => [r.question_id, r.flagged])));
-        setLeft(data.seconds_left);
+        adopt(data);
       })
       .catch((cause: unknown) => {
         setError(cause instanceof ApiError ? cause.message : t.examFailed);
       });
-  }, [site, id, t]);
+  }, [site, id, t, adopt]);
 
   useEffect(load, [load]);
+
+  /**
+   * After a save fails, ask the server what it actually holds. A request can
+   * fail after the server stored it (the connection dropped on the way back),
+   * so the answer on screen must come from the server, not from a guess. If
+   * the paper has been handed in meanwhile — the time ran out — show that.
+   * Offline, this fails quietly and the restored answer stands.
+   */
+  const resync = useCallback(() => {
+    getAttempt(site, id)
+      .then((data) => {
+        adopt(data);
+        if (data.status !== 'in_progress') setAttempt(data);
+      })
+      .catch(() => undefined);
+  }, [site, id, adopt]);
 
   const live = attempt?.status === 'in_progress';
 
@@ -79,7 +105,8 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
       return undefined;
     }
     const timer = window.setInterval(() => {
-      setLeft((value) => (value == null ? null : Math.max(0, value - 1)));
+      const end = deadline.current;
+      setLeft(end == null ? null : Math.max(0, Math.ceil((end - Date.now()) / 1000)));
     }, 1000);
     return () => window.clearInterval(timer);
   }, [live, left]);
@@ -99,6 +126,7 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
       // the learner believing an answer was stored.
       setPicked((current) => ({ ...current, [questionId]: picked[questionId] ?? null }));
       setError(cause instanceof ApiError ? cause.message : t.saveFailed);
+      resync();
     } finally {
       setSaving(false);
     }
@@ -112,6 +140,7 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
       await answerQuestion(site, attempt.id, { question_id: questionId, flagged: next });
     } catch {
       setFlags((current) => ({ ...current, [questionId]: !next }));
+      resync();
     }
   };
 
@@ -122,6 +151,7 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
     try {
       const done = await submitExam(site, attempt.id);
       setAttempt(done);
+      deadline.current = null;
       setLeft(null);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (cause: unknown) {

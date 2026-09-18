@@ -16,8 +16,7 @@ anywhere ends that one session everywhere.
 from __future__ import annotations
 
 import datetime as dt
-import time
-from collections import defaultdict, deque
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
@@ -25,8 +24,10 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..database import get_db
-from ..deps import check_site, client_ip, get_current_user, record_audit
+from ..deps import check_site, client_ip, get_current_user, record_audit, same_origin
 from ..models import RefreshToken, User, utcnow
+from ..pageguard import rotated_moments_ago
+from ..ratelimit import login_failures, per_user
 from ..schemas import ChangePasswordRequest, LoginRequest, LoginResponse, UserOut
 from ..security import (
     create_access_token, hash_password, hash_refresh_token, needs_rehash,
@@ -34,23 +35,8 @@ from ..security import (
 )
 
 router = APIRouter(prefix="/api/{site}/auth", tags=["auth"])
-
-# Per-IP login throttle, shared by all sites. In-process is the right size for
-# a single-node deployment; a multi-node one would move this to Redis.
-_attempts: dict[str, deque[float]] = defaultdict(deque)
-
-
-def _throttled(ip: str) -> bool:
-    now = time.monotonic()
-    window = settings.LOGIN_RATE_WINDOW_S
-    bucket = _attempts[ip]
-    while bucket and now - bucket[0] > window:
-        bucket.popleft()
-    if len(bucket) >= settings.LOGIN_RATE_LIMIT:
-        return True
-    bucket.append(now)
-    return False
-
+# Sign-in failures and lockouts, by account id and address; never a password.
+log = logging.getLogger("os_academy.auth")
 
 def _set_refresh_cookie(response: Response, site: str, raw: str) -> None:
     response.set_cookie(
@@ -82,15 +68,19 @@ def _issue_session(db: Session, user: User, request: Request, response: Response
                          user=UserOut.model_validate(user))
 
 
-@router.post("/login", response_model=LoginResponse)
+@router.post("/login", response_model=LoginResponse, dependencies=[Depends(same_origin)])
 def login(site: str, payload: LoginRequest, request: Request, response: Response,
           db: Session = Depends(get_db)) -> LoginResponse:
     site = check_site(site)
     ip = client_ip(request)
-    if _throttled(ip):
+    # Only failed attempts count against an address (see ratelimit.py): a
+    # classroom behind one school address must be able to sign in together.
+    if login_failures.blocked(ip, settings.LOGIN_RATE_LIMIT, settings.LOGIN_RATE_WINDOW_S):
+        log.warning("sign-in throttled: address=%s site=%s", ip, site)
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Too many sign-in attempts. Wait a few minutes and try again.")
+            detail="Too many failed sign-in attempts. Wait a few minutes and try again.",
+            headers={"Retry-After": str(settings.LOGIN_RATE_WINDOW_S)})
 
     email = payload.email.strip().lower()
     # This site's own account for that address, or an academy-wide
@@ -112,6 +102,8 @@ def login(site: str, payload: LoginRequest, request: Request, response: Response
         # distinguish "no such account" from "wrong password".
         verify_password(payload.password, "$argon2id$v=19$m=65536,t=3,p=4$"
                                           "c29tZXNhbHRzb21lc2FsdA$" + "x" * 43)
+        login_failures.record(ip, settings.LOGIN_RATE_WINDOW_S)
+        log.info("sign-in failed: unknown address, site=%s from=%s", site, ip)
         raise generic
 
     if user.is_locked:
@@ -121,10 +113,13 @@ def login(site: str, payload: LoginRequest, request: Request, response: Response
                    "Try again shortly, or ask an administrator to reset it.")
 
     if not verify_password(payload.password, user.password_hash):
+        login_failures.record(ip, settings.LOGIN_RATE_WINDOW_S)
+        log.info("sign-in failed: wrong password, user=%s site=%s from=%s", user.id, site, ip)
         user.failed_attempts += 1
         if user.failed_attempts >= settings.MAX_FAILED_LOGINS:
             user.locked_until = utcnow() + dt.timedelta(minutes=settings.LOCKOUT_MINUTES)
             user.failed_attempts = 0
+            log.warning("account locked after repeated failures: user=%s", user.id)
             record_audit(db, actor=None, action="account.locked", site=site,
                          target_email=user.email_display, ip=ip,
                          detail={"reason": "failed sign-in limit"})
@@ -149,7 +144,7 @@ def login(site: str, payload: LoginRequest, request: Request, response: Response
     return result
 
 
-@router.post("/refresh", response_model=LoginResponse)
+@router.post("/refresh", response_model=LoginResponse, dependencies=[Depends(same_origin)])
 def refresh(site: str, request: Request, response: Response,
             db: Session = Depends(get_db)) -> LoginResponse:
     site = check_site(site)
@@ -164,6 +159,22 @@ def refresh(site: str, request: Request, response: Response,
                             detail="No session to refresh.")
 
     row = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == hash_refresh_token(raw)))
+    # Two tabs opened together, or a refresh whose response was lost on the
+    # network and is retried, present the token another request has just
+    # rotated. Treating that as theft would sign the learner out everywhere —
+    # in the middle of an examination. So a token replaced by rotation within
+    # the last minute gets a fresh session of its own, as the page guard
+    # allows (pageguard.rotated_moments_ago). A token revoked by signing out,
+    # a reset or deactivation, or reused later than that, is still a replay.
+    if row is not None and row.revoked_at is not None and rotated_moments_ago(db, row):
+        user = db.get(User, row.user_id)
+        if user is None or not user.is_active or not user.can_open(site):
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
+                                detail="This account is no longer active.")
+        result = _issue_session(db, user, request, response)
+        db.commit()
+        return result
+
     if row is None or row.revoked_at is not None:
         # A revoked token being presented means it was replayed — most
         # likely stolen. Drop every session this user has.
@@ -201,7 +212,8 @@ def refresh(site: str, request: Request, response: Response,
     return result
 
 
-@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, response_model=None,
+             dependencies=[Depends(same_origin)])
 def logout(site: str, request: Request, response: Response,
            db: Session = Depends(get_db)) -> None:
     site = check_site(site)
@@ -229,7 +241,7 @@ def me(user: User = Depends(get_current_user)) -> UserOut:
 
 @router.post("/change-password", response_model=UserOut)
 def change_password(site: str, payload: ChangePasswordRequest, request: Request,
-                    user: User = Depends(get_current_user),
+                    user: User = Depends(per_user("password-change", "PASSWORD_CHANGE_LIMIT", 900)),
                     db: Session = Depends(get_db)) -> UserOut:
     if not verify_password(payload.current_password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
@@ -239,7 +251,7 @@ def change_password(site: str, payload: ChangePasswordRequest, request: Request,
                             detail="The new password must be different from the current one.")
     problems = password_problems(payload.new_password)
     if problems:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        raise HTTPException(status_code=422,
                             detail="Password " + "; ".join(problems) + ".")
 
     user.password_hash = hash_password(payload.new_password)

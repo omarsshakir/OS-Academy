@@ -61,8 +61,9 @@ any console — including adding a learner to any site. Signing out anywhere end
 everywhere.
 
 - **Existing AIGoPath accounts** carried over unchanged: learners became Programming accounts and
-  administrators became academy-wide. The server upgrades the database on its first start, copying
-  the previous database to `backend/backups/` beforehand.
+  administrators became academy-wide. In development the server upgrades the database on its first
+  start, copying the previous database to `backend/backups/` beforehand; in production
+  `python backend/manage.py migrate` does it, after a verified backup.
 - **Accounts pages:** `/programming/accounts` (AIGoPath's original console, with Exam Hall results),
   `/turkish/accounts` and `/kurdish/accounts`. All three show every site's accounts.
 - **The first administrator** is created from the command line — the password is typed at a hidden
@@ -158,7 +159,7 @@ public/           static files, per site (programming/, turkish/, kurdish/) and 
 backend/          FastAPI server: site accounts, progress sync, Exam Hall, admin, page guard
 workers/          Cloudflare Workers: AI Tutor and Kurdish text-to-speech proxy
 scripts/          dev runner, catalog generator, CSS scoping, QA and audit scripts
-documentation/    security and testing notes
+documentation/    deployment, security and testing notes
 _archive/         the pre-merge originals (with their git histories) and database backups
 ```
 
@@ -169,15 +170,18 @@ What changed in the merge: **[OS_ACADEMY_MERGE_REPORT.md](OS_ACADEMY_MERGE_REPOR
 
 ## Configuration
 
-The server reads `backend/.env` (git-ignored). Variable names keep AIGoPath's `ALGOPATH_` prefix so
-existing configuration keeps working.
+The server reads `backend/.env` (git-ignored) in development; production takes its environment from
+the service (see [DEPLOYMENT.md](documentation/DEPLOYMENT.md)). **[`backend/.env.example`](backend/.env.example)
+lists every variable with its default.** Variable names keep AIGoPath's `ALGOPATH_` prefix so existing
+configuration keeps working; `SECRET_KEY` and `DATABASE_URL` are accepted unprefixed too.
 
 | Variable | Default | Notes |
 |---|---|---|
-| `ALGOPATH_SECRET_KEY` | random per run | **Set it** for real use — otherwise everyone is signed out on restart |
-| `ALGOPATH_ENV` | `development` | `production` enables HSTS and requires the secret key |
-| `ALGOPATH_COOKIE_SECURE` | `0` | `1` behind HTTPS |
-| `ALGOPATH_DATABASE_URL` | `sqlite:///backend/algopath.db` | any SQLAlchemy URL, e.g. Postgres |
+| `SECRET_KEY` / `ALGOPATH_SECRET_KEY` | random per run | **Required** in production (32+ characters) — otherwise everyone is signed out on restart |
+| `ALGOPATH_ENV` | `development` | `production` enforces a real key, PostgreSQL, HTTPS-only cookies and deliberate migrations |
+| `ALGOPATH_COOKIE_SECURE` | `0` | always on in production |
+| `DATABASE_URL` / `ALGOPATH_DATABASE_URL` | `sqlite:///backend/algopath.db` | PostgreSQL in production: `postgresql+psycopg2://…` |
+| `ALGOPATH_EXAM_SIZE` / `_MINUTES` / `_PASS_MARK` | `40` / `45` / `60` | the language examinations |
 | `ALGOPATH_HOST` / `ALGOPATH_PORT` | `127.0.0.1` / `8000` | |
 | `ALGOPATH_STATIC_ROOT` | `dist/` | the built web app |
 | `ALGOPATH_SERVE_STATIC` | `1` | `0` for API only |
@@ -187,11 +191,15 @@ existing configuration keeps working.
 
 ## Deploying
 
-1. `npm ci && npm run build`, then run `python backend/run.py` (or uvicorn behind a reverse proxy)
-   with `ALGOPATH_SECRET_KEY`, `ALGOPATH_ENV=production` and `ALGOPATH_COOKIE_SECURE=1` behind TLS.
-2. Serve the app from the FastAPI server, not a static host. The server is what keeps each site's
-   pages, code and data behind that site's sign-in; a static host would serve them to anyone.
-3. Create the first administrator (`backend/manage.py`), and rotate any seeded passwords.
-4. Add your production origin to the allow-lists in `workers/ai-tutor/worker.js` and
+**[documentation/DEPLOYMENT.md](documentation/DEPLOYMENT.md)** is the full procedure: PostgreSQL,
+environment, `manage.py migrate` (backs up first), `seed_exams.py`, running several workers behind
+an HTTPS reverse proxy, health checks, smoke tests, backups and restores. In short:
+
+1. `pip install -r backend/requirements.txt`, `npm ci && npm run build`.
+2. PostgreSQL, `SECRET_KEY`, `DATABASE_URL` and `ALGOPATH_ENV=production` in the service environment.
+3. `python backend/manage.py migrate`, `python backend/seed_exams.py`, then create the first
+   administrator with `backend/manage.py`.
+4. `python backend/run.py --workers 4` behind nginx (or similar) with TLS. Serve the app from this
+   server, never a static host: it is what keeps each site's pages, code and data behind its sign-in.
+5. Add your production origin to the allow-lists in `workers/ai-tutor/worker.js` and
    `workers/kurdish-tts/tts-proxy.js`, and redeploy both workers.
-5. For more than a handful of simultaneous users, move from SQLite to Postgres.

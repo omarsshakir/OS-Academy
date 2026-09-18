@@ -5,6 +5,7 @@
 | [README](../README.md) | running OS Academy, commands, configuration |
 | [OS_ACADEMY_ARCHITECTURE.md](../OS_ACADEMY_ARCHITECTURE.md) | how the application is built: routing, shell, design system, auth, data, learning systems |
 | [OS_ACADEMY_MERGE_REPORT.md](../OS_ACADEMY_MERGE_REPORT.md) | what the merge of AIGoPath, TurkishPath and KurdishPath changed and how it was verified |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | production: PostgreSQL, configuration, migrations, seeding, workers, HTTPS proxy, health, smoke tests, backups |
 | [SECURITY.md](SECURITY.md) | protections, known limits, deployment checklist |
 | [TESTING.md](TESTING.md) | test suites and how to run them |
 | [backend/README.md](../backend/README.md) | the server: API, gates, exam integrity, configuration |

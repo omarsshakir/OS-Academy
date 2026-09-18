@@ -11,10 +11,11 @@ TurkishPath browser audits, on Ubuntu.
 | `npm run typecheck` | — | TypeScript, strict |
 | `npm run check:portability` | — | imports resolve case-exactly; no Windows-only paths; lockfile in sync |
 | `npm run build` | — | catalogs, types and the production bundle |
-| `npm run test:api` | Python deps | 56 server tests |
+| `npm run test:api` | Python deps | the server tests (SQLite; PostgreSQL with `OS_ACADEMY_TEST_DATABASE_URL`) |
 | `npm run test:content` | — | TurkishPath curriculum validation, vowel harmony, validator protection; EnglishPath curriculum check |
 | `npm test` | Python deps | `test:api` + `test:content` |
 | `npm run test:e2e` | a build, Python deps, Chrome | the end-to-end suite |
+| `npm run test:load` | Python deps, the banks built | real concurrent load on the examination API (see below) |
 | `npm run turkish:smoke` and the other `turkish:*` browser audits | a running app, a TurkishPath account, Chrome | TurkishPath's original browser QA |
 | `npm run exams:validate` | the banks built (`npm run exams:generate`) | the examination banks: ids, options, answers, duplicates, answer-position spread |
 
@@ -25,7 +26,11 @@ Chrome is found automatically on Windows, macOS and Linux; set `CHROME_PATH` to 
 `backend/tests/test_api.py` runs against a throwaway SQLite database and a stand-in build, never the
 real `algopath.db` or `dist/`. It covers:
 
-- sign-in, identical failure messages, refresh-token rotation and replay detection;
+- sign-in, identical failure messages, refresh-token rotation, the rotation grace (two tabs, a retried
+  refresh) and replay detection after it, no grace for a signed-out token;
+- cross-site requests: sign-in, refresh and sign-out refuse a foreign `Origin`, and no CORS grant is
+  ever made; the Content-Security-Policy and other headers on pages; an unexpected error reaching the
+  client as one sentence with no trace, path or secret;
 - **separate site accounts**: the same address with different passwords on two sites, tokens refused
   by other sites, AIGoPath-only exam routes, signing out of one site keeping the others, per-site
   cookies, unknown sites;
@@ -139,9 +144,15 @@ than 27 papers of 100, and no question ever pinned to one position.
 
 The other half go through the API with real sessions and assert the refusals:
 another learner's paper (404, not 403, so ids cannot be probed), a second
-submission (409), a question that is not on your paper (400), an option that
-does not exist (400), a level changed after the draw (impossible — the level
-lives on the attempt), and the answer key before submission (absent).
+submission (200 with the identical stored result — score, time and questions —
+never a second marking), a save after submission (409), a question that is not
+on your paper (400), an option that does not exist (400), a level changed after
+the draw (impossible — the level lives on the attempt), and the answer key
+before submission (absent). Recovery is tested the same way: a paper resumed
+after the browser is closed and a new session opened has the same questions in
+the same order with the same option order, every saved answer and flag, and a
+clock that kept running; a save repeated after a lost response leaves one
+answer, and a submit repeated after a lost response returns the same result.
 
 The end-to-end suite sits a whole exam in a real browser: it starts a paper,
 checks the page does not contain the answer key, answers all forty through the
@@ -156,6 +167,29 @@ same banks, byte for byte. That matters because question ids are identities —
 an attempt sat last week names its questions by id — and it is why
 `backend/seed_exams.py` updates in place rather than reinserting, and retires
 questions that disappear rather than deleting them.
+
+### Concurrency and load — `npm run test:load`
+
+Behaviour under real simultaneous requests is not something a unit test can
+show. `scripts/load/exam-load-test.py` starts the real server (optionally
+several workers) and drives it with asyncio and httpx: every burst's requests
+are created first and released together through one gate, not sent in a loop.
+It runs everyone starting at once, one learner sending start / answer / submit
+ten times at once, everyone saving at once, ten saves each at once, a mixed
+workload, polls hitting papers the moment they expire, and everyone submitting
+at once. Afterwards it checks the database for two live papers for one learner,
+duplicate answers, finished papers without a snapshot or time, and scores that
+disagree with the stored answers, and fails on any of those, on any 5xx or
+dropped request, or on an error in the server log.
+
+```bash
+npm run test:load                                                   # throwaway SQLite, 100 students
+python scripts/load/exam-load-test.py --students 500 --workers 4 \
+    --database-url postgresql+psycopg2://…/os_academy_load         # an EMPTY database named *load*
+```
+
+The deployment readiness audit ran it on PostgreSQL 16 and SQLite, with 1 and 4
+workers, for 10 to 500 students; the results are in `DEPLOYMENT.md` (§13).
 
 ### A note on the test database
 

@@ -66,7 +66,14 @@ administrators manage every site's accounts in the web app.
 
 ### Upgrading an existing database
 
-`app/migrations.py` runs at startup, in two steps. A database from before per-site accounts gets a
+The schema is versioned with Alembic (`alembic/versions/`): `0001` is the baseline (it creates only
+the tables a database lacks, so an existing database is adopted as it is), `0002` hardens the
+examination tables (one live paper per learner and site enforced by a partial unique index, check
+constraints, 64-bit seeds, history indexes). Development and tests migrate at startup; production
+does not — `python backend/manage.py migrate` backs up, then upgrades, and the server refuses to start
+on an out-of-date schema (`manage.py db-status` reports it). Nothing drops or recreates a table.
+
+A database from before Alembic first gets `app/migrations.py`, in two steps. A database from before per-site accounts gets a
 `site` column on `users` and `audit_log` (existing rows become `programming`), and email uniqueness
 becomes per site. Then every administrator moves to the academy-wide scope (`site = 'all'`), keeping
 its id, address, password hash and sessions — except one whose address another account also uses,
@@ -146,14 +153,24 @@ level's bank of 300, with a server-side deadline and a pass mark.
   abandon a hard draw and re-roll.
 - **A handed-in paper is a record.** Submission snapshots the questions onto
   `exam_attempts.paper`; later edits to the bank change neither the review nor
-  the breakdown. The schema step is applied automatically at startup.
+  the breakdown.
 - **Pass or fail is decided on the exact ratio** (`correct × 100 ≥ pass_mark ×
   size`), not on the rounded percentage shown to the learner.
+- **Safe under concurrency, not just under one click.** Marking happens exactly
+  once: submission claims the attempt with a conditional update, so ten
+  simultaneous submits (or a timer firing as the learner presses Submit) mark it
+  once, and every one of them gets that same result — a repeated submit is `200`
+  with the stored result, because it is usually a retry after a lost response.
+  Saves are an upsert on `(attempt, question)`, and a save that arrives after
+  the paper is in gets `409`. Two simultaneous starts give one paper (a partial
+  unique index backs the check).
 
 Load the banks with `python backend/seed_exams.py` after building them with
 `node scripts/exams/generate-banks.mjs`. The load is keyed on `(site, qid)`, so
-it updates in place; questions that vanish from a rebuilt bank are deactivated
-with `--prune` rather than deleted, because sat attempts name them by id.
+it updates in place and a second run adds nothing; questions that vanish from a
+rebuilt bank are deactivated with `--prune` rather than deleted, because sat
+attempts name them by id. It refuses (unless `--force`) to change a question on
+a paper that is being sat at that moment.
 
 `backend/exam-banks/` holds answer keys and is git-ignored, like
 `questions.json`. The generator is in the repository and is deterministic.
@@ -166,15 +183,20 @@ with `--prune` rather than deleted, because sat attempts name them by id.
 | Session | 30-minute JWT access token held in browser memory; 14-day opaque refresh token in an httpOnly, SameSite=Lax cookie per site |
 | Site separation | learner accounts, cookies, tokens and saved progress are per site; administrators are academy-wide by design |
 | Refresh tokens | stored as SHA-256 only; rotated on every use; replaying a used token revokes every session of that account |
-| Rotation race | a just-rotated token may still load pages and chunks for 60 s, only if its successor is live; never accepted by the refresh endpoint |
-| Brute force | 8 failed sign-ins lock an account for 15 minutes; per-IP throttle (20 attempts / 5 minutes) |
+| Rotation race | a token replaced by rotation in the last 60 s — two tabs opening together, a refresh retried after its response was lost — still loads pages and gets a session of its own, only if its successor is live; a token revoked by sign-out, reset or deactivation gets nothing |
+| Brute force | 8 failed sign-ins lock an account for 15 minutes; 50 failed sign-ins per address per 5 minutes (successful ones never count, so a classroom behind one address signs in together) |
+| Cross-site requests | no CORS grants; sign-in, refresh and sign-out refuse a foreign `Origin` (behind the SameSite=Lax cookie) |
+| Client address | `request.client.host` only; uvicorn fills it from `X-Forwarded-For` only for `ALGOPATH_TRUSTED_PROXIES` |
+| Abuse limits | per learner per minute: 20 exam starts, 300 answer saves, 30 submissions; 120 admin writes; 10 password changes per 15 minutes (429 with `Retry-After`) |
 | Enumeration | identical response and comparable timing for a wrong password and an unknown address |
 | Authorisation | `require_admin` on the admin router; the page guard for every site |
 | Lockout-proofing | an admin cannot demote, disable or delete themselves; the last active admin cannot be removed |
 | Injection | SQLAlchemy ORM; Pydantic validation on every payload |
 | Static files | Starlette path checks; files outside `dist/` are never served (tested) |
 | Audit | admin actions, sign-ins and lockouts with actor, target, site and IP |
-| Headers | `nosniff`, `DENY` framing, `same-origin` referrer, `no-store` on the API; HSTS in production |
+| Headers | Content-Security-Policy listing exactly the hosts the sites use (`app/headers.py`), `nosniff`, `DENY` framing and `frame-ancestors 'none'`, `same-origin` referrer, Permissions-Policy (microphone for the academy's own speaking practice only; no camera or location), COOP, `no-store` on the API; HSTS in production |
+| Errors | an unhandled error returns one plain sentence with a reference; the trace goes to the log only |
+| Overload | at most pool + overflow − 2 API requests per worker at once (`app/concurrency.py`); the rest queue, then 503 with `Retry-After` — never a pool/thread deadlock |
 | Deletion | `PRAGMA foreign_keys=ON`; deleting an account removes its papers, answers and saved progress; the audit log survives |
 
 ## Configuration
@@ -185,17 +207,16 @@ keeps working. The full list is in the root [README](../README.md#configuration)
 ## Tests
 
 ```bash
-python -m pytest backend/tests -q        # npm run test:api — 56 tests
+python -m pytest backend/tests -q        # npm run test:api
+# the same suite on PostgreSQL (the database name must contain "os_academy_test"):
+OS_ACADEMY_TEST_DATABASE_URL=postgresql+psycopg2://…/os_academy_test python -m pytest backend/tests -q
 ```
 
 They run against a throwaway database and a stand-in `dist/`, so they never touch `algopath.db`.
 
 ## Before this goes on the internet
 
-1. Set `ALGOPATH_SECRET_KEY` and `ALGOPATH_ENV=production`.
-2. Terminate TLS in front of it and set `ALGOPATH_COOKIE_SECURE=1`.
-3. Run behind a real ASGI setup (uvicorn workers behind a reverse proxy), not the dev server.
-4. Move off SQLite if more than a handful of people will use it at once — `ALGOPATH_DATABASE_URL`
-   takes a Postgres URL and the models are portable.
-5. Create the first administrator with `manage.py`, rotate the seeded passwords and delete
-   `seed_accounts.json`.
+Follow [documentation/DEPLOYMENT.md](../documentation/DEPLOYMENT.md): PostgreSQL, the environment
+(`.env.example` lists every variable), `manage.py migrate`, `seed_exams.py`, the first administrator,
+HTTPS through a reverse proxy, backups and the smoke tests. Production refuses to start without a
+real secret key, on SQLite, with insecure cookies, or on an out-of-date schema.

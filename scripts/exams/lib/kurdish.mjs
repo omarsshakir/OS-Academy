@@ -51,7 +51,9 @@
  *   - whether the grammar topics, currently dealt across the six levels in
  *     their taught order, belong where they land
  */
-import { Bank, blank, clean, distractors, key, mcq, rng, shuffle } from './kit.mjs';
+import {
+  Bank, blank, clean, distractors, key, mcq, nearestByLength, rng,
+} from './kit.mjs';
 import { KU, KU_WORD_CLASS } from './strings.mjs';
 
 const BANDS = {
@@ -229,7 +231,11 @@ export function buildKurdish(data, { levels, target }) {
       const bucket = `${word.category}:${word.topic ?? ''}`;
       if (classSeen.has(bucket)) continue;
       classSeen.add(bucket);
-      const others = shuffle(CLASSES.filter((c) => c !== word.category), next).slice(0, 3);
+      // Chosen by the length of the ARABIC label the candidate will read.
+      const others = nearestByLength(
+        KU_WORD_CLASS[word.category],
+        CLASSES.filter((c) => c !== word.category).map((c) => KU_WORD_CLASS[c]), 3, next,
+      ).map((label) => Object.keys(KU_WORD_CLASS).find((c) => KU_WORD_CLASS[c] === label));
       if (others.length < 3) continue;
       bank.add(level, mcq({
         kind: 'usage', category: 'grammar', difficulty: 'core', next,

@@ -8,7 +8,22 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+
+    # The same API suite runs against SQLite and against PostgreSQL, the
+    # production database.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: os_academy
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          POSTGRES_DB: os_academy_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U os_academy"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
     steps:
       - uses: actions/checkout@v4
 
@@ -28,6 +43,21 @@ jobs:
           npm ci
           python -m pip install -r backend/requirements.txt
 
+      # Neither answer bank is in the repository. The language banks are
+      # rebuilt from the curricula (deterministically); the Exam Hall bank
+      # comes from the EXAM_HALL_QUESTIONS_B64 repository secret
+      # (base64 of backend/questions.json).
+      - name: Answer banks
+        env:
+          EXAM_HALL_QUESTIONS_B64: ${{ secrets.EXAM_HALL_QUESTIONS_B64 }}
+        run: |
+          npm run exams:generate
+          if [ -z "$EXAM_HALL_QUESTIONS_B64" ]; then
+            echo "::error::Set the EXAM_HALL_QUESTIONS_B64 secret (base64 of backend/questions.json)."
+            exit 1
+          fi
+          echo "$EXAM_HALL_QUESTIONS_B64" | base64 -d > backend/questions.json
+
       - name: Lint, types and portability
         run: |
           npm run lint
@@ -37,16 +67,24 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: API and content tests
+      - name: API and content tests (SQLite)
         run: npm test
+
+      - name: API tests (PostgreSQL 16)
+        env:
+          OS_ACADEMY_TEST_DATABASE_URL: postgresql+psycopg2://os_academy:ci-only-not-a-secret@localhost:5432/os_academy_test
+        run: npm run test:api
+
+      - name: Load and concurrency (SQLite, 50 students)
+        run: python scripts/load/exam-load-test.py --students 50
 
       - name: End-to-end
         # ubuntu-latest ships Google Chrome at /usr/bin/google-chrome.
         run: npm run test:e2e
 
-      - name: Keep e2e evidence
+      - name: Keep evidence
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-results
-          path: test-results/e2e
+          name: test-results
+          path: test-results

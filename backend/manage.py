@@ -35,7 +35,9 @@ from sqlalchemy import select                                    # noqa: E402
 from sqlalchemy.orm import Session                               # noqa: E402
 
 from backend.app.config import settings                          # noqa: E402
-from backend.app.database import SessionLocal, create_all       # noqa: E402
+from backend.app.database import (                               # noqa: E402
+    SessionLocal, create_all, migrate, schema_status,
+)
 from backend.app.deps import record_audit                       # noqa: E402
 from backend.app.models import User                              # noqa: E402
 from backend.app.security import hash_password, password_problems  # noqa: E402
@@ -161,8 +163,31 @@ def _ask_password() -> str:
     return first
 
 
+def _migrate(*, skip_backup: bool) -> int:
+    """Back up, then upgrade. The deliberate, production path for schema changes."""
+    current, head = schema_status()
+    if current == head:
+        print(f"Already at {head}. Nothing to do.")
+        return 0
+    if skip_backup:
+        print("Skipping the backup, as asked.")
+    else:
+        from backend.backup import BackupError, create as create_backup
+        try:
+            path = create_backup(label=f"before-{head}")
+        except BackupError as error:
+            print(f"Not migrated: the pre-migration backup failed: {error}", file=sys.stderr)
+            print("Fix that, or take a snapshot another way and pass --no-backup.",
+                  file=sys.stderr)
+            return 1
+        print(f"Backed up to {path}")
+    before, after = migrate()
+    print(f"Schema upgraded: {before or 'none'} -> {after}")
+    return 0
+
+
 def main(argv: Optional[list[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Manage OS Academy accounts.")
+    parser = argparse.ArgumentParser(description="Manage OS Academy accounts and its database.")
     commands = parser.add_subparsers(dest="command", required=True)
 
     listing = commands.add_parser("list-users", help="show accounts")
@@ -190,7 +215,25 @@ def main(argv: Optional[list[str]] = None) -> int:
     copy.add_argument("--to", dest="target", required=True, choices=settings.SITES)
     copy.add_argument("--role", choices=("admin", "student"))
 
+    migration = commands.add_parser(
+        "migrate", help="back up the database, then upgrade its schema to the newest revision")
+    migration.add_argument(
+        "--no-backup", action="store_true",
+        help="skip the backup (only when the host has already snapshotted the database)")
+    commands.add_parser("db-status", help="show the schema revision the database is at")
+
     args = parser.parse_args(argv)
+
+    # Schema commands run before anything touches a table, and never go
+    # through create_all(): in production that only checks, and refuses.
+    if args.command == "db-status":
+        current, head = schema_status()
+        state = "up to date" if current == head else "NEEDS `manage.py migrate`"
+        print(f"database revision: {current or 'none'}   code expects: {head}   ({state})")
+        return 0 if current == head else 2
+    if args.command == "migrate":
+        return _migrate(skip_backup=args.no_backup)
+
     create_all()
     db = SessionLocal()
     try:

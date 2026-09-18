@@ -17,9 +17,14 @@ def as_utc(value: Any) -> Any:
 
     Sent as-is, "2026-09-14T14:00:00" is read by browsers as *local* time, so
     a sign-in a moment ago shows as "3 h ago" in Istanbul. Mark it UTC.
+
+    PostgreSQL hands back an aware time in the session's zone instead; that is
+    converted, so the API answers in UTC whichever database is behind it.
     """
-    if isinstance(value, dt.datetime) and value.tzinfo is None:
-        return value.replace(tzinfo=dt.timezone.utc)
+    if isinstance(value, dt.datetime):
+        if value.tzinfo is None:
+            return value.replace(tzinfo=dt.timezone.utc)
+        return value.astimezone(dt.timezone.utc)
     return value
 
 

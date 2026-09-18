@@ -48,7 +48,18 @@ for relative, content in STAND_IN_FILES.items():
     target.write_text(content, encoding="utf-8")
 (_tmpdir / "outside-secret.txt").write_text("not-for-the-web", encoding="utf-8")
 
-os.environ["ALGOPATH_DATABASE_URL"] = f"sqlite:///{_tmpdir.as_posix()}/test.db"
+# SQLite in a temporary folder by default. OS_ACADEMY_TEST_DATABASE_URL runs the
+# same suite against another engine — PostgreSQL, as production uses — and must
+# name a THROWAWAY database: the suite writes accounts and thousands of rows.
+# Its name must contain "os_academy_test" as a guard against pointing it at a
+# real one by mistake.
+TEST_DATABASE_URL = (os.environ.get("OS_ACADEMY_TEST_DATABASE_URL")
+                     or f"sqlite:///{_tmpdir.as_posix()}/test.db")
+if "OS_ACADEMY_TEST_DATABASE_URL" in os.environ and "os_academy_test" not in TEST_DATABASE_URL:
+    raise RuntimeError("OS_ACADEMY_TEST_DATABASE_URL must name a throwaway database "
+                       "whose name contains 'os_academy_test'.")
+os.environ["ALGOPATH_DATABASE_URL"] = TEST_DATABASE_URL
+os.environ["ALGOPATH_DOTENV"] = "0"          # the developer's backend/.env stays out of it
 os.environ["ALGOPATH_SECRET_KEY"] = "test-only-key-not-used-anywhere-else"
 os.environ["ALGOPATH_ENV"] = "development"
 os.environ["ALGOPATH_LOGIN_RATE_LIMIT"] = "1000"     # don't throttle the suite
@@ -197,12 +208,76 @@ def test_refresh_rotates_the_token(client):
     first = r.cookies["algopath_refresh"]
     r2 = client.post("/api/programming/auth/refresh")
     assert r2.status_code == 200
-    assert r2.cookies["algopath_refresh"] != first, "refresh token must rotate"
+    second = r2.cookies["algopath_refresh"]
+    assert second != first, "refresh token must rotate"
 
-    # Replaying the old one must fail and kill every session for that user.
+    # Reused within the rotation grace — two tabs opening together, or a
+    # refresh retried after its response was lost — it gets a session of its
+    # own, and the session it was rotated into is left alone.
+    client.cookies.clear()
+    client.cookies.set("algopath_refresh", first)
+    again = client.post("/api/programming/auth/refresh")
+    assert again.status_code == 200
+    assert again.cookies["algopath_refresh"] not in (first, second)
+    client.cookies.clear()
+    client.cookies.set("algopath_refresh", second)
+    r3 = client.post("/api/programming/auth/refresh")
+    assert r3.status_code == 200
+    third = r3.cookies["algopath_refresh"]
+
+    # Reused after the grace, it is a replay: refused, and every session for
+    # that account ends.
+    _age_revocations(STUDENT, minutes=5)
     client.cookies.clear()
     client.cookies.set("algopath_refresh", first)
     assert client.post("/api/programming/auth/refresh").status_code == 401
+    client.cookies.clear()
+    client.cookies.set("algopath_refresh", third)
+    replayed = client.post("/api/programming/auth/refresh")
+    assert replayed.status_code == 401, "a replay must end every session for the account"
+    client.cookies.clear()
+
+
+def test_a_signed_out_token_gets_no_grace(client):
+    client.cookies.clear()
+    token = login(client, STUDENT).cookies["algopath_refresh"]
+    assert client.post("/api/programming/auth/logout").status_code == 204
+    client.cookies.clear()
+    client.cookies.set("algopath_refresh", token)
+    assert client.post("/api/programming/auth/refresh").status_code == 401
+    client.cookies.clear()
+
+
+def _age_revocations(account, *, minutes: int) -> None:
+    """Pretend the account's revoked tokens were revoked `minutes` ago."""
+    from backend.app.models import RefreshToken
+    with SessionLocal() as db:
+        user = db.query(User).filter_by(email=account[1], site=account[0]).one()
+        for token in db.query(RefreshToken).filter(RefreshToken.user_id == user.id,
+                                                    RefreshToken.revoked_at.isnot(None)):
+            token.revoked_at = token.revoked_at - dt.timedelta(minutes=minutes)
+        db.commit()
+
+
+def test_cookie_endpoints_refuse_other_origins(client):
+    """Sign-in, refresh and sign-out answer the academy's own pages only."""
+    client.cookies.clear()
+    body = {"email": STUDENT[1], "password": STUDENT[2]}
+    for origin in ("https://evil.example", "null"):
+        r = client.post("/api/programming/auth/login", json=body, headers={"Origin": origin})
+        assert r.status_code == 403, origin
+    assert client.post("/api/programming/auth/refresh",
+                       headers={"Origin": "https://evil.example"}).status_code == 403
+    assert client.post("/api/programming/auth/logout",
+                       headers={"Origin": "https://evil.example"}).status_code == 403
+    # The same origin as the server — what every real page sends — is fine.
+    ok = client.post("/api/programming/auth/login", json=body,
+                     headers={"Origin": "http://testserver"})
+    assert ok.status_code == 200
+    # And no cross-origin access is granted to anyone.
+    pre = client.options("/api/programming/auth/login", headers={
+        "Origin": "https://evil.example", "Access-Control-Request-Method": "POST"})
+    assert "access-control-allow-origin" not in {k.lower() for k in pre.headers}
     client.cookies.clear()
 
 
@@ -816,6 +891,56 @@ def test_api_responses_are_not_cacheable(client):
     r = client.get("/api/programming/auth/me", headers=auth(token))
     assert r.headers.get("cache-control") == "no-store"
     assert r.headers.get("x-content-type-options") == "nosniff"
+
+
+def test_pages_carry_a_content_security_policy(client):
+    r = client.get("/")
+    csp = r.headers.get("content-security-policy", "")
+    directives = dict(part.strip().split(" ", 1) for part in csp.split(";") if " " in part.strip())
+    assert directives.get("frame-ancestors") == "'none'"
+    assert directives.get("object-src") == "'none'"
+    assert "'unsafe-inline'" not in directives.get("script-src", ""), "scripts must not run inline"
+    assert "'unsafe-eval'" not in directives.get("script-src", "")
+    assert r.headers.get("x-frame-options") == "DENY"
+    assert r.headers.get("referrer-policy") == "same-origin"
+    # Speaking practice (EnglishPath, TurkishPath) needs the microphone on the
+    # academy's own pages; nothing needs the camera or location.
+    permissions = r.headers.get("permissions-policy", "")
+    assert "microphone=(self)" in permissions
+    assert "camera=()" in permissions and "geolocation=()" in permissions
+
+
+def test_the_inline_theme_script_is_allowed_by_hash():
+    from backend.app.headers import inline_script_hashes
+
+    page = ('<script type="module" src="/x.js"></script>'
+            '<script>\n  var a = 1;\n</script>')
+    hashes = inline_script_hashes(page)
+    assert len(hashes) == 1 and hashes[0].startswith("'sha256-")
+    import base64
+    import hashlib
+    expected = base64.b64encode(hashlib.sha256(b"\n  var a = 1;\n").digest()).decode()
+    assert hashes[0] == f"'sha256-{expected}'"
+
+
+def test_an_unexpected_error_reaches_the_learner_as_a_plain_sentence():
+    from fastapi.routing import APIRoute
+
+    def explode():
+        raise RuntimeError("secret detail: /srv/os-academy/backend/app/db.py password=hunter2")
+
+    route = APIRoute("/api/test-unexpected-error", explode, methods=["GET"])
+    app.router.routes.insert(0, route)
+    try:
+        with TestClient(app, raise_server_exceptions=False) as quiet:
+            r = quiet.get("/api/test-unexpected-error")
+    finally:
+        app.router.routes.remove(route)
+    assert r.status_code == 500
+    body = r.text
+    assert "Something went wrong" in r.json()["detail"]
+    for leak in ("secret detail", "hunter2", "/srv/", "Traceback", "RuntimeError"):
+        assert leak not in body
 
 
 # ------------------------------------------------------ admin dashboard ---

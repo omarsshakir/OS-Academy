@@ -11,7 +11,9 @@
  * grammar, the authored exercises and the supplementary set in `english-extra`,
  * which is where hand-written advanced items live.
  */
-import { Bank, blank, clean, distractors, key, mcq, rng, shuffle } from './kit.mjs';
+import {
+  Bank, blank, clean, distractors, key, mcq, nearestByLength, rng, shuffle,
+} from './kit.mjs';
 import { EXTRA_ENGLISH } from './english-extra.mjs';
 import { EXTRA_ENGLISH_ADVANCED } from './english-advanced.mjs';
 
@@ -126,9 +128,8 @@ export function buildEnglish(content, { levels, target }) {
       const bucket = `${word.pos}:${word.topic}`;
       if (posSeen.has(bucket)) continue;
       posSeen.add(bucket);
-      const others = shuffle(
-        [...new Set(Object.values(POS_LABEL))].filter((p) => p !== label), next,
-      ).slice(0, 3);
+      const others = nearestByLength(
+        label, [...new Set(Object.values(POS_LABEL))].filter((p) => p !== label), 3, next);
       if (others.length < 3) continue;
       bank.add(level, mcq({
         kind: 'usage', category: 'grammar', difficulty: 'core', next,
@@ -390,6 +391,11 @@ function fromExercise(exercise, { WORDS, next, lesson }) {
     case 'fill': {
       const answer = clean(exercise.answer[0]);
       if (!answer || answer.includes(' ')) return null;
+      // A punctuation answer cannot become a fair multiple-choice question:
+      // word distractors are nonsense beside it, and punctuation distractors
+      // are often ALSO right (a colon, a dash and a semicolon can all join the
+      // same two clauses). The lesson keeps the exercise; the exam skips it.
+      if (!/\p{L}/u.test(answer)) return null;
       const pool = WORDS.filter((w) => key(w.en) !== key(answer));
       const wrong = distractors(answer, pool, {
         valueOf: (w) => w.en, meaningOf: (w) => w.ar, next,

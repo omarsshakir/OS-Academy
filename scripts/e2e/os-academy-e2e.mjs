@@ -193,6 +193,12 @@ async function newPage(context, { mobile = false } = {}) {
     if (message.type() !== 'error') return;
     const url = message.location()?.url ?? '';
     const text = message.text();
+    // A Content-Security-Policy refusal is always a failure, whichever host it
+    // names: it means the policy blocks something a page really uses.
+    if (/Content Security Policy/i.test(text)) {
+      page.problems.push(`CSP: ${text.slice(0, 300)}`);
+      return;
+    }
     if (THIRD_PARTY_NOISE.test(text) || THIRD_PARTY_NOISE.test(url)) return;
     if (SESSION_PROBE.test(url)) return;
     if (/Failed to load resource/.test(text) && url && !ownOrigin(url)) return;

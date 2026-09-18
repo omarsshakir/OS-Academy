@@ -35,7 +35,7 @@ import pytest
 # this suite would write its fixtures into it.
 from .test_api import (                                   # noqa: E402,F401  (fixtures)
     ENGLISH_LEARNER, KURDISH_LEARNER, STUDENT, TURKISH_LEARNER, TURKISH_OTHER,
-    ADMIN, auth, client, signin, user_id, _seed,
+    ADMIN, TEST_DATABASE_URL, auth, client, signin, user_id, _seed,
 )
 
 from backend.app import exambank                          # noqa: E402
@@ -65,7 +65,7 @@ def _bank():
     # Refuse to run against anything but the throwaway database. This suite
     # writes 5,400 fixture questions; doing that to a real database would be a
     # mess to undo, so it is checked rather than trusted.
-    assert "os-academy-tests-" in settings.DATABASE_URL, (
+    assert settings.DATABASE_URL == TEST_DATABASE_URL, (
         "test_exams is pointed at a real database — import .test_api first."
     )
     categories = ["vocabulary", "grammar", "reading", "pronunciation", "usage", "translation"]
@@ -446,12 +446,32 @@ def test_the_answer_key_arrives_only_after_submission(client):
 
 
 def test_a_paper_cannot_be_submitted_twice(client):
+    """A repeat submission returns the first result; it never marks again.
+
+    Idempotent rather than an error, because the repeat is usually a learner
+    whose connection dropped after pressing Submit: they must get their result.
+    What must not happen is a second marking — so the score, the submission
+    time and the answer snapshot are all compared, not just the status code.
+    """
     token, r = start(client, TURKISH_LEARNER, level="c1")
     attempt = r.json()
+    db = SessionLocal()
+    try:
+        key = db.get(ExamQuestion, attempt["questions"][0]["id"]).answer_index
+    finally:
+        db.close()
+    client.post(f"/api/turkish/exams/attempt/{attempt['id']}/answer",
+                json={"question_id": attempt["questions"][0]["id"], "choice_index": key},
+                headers=auth(token))
     first = client.post(f"/api/turkish/exams/attempt/{attempt['id']}/submit", headers=auth(token))
     assert first.status_code == 200
     again = client.post(f"/api/turkish/exams/attempt/{attempt['id']}/submit", headers=auth(token))
-    assert again.status_code == 409
+    assert again.status_code == 200
+    a, b = first.json(), again.json()
+    assert (a["score"], a["percentage"], a["passed"], a["submitted_at"], a["status"]) == \
+           (b["score"], b["percentage"], b["passed"], b["submitted_at"], b["status"])
+    assert a["score"] == 1
+    assert [q["id"] for q in a["questions"]] == [q["id"] for q in b["questions"]]
 
 
 def test_answers_are_refused_once_the_paper_is_in(client):
@@ -462,6 +482,72 @@ def test_answers_are_refused_once_the_paper_is_in(client):
                     json={"question_id": attempt["questions"][0]["id"], "choice_index": 0},
                     headers=auth(token))
     assert r.status_code == 409
+
+
+def test_a_paper_survives_a_refresh_a_closed_browser_and_another_device(client):
+    """Everything about a live paper is on the server, so nothing is lost with the page.
+
+    Refreshing, closing the browser and signing in again elsewhere all come
+    back to the same paper: the same questions in the same order with the same
+    options in the same order, every saved answer and flag, and a clock that
+    kept running on the server rather than restarting.
+    """
+    token, r = start(client, KURDISH_LEARNER)
+    paper = r.json()
+    qs = paper["questions"]
+    base = f"/api/kurdish/exams/attempt/{paper['id']}"
+    client.post(f"{base}/answer", json={"question_id": qs[0]["id"], "choice_index": 1}, headers=auth(token))
+    client.post(f"{base}/answer", json={"question_id": qs[1]["id"], "choice_index": 2}, headers=auth(token))
+    client.post(f"{base}/answer", json={"question_id": qs[2]["id"], "flagged": True}, headers=auth(token))
+    before = client.get("/api/kurdish/exams/attempt", headers=auth(token)).json()
+
+    # The browser is closed and the learner signs in again: a new session.
+    client.cookies.clear()
+    fresh = signin(client, KURDISH_LEARNER)
+    resumed = client.get("/api/kurdish/exams/attempt", headers=auth(fresh)).json()
+    assert resumed["id"] == paper["id"]
+    assert [q["id"] for q in resumed["questions"]] == [q["id"] for q in qs]
+    assert [q["options"] for q in resumed["questions"]] == [q["options"] for q in qs]
+    assert sorted(map(tuple, (r.values() for r in resumed["responses"]))) == \
+           sorted(map(tuple, (r.values() for r in before["responses"])))
+    saved = {r["question_id"]: r for r in resumed["responses"]}
+    assert saved[qs[0]["id"]]["choice_index"] == 1
+    assert saved[qs[1]["id"]]["choice_index"] == 2
+    assert saved[qs[2]["id"]]["flagged"] is True
+    # The clock was not restarted by resuming.
+    assert 0 < resumed["seconds_left"] <= before["seconds_left"] <= paper["seconds_left"]
+    # Asking to start again resumes too.
+    again = client.post("/api/kurdish/exams/start", json={"level": "a1"}, headers=auth(fresh))
+    assert again.json()["id"] == paper["id"]
+
+
+def test_a_retried_save_or_submit_after_a_lost_response_is_harmless(client):
+    """The network drops the response, and the browser sends the same request again."""
+    token, r = start(client, TURKISH_OTHER, level="b2")
+    paper = r.json()
+    base = f"/api/turkish/exams/attempt/{paper['id']}"
+    question = paper["questions"][0]["id"]
+    for _ in range(3):
+        saved = client.post(f"{base}/answer", json={"question_id": question, "choice_index": 3},
+                            headers=auth(token))
+        assert saved.status_code == 200
+    db = SessionLocal()
+    try:
+        rows = db.query(ExamResponse).filter_by(attempt_id=paper["id"], question_id=question).all()
+        assert len(rows) == 1 and rows[0].choice_index == 3
+    finally:
+        db.close()
+
+    first = client.post(f"{base}/submit", headers=auth(token)).json()      # response "lost"
+    retried = client.post(f"{base}/submit", headers=auth(token))
+    assert retried.status_code == 200
+    assert (retried.json()["score"], retried.json()["submitted_at"]) == (first["score"], first["submitted_at"])
+    # A save that was still in flight when the paper went in is refused, not applied.
+    late = client.post(f"{base}/answer", json={"question_id": question, "choice_index": 0},
+                       headers=auth(token))
+    assert late.status_code == 409
+    after = client.get(base, headers=auth(token)).json()
+    assert {r["question_id"]: r["choice_index"] for r in after["responses"]}[question] == 3
 
 
 def test_one_learner_cannot_open_anothers_paper(client):

@@ -11,6 +11,7 @@ Serves the account API and the built web application (dist/, created by
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -27,6 +28,10 @@ def main() -> None:
     parser.add_argument("--host", default=settings.HOST)
     parser.add_argument("--port", type=int, default=settings.PORT)
     parser.add_argument("--reload", action="store_true", help="reload on Python changes")
+    parser.add_argument("--workers", type=int,
+                        default=int(os.environ.get("ALGOPATH_WORKERS", "1")),
+                        help="worker processes (production: about one per CPU core, with "
+                             "workers x (pool + overflow) below PostgreSQL's max_connections)")
     args = parser.parse_args()
 
     questions = settings.QUESTIONS_PATH
@@ -37,18 +42,28 @@ def main() -> None:
         )
 
     print(f"  OS Academy   http://{args.host}:{args.port}")
-    print(f"  API docs     http://{args.host}:{args.port}/api/docs   (administrators)")
+    if settings.API_DOCS:
+        print(f"  API docs     http://{args.host}:{args.port}/api/docs   (administrators)")
     print(f"  Admin        http://{args.host}:{args.port}/admin")
     if settings.SERVE_STATIC and not (settings.STATIC_ROOT / "index.html").exists():
         print("\n  The web application is not built yet: run `npm run build` first.")
     print()
 
+    workers = 1 if args.reload else max(1, args.workers)
     uvicorn.run(
         "backend.app.main:app",
         host=args.host, port=args.port, reload=args.reload,
         # Watch only the API's own code, not node_modules and the web sources.
         reload_dirs=[str(BACKEND_DIR / "app")] if args.reload else None,
+        workers=workers,
         log_level="info",
+        # Believe X-Forwarded-For only from the reverse proxy in front of us,
+        # and then only the address that proxy added. Every rate limit and
+        # audit entry depends on this being the client's real address.
+        proxy_headers=True,
+        forwarded_allow_ips=settings.TRUSTED_PROXIES,
+        timeout_keep_alive=settings.KEEPALIVE_S,
+        server_header=False,
     )
 
 

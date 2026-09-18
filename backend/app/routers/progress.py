@@ -82,13 +82,13 @@ def save_progress(site: str, payload: ProgressWrite, user: User = Depends(get_cu
                     if not key.startswith(prefix) or len(key) > MAX_KEY_LENGTH), None)
     if refused is not None:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail=f"{site} progress may only contain keys starting with "
                    f"'{prefix}' (refused: {refused[:60]!r}).")
 
     size = sum(len(k.encode("utf-8")) + len(v.encode("utf-8")) for k, v in payload.data.items())
     if len(payload.data) > settings.PROGRESS_MAX_KEYS or size > settings.PROGRESS_MAX_BYTES:
-        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+        raise HTTPException(status_code=413,
                             detail="This progress is too large to save to the account.")
 
     row = _find(db, user, site)

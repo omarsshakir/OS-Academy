@@ -22,8 +22,10 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from .concurrency import InflightLimiter, size_thread_pool
 from .config import settings
 from .database import create_all
+from .headers import security_headers
 from .pageguard import PRIVATE_FILES, is_page, page_guard
 from .questions import get_bank
 from .routers import admin, auth, exam, examadmin, exams, progress
@@ -31,8 +33,28 @@ from .routers import admin, auth, exam, examadmin, exams, progress
 log = logging.getLogger("os_academy")
 
 
+def _configure_logging() -> None:
+    """Give the application's loggers somewhere to write.
+
+    uvicorn and gunicorn configure their own loggers only; without this, every
+    os_academy INFO line (a sign-in lockout, an exam result) would be dropped.
+    A deployment that configures logging itself keeps its own configuration.
+    """
+    if log.handlers or logging.getLogger().handlers:
+        return
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)-7s %(name)s: %(message)s"))
+    log.addHandler(handler)
+    log.setLevel(settings.LOG_LEVEL)
+    log.propagate = False
+
+
+_configure_logging()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    size_thread_pool()
     create_all()
     bank = get_bank()
     log.info("OS Academy API ready — %d Exam Hall questions, %d per paper",
@@ -90,9 +112,11 @@ app = FastAPI(
         "in the response to a submitted answer."
     ),
     lifespan=lifespan,
-    docs_url="/api/docs",
+    # Administrators only (pageguard.py), and not served at all in production
+    # unless ALGOPATH_API_DOCS=1.
+    docs_url="/api/docs" if settings.API_DOCS else None,
     redoc_url=None,
-    openapi_url="/api/openapi.json",
+    openapi_url="/api/openapi.json" if settings.API_DOCS else None,
 )
 
 app.include_router(auth.router)
@@ -109,21 +133,32 @@ app.include_router(admin.router)
 app.middleware("http")(page_guard)
 
 
-@app.middleware("http")
-async def security_headers(request: Request, call_next):
-    response = await call_next(request)
-    response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("X-Frame-Options", "DENY")
-    response.headers.setdefault("Referrer-Policy", "same-origin")
-    response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
-    if settings.is_production:
-        response.headers.setdefault(
-            "Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-    # The API's own responses must never be cached — a stale /me or /paper
-    # would show one student another's state on a shared machine.
-    if request.url.path.startswith("/api/"):
-        response.headers["Cache-Control"] = "no-store"
-    return response
+app.middleware("http")(security_headers)
+
+
+# Outermost: added last, so it wraps everything else. See concurrency.py for
+# the deadlock it makes impossible.
+app.add_middleware(InflightLimiter)
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(request: Request, exc: Exception):
+    """Anything unhandled: a plain sentence for the learner, the detail in the log.
+
+    The response never carries the exception, a stack trace, a file path or a
+    query — only a short reference that finds the full trace in the server log.
+    """
+    import secrets
+
+    reference = secrets.token_hex(4)
+    log.error("unhandled error %s on %s %s", reference, request.method, request.url.path,
+              exc_info=(type(exc), exc, exc.__traceback__))
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "Something went wrong on our side. Please try again. "
+                           f"(Reference {reference})"},
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.exception_handler(RequestValidationError)
@@ -133,7 +168,7 @@ async def validation_handler(request: Request, exc: RequestValidationError):
     field = ".".join(str(p) for p in first.get("loc", ()) if p not in ("body", "query"))
     message = first.get("msg", "Invalid request.")
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=422,
         content={"detail": f"{field}: {message}" if field else message},
     )
 

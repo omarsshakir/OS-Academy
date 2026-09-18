@@ -35,7 +35,7 @@ Contents: [Overview](#overview) · [Technology stack](#technology-stack) ·
  ┌───────────────────────────────┴──────────────────────────────────────┐
  │  FastAPI server (backend/)                                           │
  │  page guard per site · site accounts · progress · Exam Hall · admin  │
- │  SQLite (or any SQLAlchemy database)                                 │
+ │  PostgreSQL in production · SQLite for development and tests        │
  └──────────────────────────────────────────────────────────────────────┘
    Cloudflare Workers (optional, remote): AI Tutor · Kurdish TTS proxy
 ```
@@ -62,8 +62,8 @@ What they share is the interface: shell, navigation structure, design system, th
 | Styling | Tailwind (TurkishPath and shared utilities), CSS custom properties for the design system, the original stylesheets of AIGoPath and KurdishPath scoped per site |
 | Code editor | CodeMirror 5 from npm (was a CDN script) |
 | In-browser Python | Pyodide in a Web Worker (Bug Bounty, Exam Hall) |
-| Server | Python 3.11, FastAPI, SQLAlchemy 2, Pydantic 2, argon2-cffi, PyJWT, uvicorn |
-| Database | SQLite by default (`backend/algopath.db`); any SQLAlchemy URL |
+| Server | Python 3.11, FastAPI, SQLAlchemy 2, Alembic, Pydantic 2, argon2-cffi, PyJWT, uvicorn (several worker processes in production) |
+| Database | PostgreSQL in production (psycopg2); SQLite (`backend/algopath.db`) for development and tests |
 | Quality | ESLint 9, `tsc -b`, pytest, Turkish content validators, Puppeteer end-to-end suite and audits |
 | Optional services | Cloudflare Workers AI (AI Tutor), Cloudflare Worker proxy for kurdishtts.com |
 
@@ -317,9 +317,12 @@ last: two clients rotating the same refresh token at once is indistinguishable f
 being replayed, which would end the session for both. On page load a client trades the cookie for an
 access token only if a hint says this browser has signed in; a site's pages and sign-in page always
 try. A 401 triggers one refresh and a retry. Reusing an old
-refresh token revokes every session of that account. Failed sign-ins lock an account (8 → 15 minutes)
-and are throttled per IP. Wrong password and unknown email get the same answer. Every administrative
-action is audited in the site's log.
+refresh token revokes every session of that account — except within 60 seconds of a rotation that
+issued a live successor, which is what two tabs opening together or a refresh retried after a lost
+response look like; that reuse gets a session of its own. Failed sign-ins lock an account (8 → 15
+minutes), and failed sign-ins (only) are limited per address, so a classroom behind one address can
+sign in together. Sign-in, refresh and sign-out refuse requests from another origin. Wrong password
+and unknown email get the same answer. Every administrative action is audited in the site's log.
 
 ### Server-side gates (`backend/app/pageguard.py`)
 
@@ -394,8 +397,14 @@ backup if they choose the account's copy. The four sites sync independently.
 | `platform_progress` | synced progress per account and site (an administrator keeps one record per site) |
 | `audit_log` | administrative actions, sign-ins, lockouts, each filed under the site it concerns |
 
-`backend/app/migrations.py` upgrades an older database at startup, after copying it to
-`backend/backups/`: per-site accounts first, then administrators to the academy-wide scope. `questions.json` (the exam bank with answers) never leaves the server.
+The schema is versioned with Alembic (`backend/alembic/`). Development and tests migrate at startup;
+production runs `python backend/manage.py migrate`, which takes a verified backup first, and refuses to
+start on an out-of-date schema. A database from before Alembic is adopted in place: `migrations.py`
+applies the pre-Alembic steps (per-site accounts, then administrators to the academy-wide scope, after
+copying a SQLite file to `backend/backups/`), and the baseline revision creates only the tables it
+lacks. No migration drops or recreates a table. `backend/backup.py` takes, lists, prunes and restores
+backups (`pg_dump` for PostgreSQL). `questions.json` (the exam bank with answers) never leaves the
+server.
 
 ---
 

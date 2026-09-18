@@ -93,7 +93,7 @@ def _clash_error(clash: User) -> HTTPException:
 def _target_site(value: str | None, fallback: str) -> str:
     site = value or fallback
     if site not in settings.SITES:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        raise HTTPException(status_code=422,
                             detail=f"Unknown site {site!r}.")
     return site
 
@@ -298,7 +298,7 @@ def create_user(site: str, payload: AdminUserCreate, request: Request,
         raise _clash_error(clash)
     problems = password_problems(payload.password)
     if problems:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        raise HTTPException(status_code=422,
                             detail="Password " + "; ".join(problems) + ".")
 
     user = User(
@@ -443,7 +443,7 @@ def reset_password(site: str, user_id: int, payload: AdminPasswordReset, request
     user = _get_user(db, user_id)
     problems = password_problems(payload.new_password)
     if problems:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        raise HTTPException(status_code=422,
                             detail="Password " + "; ".join(problems) + ".")
 
     user.password_hash = hash_password(payload.new_password)

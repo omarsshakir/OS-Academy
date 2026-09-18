@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Optional
+from urllib.parse import urlsplit
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -18,16 +19,48 @@ from .security import decode_access_token
 bearer = HTTPBearer(auto_error=False)
 
 
-def client_ip(request: Request) -> str:
-    """Best-effort client address.
+async def same_origin(request: Request) -> None:
+    """Refuse a cookie-authenticated request sent by another website.
 
-    X-Forwarded-For is only trusted for its first hop and only when a proxy
-    actually set it; behind no proxy it is attacker-controlled, so it is
-    used for logging and throttling but never for authorisation.
+    Sign-in, refresh and sign-out are the endpoints a browser authenticates
+    with the session cookie alone, so they are the ones a forged cross-site
+    request could drive. The SameSite=Lax cookie already keeps it off such a
+    request; this is the second lock. A browser always names the page's origin
+    on a POST, and the academy's own pages share the API's origin, so any other
+    Origin is refused. Requests with no Origin — scripts, the command line,
+    health checks — carry no ambient cookie of a victim and are let through.
+    ALGOPATH_ALLOWED_ORIGINS lists extra origins for a deliberate split set-up.
     """
-    fwd = request.headers.get("x-forwarded-for", "")
-    if fwd:
-        return fwd.split(",")[0].strip()[:64]
+    origin = request.headers.get("origin")
+    if origin is None:
+        return
+    # The address the browser used: Host, or the proxy's X-Forwarded-Host when
+    # a reverse proxy rewrites Host. A page on another site cannot set either —
+    # a custom header on a cross-site fetch needs a CORS preflight, which this
+    # server never grants.
+    hosts = {(request.headers.get("host") or "").lower(),
+             (request.headers.get("x-forwarded-host") or "").split(",")[0].strip().lower()}
+    hosts.discard("")
+    allowed = {o.strip().lower().rstrip("/") for o in settings.ALLOWED_ORIGINS.split(",") if o.strip()}
+    netloc = urlsplit(origin).netloc.lower() if origin != "null" else ""
+    if (netloc and netloc in hosts) or origin.lower().rstrip("/") in allowed:
+        return
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                        detail="This request did not come from an OS Academy page.")
+
+
+def client_ip(request: Request) -> str:
+    """The client's address, as far as the server can trust it.
+
+    This is request.client.host and nothing else. uvicorn sets it from
+    X-Forwarded-For only when the connection arrives from a trusted proxy
+    (ALGOPATH_TRUSTED_PROXIES, wired up in run.py), and then takes the entry
+    that proxy added — the last one — which the client cannot forge.
+
+    It used to read the FIRST X-Forwarded-For entry directly. That entry is
+    written by the client: anyone could send a different address on every
+    request and never be throttled, whatever the proxy set up.
+    """
     return (request.client.host if request.client else "")[:64]
 
 

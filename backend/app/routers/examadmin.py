@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..database import get_db
 from ..deps import client_ip, record_audit, require_admin
+from ..ratelimit import per_account
 from ..exambank import CATEGORIES, KINDS
 from ..models import ExamAttempt, ExamQuestion, User, utcnow
 from ..schemas import (
@@ -187,6 +188,11 @@ def create_question(site: str, payload: AdminExamQuestionCreate, request: Reques
                     admin: User = Depends(require_admin),
                     db: Session = Depends(get_db)) -> AdminExamQuestion:
     _target_site(site)
+    if settings.ADMIN_WRITE_LIMIT and not per_account.hit(
+            f"admin-write:{admin.id}", settings.ADMIN_WRITE_LIMIT, 60):
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                            detail="Too many changes at once. Wait a moment.",
+                            headers={"Retry-After": "60"})
     bank = _target_site(payload.site)
     level = _check_level(payload.level)
     _validate(payload.options, payload.answer_index)
@@ -223,6 +229,11 @@ def update_question(site: str, question_id: int, payload: AdminExamQuestionUpdat
                     request: Request, admin: User = Depends(require_admin),
                     db: Session = Depends(get_db)) -> AdminExamQuestion:
     _target_site(site)
+    if settings.ADMIN_WRITE_LIMIT and not per_account.hit(
+            f"admin-write:{admin.id}", settings.ADMIN_WRITE_LIMIT, 60):
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                            detail="Too many changes at once. Wait a moment.",
+                            headers={"Retry-After": "60"})
     question = db.get(ExamQuestion, question_id)
     if question is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown question.")
@@ -264,6 +275,11 @@ def delete_question(site: str, question_id: int, request: Request,
     question is never drawn again.
     """
     _target_site(site)
+    if settings.ADMIN_WRITE_LIMIT and not per_account.hit(
+            f"admin-write:{admin.id}", settings.ADMIN_WRITE_LIMIT, 60):
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                            detail="Too many changes at once. Wait a moment.",
+                            headers={"Retry-After": "60"})
     question = db.get(ExamQuestion, question_id)
     if question is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown question.")

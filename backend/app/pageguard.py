@@ -109,6 +109,25 @@ def session_for(request, site: str) -> Optional[User]:
     return user
 
 
+def rotated_moments_ago(db, row: RefreshToken) -> bool:
+    """Was this revoked token replaced by rotation, within ROTATION_GRACE?
+
+    Rotation revokes a token and issues its successor in the same instant;
+    signing out, a password reset and deactivation revoke with no successor.
+    So a live token for the same account created within
+    ROTATION_SUCCESSOR_WINDOW of the revocation marks a rotation.
+    """
+    if row.revoked_at is None:
+        return False
+    revoked_at = _aware(row.revoked_at)
+    if utcnow() - revoked_at > ROTATION_GRACE:
+        return False
+    live = db.scalars(select(RefreshToken).where(
+        RefreshToken.user_id == row.user_id, RefreshToken.revoked_at.is_(None)))
+    return any(revoked_at <= _aware(t.created_at) <= revoked_at + ROTATION_SUCCESSOR_WINDOW
+               for t in live)
+
+
 def user_from_cookie(raw: Optional[str], site: str) -> Optional[User]:
     """Resolve a session cookie to the account it opens this site with, or None.
 
@@ -118,8 +137,8 @@ def user_from_cookie(raw: Optional[str], site: str) -> Optional[User]:
     in the same instant) stays good at this gate for ROTATION_GRACE, so a page
     or code chunk requested alongside a token refresh still loads. A token
     revoked by signing out, a password reset or deactivation has no successor
-    and is refused at once. The grace applies only here; the refresh endpoint
-    still treats any reuse as a replay.
+    and is refused at once. The refresh endpoint allows the same narrow grace
+    (see routers/auth.py).
 
     Middleware runs outside the dependency system, so this opens its own
     short-lived session.
@@ -134,15 +153,8 @@ def user_from_cookie(raw: Optional[str], site: str) -> Optional[User]:
             return None
 
         now = utcnow()
-        if row.revoked_at is not None:
-            revoked_at = _aware(row.revoked_at)
-            if now - revoked_at > ROTATION_GRACE:
-                return None
-            live = db.scalars(select(RefreshToken).where(
-                RefreshToken.user_id == row.user_id, RefreshToken.revoked_at.is_(None)))
-            if not any(revoked_at <= _aware(t.created_at) <= revoked_at + ROTATION_SUCCESSOR_WINDOW
-                       for t in live):
-                return None
+        if row.revoked_at is not None and not rotated_moments_ago(db, row):
+            return None
 
         if _aware(row.expires_at) <= now:
             return None
