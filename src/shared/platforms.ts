@@ -12,7 +12,10 @@ export interface PlatformInfo {
   id: PlatformId;
   /** The learning area, as the academy names it. */
   name: string;
-  /** The original product, kept as the platform's identity. */
+  /**
+   * The site's public name, used in account, checkout and progress text. The
+   * original product names (AIGoPath, TurkishPath…) stay internal.
+   */
   brand: string;
   path: string;
   kicker: string;
@@ -35,12 +38,12 @@ export const PLATFORMS: PlatformInfo[] = [
   {
     id: 'programming',
     name: 'Programming',
-    brand: 'AIGoPath',
+    brand: 'OS Academy Technology',
     path: '/programming',
     kicker: 'Programming',
     tagline: 'Python, AI, security and software engineering',
     description:
-      'Learn programming, Python, software development, AI, cybersecurity, web development, data structures and related technologies — step through real code line by line and run it for real in your browser.',
+      'Learn Python programming, artificial intelligence, cybersecurity, data analysis, application and user-interface development — step through real code line by line, and run real Python in your browser in the debugging exercises and the Exam Hall.',
     features: ['Python', 'AI Tutor', 'Cyber Security', 'Data Analysis', 'Bug Bounty', 'Exam Hall'],
     cta: 'Explore Programming',
     requiresAccount: true,
@@ -52,7 +55,7 @@ export const PLATFORMS: PlatformInfo[] = [
   {
     id: 'turkish',
     name: 'Turkish',
-    brand: 'TurkishPath',
+    brand: 'OS Academy Turkish',
     path: '/turkish',
     kicker: 'Turkish',
     tagline: 'Türkçe öğren — A1 to C1+',
@@ -69,7 +72,7 @@ export const PLATFORMS: PlatformInfo[] = [
   {
     id: 'english',
     name: 'English',
-    brand: 'EnglishPath',
+    brand: 'OS Academy English',
     path: '/english',
     kicker: 'English',
     tagline: 'English from A1 to C1+',
@@ -86,12 +89,12 @@ export const PLATFORMS: PlatformInfo[] = [
   {
     id: 'kurdish',
     name: 'Kurdish',
-    brand: 'KurdishPath',
+    brand: 'OS Academy Kurdish',
     path: '/kurdish',
     kicker: 'Kurdish',
     tagline: 'Sorani Kurdish for Arabic speakers',
     description:
-      'Learn Kurdish through structured sections for the alphabet, vocabulary, grammar, numbers and listening — with real pronunciation audio, interactive exercises and games.',
+      'Learn Kurdish through structured sections for the alphabet, vocabulary, grammar, numbers and listening — with pronunciation audio, interactive exercises and games.',
     features: ['Alphabet', 'Vocabulary', 'Grammar', 'Numbers', 'Listening', 'Exercises'],
     cta: 'Learn Kurdish',
     requiresAccount: true,

@@ -43,8 +43,8 @@ from .models import EmailOutbox, utcnow
 
 log = logging.getLogger("os_academy.email")
 
-BRAND = {"programming": "AIGoPath", "turkish": "TurkishPath", "kurdish": "KurdishPath",
-         "english": "EnglishPath", "all": "OS Academy"}
+BRAND = {"programming": "OS Academy Technology", "turkish": "OS Academy Turkish",
+         "kurdish": "OS Academy Kurdish", "english": "OS Academy English", "all": "OS Academy"}
 # Seconds to wait before each retry; after the last, the message is failed.
 BACKOFF_S = (60, 300, 900, 3600, 6 * 3600)
 STALE_CLAIM = dt.timedelta(minutes=10)

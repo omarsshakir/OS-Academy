@@ -39,7 +39,6 @@ export function PlatformProgressRows({ summaries, platforms }: SummaryProps) {
                   <PlatformGlyph platform={summary.platform} size={20} />
                 </span>
                 {platform.name}
-                <span className="os-hint font-medium">{platform.brand}</span>
               </Link>
               <span className="os-progress-row__value">
                 {summary.percent === null ? '…' : `${summary.percent}%`}
@@ -208,7 +207,7 @@ export function StreakCard({ days }: { days: number }) {
         <p className="os-stat-card__value">
           {days} <span className="text-base font-semibold" style={{ color: 'var(--os-text-muted)' }}>day{days === 1 ? '' : 's'}</span>
         </p>
-        <p className="os-stat-card__sub">Consecutive days of study on any platform.</p>
+        <p className="os-stat-card__sub">Consecutive days of study in any course.</p>
       </div>
     </div>
   );

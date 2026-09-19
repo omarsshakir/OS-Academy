@@ -8,6 +8,7 @@ import { PLATFORM_BY_ID } from '@/shared/platforms';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
 import { safeSiteNext } from './SiteLoginPage';
 import { PasswordField, PASSWORD_RULE } from './authFields';
+import { AREA_LABEL, SITE_COURSE_PAGE } from '@/shared/courses/catalog';
 
 /**
  * A site's sign-up page: /programming/signup, /turkish/signup, …
@@ -26,7 +27,7 @@ export default function SignUpPage({ site }: { site: SiteId }) {
   const { status, user, register, recheck, restoreTried } = useSiteAuth(site);
   const [params] = useSearchParams();
   const next = safeSiteNext(site, params.get('next'));
-  const destination = next ?? `/courses?site=${site}`;
+  const destination = next ?? SITE_COURSE_PAGE[site];
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -120,8 +121,8 @@ export default function SignUpPage({ site }: { site: SiteId }) {
             </div>
           )}
           <p className="os-auth__sub">
-            You are signed in to {platform.brand}. Your account does not include the {platform.brand} course
-            yet — you can buy it next.
+            You are signed in to {platform.brand}. Your account does not include the full course yet —
+            you can enroll next.
           </p>
           <Link to={destination} replace className="os-btn os-btn--platform os-btn--block">
             Continue
@@ -142,8 +143,8 @@ export default function SignUpPage({ site }: { site: SiteId }) {
         <div className="mb-5 flex items-center gap-3">
           <PlatformGlyph platform={site} size={56} />
           <div>
-            <p className="os-platform-card__kicker">{platform.name}</p>
-            <p className="os-card__title" style={{ fontSize: '1.3rem' }}>{platform.brand}</p>
+            <p className="os-platform-card__kicker">OS Academy</p>
+            <p className="os-card__title" style={{ fontSize: '1.3rem' }}>{AREA_LABEL[site]}</p>
           </div>
         </div>
 

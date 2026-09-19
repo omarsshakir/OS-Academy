@@ -37,8 +37,8 @@ def _refuse(code: int, detail: str) -> HTTPException:
 
 def open_checkout(db: Session, *, user: User, site: str, product: Product, ip: str = "") -> Purchase:
     from ..routers.commerce import payments_open
-    brand = {"programming": "AIGoPath", "turkish": "TurkishPath", "kurdish": "KurdishPath",
-             "english": "EnglishPath"}.get(product.site, product.site)
+    brand = {"programming": "OS Academy Technology", "turkish": "OS Academy Turkish",
+             "kurdish": "OS Academy Kurdish", "english": "OS Academy English"}.get(product.site, product.site)
 
     if not payments_open():
         raise _refuse(status.HTTP_503_SERVICE_UNAVAILABLE,

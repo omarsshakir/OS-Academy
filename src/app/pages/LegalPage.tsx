@@ -27,9 +27,9 @@ const PAGES: Record<Kind, { title: string; sections: Section[] }> = {
     sections: [
       { heading: 'Who we are', covers: 'The legal entity operating OS Academy, its address and how to contact it.' },
       { heading: 'Accounts', covers: 'Who may create an account, account security, and when an account may be suspended.',
-        facts: ['Each OS Academy site (AIGoPath, TurkishPath, KurdishPath, EnglishPath) has its own learner accounts.'] },
+        facts: ['Each area of OS Academy — the technology courses, Turkish, English and Kurdish — has its own learner accounts.'] },
       { heading: 'Courses and access', covers: 'What buying a course includes, for how long, and on how many devices.',
-        facts: ['Buying a course opens that whole site, including its graded examinations, for the account that bought it.'] },
+        facts: ['Buying a course opens the whole course, including its graded examinations, for the account that bought it. One technology enrollment opens every technology course.'] },
       { heading: 'Prices and payment', covers: 'Prices, currency, taxes, and the accepted payment method.',
         facts: [
           'The course price is set by the academy on the server; the checkout shows the exact amount before payment.',

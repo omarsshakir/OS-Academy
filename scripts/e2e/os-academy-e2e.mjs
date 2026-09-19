@@ -49,9 +49,14 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const PYTHON = process.env.PYTHON ?? (process.platform === 'win32' ? 'python' : 'python3');
 const OUT = path.join(ROOT, 'test-results', 'e2e');
 const SITES = ['programming', 'turkish', 'kurdish', 'english'];
+// Learners see public names; the original product names stay internal.
 const BRAND = {
-  programming: 'AIGoPath', turkish: 'TurkishPath', kurdish: 'KurdishPath', english: 'EnglishPath',
+  programming: 'OS Academy Technology', turkish: 'OS Academy Turkish',
+  kurdish: 'OS Academy Kurdish', english: 'OS Academy English',
 };
+const INTERNAL_NAMES = /AIGoPath|TurkishPath|KurdishPath|EnglishPath/;
+const COURSE_PAGE_SECTIONS = ['Course overview', 'Who this course is for', 'Prerequisites', "What you'll learn",
+  'Course structure', 'Enroll now', 'I already have an account'];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 if (!fs.existsSync(path.join(ROOT, 'dist', 'index.html'))) {
@@ -348,15 +353,27 @@ try {
   const guestContext = await browser.createBrowserContext();
   const guest = await newPage(guestContext);
 
-  await test('home page leads to the three sites, each with its own account', async () => {
+  await test('home page presents the academy and its courses, without internal names', async () => {
     await open(guest, '/');
+    // Prices come from the server, so wait for them rather than for the page shell.
+    await guest.waitForFunction(() => document.body.innerText.includes('$300'), { timeout: 30000 });
     const now = await state(guest);
-    expect(now.h1.includes('Learn. Practice. Build. Master.'), `hero heading was "${now.h1}"`);
-    for (const text of ['AIGoPath', 'TurkishPath', 'KurdishPath', 'Explore Programming', 'Learn Turkish', 'Learn Kurdish', 'MY LEARNING']) {
+    expect(now.h1 === 'Learn skills that build your future', `hero heading was "${now.h1}"`);
+    for (const text of ['Learn. Practice. Build. Master.', 'Explore courses', 'How OS Academy works',
+      'Python Programming', 'Artificial Intelligence', 'Cybersecurity', 'Data Analysis',
+      'Learn Turkish', 'Learn English', 'Learn Kurdish', 'Coming soon']) {
       expect(now.text.toUpperCase().includes(text.toUpperCase()), `home page is missing "${text}"`);
     }
-    const ownAccountBadges = (now.text.match(/Own account/g) ?? []).length;
-    expect(ownAccountBadges >= 3, `expected an "Own account" badge per site, found ${ownAccountBadges}`);
+    const leaked = now.text.match(INTERNAL_NAMES);
+    expect(!leaked, `the home page shows the internal name "${leaked?.[0]}"`);
+    const links = await guest.$$eval('#os-main a[href^="/courses/"]', (items) => items.map((a) => a.getAttribute('href')));
+    for (const href of ['/courses/python-programming', '/courses/artificial-intelligence', '/courses/learn-turkish']) {
+      expect(links.includes(href), `the home page has no link to ${href}`);
+    }
+    const nav = await guest.$$eval('header a', (items) => items.map((a) => a.textContent.trim()));
+    for (const label of ['Courses', 'Learning Paths', 'Languages', 'How It Works', 'About']) {
+      expect(nav.includes(label), `the header has no "${label}" link (found: ${nav.join(', ')})`);
+    }
     const a11y = await guest.evaluate(() => ({
       lang: document.documentElement.lang,
       skip: Boolean(document.querySelector('a.os-skip-link[href="#os-main"]')),
@@ -364,6 +381,49 @@ try {
     }));
     expect(a11y.lang && a11y.skip && a11y.mainLandmark, `accessibility basics missing: ${JSON.stringify(a11y)}`);
     assertClean(guest, 'home');
+  });
+
+  await test('course discovery: search, filters, a course page and the academy pages', async () => {
+    await open(guest, '/courses?q=python');
+    await guest.waitForFunction(() => document.body.innerText.includes('$300'), { timeout: 30000 });
+    expect(await guest.$('#os-main a[href="/courses/python-programming"]'), 'searching for python does not list Python Programming');
+    expect(!(await guest.$('#os-main a[href="/courses/learn-turkish"]')), 'searching for python lists Learn Turkish');
+
+    await open(guest, '/courses?category=languages');
+    const languages = await guest.$$eval('#os-main a[href^="/courses/"]', (items) => items.map((a) => a.getAttribute('href')));
+    expect(languages.includes('/courses/learn-turkish') && !languages.includes('/courses/python-programming'),
+      `the languages filter listed: ${languages.join(', ')}`);
+
+    await open(guest, '/courses/artificial-intelligence');
+    await guest.waitForFunction(() => document.body.innerText.includes('$300'), { timeout: 30000 });
+    let now = await state(guest);
+    expect(now.h1 === 'Artificial Intelligence', `the course page heading was "${now.h1}"`);
+    for (const text of COURSE_PAGE_SECTIONS) {
+      expect(now.text.toUpperCase().includes(text.toUpperCase()), `the course page is missing "${text}"`);
+    }
+    const enroll = await guest.$eval('.ac-enroll .os-btn--primary', (el) => el.getAttribute('href') ?? el.textContent.trim());
+    expect(
+      enroll === `/programming/signup?next=${encodeURIComponent('/checkout/aigopath')}`,
+      `the enroll button leads to ${enroll}`,
+    );
+
+    await open(guest, '/courses/web-development');
+    expect((await state(guest)).text.toUpperCase().includes('COMING SOON'), 'an upcoming course is not marked as coming soon');
+    await open(guest, '/courses/englishpath');
+    await waitForPath(guest, '/courses/learn-english');
+    await open(guest, '/courses/no-such-course');
+    expect(/not found/i.test((await state(guest)).text), 'an unknown course has no not-found message');
+
+    for (const [url, heading] of [['/how-it-works', 'How OS Academy works'], ['/learning-paths', 'Find your path'], ['/about', 'About OS Academy']]) {
+      await open(guest, url);
+      now = await state(guest);
+      expect(now.h1 === heading, `${url} heading was "${now.h1}"`);
+      const leaked = now.text.match(INTERNAL_NAMES);
+      expect(!leaked, `${url} shows the internal name "${leaked?.[0]}"`);
+    }
+    await open(guest, '/languages');
+    await waitForPath(guest, '/courses');
+    assertClean(guest, 'course discovery');
   });
 
   await test('theme toggle switches and survives a reload', async () => {
@@ -567,17 +627,20 @@ try {
     assertClean(learner, 'english journey');
   });
 
-  await test('platform switcher, back and forward', async () => {
+  await test('course switcher, back and forward', async () => {
+    // Outside a course the header shows the academy; inside one, a switcher between your courses.
     await open(learner, '/');
-    await learner.click('a.os-platform-link[data-platform="turkish"]');
-    await waitForPath(learner, '/turkish', 20000);
+    expect(!(await learner.$('a.os-platform-link')), 'the course switcher shows on the home page');
+    await open(learner, '/turkish');
     await learner.waitForSelector('aside.os-sidebar a[href]', { timeout: 30000 });
     await learner.click('a.os-platform-link[data-platform="kurdish"]');
     await waitForPath(learner, '/kurdish', 20000);
+    await learner.click('a.os-platform-link[data-platform="english"]');
+    await waitForPath(learner, '/english', 20000);
     await learner.goBack();
-    await waitForPath(learner, '/turkish', 20000);
-    await learner.goForward();
     await waitForPath(learner, '/kurdish', 20000);
+    await learner.goForward();
+    await waitForPath(learner, '/english', 20000);
     assertClean(learner, 'history');
   });
 
@@ -885,12 +948,15 @@ try {
       await page.click('#signup-terms');
       await page.click('form button[type="submit"]');
       await page.waitForFunction(() => document.body.innerText.includes('Your account is ready'), { timeout: 30000 });
+      // Without a destination of its own, sign-up continues to the course it belongs to.
+      const afterSignUp = await page.$eval('#os-main a.os-btn--platform', (a) => a.getAttribute('href'));
+      expect(afterSignUp === '/courses/learn-english', `after sign-up, Continue went to ${afterSignUp}`);
 
       // Signed in, but the course is locked: the server sends the learner to buy it.
       step = 'Signed in, but the course is locked: the server sends the learner to buy it.';
       await page.goto(`${BASE}/english/lessons`, { waitUntil: 'load' });
       await page.waitForFunction(() => location.pathname === '/courses', { timeout: 30000 });
-      await page.waitForFunction(() => document.body.innerText.includes('does not include EnglishPath yet'), { timeout: 30000 });
+      await page.waitForFunction(() => document.body.innerText.includes('does not include the English course yet'), { timeout: 30000 });
       page.problems.length = 0;
 
       // The welcome email carries the verification link (written to the outbox in tests).
@@ -913,6 +979,8 @@ try {
       expect(link, 'no verification email was written');
       await open(page, link);
       await page.waitForFunction(() => document.body.innerText.includes('verified'), { timeout: 30000 });
+      const afterVerify = await page.$eval('#os-main a.os-btn--platform', (a) => a.getAttribute('href'));
+      expect(afterVerify === '/courses/learn-english', `after verification, Continue went to ${afterVerify}`);
 
       // Checkout: the price and the payment method, then the exact amount.
       step = 'Checkout: the price and the payment method, then the exact amount.';
@@ -953,7 +1021,7 @@ try {
         () => document.querySelector('[data-testid="purchase-status"]')?.textContent.includes('Payment confirmed'),
         { timeout: 60000 },
       );
-      await page.waitForFunction(() => document.body.innerText.includes('EnglishPath is unlocked'), { timeout: 30000 });
+      await page.waitForFunction(() => document.body.innerText.includes('OS Academy English is unlocked'), { timeout: 30000 });
 
       // The course opens — and stays open after a reload.
       step = 'The course opens — and stays open after a reload.';
@@ -1029,7 +1097,9 @@ try {
       const { overflow } = await state(phone);
       if (overflow > 1) wide.push(`${url} is ${overflow}px too wide`);
     };
-    for (const url of ['/', '/login', '/programming/login', '/kurdish/login', '/learning', '/settings', '/turkish', '/turkish/levels/a1', '/turkish/vocabulary']) {
+    for (const url of ['/', '/courses', '/courses/artificial-intelligence', '/courses/learn-kurdish', '/how-it-works',
+      '/learning-paths', '/about', '/login', '/programming/login', '/kurdish/login', '/learning', '/settings',
+      '/turkish', '/turkish/levels/a1', '/turkish/vocabulary']) {
       await measure(url);
     }
     await signIn(phone, 'kurdishLearner', '/kurdish');

@@ -28,6 +28,10 @@ const ResetPasswordPage = lazy(() => import('@/app/pages/PasswordResetPages').th
 const VerifyEmailPage = lazy(() => import('@/app/pages/VerifyEmailPage'));
 const LegalPage = lazy(() => import('@/app/pages/LegalPage'));
 const CoursesPage = lazy(() => import('@/app/pages/CoursesPage'));
+const CourseDetailPage = lazy(() => import('@/app/pages/CourseDetailPage'));
+const HowItWorksPage = lazy(() => import('@/app/pages/AcademyPages').then((m) => ({ default: m.HowItWorksPage })));
+const LearningPathsPage = lazy(() => import('@/app/pages/AcademyPages').then((m) => ({ default: m.LearningPathsPage })));
+const AboutPage = lazy(() => import('@/app/pages/AcademyPages').then((m) => ({ default: m.AboutPage })));
 const CheckoutPage = lazy(() => import('@/app/pages/CheckoutPages').then((m) => ({ default: m.CheckoutPage })));
 const PurchasePage = lazy(() => import('@/app/pages/CheckoutPages').then((m) => ({ default: m.PurchasePage })));
 const MyCoursesPage = lazy(() => import('@/app/pages/MyCoursesPage'));
@@ -66,7 +70,11 @@ export default function App() {
               <Route path="settings" element={<Page area="settings"><SettingsPage /></Page>} />
 
               <Route path="courses" element={<Page area="courses"><CoursesPage /></Page>} />
-              <Route path="courses/:slug" element={<Page area="courses"><CoursesPage /></Page>} />
+              <Route path="courses/:slug" element={<Page area="course"><CourseDetailPage /></Page>} />
+              <Route path="how-it-works" element={<Page area="how-it-works"><HowItWorksPage /></Page>} />
+              <Route path="learning-paths" element={<Page area="learning-paths"><LearningPathsPage /></Page>} />
+              <Route path="about" element={<Page area="about"><AboutPage /></Page>} />
+              <Route path="languages" element={<Navigate to="/courses?category=languages" replace />} />
               <Route path="checkout/:slug" element={<Page area="checkout"><CheckoutPage /></Page>} />
               <Route path="checkout/:slug/:purchaseId" element={<Page area="checkout"><PurchasePage /></Page>} />
               <Route path="my-courses" element={<Page area="my-courses"><MyCoursesPage /></Page>} />

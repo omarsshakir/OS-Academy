@@ -55,6 +55,9 @@ const LEVEL_FILES = [
 
 const DATA = path.join(ROOT, 'src', 'AIGoPath', 'data');
 const categories = {};
+// Levels per topic within each track (the first part of a level's tag, e.g.
+// "Deep Learning" of "Deep Learning • CNN") — public counts for course pages.
+const topics = {};
 const titles = {};
 let levelTotal = 0;
 
@@ -68,6 +71,11 @@ for (const name of LEVEL_FILES) {
     const category = level.category ?? name;
     categories[category] ??= [];
     categories[category].push(level.id);
+    const topic = String(level.tag ?? '').split('•')[0].trim();
+    if (topic) {
+      topics[category] ??= {};
+      topics[category][topic] = (topics[category][topic] ?? 0) + 1;
+    }
     titles[level.id] = level.title;
     levelTotal += 1;
   }
@@ -88,6 +96,7 @@ const bugBounty = listLength('bug-bounty-data.js', 'BUG_BOUNTY_LEVELS');
 writeIfChanged('src/generated/programming-catalog.json', {
   levels: levelTotal,
   categories,
+  topics,
   references: {
     fundamentals: fundamentals.length,
     objects: objects.length,

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { LogIn, LogOut, ShieldCheck } from 'lucide-react';
 import { useAccounts, useGlobalAccount } from '@/shared/auth/AuthProvider';
 import { LogoMark, PlatformGlyph } from '@/shared/icons/Logo';
+import { AREA_LABEL } from '@/shared/courses/catalog';
 import { PLATFORMS } from '@/shared/platforms';
 
 /**
@@ -21,7 +22,7 @@ export function SiteAccountList({ signOut = true }: { signOut?: boolean }) {
           <span className="os-list-item__body">
             <span className="os-list-item__title block">OS Academy</span>
             <span className="os-list-item__meta">
-              Administrator · {academy.user.email} · signed in to every site
+              Administrator · {academy.user.email} · signed in to every course
             </span>
           </span>
           <span className="flex flex-wrap justify-end gap-2">
@@ -57,7 +58,7 @@ export function SiteAccountList({ signOut = true }: { signOut?: boolean }) {
               <PlatformGlyph platform={platform.id} size={38} />
             </span>
             <span className="os-list-item__body">
-              <span className="os-list-item__title block">{platform.brand}</span>
+              <span className="os-list-item__title block">{AREA_LABEL[platform.id]}</span>
               <span className="os-list-item__meta">{state}</span>
             </span>
             {user ? (

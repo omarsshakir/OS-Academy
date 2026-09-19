@@ -2,6 +2,7 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Lock, LogIn } from 'lucide-react';
 import { useAccounts } from '@/shared/auth/AuthProvider';
 import { PlatformGlyph } from '@/shared/icons/Logo';
+import { AREA_LABEL } from '@/shared/courses/catalog';
 import { PLATFORMS, type PlatformInfo } from '@/shared/platforms';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
 
@@ -40,12 +41,11 @@ export default function LoginPage() {
       <header className="os-page-header">
         <div>
           <p className="os-eyebrow">Sign in</p>
-          <h1 className="os-page-title">Choose a site to sign in to</h1>
+          <h1 className="os-page-title">Sign in to your course</h1>
           <p className="os-page-desc">
-            AIGoPath, TurkishPath and KurdishPath each have their own learner accounts, while an
-            administrator has one account for all three. Sign in to each
-            site with the account you were given for it — being signed in to one does not sign you
-            in to the others.
+            Each course has its own learner account: sign in with the account you created for it. Being
+            signed in to one course does not sign you in to another. New to OS Academy?{' '}
+            <Link className="os-link" to="/courses">Explore courses</Link>
           </p>
         </div>
       </header>
@@ -73,18 +73,18 @@ export default function LoginPage() {
               </div>
               <div>
                 <p className="os-platform-card__kicker">{platform.kicker}</p>
-                <h2 id={`sign-in-${platform.id}`} className="os-platform-card__title">{platform.brand}</h2>
+                <h2 id={`sign-in-${platform.id}`} className="os-platform-card__title">{AREA_LABEL[platform.id]}</h2>
               </div>
               <p className="os-platform-card__desc">
                 {user ? `Signed in as ${user.email}.` : platform.tagline}
               </p>
               <div className="os-platform-card__footer">
                 {user ? (
-                  <Link to={platform.path} className="os-btn os-btn--platform">Open {platform.brand}</Link>
+                  <Link to={platform.path} className="os-btn os-btn--platform">Continue learning</Link>
                 ) : (
                   <Link to={platform.loginPath} className="os-btn os-btn--platform">
                     <LogIn size={17} aria-hidden />
-                    Sign in to {platform.brand}
+                    Sign in
                   </Link>
                 )}
               </div>

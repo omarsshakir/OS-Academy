@@ -194,7 +194,7 @@ export default function ProfilePage() {
             return (
               <div key={group} className="mt-5 first:mt-0">
                 <h3 className="os-label mb-2">
-                  {group === 'academy' ? 'OS Academy' : `${PLATFORM_BY_ID[group].name} · ${PLATFORM_BY_ID[group].brand}`}
+                  {group === 'academy' ? 'OS Academy' : PLATFORM_BY_ID[group].brand}
                 </h3>
                 <AchievementGrid achievements={items} />
               </div>

@@ -6,6 +6,7 @@ import { ApiError, serverIsUp, type SiteId } from '@/shared/auth/api';
 import { PlatformGlyph } from '@/shared/icons/Logo';
 import { PLATFORMS, PLATFORM_BY_ID } from '@/shared/platforms';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
+import { AREA_LABEL } from '@/shared/courses/catalog';
 
 /**
  * A site's own sign-in page: /programming/login, /turkish/login, /kurdish/login.
@@ -136,8 +137,8 @@ export default function SiteLoginPage({ site }: { site: SiteId }) {
         <div className="mb-5 flex items-center gap-3">
           <PlatformGlyph platform={site} size={56} />
           <div>
-            <p className="os-platform-card__kicker">{platform.name}</p>
-            <p className="os-card__title" style={{ fontSize: '1.3rem' }}>{platform.brand}</p>
+            <p className="os-platform-card__kicker">OS Academy</p>
+            <p className="os-card__title" style={{ fontSize: '1.3rem' }}>{AREA_LABEL[site]}</p>
           </div>
         </div>
 
@@ -153,9 +154,13 @@ export default function SiteLoginPage({ site }: { site: SiteId }) {
           <div className="os-alert os-alert--warning mb-4" role="alert">
             <AlertTriangle size={18} aria-hidden />
             <div>
-              <p className="os-alert__title">The OS Academy server is not running</p>
+              <p className="os-alert__title">
+                {import.meta.env.DEV ? 'The OS Academy server is not running' : 'OS Academy is temporarily unavailable'}
+              </p>
               <p>
-                Start it with <code>start-os-academy.bat</code> (or <code>npm run dev</code>), then{' '}
+                {import.meta.env.DEV
+                  ? <>Start it with <code>start-os-academy.bat</code> (or <code>npm run dev</code>), then{' '}</>
+                  : <>Signing in is not possible right now. Please{' '}</>}
                 <button
                   type="button"
                   className="underline"

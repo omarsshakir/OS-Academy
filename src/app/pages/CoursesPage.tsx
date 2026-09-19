@@ -1,119 +1,205 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Lock, ShieldCheck } from 'lucide-react';
-import { ErrorState, LoadingState } from '@/shared/components/States';
-import { PlatformGlyph } from '@/shared/icons/Logo';
-import { PLATFORM_BY_ID } from '@/shared/platforms';
+import { useMemo } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Lock, Search, X } from 'lucide-react';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
-import { getCatalogue, formatUsd, type Catalogue, type Product } from '@/shared/commerce/api';
-import { CourseAction } from '@/shared/commerce/components';
+import { COURSES, SITE_COURSE_PAGE, type Course } from '@/shared/courses/catalog';
+import { CourseCard } from '@/shared/courses/components';
+import { useCatalogue } from '@/shared/courses/useCatalogue';
+import type { PlatformId } from '@/shared/platforms';
+import { EnrollmentJourney, SectionHead } from '@/app/academy/sections';
 
 /**
- * /courses — every course OS Academy sells — and /courses/:slug, one course.
+ * /courses — the catalogue: search and filter every course.
  *
- * A learner lands here from a site they have no course on (the server sends
- * them to /courses?site=…&locked=1), so the page says plainly why, and what
- * buying involves, before anyone reaches a payment.
+ * The filters live in the URL (?q=&category=&level=&lang=&soon=), so a
+ * filtered view can be linked to. A learner the server sent here from a
+ * course they do not have yet (?site=…&locked=1) is told so plainly.
  */
+
+const LOCKED_NOUN: Record<PlatformId, string> = {
+  programming: 'the technology courses',
+  turkish: 'the Turkish course',
+  english: 'the English course',
+  kurdish: 'the Kurdish course',
+};
+
+const SUGGESTIONS = ['Python', 'Cybersecurity', 'Turkish', 'Artificial Intelligence'];
+
+const CATEGORIES = [
+  { id: '', label: 'All courses' },
+  { id: 'technology', label: 'Technology' },
+  { id: 'languages', label: 'Languages' },
+];
+
+const LEVELS = ['Beginner', 'Intermediate', 'Advanced', 'A1', 'A2', 'B1', 'B2', 'C1', 'C1+'];
+const INSTRUCTION = ['English', 'Arabic', 'Kurdish (Sorani)'];
+
+function matches(course: Course, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const haystack = [
+    course.title, course.summary, course.topic, ...course.skills, ...course.keywords,
+    ...course.modules.map((module) => module.title),
+  ].join(' ').toLowerCase();
+  return q.split(/\s+/).every((word) => haystack.includes(word));
+}
+
 export default function CoursesPage() {
-  const { slug } = useParams();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const { catalogue, failed } = useCatalogue();
+  useDocumentTitle('Courses');
+
+  const query = params.get('q') ?? '';
+  const category = params.get('category') ?? '';
+  const level = params.get('level') ?? '';
+  const lang = params.get('lang') ?? '';
+  const includeSoon = params.get('soon') !== '0';
   const lockedSite = params.get('locked') ? params.get('site') : null;
-  const highlight = params.get('site');
-  const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const locked = lockedSite && lockedSite in LOCKED_NOUN
+    ? { noun: LOCKED_NOUN[lockedSite as PlatformId], to: SITE_COURSE_PAGE[lockedSite as PlatformId] }
+    : null;
 
-  useEffect(() => {
-    getCatalogue().then(setCatalogue).catch(() => setError('The courses could not be loaded.'));
-  }, []);
+  const set = (key: string, value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value); else next.delete(key);
+    setParams(next, { replace: true });
+  };
 
-  const single = slug ? catalogue?.products.find((p) => p.slug === slug) : undefined;
-  useDocumentTitle(single ? `${single.title} · Courses` : 'Courses');
+  const results = useMemo(() => COURSES.filter((course) => (
+    (!category || course.category === category)
+    && (!level || course.levels.includes(level))
+    && (!lang || course.instruction.includes(lang))
+    && (includeSoon || course.status === 'available')
+    && matches(course, query)
+  )).sort((a, b) => Number(b.status === 'available') - Number(a.status === 'available')),
+  [category, level, lang, includeSoon, query]);
 
-  if (error) return <main id="os-main" className="os-page"><ErrorState message={error} /></main>;
-  if (!catalogue) return <main id="os-main" className="os-page"><LoadingState label="Loading courses…" /></main>;
-  if (slug && !single) {
-    return <main id="os-main" className="os-page"><ErrorState title="No such course" message="This course does not exist." /></main>;
-  }
-
-  const products = single ? [single] : catalogue.products;
-  const locked = lockedSite && lockedSite in PLATFORM_BY_ID ? PLATFORM_BY_ID[lockedSite as Product['site']] : null;
-  const { payments } = catalogue;
+  const filtered = Boolean(query || category || level || lang || !includeSoon);
+  const clear = () => {
+    const next = new URLSearchParams();
+    if (lockedSite) { next.set('site', lockedSite); next.set('locked', '1'); }
+    setParams(next, { replace: true });
+  };
 
   return (
-    <main id="os-main" tabIndex={-1} className="os-page outline-none" data-platform="account">
-      <header className="os-page-header">
-        <div>
-          <p className="os-eyebrow">OS Academy</p>
-          <h1 className="os-page-title">{single ? single.title : 'Courses'}</h1>
-          <p className="os-page-desc">
-            {single
-              ? single.description
-              : 'Each course is one complete OS Academy site — every lesson, exercise and examination on it.'}
+    <main id="os-main" tabIndex={-1} className="outline-none ac-catalogue">
+      <header className="ac-page-hero">
+        <div className="os-container">
+          <p className="ac-eyebrow">Courses</p>
+          <h1 className="ac-page-hero__title">Explore our courses</h1>
+          <p className="ac-page-hero__lead">
+            Technology and language courses with a clear curriculum, level and price — choose one and start learning.
+          </p>
+
+          <form className="ac-search" role="search" onSubmit={(event) => event.preventDefault()}>
+            <label htmlFor="course-search" className="sr-only">What do you want to learn?</label>
+            <Search size={20} aria-hidden className="ac-search__icon" />
+            <input
+              id="course-search"
+              type="search"
+              className="ac-search__input"
+              placeholder="What do you want to learn?"
+              value={query}
+              onChange={(event) => set('q', event.target.value)}
+              autoComplete="off"
+            />
+            {query && (
+              <button type="button" className="ac-search__clear" aria-label="Clear the search" onClick={() => set('q', '')}>
+                <X size={18} aria-hidden />
+              </button>
+            )}
+          </form>
+          <p className="ac-suggest">
+            <span className="ac-suggest__label">Try:</span>
+            {SUGGESTIONS.map((word) => (
+              <button key={word} type="button" className="ac-chip" onClick={() => set('q', word)}>{word}</button>
+            ))}
           </p>
         </div>
       </header>
 
-      {locked && (
-        <div className="os-alert os-alert--warning mb-6" role="status">
-          <Lock size={18} aria-hidden />
-          <div>
-            <p className="os-alert__title">Your account does not include {locked.brand} yet</p>
-            <p>Buy the course below to open it. You stay signed in while you do.</p>
+      <div className="os-container ac-catalogue__body">
+        {locked && (
+          <div className="os-alert os-alert--warning mb-6" role="status">
+            <Lock size={18} aria-hidden />
+            <div>
+              <p className="os-alert__title">Your account does not include {locked.noun} yet</p>
+              <p>
+                Enroll to open it — you stay signed in while you do.{' '}
+                <Link className="os-link" to={locked.to}>See what&apos;s included</Link>
+              </p>
+            </div>
           </div>
+        )}
+
+        <div className="ac-filters" role="group" aria-label="Filter courses">
+          <div className="ac-segmented" role="group" aria-label="Category">
+            {CATEGORIES.map((item) => (
+              <button
+                key={item.id || 'all'}
+                type="button"
+                aria-pressed={category === item.id}
+                className={`ac-segmented__item${category === item.id ? ' is-active' : ''}`}
+                onClick={() => set('category', item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <label className="ac-select">
+            <span className="ac-select__label">Level</span>
+            <select value={level} onChange={(event) => set('level', event.target.value)}>
+              <option value="">All levels</option>
+              {LEVELS.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </label>
+          <label className="ac-select">
+            <span className="ac-select__label">Taught in</span>
+            <select value={lang} onChange={(event) => set('lang', event.target.value)}>
+              <option value="">Any language</option>
+              {INSTRUCTION.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </label>
+          <label className="ac-toggle">
+            <input type="checkbox" checked={includeSoon} onChange={(event) => set('soon', event.target.checked ? '' : '0')} />
+            <span>Show upcoming courses</span>
+          </label>
         </div>
-      )}
-      {payments.enabled && payments.environment === 'test' && (
-        <p className="os-testmode mb-6" role="note">
-          TEST MODE — payments here are simulated. Do not send real funds.
-        </p>
-      )}
 
-      <div className="os-course-grid">
-        {products.map((product) => {
-          const platform = PLATFORM_BY_ID[product.site];
-          return (
-            <article
-              key={product.slug}
-              className={`os-course-card${highlight === product.site ? ' os-course-card--highlight' : ''}`}
-              data-platform={product.site}
-            >
-              <div className="os-course-card__head">
-                <PlatformGlyph platform={product.site} size={44} />
-                <div>
-                  <h2 className="os-course-card__title">
-                    {single ? platform.brand : <Link to={`/courses/${product.slug}`}>{product.title}</Link>}
-                  </h2>
-                  <p className="os-course-card__meta">{[product.language, product.level].filter(Boolean).join(' · ')}</p>
-                </div>
-              </div>
-              {!single && <p className="os-course-card__desc">{product.description}</p>}
-              <div className="os-price">
-                <span className="os-price__amount">{formatUsd(product.price_usd)}</span>
-                <span className="os-price__unit">{product.currency} · one payment · full course</span>
-              </div>
-              <CourseAction product={product} paymentsOpen={payments.enabled} />
-            </article>
-          );
-        })}
+        <div className="ac-results-bar">
+          <p className="ac-results" role="status" aria-live="polite">
+            {results.length === 1 ? '1 course' : `${results.length} courses`}
+            {filtered ? ' match your search' : ''}
+          </p>
+          {filtered && (
+            <button type="button" className="os-btn os-btn--ghost os-btn--sm" onClick={clear}>Clear filters</button>
+          )}
+        </div>
+
+        {failed && (
+          <p className="os-hint mb-4" role="note">Prices could not be loaded right now — course details are still available.</p>
+        )}
+
+        {results.length > 0 ? (
+          <div className="ac-grid">
+            {results.map((course) => <CourseCard key={course.slug} course={course} catalogue={catalogue} headingLevel={2} />)}
+          </div>
+        ) : (
+          <div className="ac-empty">
+            <p className="ac-empty__title">No course matches that yet.</p>
+            <p className="os-hint">Try another word, or clear the filters to see every course.</p>
+            <button type="button" className="os-btn os-btn--outline" onClick={clear}>Show all courses</button>
+          </div>
+        )}
+
+        <section className="ac-section ac-section--compact" aria-labelledby="journey-title">
+          <SectionHead id="journey-title" eyebrow="Enrollment" title="From choosing to learning">
+            Enroll once and the course opens in your personal learning space as soon as your payment is
+            verified. <Link className="os-link" to="/how-it-works">How enrollment works</Link>
+          </SectionHead>
+          <EnrollmentJourney />
+        </section>
       </div>
-
-      <section className="os-section mt-10" aria-labelledby="how-payment-works">
-        <h2 id="how-payment-works" className="os-section-title flex items-center gap-2">
-          <ShieldCheck size={20} aria-hidden /> How payment works
-        </h2>
-        <ul className="os-legal__facts">
-          <li>The price is {products[0] ? formatUsd(products[0].price_usd) : 'shown above'} (USD), paid in {payments.token} on {payments.network_label} only.</li>
-          <li>At checkout you get an exact amount — the price plus a small identifier under $1 — that tells your payment apart from everyone else&apos;s.</li>
-          <li>Your enrollment is activated after the payment is independently verified. It stays active when you sign out and back in.</li>
-          <li>You can close the page while a payment confirms: it is checked on our side, not in your browser.</li>
-        </ul>
-        <p className="os-hint mt-3">
-          <Link className="os-link" to="/terms">Terms of Service</Link> ·{' '}
-          <Link className="os-link" to="/refunds">Refund Policy</Link> ·{' '}
-          <Link className="os-link" to="/privacy">Privacy Policy</Link>
-        </p>
-      </section>
     </main>
   );
 }

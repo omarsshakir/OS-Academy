@@ -11,6 +11,7 @@ import { useDocumentTitle } from '@/shared/utilities/hooks';
 import {
   formatDateTime, getPurchases, getSiteAccess, type Purchase, type SiteAccess,
 } from '@/shared/commerce/api';
+import { productListing } from '@/shared/courses/catalog';
 
 /**
  * My courses: for every site this browser is signed in to, whether the
@@ -87,7 +88,7 @@ export default function MyCoursesPage() {
                   <BookOpen size={16} aria-hidden /> Continue course <ArrowRight size={15} aria-hidden />
                 </Link>
               ) : state?.product ? (
-                <Link to={`/courses/${state.product.slug}`} className="os-btn os-btn--outline os-btn--block">
+                <Link to={productListing(state.product).page} className="os-btn os-btn--outline os-btn--block">
                   <ShoppingCart size={16} aria-hidden /> Get {platform.brand}
                 </Link>
               ) : null}
@@ -110,7 +111,7 @@ export default function MyCoursesPage() {
                 <tbody>
                   {history.map((p) => (
                     <tr key={p.id}>
-                      <td>{p.product_title}</td>
+                      <td>{p.product ? productListing(p.product).title : p.product_title}</td>
                       <td>{p.payment ? p.payment.amount : p.amount_due} {p.token}</td>
                       <td>{p.status_label}</td>
                       <td>{formatDateTime(p.confirmed_at ?? p.created_at)}</td>

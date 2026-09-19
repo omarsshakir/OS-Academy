@@ -1,13 +1,17 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CloudOff, LogIn, RefreshCcw, Trophy } from 'lucide-react';
+import { ArrowRight, ClipboardCheck, CloudOff, LogIn, PlayCircle, RefreshCcw, Trophy } from 'lucide-react';
 import { useAccounts, useSignedInSites } from '@/shared/auth/AuthProvider';
 import { ProgressRing } from '@/shared/components/Progress';
 import {
   AchievementGrid, ActivityFeed, ContinueList, PlatformProgressRows, RecommendedList, StreakCard,
 } from '@/shared/components/LearningWidgets';
 import { SiteAccountList } from '@/shared/components/SiteAccounts';
-import { PLATFORM_BY_ID } from '@/shared/platforms';
+import { PLATFORM_BY_ID, type PlatformId } from '@/shared/platforms';
+import { ProgressBar } from '@/shared/components/Progress';
+import { PlatformGlyph } from '@/shared/icons/Logo';
+import { AREA_LABEL, SITE_COURSE_PAGE } from '@/shared/courses/catalog';
+import type { PlatformSummary } from '@/shared/progress/summaries';
 import { overallProgress, usePlatformSummaries } from '@/shared/progress/summaries';
 import { academyStreak, computeAchievements } from '@/shared/progress/achievements';
 import { readVisits } from '@/shared/progress/activity';
@@ -54,12 +58,13 @@ export default function LearningPage() {
             <p className="os-eyebrow">My learning</p>
             <h1 className="os-page-title">Your learning</h1>
             <p className="os-page-desc">
-              AIGoPath, TurkishPath and KurdishPath each have their own learner account. Sign in to a site and
-              your progress on it appears here.
+              Your enrolled courses, your progress and where to continue — all in one place. Each course has its
+              own sign-in: sign in to your course and it appears here. New here?{' '}
+              <Link className="os-link" to="/courses">Explore courses</Link>
             </p>
           </div>
         </header>
-        <section className="os-card os-card--pad" style={{ maxWidth: 760 }} aria-label="Sites">
+        <section className="os-card os-card--pad" style={{ maxWidth: 760 }} aria-label="Your courses">
           <SiteAccountList signOut={false} />
         </section>
       </main>
@@ -70,12 +75,12 @@ export default function LearningPage() {
     <main id="os-main" tabIndex={-1} className="os-page outline-none" data-platform="account">
       <header className="os-page-header">
         <div>
-          <p className="os-eyebrow">My learning</p>
+          <p className="os-eyebrow">My Learning</p>
           <h1 className="os-page-title">{firstName ? `Welcome back, ${firstName}` : 'Your learning'}</h1>
           <p className="os-page-desc">
             {failing
-              ? `${PLATFORM_BY_ID[failing].brand} sync paused: ${sync.sites[failing].error ?? 'the server did not respond'}.`
-              : `Progress on ${signedIn.map((site) => PLATFORM_BY_ID[site].brand).join(', ')}, saved to each site’s account${lastSynced ? ` · synced ${timeAgo(lastSynced)}` : ''}.`}
+              ? `${AREA_LABEL[failing]}: saving progress paused — ${sync.sites[failing].error ?? 'the server did not respond'}.`
+              : `Your courses and progress, saved to your account${lastSynced ? ` · synced ${timeAgo(lastSynced)}` : ''}.`}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -91,11 +96,25 @@ export default function LearningPage() {
           {signedIn.length < 3 && (
             <Link to="/login" className="os-btn os-btn--ghost os-btn--sm">
               <LogIn size={15} aria-hidden />
-              Sign in to another site
+              Sign in to another course
             </Link>
           )}
         </div>
       </header>
+
+      <section className="mb-6" aria-labelledby="your-courses">
+        <h2 id="your-courses" className="ac-learn__title">Your courses</h2>
+        <div className="ac-learn">
+          {signedIn.map((site) => (
+            <CourseProgressCard
+              key={site}
+              site={site}
+              summary={summaries[site]}
+              enrolled={Boolean(accounts[site].user?.has_course_access)}
+            />
+          ))}
+        </div>
+      </section>
 
       <div className="os-profile-grid mb-5">
         <div className="os-card os-card--pad flex items-center gap-5">
@@ -104,7 +123,7 @@ export default function LearningPage() {
           </ProgressRing>
           <div>
             <h2 className="os-card__title">Overall progress</h2>
-            <p className="os-card__subtitle">The average of the sites you are signed in to.</p>
+            <p className="os-card__subtitle">The average across your courses.</p>
           </div>
         </div>
         <div className="os-card os-card--pad">
@@ -127,7 +146,7 @@ export default function LearningPage() {
       <div className="os-learning-grid">
         <section className="os-card os-card--pad" aria-labelledby="learning-progress">
           <div className="os-card__head">
-            <h2 id="learning-progress" className="os-card__title">Progress by site</h2>
+            <h2 id="learning-progress" className="os-card__title">Progress by course</h2>
           </div>
           <PlatformProgressRows summaries={summaries} platforms={signedIn} />
         </section>
@@ -144,7 +163,7 @@ export default function LearningPage() {
           <div className="os-card__head">
             <div>
               <h2 id="learning-next" className="os-card__title">Recommended next</h2>
-              <p className="os-card__subtitle">The next unfinished lesson on each of your sites.</p>
+              <p className="os-card__subtitle">The next unfinished lesson in each of your courses.</p>
             </div>
           </div>
           <RecommendedList summaries={summaries} platforms={signedIn} />
@@ -173,5 +192,51 @@ export default function LearningPage() {
         <AchievementGrid achievements={(earned.length ? earned : shownAchievements).slice(0, 8)} />
       </section>
     </main>
+  );
+}
+
+/** One enrolled course in My Learning: progress, where to continue, exams. */
+function CourseProgressCard({ site, summary, enrolled }: {
+  site: PlatformId; summary: PlatformSummary; enrolled: boolean;
+}) {
+  const platform = PLATFORM_BY_ID[site];
+  const continueTo = summary.continueTo?.href ?? summary.next?.href ?? platform.path;
+  const hasExams = site !== 'programming';
+  return (
+    <article className="ac-learn__card" data-platform={site}>
+      <div className="ac-learn__head">
+        <span className="ac-learn__icon" aria-hidden><PlatformGlyph platform={site} size={26} /></span>
+        <div className="min-w-0">
+          <h3 className="ac-learn__name">{AREA_LABEL[site]}</h3>
+          <p className="os-hint">{enrolled ? 'Enrolled' : 'Not enrolled yet'}</p>
+        </div>
+      </div>
+      {enrolled ? (
+        <>
+          <div className="ac-learn__progress">
+            <span>{summary.started ? summary.percentLabel : 'Not started yet'}</span>
+            <b>{summary.percent === null ? '…' : `${summary.percent}%`}</b>
+          </div>
+          <ProgressBar value={summary.percent ?? 0} size="sm" label={`${AREA_LABEL[site]} progress`} />
+          {summary.continueTo && <p className="ac-learn__current">Current: {summary.continueTo.title}</p>}
+          <div className="ac-learn__actions">
+            <Link to={continueTo} className="os-btn os-btn--primary os-btn--sm">
+              <PlayCircle size={15} aria-hidden /> {summary.started ? 'Continue learning' : 'Start learning'}
+            </Link>
+            {hasExams && (
+              <Link to={`${platform.path}/exams`} className="os-btn os-btn--outline os-btn--sm">
+                <ClipboardCheck size={15} aria-hidden /> Exams
+              </Link>
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="ac-learn__actions">
+          <Link to={SITE_COURSE_PAGE[site]} className="os-btn os-btn--primary os-btn--sm">
+            View enrollment <ArrowRight size={15} aria-hidden />
+          </Link>
+        </div>
+      )}
+    </article>
   );
 }

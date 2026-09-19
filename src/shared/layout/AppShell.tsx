@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Bell, ChevronDown, Home, LogIn, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings,
-  BookMarked, GraduationCap, ShieldCheck, Sparkles, User, UserRound, Wallet, X,
+  ArrowRight, Bell, ChevronDown, Compass, Home, Info, Languages, LogIn, LogOut, Map, Menu, PanelLeftClose,
+  PanelLeftOpen, Settings, BookMarked, GraduationCap, ShieldCheck, Sparkles, User, UserRound, Wallet, X,
 } from 'lucide-react';
 import { LogoMark, PlatformGlyph } from '@/shared/icons/Logo';
 import { ThemeToggle } from '@/shared/components/ThemeToggle';
-import { useAccounts, useGlobalAccount } from '@/shared/auth/AuthProvider';
+import { useAccounts, useGlobalAccount, useSignedInSites } from '@/shared/auth/AuthProvider';
+import { AREA_LABEL } from '@/shared/courses/catalog';
 import { PLATFORMS, PLATFORM_BY_ID, areaFromPath, type PlatformId, type PlatformInfo } from '@/shared/platforms';
 import { useNotifications } from '@/shared/progress/notifications';
 import { cx, initials } from '@/shared/utilities/format';
@@ -17,6 +18,46 @@ import { NavGroup, NavItem } from './SidebarNav';
 
 const SIDEBAR_KEY = 'os-academy:sidebar';
 
+/** The public academy's navigation: courses and the academy, never the sites behind them. */
+const ACADEMY_NAV = [
+  { to: '/courses', label: 'Courses', icon: GraduationCap },
+  { to: '/learning-paths', label: 'Learning Paths', icon: Map },
+  { to: '/courses?category=languages', label: 'Languages', icon: Languages },
+  { to: '/how-it-works', label: 'How It Works', icon: Compass },
+  { to: '/about', label: 'About', icon: Info },
+] as const;
+
+/** Whether an academy nav item is the current page (Courses and Languages share /courses). */
+function isCurrent(to: string, pathname: string, search: string): boolean {
+  const [path, query] = to.split('?');
+  if (path === '/courses') {
+    const languages = new URLSearchParams(search).get('category') === 'languages';
+    if (query) return pathname === '/courses' && languages;
+    return (pathname === '/courses' && !languages) || pathname.startsWith('/courses/');
+  }
+  return pathname === path;
+}
+
+function AcademyNav() {
+  const { pathname, search } = useLocation();
+  return (
+    <nav className="ac-nav" aria-label="Academy">
+      <ul className="ac-nav__list">
+        {ACADEMY_NAV.map((item) => {
+          const current = isCurrent(item.to, pathname, search);
+          return (
+            <li key={item.to}>
+              <Link to={item.to} className={cx('ac-nav__link', current && 'is-active')} aria-current={current ? 'page' : undefined}>
+                {item.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
 /**
  * The OS Academy application shell: one header, one platform switcher, one
  * account menu, one drawer and one tab bar for all three learning platforms.
@@ -25,6 +66,10 @@ export function AppShell() {
   const location = useLocation();
   const area = areaFromPath(location.pathname);
   const isPlatform = area === 'programming' || area === 'turkish' || area === 'kurdish';
+  // Inside a course's learning environment the header switches between courses;
+  // everywhere else it is the academy's navigation.
+  const inCourse = area in PLATFORM_BY_ID;
+  const signedIn = useSignedInSites();
   // A site's sign-in page wears the site's colours but has no sidebar.
   const onSitePages = isPlatform && !/^\/(programming|turkish|kurdish)\/login\/?$/.test(location.pathname);
 
@@ -113,26 +158,41 @@ export function AppShell() {
               </span>
             </Link>
 
-            <nav className="os-platform-nav" aria-label="Learning platforms">
-              <ul className="os-platform-nav__list">
-                <li>
-                  <NavLink to="/" end className="os-platform-link" data-platform="home">
-                    <Home size={15} aria-hidden />
-                    Home
-                  </NavLink>
-                </li>
-                {PLATFORMS.map((platform) => (
-                  <li key={platform.id}>
-                    <NavLink to={platform.path} className="os-platform-link" data-platform={platform.id}>
-                      <span className="os-platform-dot" aria-hidden />
-                      {platform.name}
+            {inCourse ? (
+              <nav className="os-platform-nav" aria-label="Your courses">
+                <ul className="os-platform-nav__list">
+                  <li>
+                    <NavLink to="/" end className="os-platform-link" data-platform="home">
+                      <Home size={15} aria-hidden />
+                      Home
                     </NavLink>
                   </li>
-                ))}
-              </ul>
-            </nav>
+                  {PLATFORMS.map((platform) => (
+                    <li key={platform.id}>
+                      <NavLink to={platform.path} className="os-platform-link" data-platform={platform.id}>
+                        <span className="os-platform-dot" aria-hidden />
+                        {platform.name}
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ) : (
+              <AcademyNav />
+            )}
 
             <div className="os-header__actions">
+              {signedIn.length > 0 ? (
+                <Link to="/learning" className="ac-header-link">
+                  <Sparkles size={16} aria-hidden /> My Learning
+                </Link>
+              ) : (
+                !inCourse && (
+                  <Link to="/courses" className="os-btn os-btn--primary os-btn--sm ac-header-cta">
+                    Explore courses
+                  </Link>
+                )
+              )}
               <NotificationsMenu />
               <ThemeToggle />
               <AccountMenu />
@@ -190,11 +250,15 @@ function Drawer({ area, onClose, slotRef }: {
       </div>
 
       <div className="os-drawer__body">
+        <NavGroup title="Academy">
+          <NavItem to="/" label="Home" icon={<Home size={17} />} onNavigate={onClose} />
+          {ACADEMY_NAV.map((item) => (
+            <NavItem key={item.to} to={item.to} label={item.label} icon={<item.icon size={17} />} onNavigate={onClose} />
+          ))}
+        </NavGroup>
+
+        <NavGroup title="Your courses">
         <div className="os-drawer__platforms">
-          <NavLink to="/" end className="os-drawer__platform" data-platform="home" onClick={onClose}>
-            <Home size={16} aria-hidden />
-            Home
-          </NavLink>
           {PLATFORMS.map((platform) => (
             <NavLink
               key={platform.id}
@@ -210,20 +274,20 @@ function Drawer({ area, onClose, slotRef }: {
             </NavLink>
           ))}
         </div>
+        </NavGroup>
 
         {/* The current platform portals its navigation here. */}
         <div ref={slotRef} />
 
         <NavGroup title="You">
-          <NavItem to="/courses" label="Courses" icon={<GraduationCap size={17} />} onNavigate={onClose} />
+          <NavItem to="/learning" label="My Learning" icon={<Sparkles size={17} />} onNavigate={onClose} />
           <NavItem to="/my-courses" label="My courses" icon={<BookMarked size={17} />} onNavigate={onClose} />
-          <NavItem to="/learning" label="My learning" icon={<Sparkles size={17} />} onNavigate={onClose} />
           <NavItem to="/profile" label="Profile" icon={<User size={17} />} onNavigate={onClose} />
           <NavItem to="/settings" label="Settings" icon={<Settings size={17} />} onNavigate={onClose} />
         </NavGroup>
 
         {/* Learners sign in to each site; an administrator signs in once. */}
-        <NavGroup title={academy ? 'Your account' : 'Site accounts'}>
+        <NavGroup title={academy ? 'Your account' : 'Sign in'}>
           {academy ? (
             <>
               <NavItem
@@ -261,7 +325,7 @@ function Drawer({ area, onClose, slotRef }: {
                   }}
                 >
                   <span className="os-nav-link__icon" aria-hidden><LogOut size={17} /></span>
-                  <span className="os-nav-link__label text-left">Sign out of {platform.brand}</span>
+                  <span className="os-nav-link__label text-left">Sign out · {AREA_LABEL[platform.id]}</span>
                 </button>
               );
             }
@@ -270,7 +334,7 @@ function Drawer({ area, onClose, slotRef }: {
               <NavItem
                 key={platform.id}
                 to={`${platform.loginPath}?next=${encodeURIComponent(next)}`}
-                label={`Sign in to ${platform.brand}`}
+                label={AREA_LABEL[platform.id]}
                 icon={<LogIn size={17} />}
                 onNavigate={onClose}
               />
@@ -314,14 +378,14 @@ function AccountMenu() {
     headline = academy.user.full_name || academy.user.email;
     detail = `Administrator · every site · ${academy.user.email}`;
   } else if (here) {
-    headline = name ?? here.brand;
-    detail = shown ? `${here.brand} · ${shown.email} · ${shown.role}` : `Not signed in to ${here.brand}`;
+    headline = name ?? AREA_LABEL[here.id];
+    detail = shown ? `${AREA_LABEL[here.id]} · ${shown.email}` : `Not signed in to the ${AREA_LABEL[here.id].toLowerCase()}`;
   } else if (signedIn.length > 0) {
-    headline = `Signed in to ${signedIn.map((platform) => platform.brand).join(', ')}`;
-    detail = 'Each site has its own learner account';
+    headline = name ?? 'Signed in';
+    detail = `Signed in: ${signedIn.map((platform) => AREA_LABEL[platform.id]).join(', ')}`;
   } else {
-    headline = 'Not signed in';
-    detail = 'Each site has its own sign-in';
+    headline = 'Sign in';
+    detail = 'Choose the course you are enrolled in';
   }
 
   const nextFor = (platform: PlatformInfo) => encodeURIComponent(
@@ -391,7 +455,7 @@ function AccountMenu() {
                 >
                   <PlatformGlyph platform={platform.id} size={18} />
                   <span className="min-w-0">
-                    <span className="block">Sign out of {platform.brand}</span>
+                    <span className="block">Sign out · {AREA_LABEL[platform.id]}</span>
                     <span className="os-hint block truncate">{account.user.email}</span>
                   </span>
                 </button>
@@ -406,7 +470,10 @@ function AccountMenu() {
                 onClick={close}
               >
                 <PlatformGlyph platform={platform.id} size={18} />
-                Sign in to {platform.brand}
+                <span className="min-w-0">
+                  <span className="block">{AREA_LABEL[platform.id]}</span>
+                  <span className="os-hint block">Sign in</span>
+                </span>
               </Link>
             );
           })}
@@ -418,7 +485,7 @@ function AccountMenu() {
           </Link>
           <Link role="menuitem" className="os-menu__item" to="/learning" onClick={close}>
             <Sparkles size={16} aria-hidden />
-            My learning
+            My Learning
           </Link>
           <Link role="menuitem" className="os-menu__item" to="/profile" onClick={close}>
             <User size={16} aria-hidden />
@@ -447,7 +514,7 @@ function AccountMenu() {
           ) : PLATFORMS.filter((platform) => accounts[platform.id].isAdmin).map((platform) => (
             <Link key={`${platform.id}-accounts`} role="menuitem" className="os-menu__item" to={platform.accountsPath} onClick={close}>
               <ShieldCheck size={16} aria-hidden />
-              {platform.brand} accounts
+              Accounts · {AREA_LABEL[platform.id]}
             </Link>
           ))}
         </div>
@@ -524,26 +591,46 @@ function NotificationsMenu() {
 function MobileTabBar() {
   const location = useLocation();
   const area = areaFromPath(location.pathname);
+  const here = area in PLATFORM_BY_ID ? PLATFORM_BY_ID[area as PlatformId] : null;
+  const languages = location.pathname === '/courses' && new URLSearchParams(location.search).get('category') === 'languages';
   return (
     <nav className="os-tabbar" aria-label="Main" lang="en">
       <NavLink to="/" end className="os-tabbar__item" data-platform="home">
         <span className="os-tabbar__icon"><Home size={20} aria-hidden /></span>
         Home
       </NavLink>
-      {PLATFORMS.map((platform) => (
-        <NavLink key={platform.id} to={platform.path} className="os-tabbar__item" data-platform={platform.id}>
-          <span className="os-tabbar__icon"><PlatformGlyph platform={platform.id} size={20} /></span>
-          {platform.name}
+      <Link
+        to="/courses"
+        className="os-tabbar__item"
+        data-platform="account"
+        aria-current={location.pathname.startsWith('/courses') && !languages ? 'page' : undefined}
+      >
+        <span className="os-tabbar__icon"><GraduationCap size={20} aria-hidden /></span>
+        Courses
+      </Link>
+      <Link
+        to="/courses?category=languages"
+        className="os-tabbar__item"
+        data-platform="account"
+        aria-current={languages ? 'page' : undefined}
+      >
+        <span className="os-tabbar__icon"><Languages size={20} aria-hidden /></span>
+        Languages
+      </Link>
+      {here && (
+        <NavLink to={here.path} className="os-tabbar__item" data-platform={here.id}>
+          <span className="os-tabbar__icon"><PlatformGlyph platform={here.id} size={20} /></span>
+          {here.name}
         </NavLink>
-      ))}
+      )}
       <Link
         to="/learning"
         className="os-tabbar__item"
         data-platform="account"
-        aria-current={area === 'account' && location.pathname !== '/login' ? 'page' : undefined}
+        aria-current={location.pathname === '/learning' ? 'page' : undefined}
       >
         <span className="os-tabbar__icon"><Sparkles size={20} aria-hidden /></span>
-        Me
+        My Learning
       </Link>
     </nav>
   );
@@ -558,57 +645,59 @@ function Footer({ compact }: { compact: boolean }) {
     return (
       <footer className="os-footer os-footer--compact" lang="en">
         <div className="os-container os-footer__bottom">
-          <span>© {year} OS Academy · {PLATFORMS.map((platform) => platform.brand).join(' · ')}</span>
+          <span>© {year} OS Academy</span>
           <span>Learn. Practice. Build. Master.</span>
         </div>
       </footer>
     );
   }
 
+  const columns: Array<{ title: string; links: Array<[string, string]> }> = [
+    { title: 'Academy', links: [['About', '/about'], ['Courses', '/courses'], ['Learning Paths', '/learning-paths'], ['How It Works', '/how-it-works']] },
+    {
+      title: 'Technology',
+      links: [
+        ['Python Programming', '/courses/python-programming'], ['Artificial Intelligence', '/courses/artificial-intelligence'],
+        ['Cybersecurity', '/courses/cybersecurity'], ['Data Analysis', '/courses/data-analysis'],
+        ['Application Development', '/courses/application-development'], ['UI Development', '/courses/user-interface-development'],
+      ],
+    },
+    {
+      title: 'Languages',
+      links: [['English', '/courses/learn-english'], ['Turkish', '/courses/learn-turkish'], ['Kurdish', '/courses/learn-kurdish'], ['Coming soon', '/courses?category=languages']],
+    },
+    { title: 'Account', links: [['Sign in', '/login'], ['My Learning', '/learning'], ['My courses', '/my-courses'], ['Settings', '/settings']] },
+    { title: 'Legal', links: [['Terms of Service', '/terms'], ['Privacy Policy', '/privacy'], ['Refund Policy', '/refunds']] },
+  ];
+
   return (
-    <footer className="os-footer" lang="en">
-      <div className="os-container os-footer__inner">
-        <div>
+    <footer className="os-footer ac-footer" lang="en">
+      <div className="os-container ac-footer__inner">
+        <div className="ac-footer__brand">
           <Link to="/" className="os-brand" aria-label="OS Academy home">
             <LogoMark className="os-brand__mark" />
             <span className="os-brand__name"><b>OS</b> Academy</span>
           </Link>
           <p className="os-footer__statement">
-            One academy for programming and languages. Four sites with one design — each with its
-            own sign-in — for interactive lessons, real exercises and progress that follows you.
+            An online academy for technology and languages: structured courses, hands-on practice and
+            progress you can see.
           </p>
+          <Link to="/courses" className="os-btn os-btn--primary os-btn--sm">
+            Explore courses <ArrowRight size={15} aria-hidden />
+          </Link>
         </div>
-        <div>
-          <h2 className="os-footer__heading">Learn</h2>
-          <ul className="os-footer__list">
-            {PLATFORMS.map((platform) => (
-              <li key={platform.id}>
-                <Link to={platform.path}>{platform.name} · {platform.brand}</Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <h2 className="os-footer__heading">Popular</h2>
-          <ul className="os-footer__list">
-            <li><Link to="/programming/python-basics">Python Basics</Link></li>
-            <li><Link to="/programming/exam">Exam Hall</Link></li>
-            <li><Link to="/turkish/levels">Turkish levels A1 → C1+</Link></li>
-            <li><Link to="/kurdish/alphabet">Kurdish alphabet</Link></li>
-          </ul>
-        </div>
-        <div>
-          <h2 className="os-footer__heading">Account</h2>
-          <ul className="os-footer__list">
-            <li><Link to="/learning">My learning</Link></li>
-            <li><Link to="/profile">Profile</Link></li>
-            <li><Link to="/settings">Settings</Link></li>
-          </ul>
-        </div>
+        {columns.map((column) => (
+          <div key={column.title}>
+            <h2 className="os-footer__heading">{column.title}</h2>
+            <ul className="os-footer__list">
+              {column.links.map(([label, to]) => <li key={label}><Link to={to}>{label}</Link></li>)}
+            </ul>
+          </div>
+        ))}
       </div>
       <div className={cx('os-container', 'os-footer__bottom')}>
         <span>© {year} OS Academy</span>
-        <span>{PLATFORMS.map((platform) => platform.brand).join(' · ')}</span>
+        <span>Learn. Practice. Build. Master.</span>
       </div>
     </footer>
   );

@@ -6,6 +6,7 @@ import { ApiError, publicRequest, type SiteId } from '@/shared/auth/api';
 import { PLATFORM_BY_ID } from '@/shared/platforms';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
 import { useOneTimeToken } from './PasswordResetPages';
+import { SITE_COURSE_PAGE } from '@/shared/courses/catalog';
 
 /**
  * /{site}/verify-email?token=… — the link from the welcome email.
@@ -64,7 +65,7 @@ export default function VerifyEmailPage({ site }: { site: SiteId }) {
         )}
         {state !== 'working' && (
           <Link
-            to={status === 'authenticated' ? `/courses?site=${site}` : platform.loginPath}
+            to={status === 'authenticated' ? SITE_COURSE_PAGE[site] : platform.loginPath}
             className="os-btn os-btn--platform os-btn--block"
           >
             {status === 'authenticated' ? 'Continue' : `Sign in to ${platform.brand}`}

@@ -82,9 +82,10 @@ export class ApiError extends Error {
   }
 }
 
-export const SERVER_OFFLINE_MESSAGE =
-  "Can't reach the OS Academy server. Start it with start-os-academy.bat "
-  + '(or: npm run dev) and reload this page.';
+/** How to start the server is developer advice; a production visitor only needs to try again. */
+export const SERVER_OFFLINE_MESSAGE = import.meta.env.DEV
+  ? "Can't reach the OS Academy server. Start it with start-os-academy.bat (or: npm run dev) and reload this page."
+  : 'OS Academy is temporarily unavailable. Please try again in a moment.';
 
 export interface RequestOptions {
   method?: string;

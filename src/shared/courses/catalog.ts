@@ -1,0 +1,707 @@
+import programmingCatalog from '@/generated/programming-catalog.json';
+import turkishCatalog from '@/generated/turkish-catalog.json';
+import englishCatalog from '@/generated/english-catalog.json';
+import kurdishCatalog from '@/generated/kurdish-catalog.json';
+import type { PlatformId } from '@/shared/platforms';
+
+/**
+ * The OS Academy course catalogue, as learners see it.
+ *
+ * The academy SELLS four products (the `products` table): one opens every
+ * technology course, and one each opens Turkish, English and Kurdish. Behind
+ * them are four learning environments. This file is the public layer on top:
+ * each course a learner can choose, described from the real content — every
+ * count below is read from the generated catalogues, and every curriculum
+ * module is a group of real lesson topics. Prices and availability come from
+ * the server at run time (/api/commerce/products), never from here.
+ *
+ * A future course is added here with `status: 'coming-soon'` and no product;
+ * nothing else in the site needs to change.
+ */
+
+export type CourseCategory = 'technology' | 'languages';
+export type CourseStatus = 'available' | 'coming-soon';
+export type CourseVisual =
+  | 'python' | 'applications' | 'interface' | 'ai' | 'security' | 'data' | 'web' | 'automation'
+  | 'turkish' | 'english' | 'kurdish' | 'arabic' | 'german' | 'spanish';
+
+export interface CourseModule {
+  title: string;
+  detail: string;
+  /** How many lessons/levels/items, when the content says so. */
+  count?: number;
+  unit?: string;
+}
+
+export interface CourseFact {
+  value: string;
+  label: string;
+}
+
+export interface Course {
+  slug: string;
+  title: string;
+  /** One line under the title on the course page. */
+  tagline: string;
+  /** For cards: one or two sentences. */
+  summary: string;
+  /** The course page's overview. */
+  overview: string[];
+  category: CourseCategory;
+  /** The interest a learner filters by, e.g. "Artificial Intelligence". */
+  topic: string;
+  visual: CourseVisual;
+  status: CourseStatus;
+  /** The range of levels the content itself carries. */
+  levels: string[];
+  levelKind: 'skill' | 'cefr' | 'topics';
+  /** Languages the explanations are given in. */
+  instruction: string[];
+  skills: string[];
+  audience: string[];
+  prerequisites: string[];
+  modules: CourseModule[];
+  facts: CourseFact[];
+  /** Assessments, practice and tools included with the course. */
+  includes: string[];
+  /** The product whose enrollment opens this course. */
+  productSlug?: 'aigopath' | 'turkishpath' | 'englishpath' | 'kurdishpath';
+  site?: PlatformId;
+  /** Where learning starts (and continues) once enrolled. */
+  entryPath?: string;
+  featured?: boolean;
+  keywords: string[];
+}
+
+/* ------------------------------------------------------------------------ */
+/* Real counts                                                               */
+/* ------------------------------------------------------------------------ */
+
+type TrackId = keyof typeof programmingCatalog.categories;
+const track = (id: TrackId) => programmingCatalog.categories[id].length;
+const trackTopics = (id: TrackId): Record<string, number> =>
+  (programmingCatalog as unknown as { topics: Record<string, Record<string, number>> }).topics[id] ?? {};
+
+/** Lessons in a track whose topic is one of `tags` (a tag ending in * is a prefix). */
+function topicCount(id: TrackId, tags: string[]): number {
+  const topics = trackTopics(id);
+  return Object.entries(topics)
+    .filter(([name]) => tags.some((tag) => (tag.endsWith('*') ? name.startsWith(tag.slice(0, -1)) : name === tag)))
+    .reduce((sum, [, n]) => sum + n, 0);
+}
+
+function modulesOf(id: TrackId, spec: Array<[string, string[], string]>): CourseModule[] {
+  return spec
+    .map(([title, tags, detail]) => ({ title, detail, count: topicCount(id, tags), unit: 'lessons' }))
+    .filter((module) => module.count > 0);
+}
+
+const n = (value: number) => value.toLocaleString('en-US');
+const tech = programmingCatalog;
+const pythonLevels = track('python-basics') + track('concept-fusion') + track('concept-clarity');
+const TECH_LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
+/** Filled in below from the course's own module list. */
+const MODULES = '#modules';
+
+/* ------------------------------------------------------------------------ */
+/* Technology                                                                */
+/* ------------------------------------------------------------------------ */
+
+const technology: Course[] = [
+  {
+    slug: 'python-programming',
+    title: 'Python Programming',
+    tagline: 'From your first line of code to confident, idiomatic Python.',
+    summary: 'Learn Python step by step — predict what code does, then step through it line by line.',
+    overview: [
+      'A complete path through Python: variables and types, conditions and loops, functions, collections, files and errors, classes, modules, and the algorithms and patterns professionals use every day.',
+      'Every level shows real code. You predict its output, then step through the program line by line and see what it prints — with an AI tutor on hand when you are stuck.',
+    ],
+    category: 'technology',
+    topic: 'Programming',
+    visual: 'python',
+    status: 'available',
+    levels: TECH_LEVELS,
+    levelKind: 'skill',
+    instruction: ['English'],
+    skills: ['Python', 'Problem solving', 'Algorithms', 'Debugging', 'Object-oriented programming'],
+    audience: [
+      'Complete beginners who want a structured start in programming',
+      'Self-taught learners filling the gaps in their Python',
+      'Anyone preparing for the other technology courses',
+    ],
+    prerequisites: ['None — the course starts from your first line of code.'],
+    modules: [
+      {
+        title: 'Python Basics',
+        detail: 'Output, variables and types, operators, conditions, loops, strings, lists, dictionaries, tuples and sets, functions, files, exceptions, classes, modules, sorting and searching, generators, decorators, comprehensions and type hints.',
+        count: track('python-basics'),
+        unit: 'levels',
+      },
+      {
+        title: 'Concept Fusion',
+        detail: 'Each level fuses one new concept into the same evolving program, so you learn how the pieces work together in real software.',
+        count: track('concept-fusion'),
+        unit: 'levels',
+      },
+      {
+        title: 'Concept Clarity',
+        detail: 'The same concepts taught the opposite way: one short, self-contained example per level.',
+        count: track('concept-clarity'),
+        unit: 'levels',
+      },
+      {
+        title: 'Debugging Practice',
+        detail: 'Real programs with one deliberate bug each. Find it, fix it, and let the tests confirm your fix.',
+        count: tech.bugBounty.length,
+        unit: 'exercises',
+      },
+      {
+        title: 'Python Fundamentals Reference',
+        detail: 'Every core concept explained with examples, to look up whenever you need it.',
+        count: tech.references.fundamentals,
+        unit: 'concepts',
+      },
+      {
+        title: 'Objects & the Data Model',
+        detail: 'How Python objects really work: classes, special methods and the data model.',
+        count: tech.references.objects,
+        unit: 'concepts',
+      },
+      {
+        title: 'Python Libraries',
+        detail: 'A reference to the Python ecosystem — what each library is for, when to use it, with examples.',
+        count: tech.references.libraries,
+        unit: 'libraries',
+      },
+    ],
+    facts: [
+      { value: n(pythonLevels), label: 'guided levels' },
+      { value: n(tech.bugBounty.length), label: 'debugging exercises' },
+      { value: n(tech.references.fundamentals + tech.references.objects), label: 'reference concepts' },
+      { value: 'Exam Hall', label: 'graded question papers' },
+    ],
+    includes: ['Real Python in your browser for debugging and the Exam Hall', 'Line-by-line code stepping', 'AI tutor on lesson pages', 'Exam Hall question papers'],
+    productSlug: 'aigopath',
+    site: 'programming',
+    entryPath: '/programming/python-basics',
+    featured: true,
+    keywords: ['python', 'programming', 'coding', 'beginner', 'algorithms', 'oop', 'debugging'],
+  },
+  {
+    slug: 'artificial-intelligence',
+    title: 'Artificial Intelligence',
+    tagline: 'Master the foundations and practical applications of modern AI.',
+    summary: 'Machine learning, deep learning, NLP, computer vision and generative AI — built in Python, end to end.',
+    overview: [
+      'Work through the ideas behind modern AI by building them: classic machine-learning models, neural networks, language and vision systems, and today’s generative AI.',
+      'The course finishes where real work does — AI agents, AI APIs, deployment and a capstone AI system.',
+    ],
+    category: 'technology',
+    topic: 'Artificial Intelligence',
+    visual: 'ai',
+    status: 'available',
+    levels: ['Intermediate', 'Advanced'],
+    levelKind: 'skill',
+    instruction: ['English'],
+    skills: ['Machine learning', 'Deep learning', 'NLP', 'Computer vision', 'Generative AI', 'Prompt engineering'],
+    audience: [
+      'Programmers who want to build with AI, not just use it',
+      'Data analysts moving into machine learning',
+      'Developers adding AI features to their applications',
+    ],
+    prerequisites: ['Comfortable Python (the Python Programming course covers it)', 'Basic maths: averages, percentages, simple algebra'],
+    modules: modulesOf('artificial-intelligence', [
+      ['Machine Learning', ['ML'], 'Decision trees, random forests, logistic regression, SVMs, clustering, cross-validation, feature engineering, PCA, anomaly detection, SHAP explanations and ML pipelines.'],
+      ['Deep Learning', ['Deep Learning'], 'Neural networks, TensorFlow, CNNs, transfer learning, RNNs and LSTMs, sequence-to-sequence models, attention and transformers.'],
+      ['Natural Language Processing', ['NLP'], 'Text preprocessing, word embeddings, sentiment analysis, named-entity recognition, language models, retrieval-augmented generation and question answering.'],
+      ['Computer Vision', ['Computer Vision'], 'Image processing, object detection, instance and semantic segmentation, face recognition, GANs, style transfer and 3D vision.'],
+      ['Generative AI', ['Generative AI'], 'Prompt engineering, fine-tuning large language models, multimodal AI, vector databases and streaming AI.'],
+      ['AI in Production', ['Production'], 'AI agents, workflow automation, AI APIs, model deployment, and a capstone AI system.'],
+    ]),
+    facts: [
+      { value: n(track('artificial-intelligence')), label: 'hands-on lessons' },
+      { value: MODULES, label: 'modules' },
+      { value: 'Capstone', label: 'AI system project' },
+    ],
+    includes: ['Complete, working code in every lesson', 'A challenge in every lesson', 'AI tutor on lesson pages'],
+    productSlug: 'aigopath',
+    site: 'programming',
+    entryPath: '/programming/artificial-intelligence',
+    featured: true,
+    keywords: ['ai', 'artificial intelligence', 'machine learning', 'ml', 'deep learning', 'llm', 'nlp', 'generative', 'prompt'],
+  },
+  {
+    slug: 'cybersecurity',
+    title: 'Cybersecurity',
+    tagline: 'Understand how systems are protected — by building the protections yourself.',
+    summary: 'Cryptography, authentication, access control, network security and incident response, as working Python tools.',
+    overview: [
+      'A defensive, hands-on course: you build the tools security teams rely on — encryption and hashing, login and session systems, access control, audit logging, network monitoring and compliance checks.',
+      'Each lesson is a working program you can read, run and extend, ending in a complete security suite.',
+    ],
+    category: 'technology',
+    topic: 'Cybersecurity',
+    visual: 'security',
+    status: 'available',
+    levels: ['Intermediate', 'Advanced'],
+    levelKind: 'skill',
+    instruction: ['English'],
+    skills: ['Cryptography', 'Authentication', 'Access control', 'Network security', 'Secure coding', 'Incident response'],
+    audience: [
+      'Developers who want to write secure software',
+      'Learners starting a path towards a security career',
+      'IT staff who want to understand security from the inside',
+    ],
+    prerequisites: ['Comfortable Python (the Python Programming course covers it)'],
+    modules: modulesOf('cyber-security', [
+      ['Cryptography', ['Cryptography', 'Data Encoding'], 'Classical ciphers, secure password hashing, symmetric encryption, key management and derivation, digital signatures and secure file sharing.'],
+      ['Authentication & Sessions', ['Authentication'], 'Password strength, login systems, JWT tokens, two-factor authentication, sessions, password-reset workflows and API keys.'],
+      ['Access Control & Authorization', ['Access Control', 'Authorization', 'API Security'], 'Brute-force detection, account lockout, IP filtering, role-based access control, permission checks and rate limiting.'],
+      ['Secure Input & Data Protection', ['Input Validation', 'Privacy', 'Data Protection', 'Data Discovery'], 'SQL-injection detection, input sanitisation, data masking, privacy filters, backup encryption and sensitive-data discovery.'],
+      ['Monitoring & Incident Response', ['Monitoring', 'Incident Response'], 'Audit trails, activity logging, anomaly-based threat detection and an incident-response workflow.'],
+      ['Network Security', ['Network Security'], 'Port scanning, traffic analysis, TLS connections, DNS checks, DDoS detection, firewall rules, proxies and VPN concepts.'],
+      ['Security Testing & Compliance', ['Security Testing', 'Maintenance', 'Compliance'], 'Vulnerability scanning, patch management, and security-policy and compliance checks.'],
+      ['Capstone Project', ['Advanced'], 'Bring it all together in a complete security suite.'],
+    ]),
+    facts: [
+      { value: n(track('cyber-security')), label: 'hands-on lessons' },
+      { value: MODULES, label: 'modules' },
+      { value: 'Capstone', label: 'security suite project' },
+    ],
+    includes: ['Complete, working code in every lesson', 'A challenge in every lesson', 'AI tutor on lesson pages'],
+    productSlug: 'aigopath',
+    site: 'programming',
+    entryPath: '/programming/cyber-security',
+    featured: true,
+    keywords: ['cybersecurity', 'security', 'cyber', 'cryptography', 'network', 'encryption', 'authentication'],
+  },
+  {
+    slug: 'data-analysis',
+    title: 'Data Analysis',
+    tagline: 'Turn raw data into clear, defensible answers.',
+    summary: 'Professional analysis with pandas and NumPy — cleaning, statistics, time series, analytics and reporting.',
+    overview: [
+      'Learn the working analyst’s toolkit: load data from files, databases and APIs, clean and reshape it, test ideas with sound statistics, forecast time series and report the results.',
+      'The course ends with the engineering side of analysis — reusable functions, composable pipelines and a production analytics pipeline.',
+    ],
+    category: 'technology',
+    topic: 'Data Analysis',
+    visual: 'data',
+    status: 'available',
+    levels: TECH_LEVELS,
+    levelKind: 'skill',
+    instruction: ['English'],
+    skills: ['pandas', 'NumPy', 'Statistics', 'Time series', 'Data visualisation', 'Reporting'],
+    audience: [
+      'Anyone who works with spreadsheets and wants more power',
+      'Programmers moving into data roles',
+      'Students who need analysis for research or projects',
+    ],
+    prerequisites: ['Comfortable Python (the Python Programming course covers it)'],
+    modules: modulesOf('data-analysis', [
+      ['pandas Foundations', ['Pandas', 'NumPy'], 'Typed DataFrames, vectorisation, precise selection, method chaining, categorical data and conditional logic at scale.'],
+      ['Cleaning & Data Quality', ['Cleaning', 'Quality'], 'Missing-data strategies, integrity and duplicate audits, and schema validation.'],
+      ['Grouping, Reshaping & Merging', ['Grouping', 'Reshaping', 'Combining'], 'Named aggregations, pivot tables, wide-to-long reshaping, MultiIndex analysis and validated merges.'],
+      ['Working with Data Sources', ['IO'], 'Parquet, Excel workbooks, nested JSON, SQL databases and resilient API ingestion.'],
+      ['Exploration & Statistics', ['EDA', 'Statistics', 'Analysis'], 'Statistical profiling, correlation, outliers, distribution fitting, significance tests, ANOVA, bootstrap intervals and rolling windows.'],
+      ['Time Series & Forecasting', ['TimeSeries'], 'Resampling, seasonality, lag features, stationarity, exponential smoothing, ARIMA and backtesting.'],
+      ['Business Analytics', ['Analytics'], 'Cohort retention, RFM segmentation, clustering and regression diagnostics.'],
+      ['Visualisation & Reporting', ['Visualisation', 'Reporting'], 'Multi-panel figures, interactive HTML dashboards and automated Excel reports.'],
+      ['Performance & Pipelines', ['Performance', 'Engineering', 'Capstone'], 'Memory optimisation, large files in chunks, composable pipelines and a production analytics pipeline.'],
+    ]),
+    facts: [
+      { value: n(track('data-analysis')), label: 'hands-on lessons' },
+      { value: MODULES, label: 'modules' },
+      { value: 'Capstone', label: 'analytics pipeline' },
+    ],
+    includes: ['Complete, working code in every lesson', 'A challenge in every lesson', 'AI tutor on lesson pages'],
+    productSlug: 'aigopath',
+    site: 'programming',
+    entryPath: '/programming/data-analysis',
+    keywords: ['data', 'data analysis', 'pandas', 'numpy', 'statistics', 'analytics', 'forecasting', 'excel'],
+  },
+  {
+    slug: 'application-development',
+    title: 'Application Development',
+    tagline: 'Build complete, real-world applications in Python.',
+    summary: 'Files and configuration, desktop apps, REST APIs, databases, networking, automation and full projects.',
+    overview: [
+      'Go from scripts to software: structure projects, store data in real databases, talk to web APIs, build desktop applications and automate everyday work.',
+      'Every lesson is a small, complete application, and the course ends with full projects that combine everything.',
+    ],
+    category: 'technology',
+    topic: 'Application Development',
+    visual: 'applications',
+    status: 'available',
+    levels: ['Intermediate', 'Advanced'],
+    levelKind: 'skill',
+    instruction: ['English'],
+    skills: ['REST APIs', 'Databases', 'Desktop apps', 'Networking', 'Web scraping', 'Automation'],
+    audience: [
+      'Python learners ready to build complete programs',
+      'Developers who want practical application patterns',
+      'Anyone automating work with their own tools',
+    ],
+    prerequisites: ['Comfortable Python (the Python Programming course covers it)'],
+    modules: modulesOf('applications', [
+      ['Files & Configuration', ['JSON', 'CSV', 'File', 'INI', 'YAML'], 'Configuration managers, CSV processing, file watching, INI and YAML handling.'],
+      ['Desktop Applications', ['Tkinter', 'Menu', 'Buttons', 'Treeview', 'Thread', 'Real-time', 'Player', 'Tray', 'Window'], 'To-do lists, text editors, calculators, database viewers, real-time dashboards, media players and multi-window apps.'],
+      ['HTTP & REST APIs', ['HTTP', 'JWT', 'Routing', 'Cache', 'Threading'], 'Weather apps, REST clients, your own HTTP server, token authentication, routing, caching and concurrent requests.'],
+      ['Databases', ['SQLAlchemy', 'CRUD', 'Alembic', 'Builder', 'Backup'], 'The SQLAlchemy ORM, CRUD applications, migrations, query builders and backups.'],
+      ['Networking', ['Socket', 'Network', 'DNS'], 'Socket chat, file transfer, network monitoring and DNS resolution.'],
+      ['Web Scraping & Data Collection', ['BeautifulSoup', 'Selenium', 'Scraping', 'Hash', 'ETL'], 'Scrapers, browser automation, data collectors, page monitors and ETL pipelines.'],
+      ['Security & Secrets', ['Encrypt', 'Secrets', 'AES'], 'Password and credential managers, API-key storage and file encryption.'],
+      ['Automation & Operations', ['Schedule', 'Batch', 'Logging', 'Monitor'], 'Task schedulers, batch processing, log analysis and system monitoring.'],
+      ['Complete Projects', ['Management', 'Finance', 'Wiki', 'Collab', 'Integration'], 'A project manager, budget tracker, personal wiki, collaborative notes and a full-stack suite.'],
+    ]),
+    facts: [
+      { value: n(track('applications')), label: 'hands-on lessons' },
+      { value: MODULES, label: 'modules' },
+      { value: 'Full-stack', label: 'capstone suite' },
+    ],
+    includes: ['Complete, working code in every lesson', 'A challenge in every lesson', 'AI tutor on lesson pages'],
+    productSlug: 'aigopath',
+    site: 'programming',
+    entryPath: '/programming/applications',
+    keywords: ['application', 'app', 'apps', 'software', 'api', 'rest', 'database', 'sql', 'desktop', 'scraping', 'automation'],
+  },
+  {
+    slug: 'user-interface-development',
+    title: 'User Interface Development',
+    tagline: 'Design and build interfaces people enjoy using.',
+    summary: 'Terminal, desktop, web and dashboard interfaces — with accessibility, theming and good architecture.',
+    overview: [
+      'Build interfaces across the whole spectrum: polished terminal UIs, desktop applications with Tkinter, PyQt and PySimpleGUI, and web and dashboard interfaces with Flask, Dash, Streamlit and Flet.',
+      'Then go deeper into what makes interfaces professional — state management, theming, accessibility, internationalisation, performance and testing.',
+    ],
+    category: 'technology',
+    topic: 'UI Development',
+    visual: 'interface',
+    status: 'available',
+    levels: TECH_LEVELS,
+    levelKind: 'skill',
+    instruction: ['English'],
+    skills: ['Desktop UI', 'PyQt', 'Tkinter', 'Dashboards', 'Accessibility', 'Design systems'],
+    audience: [
+      'Programmers who want their tools to look and feel professional',
+      'Developers building internal tools and dashboards',
+      'Learners interested in interaction and interface design',
+    ],
+    prerequisites: ['Comfortable Python (the Python Programming course covers it)'],
+    modules: modulesOf('user-interface', [
+      ['Terminal Interfaces', ['Terminal UI'], 'Interactive menus, live status dashboards, animated text, data tables and a colour-and-style system.'],
+      ['Desktop Apps with Tkinter', ['Tkinter'], 'Widgets, layout, events, canvas drawing, menus, dialogs, text editors, tables and progress bars.'],
+      ['Professional Apps with PyQt', ['PyQt*'], 'Windows and layouts, signals and slots, models and views, graphics, threading, styling and multi-document apps.'],
+      ['Rapid Interfaces with PySimpleGUI', ['PySimpleGUI*'], 'Layouts, event loops, themes, charts, file handling and pop-ups.'],
+      ['Web & Dashboard Interfaces', ['Web UI', 'Dashboards', 'Streamlit', 'Flet'], 'Flask with Jinja2, Plotly Dash, Streamlit and mobile-ready interfaces with Flet.'],
+      ['Architecture & Theming', ['Architecture', 'Design'], 'State management, plugin systems and a custom theme engine.'],
+      ['Accessibility & Internationalisation', ['UX'], 'Keyboard navigation, accessibility and interfaces in several languages.'],
+      ['Performance, Testing & Graphics', ['Performance', 'Testing', 'Graphics', 'Networking'], 'High-performance rendering, UI testing, animation and real-time collaboration.'],
+      ['Capstone Project', ['Capstone'], 'A complete, professional application.'],
+    ]),
+    facts: [
+      { value: n(track('user-interface')), label: 'hands-on lessons' },
+      { value: MODULES, label: 'modules' },
+      { value: 'Capstone', label: 'professional application' },
+    ],
+    includes: ['Complete, working code in every lesson', 'A challenge in every lesson', 'AI tutor on lesson pages'],
+    productSlug: 'aigopath',
+    site: 'programming',
+    entryPath: '/programming/user-interface',
+    keywords: ['ui', 'ux', 'interface', 'user interface', 'design', 'desktop', 'gui', 'pyqt', 'tkinter', 'dashboard', 'accessibility'],
+  },
+  {
+    slug: 'web-development',
+    title: 'Web Development',
+    tagline: 'HTML, CSS, JavaScript, backends and deployment.',
+    summary: 'A full course on building for the web is in preparation.',
+    overview: ['This course is being prepared and is not available yet.'],
+    category: 'technology',
+    topic: 'Web Development',
+    visual: 'web',
+    status: 'coming-soon',
+    levels: [],
+    levelKind: 'skill',
+    instruction: ['English'],
+    skills: ['HTML', 'CSS', 'JavaScript', 'APIs'],
+    audience: [],
+    prerequisites: [],
+    modules: [],
+    facts: [],
+    includes: [],
+    keywords: ['web', 'web development', 'html', 'css', 'javascript', 'frontend', 'backend'],
+  },
+  {
+    slug: 'automation',
+    title: 'Automation',
+    tagline: 'Scripts and workflows that do the repetitive work for you.',
+    summary: 'A dedicated automation course is in preparation.',
+    overview: ['This course is being prepared and is not available yet. Some automation topics are already part of Application Development.'],
+    category: 'technology',
+    topic: 'Automation',
+    visual: 'automation',
+    status: 'coming-soon',
+    levels: [],
+    levelKind: 'skill',
+    instruction: ['English'],
+    skills: ['Scripting', 'Workflows', 'APIs'],
+    audience: [],
+    prerequisites: [],
+    modules: [],
+    facts: [],
+    includes: [],
+    keywords: ['automation', 'scripting', 'workflow', 'bots'],
+  },
+];
+
+/* ------------------------------------------------------------------------ */
+/* Languages                                                                 */
+/* ------------------------------------------------------------------------ */
+
+const tr = turkishCatalog.counts;
+const en = englishCatalog.counts;
+const ku = kurdishCatalog.counts;
+
+const languages: Course[] = [
+  {
+    slug: 'learn-turkish',
+    title: 'Learn Turkish',
+    tagline: 'Structured Turkish, from your first words to confident fluency.',
+    summary: `Turkish from A1 to C1+ — ${n(tr.lessons)} lessons, ${n(tr.words)} words, grammar, pronunciation and review.`,
+    overview: [
+      'A complete Turkish course organised by CEFR level, from the alphabet and first conversations to advanced, nuanced Turkish.',
+      'Explanations are available in Arabic and Kurdish (Sorani), and spaced-repetition review keeps every word you learn.',
+    ],
+    category: 'languages',
+    topic: 'Languages',
+    visual: 'turkish',
+    status: 'available',
+    levels: turkishCatalog.levels.map((level) => level.code),
+    levelKind: 'cefr',
+    instruction: ['Arabic', 'Kurdish (Sorani)'],
+    skills: ['Vocabulary', 'Grammar', 'Pronunciation', 'Conversation', 'Listening', 'Reading'],
+    audience: [
+      'Arabic and Kurdish speakers learning Turkish',
+      'Beginners starting from zero',
+      'Intermediate learners aiming for fluency',
+    ],
+    prerequisites: ['None — start at A1, or at the level that suits you.'],
+    modules: turkishCatalog.levels.map((level) => ({
+      title: `${level.code} · ${level.nameEn}`,
+      detail: `Lessons, vocabulary and exercises for ${level.nameEn.toLowerCase()} Turkish, with a graded examination.`,
+    })),
+    facts: [
+      { value: n(tr.lessons), label: 'lessons' },
+      { value: n(tr.words), label: 'words' },
+      { value: n(tr.sentences), label: 'example sentences' },
+      { value: n(tr.exercises), label: 'exercises' },
+    ],
+    includes: [
+      `The ${tr.letters}-letter alphabet with pronunciation`,
+      `${n(tr.syllables)} syllables for pronunciation practice`,
+      `${n(tr.arabicOrigin)} words traced to their Arabic origins`,
+      'Spaced-repetition review',
+      'A graded examination at every level',
+    ],
+    productSlug: 'turkishpath',
+    site: 'turkish',
+    entryPath: '/turkish',
+    featured: true,
+    keywords: ['turkish', 'türkçe', 'turkey', 'language', 'a1', 'cefr', 'arabic', 'kurdish'],
+  },
+  {
+    slug: 'learn-english',
+    title: 'Learn English',
+    tagline: 'Clear, confident English — for study, work and everyday life.',
+    summary: `English from A1 to C1+ — ${n(en.lessons)} lessons, ${n(en.words)} words with pronunciation, ${n(en.grammar)} grammar points.`,
+    overview: [
+      'A structured English course from your first words to precise, fluent writing and speech, with grammar built level by level.',
+      'Vocabulary comes with pronunciation, and reading, listening and speaking practice and spaced-repetition review help it stay.',
+    ],
+    category: 'languages',
+    topic: 'Languages',
+    visual: 'english',
+    status: 'available',
+    levels: englishCatalog.levels.map((level) => level.code),
+    levelKind: 'cefr',
+    instruction: ['English'],
+    skills: ['Vocabulary', 'Grammar', 'Pronunciation', 'Reading', 'Listening', 'Speaking'],
+    audience: [
+      'Beginners building a solid foundation',
+      'Intermediate learners who want to sound natural',
+      'Advanced learners polishing precision',
+    ],
+    prerequisites: ['None — start at A1, or at the level that suits you.'],
+    modules: englishCatalog.levels.map((level) => ({
+      title: `${level.code} · ${level.name}`,
+      detail: `${level.lessons.length} lessons and ${n(level.words)} new words, with a graded examination.`,
+      count: level.lessons.length,
+      unit: 'lessons',
+    })),
+    facts: [
+      { value: n(en.lessons), label: 'lessons' },
+      { value: n(en.words), label: 'words with pronunciation' },
+      { value: n(en.grammar), label: 'grammar points' },
+      { value: n(en.exercises), label: 'exercises' },
+    ],
+    includes: [
+      `The ${en.sounds} sounds of English`,
+      `${n(en.verbs)} irregular verbs`,
+      'Reading practice',
+      'Spaced-repetition review',
+      'A graded examination at every level',
+    ],
+    productSlug: 'englishpath',
+    site: 'english',
+    entryPath: '/english',
+    featured: true,
+    keywords: ['english', 'language', 'grammar', 'ielts', 'a1', 'cefr', 'vocabulary'],
+  },
+  {
+    slug: 'learn-kurdish',
+    title: 'Learn Kurdish',
+    tagline: 'Sorani Kurdish for Arabic speakers, step by step.',
+    summary: `Sorani Kurdish taught in Arabic — the alphabet, ${n(ku.words)} words, grammar, numbers and listening.`,
+    overview: [
+      'A Sorani Kurdish course designed for Arabic speakers, with the whole interface in Arabic.',
+      'Learn the alphabet, build vocabulary, master grammar and numbers, and train your ear with pronunciation audio, interactive exercises and games.',
+    ],
+    category: 'languages',
+    topic: 'Languages',
+    visual: 'kurdish',
+    status: 'available',
+    levels: ['Alphabet', 'Vocabulary', 'Grammar', 'Numbers', 'Listening'],
+    levelKind: 'topics',
+    instruction: ['Arabic'],
+    skills: ['Alphabet', 'Vocabulary', 'Grammar', 'Numbers', 'Listening'],
+    audience: [
+      'Arabic speakers learning Sorani Kurdish',
+      'Complete beginners, starting with the alphabet',
+      'Learners who want to understand spoken Kurdish',
+    ],
+    prerequisites: ['Reading Arabic — the course is taught in Arabic.'],
+    modules: [
+      { title: 'The Alphabet', detail: 'Every letter of the Sorani alphabet, with examples and pronunciation.', count: ku.letters, unit: 'letters' },
+      { title: 'Vocabulary', detail: 'Everyday words by theme, with pronunciation audio.', count: ku.words, unit: 'words' },
+      { title: 'Grammar', detail: 'Pronouns, verbs, sentence building and more, topic by topic.', count: ku.grammarTopics, unit: 'topics' },
+      { title: 'Numbers', detail: 'Counting, dates, prices and time, with practice games.', count: ku.numberTopics, unit: 'topics' },
+      { title: 'Listening', detail: 'Listening activities that train your ear for spoken Kurdish.', count: ku.listening, unit: 'activities' },
+      { title: 'Exercises', detail: 'Interactive exercises across every section.', count: ku.exercises, unit: 'exercises' },
+    ],
+    facts: [
+      { value: n(ku.letters), label: 'letters' },
+      { value: n(ku.words), label: 'words' },
+      { value: n(ku.grammarTopics), label: 'grammar topics' },
+      { value: n(ku.exercises), label: 'exercises' },
+    ],
+    includes: ['Pronunciation audio', 'Interactive exercises and games', 'Graded examinations'],
+    productSlug: 'kurdishpath',
+    site: 'kurdish',
+    entryPath: '/kurdish',
+    featured: true,
+    keywords: ['kurdish', 'sorani', 'kurdistan', 'language', 'arabic'],
+  },
+  ...(
+    [
+      ['learn-arabic', 'Learn Arabic', 'arabic', 'Arabic'],
+      ['learn-german', 'Learn German', 'german', 'German'],
+      ['learn-spanish', 'Learn Spanish', 'spanish', 'Spanish'],
+    ] as const
+  ).map(([slug, title, visual, language]): Course => ({
+    slug,
+    title,
+    tagline: `A structured ${language} course.`,
+    summary: `A ${language} course is in preparation.`,
+    overview: ['This course is being prepared and is not available yet.'],
+    category: 'languages',
+    topic: 'Languages',
+    visual,
+    status: 'coming-soon',
+    levels: [],
+    levelKind: 'cefr',
+    instruction: [],
+    skills: [],
+    audience: [],
+    prerequisites: [],
+    modules: [],
+    facts: [],
+    includes: [],
+    keywords: [language.toLowerCase(), 'language'],
+  })),
+];
+
+export const COURSES: Course[] = [...technology, ...languages].map((course) => ({
+  ...course,
+  facts: course.facts.map((fact) => (fact.value === MODULES ? { ...fact, value: String(course.modules.length) } : fact)),
+}));
+export const COURSE_BY_SLUG: Record<string, Course> = Object.fromEntries(COURSES.map((c) => [c.slug, c]));
+
+export const AVAILABLE = COURSES.filter((c) => c.status === 'available');
+export const TECHNOLOGY_COURSES = COURSES.filter((c) => c.category === 'technology');
+export const LANGUAGE_COURSES = COURSES.filter((c) => c.category === 'languages');
+
+/** The courses one product's enrollment opens. */
+export const coursesOfProduct = (slug: string) => AVAILABLE.filter((c) => c.productSlug === slug);
+
+/** The public course for a legacy product URL (/courses/englishpath). */
+export const COURSE_FOR_PRODUCT: Record<string, string> = {
+  turkishpath: 'learn-turkish',
+  englishpath: 'learn-english',
+  kurdishpath: 'learn-kurdish',
+};
+
+/**
+ * How a product is presented to learners at checkout and in their purchase
+ * history: its public name, what it opens, and the page describing it. The
+ * price always comes from the server; a product this file does not know keeps
+ * the server's own title.
+ */
+export function productListing(product: { slug: string; site: PlatformId; title: string; description: string }) {
+  const courses = coursesOfProduct(product.slug);
+  if (courses.length === 0) return { title: product.title, description: product.description, page: '/courses' };
+  if (courses.length > 1) {
+    return {
+      title: `${AREA_LABEL[product.site]} — full access`,
+      description: `Opens all ${courses.length}: ${courses.map((c) => c.title).join(', ')}.`,
+      page: `/courses?category=${courses[0].category}`,
+    };
+  }
+  const [course] = courses;
+  return { title: `${course.title} — full course`, description: course.summary, page: `/courses/${course.slug}` };
+}
+
+/** Where a learner is shown what a site's course includes, and how to enroll in it. */
+export const SITE_COURSE_PAGE: Record<PlatformId, string> = {
+  programming: '/courses?category=technology',
+  turkish: '/courses/learn-turkish',
+  english: '/courses/learn-english',
+  kurdish: '/courses/learn-kurdish',
+};
+
+/** How a learning environment is named to learners (menus, sign-in, My Learning). */
+export const AREA_LABEL: Record<PlatformId, string> = {
+  programming: 'Technology courses',
+  turkish: 'Turkish course',
+  english: 'English course',
+  kurdish: 'Kurdish course',
+};
+
+/** Interests shown on the home page, each a filtered catalogue. */
+export interface Interest {
+  id: string;
+  label: string;
+  hint: string;
+  visual: CourseVisual;
+  to: string;
+}
+
+export const INTERESTS: Interest[] = [
+  { id: 'programming', label: 'Programming', hint: 'Python from zero', visual: 'python', to: '/courses/python-programming' },
+  { id: 'ai', label: 'Artificial Intelligence', hint: 'ML to generative AI', visual: 'ai', to: '/courses/artificial-intelligence' },
+  { id: 'security', label: 'Cybersecurity', hint: 'Defensive security', visual: 'security', to: '/courses/cybersecurity' },
+  { id: 'data', label: 'Data Analysis', hint: 'pandas and statistics', visual: 'data', to: '/courses/data-analysis' },
+  { id: 'apps', label: 'Application Development', hint: 'Real applications', visual: 'applications', to: '/courses/application-development' },
+  { id: 'ui', label: 'UI Development', hint: 'Desktop, web, dashboards', visual: 'interface', to: '/courses/user-interface-development' },
+  { id: 'languages', label: 'Languages', hint: 'Turkish, English, Kurdish', visual: 'turkish', to: '/courses?category=languages' },
+];

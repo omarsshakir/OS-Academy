@@ -25,9 +25,9 @@ export default function SettingsPage() {
           <p className="os-eyebrow">Settings</p>
           <h1 className="os-page-title">Settings</h1>
           <p className="os-page-desc">
-            Appearance applies to the whole academy. Accounts, sync and data belong to each site —
-            AIGoPath, TurkishPath and KurdishPath each have their own learner account, while an
-            administrator has one account for all three.
+            Appearance applies to the whole academy. Accounts, sync and data belong to each course —
+            the technology courses, Turkish, English and Kurdish each have their own learner account,
+            while an administrator has one account for all of them.
           </p>
         </div>
       </header>
@@ -72,7 +72,7 @@ function AppearanceSection() {
     ['system', 'System', Monitor],
   ];
   return (
-    <Section id="appearance" icon={<Palette size={18} />} title="Appearance" subtitle="Applies to AIGoPath, TurkishPath and KurdishPath alike.">
+    <Section id="appearance" icon={<Palette size={18} />} title="Appearance" subtitle="Applies to every course alike.">
       <div className="os-segmented" role="group" aria-label="Theme">
         {options.map(([value, label, Icon]) => (
           <button
@@ -275,18 +275,18 @@ function SyncSection() {
 function PlatformSection() {
   const [resetWidth, setResetWidth] = useState(false);
   return (
-    <Section id="platforms" icon={<SlidersHorizontal size={18} />} title="Site settings">
+    <Section id="platforms" icon={<SlidersHorizontal size={18} />} title="Course settings">
       <div className="os-list">
         <div className="os-list-item" data-platform="turkish">
           <span className="os-list-item__body">
-            <span className="os-list-item__title block">TurkishPath</span>
+            <span className="os-list-item__title block">Turkish course</span>
             <span className="os-list-item__meta">Translation language (Arabic or Sorani), audio voice and speed, pronunciation guide, teacher mode.</span>
           </span>
           <Link to="/turkish/settings" className="os-btn os-btn--outline os-btn--sm">Open</Link>
         </div>
         <div className="os-list-item" data-platform="programming">
           <span className="os-list-item__body">
-            <span className="os-list-item__title block">AIGoPath</span>
+            <span className="os-list-item__title block">Technology courses</span>
             <span className="os-list-item__meta">The lesson code panel remembers the width you drag it to.</span>
           </span>
           <button
@@ -302,7 +302,7 @@ function PlatformSection() {
         </div>
         <div className="os-list-item" data-platform="kurdish">
           <span className="os-list-item__body">
-            <span className="os-list-item__title block">KurdishPath</span>
+            <span className="os-list-item__title block">Kurdish course</span>
             <span className="os-list-item__meta">Kurdish pronunciation uses the KurdishTTS relay, falling back to your browser&apos;s voices.</span>
           </span>
         </div>
@@ -342,7 +342,7 @@ function DataSection() {
           return (
             <div key={platform.id} className="os-list-item" data-platform={platform.id}>
               <span className="os-list-item__body">
-                <span className="os-list-item__title block">{platform.name} · {platform.brand}</span>
+                <span className="os-list-item__title block">{platform.brand}</span>
                 <span className="os-list-item__meta">
                   {done === platform.id
                     ? 'Progress reset.'

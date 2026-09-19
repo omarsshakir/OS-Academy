@@ -85,16 +85,24 @@ export function ServerOfflineState({ onRetry }: { onRetry?: () => void }) {
       <span className="os-state__icon" aria-hidden>
         <ServerOff size={26} />
       </span>
-      <h1 className="os-state__title">The OS Academy server is not running</h1>
-      <div className="os-state__text">
-        <p>
-          Programming, the Exam Hall and your account need the backend. Start it with{' '}
-          <code>start-os-academy.bat</code> (or <code>npm run dev</code> for development), then try again.
-        </p>
-        <p className="os-hint" style={{ marginTop: '0.6rem' }}>
-          Turkish and Kurdish work without it — your progress there is saved in this browser.
-        </p>
-      </div>
+      {import.meta.env.DEV ? (
+        <>
+          <h1 className="os-state__title">The OS Academy server is not running</h1>
+          <div className="os-state__text">
+            <p>
+              Your courses and your account need the backend. Start it with{' '}
+              <code>start-os-academy.bat</code> (or <code>npm run dev</code>), then try again.
+            </p>
+          </div>
+        </>
+      ) : (
+        <>
+          <h1 className="os-state__title">OS Academy is temporarily unavailable</h1>
+          <div className="os-state__text">
+            <p>We could not reach our servers. Your progress is safe — please try again in a moment.</p>
+          </div>
+        </>
+      )}
       <div className="os-state__actions">
         {onRetry && (
           <button type="button" className="os-btn os-btn--primary" onClick={() => onRetry()}>
@@ -102,8 +110,7 @@ export function ServerOfflineState({ onRetry }: { onRetry?: () => void }) {
             Try again
           </button>
         )}
-        <Link to="/turkish" className="os-btn os-btn--outline">Turkish</Link>
-        <Link to="/kurdish" className="os-btn os-btn--outline">Kurdish</Link>
+        <Link to="/" className="os-btn os-btn--outline">Home</Link>
       </div>
     </div>
   );

@@ -8,6 +8,7 @@ import { ApiError, type SiteId } from '@/shared/auth/api';
 import { ErrorState, LoadingState } from '@/shared/components/States';
 import { PlatformGlyph } from '@/shared/icons/Logo';
 import { PLATFORM_BY_ID } from '@/shared/platforms';
+import { productListing } from '@/shared/courses/catalog';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
 import {
   cancelPurchase, formatDateTime, formatUsd, getCatalogue, getPurchase, isOpen, resendVerification,
@@ -47,8 +48,8 @@ function useBuyer(site: SiteId | undefined) {
 function Frame({ product, children }: { product: Product; children: React.ReactNode }) {
   return (
     <main id="os-main" tabIndex={-1} className="os-page outline-none" data-platform={product.site}>
-      <Link to={`/courses/${product.slug}`} className="os-btn os-btn--ghost os-btn--sm mb-4">
-        <ArrowLeft size={15} aria-hidden /> {PLATFORM_BY_ID[product.site].brand} course
+      <Link to={productListing(product).page} className="os-btn os-btn--ghost os-btn--sm mb-4">
+        <ArrowLeft size={15} aria-hidden /> Course details
       </Link>
       <div className="os-checkout">{children}</div>
     </main>
@@ -58,13 +59,14 @@ function Frame({ product, children }: { product: Product; children: React.ReactN
 function Summary({ product, purchase, network, windowHours }: {
   product: Product; purchase?: Purchase; network: string; windowHours: number;
 }) {
+  const listing = productListing(product);
   return (
     <section className="os-summary" aria-label="Order summary">
       <div className="mb-2 flex items-center gap-3">
         <PlatformGlyph platform={product.site} size={40} />
         <div>
-          <h1 className="os-course-card__title">{product.title}</h1>
-          <p className="os-course-card__meta">{product.description}</p>
+          <h1 className="os-course-card__title">{listing.title}</h1>
+          <p className="os-course-card__meta">{listing.description}</p>
         </div>
       </div>
       <div className="os-summary__row"><span className="os-summary__label">Price</span>
@@ -95,7 +97,7 @@ export function CheckoutPage() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [resent, setResent] = useState<string | null>(null);
-  useDocumentTitle(product ? `Checkout · ${product.title}` : 'Checkout');
+  useDocumentTitle(product ? `Checkout · ${productListing(product).title}` : 'Checkout');
 
   if (error) return <main id="os-main" className="os-page"><ErrorState message={error} /></main>;
   if (!catalogue) return <main id="os-main" className="os-page"><LoadingState label="Loading checkout…" /></main>;
@@ -226,7 +228,7 @@ export function PurchasePage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tx, setTx] = useState('');
   const [txMessage, setTxMessage] = useState<string | null>(null);
-  useDocumentTitle(product ? `Payment · ${product.title}` : 'Payment');
+  useDocumentTitle(product ? `Payment · ${productListing(product).title}` : 'Payment');
 
   const site = product?.site;
   const signedIn = auth.status === 'authenticated' && Boolean(auth.user);
