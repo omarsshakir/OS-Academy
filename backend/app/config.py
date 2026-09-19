@@ -10,6 +10,7 @@ would silently log everyone out on each deploy.
 from __future__ import annotations
 
 import os
+import re
 import secrets
 from pathlib import Path
 
@@ -77,6 +78,11 @@ _PLACEHOLDER_SECRETS = {
     "change-me", "changeme", "secret", "your-secret-key", "replace-me",
     "generate-a-long-random-value", "dev", "development", "test",
 }
+# The documentation and deploy/os-academy.env.template write every value the
+# operator must supply as YOUR_SOMETHING. Production refuses to start while
+# any of them is still there: a pasted SECRET_KEY=YOUR_SECRET_KEY_… would
+# otherwise sign every session with a key anyone can read.
+_DOC_PLACEHOLDER = re.compile(r"YOUR_[A-Z0-9_]+")
 
 
 def _int(name: str, default: int) -> int:
@@ -401,6 +407,20 @@ class Settings:
                 "cookie must only travel over HTTPS.")
         if self.PUBLIC_URL and not self.PUBLIC_URL.startswith("https://"):
             problems.append("ALGOPATH_PUBLIC_URL must be an https:// address in production.")
+        unfilled = [name for name, value in (
+            ("SECRET_KEY", self.SECRET_KEY), ("DATABASE_URL", self.DATABASE_URL),
+            ("ALGOPATH_PUBLIC_URL", self.PUBLIC_URL), ("ALGOPATH_SMTP_HOST", self.SMTP_HOST),
+            ("ALGOPATH_SMTP_USERNAME", self.SMTP_USERNAME), ("ALGOPATH_SMTP_PASSWORD", self.SMTP_PASSWORD),
+            ("ALGOPATH_EMAIL_FROM", self.EMAIL_FROM), ("ALGOPATH_EMAIL_REPLY_TO", self.EMAIL_REPLY_TO),
+            ("OKX_API_BASE", self.OKX_API_BASE), ("OKX_API_KEY", self.OKX_API_KEY),
+            ("OKX_API_SECRET", self.OKX_API_SECRET), ("OKX_API_PASSPHRASE", self.OKX_API_PASSPHRASE),
+            ("PAYMENT_RECEIVING_ADDRESS", self.PAYMENT_RECEIVING_ADDRESS),
+        ) if value and _DOC_PLACEHOLDER.search(value)]
+        if unfilled:
+            # Names only: the values may be half-filled secrets.
+            problems.append(
+                "still a documentation placeholder (YOUR_...): " + ", ".join(unfilled) + ". Put in "
+                "the real value, or leave the line empty until you have it.")
         if self.PAYMENTS_ENABLED:
             # Payments in production are real money: every one of these must hold.
             if self.PAYMENT_ENVIRONMENT != "production":

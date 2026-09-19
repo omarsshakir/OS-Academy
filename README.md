@@ -11,7 +11,8 @@ setting and secret goes, and how to deploy it to a Linux server in the right ord
 [Local Development](#local-development) · [Environment Configuration](#environment-configuration) ·
 [Secrets](#secrets) · [OKX Payment Configuration](#okx-payment-configuration) ·
 [Production Environment Example](#production-environment-example) ·
-[Domain Configuration](#domain-configuration) · [Production Deployment](#production-deployment) ·
+[Domain Configuration](#domain-configuration) · [SMTP](#smtp) ·
+[Production Deployment](#production-deployment) ·
 [nginx](#nginx) · [systemd services and the worker](#systemd-services-and-the-worker) ·
 [Cloudflare Workers](#cloudflare-workers) · [Payment Safety](#payment-safety) ·
 [Operations](#operations) · [Production Go-Live Checklist](#production-go-live-checklist) ·
@@ -71,7 +72,7 @@ learner's browser ──▶ Cloudflare Workers: AI Tutor (Workers AI) · Kurdish
 | | Production | Local development |
 |---|---|---|
 | OS | Linux — Ubuntu 24.04 LTS is what these instructions use | Windows, macOS or Linux |
-| Python | 3.11 or newer (tested on 3.11) | same |
+| Python | 3.11 or newer (tested on 3.11 and 3.12; Ubuntu 24.04's `python3` is 3.12) | same |
 | Node.js | **24 LTS** recommended; 22.12 or newer required (`package.json`: `>=22.12.0`). Odd-numbered releases such as 21 and 23 are short-lived and unsupported | same |
 | PostgreSQL | 14 or newer (tested on 16), plus its client tools `pg_dump`, `pg_restore`, `psql` of the same major version for backups | optional (SQLite by default) |
 | nginx | any current version (Ubuntu 24.04 ships 1.24) | not needed |
@@ -288,52 +289,37 @@ allow receiving customer payments into this kind of account.
 
 ## Production Environment Example
 
-`/etc/os-academy/os-academy.env`. **Every value in `YOUR_…` form is a placeholder** — replace it with
-the real value on the server, and nowhere else.
+The template is **[`deploy/os-academy.env.template`](deploy/os-academy.env.template)**. Install it
+outside the checkout as `/etc/os-academy/os-academy.env` (owned by root, readable only by the
+`os-academy` group), then fill it in on the server and nowhere else:
 
-```ini
-# --- the application --------------------------------------------------------
-ALGOPATH_ENV=production
-ALGOPATH_DOTENV=0
-SECRET_KEY=YOUR_SECRET_KEY_48_RANDOM_CHARACTERS
-DATABASE_URL=postgresql+psycopg2://os_academy:YOUR_DATABASE_PASSWORD@127.0.0.1:5432/os_academy
-ALGOPATH_PUBLIC_URL=https://YOUR_DOMAIN
-ALGOPATH_TRUSTED_PROXIES=127.0.0.1
-ALGOPATH_WORKERS=4
-ALGOPATH_BACKUP_DIR=/var/backups/os-academy
-
-# --- email ------------------------------------------------------------------
-ALGOPATH_SMTP_HOST=YOUR_SMTP_HOST
-ALGOPATH_SMTP_PORT=587
-ALGOPATH_SMTP_SECURITY=starttls
-ALGOPATH_SMTP_USERNAME=YOUR_SMTP_USERNAME
-ALGOPATH_SMTP_PASSWORD='YOUR_SMTP_PASSWORD'
-ALGOPATH_EMAIL_FROM='OS Academy <no-reply@YOUR_DOMAIN>'
-
-# --- payments: OFF until every go-live gate has passed ------------------------
-PAYMENTS_ENABLED=false
-PAYMENT_ENVIRONMENT=production
-PAYMENT_PROVIDER=okx
-PAYMENT_TOKEN=USDT
-PAYMENT_NETWORK=TRC20
-PAYMENT_RECEIVING_ADDRESS=YOUR_USDT_TRC20_ADDRESS
-PAYMENT_WINDOW_HOURS=24
-
-# --- OKX: a READ-ONLY, IP-restricted API key ----------------------------------
-OKX_API_BASE=https://openapi.okx.com
-OKX_API_KEY=YOUR_READ_ONLY_API_KEY
-OKX_API_SECRET='YOUR_API_SECRET'
-OKX_API_PASSPHRASE='YOUR_API_PASSPHRASE'
+```bash
+sudo install -d -m 750 -o root -g os-academy /etc/os-academy
+sudo install -m 640 -o root -g os-academy deploy/os-academy.env.template /etc/os-academy/os-academy.env
+sudo nano /etc/os-academy/os-academy.env
 ```
 
-`OKX_API_BASE` above is the global domain — change it if your account belongs to another OKX entity
-(see the table above). Generate `SECRET_KEY` and the database password with
+Every value written `YOUR_…` is a placeholder, and **production refuses to start while any placeholder
+is left**. It names the variables but never prints their values. Put in the real value, or leave the
+line empty until you have it (SMTP and OKX can come later). In outline:
+
+| Block | Variables | Values |
+|---|---|---|
+| application | `ALGOPATH_ENV`, `ALGOPATH_DOTENV`, `SECRET_KEY`, `DATABASE_URL`, `ALGOPATH_PUBLIC_URL`, `ALGOPATH_TRUSTED_PROXIES`, `ALGOPATH_WORKERS`, `ALGOPATH_BACKUP_DIR` | `production`, `0`, a new random key, the PostgreSQL URL, `https://YOUR_DOMAIN`, `127.0.0.1`, cores, `/var/backups/os-academy` |
+| email | `ALGOPATH_SMTP_HOST`, `_PORT`, `_SECURITY`, `_USERNAME`, `_PASSWORD`, `ALGOPATH_EMAIL_FROM`, `ALGOPATH_EMAIL_REPLY_TO` | see [SMTP](#smtp) |
+| payments | `PAYMENTS_ENABLED`, `PAYMENT_ENVIRONMENT`, `PAYMENT_PROVIDER`, `PAYMENT_TOKEN`, `PAYMENT_NETWORK`, `PAYMENT_RECEIVING_ADDRESS`, `PAYMENT_WINDOW_HOURS` | `false`, `production`, `okx`, `USDT`, `TRC20`, the account's address, `24` |
+| OKX | `OKX_API_BASE`, `OKX_API_KEY`, `OKX_API_SECRET`, `OKX_API_PASSPHRASE` | see [OKX Payment Configuration](#okx-payment-configuration) |
+
+Generate `SECRET_KEY` and the database password with
 `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` (URL-safe, so no escaping is needed
-inside `DATABASE_URL`).
+inside `DATABASE_URL`). Nothing about Cloudflare goes in this file: the Workers are configured in
+`workers/` and in Cloudflare itself ([Cloudflare Workers](#cloudflare-workers)).
 
 `PAYMENTS_ENABLED` stays `false` at first. It becomes `true` only in step 23 of the
 [deployment](#production-deployment), for the controlled real purchase, once every other gate has
-passed — and goes back to `false` at once if that purchase does not confirm end to end.
+passed — and goes back to `false` at once if that purchase does not confirm end to end. Switching
+payments on needs **only** this file: the OKX values, `PAYMENT_RECEIVING_ADDRESS` and
+`PAYMENTS_ENABLED=true`, then a restart. No code changes.
 
 ---
 
@@ -360,6 +346,30 @@ domain.
 
 ---
 
+## SMTP
+
+The application sends verification, password-reset, password-changed and payment emails through any
+standard SMTP provider:
+
+| Variable | Value |
+|---|---|
+| `ALGOPATH_SMTP_HOST` | the provider's SMTP host |
+| `ALGOPATH_SMTP_PORT` | `587` (or `465`) |
+| `ALGOPATH_SMTP_SECURITY` | `starttls` for 587, `ssl` for 465 (`none` only for a local relay) |
+| `ALGOPATH_SMTP_USERNAME` / `ALGOPATH_SMTP_PASSWORD` | the provider's credentials (secret) |
+| `ALGOPATH_EMAIL_FROM` | `'OS Academy <no-reply@YOUR_DOMAIN>'`, an address the provider may send for |
+| `ALGOPATH_EMAIL_REPLY_TO` | optional: where replies should go |
+
+For delivery, publish the DNS records your provider gives you for the sending domain: **SPF** (a
+`TXT` record naming the provider), **DKIM** (the provider's key, usually `TXT` or `CNAME`), and
+**DMARC** (`TXT` at `_dmarc.YOUR_DOMAIN`, e.g. `v=DMARC1; p=quarantine`). Test with
+`manage.py email-check --send-to you@YOUR_DOMAIN`, and check that the message arrives, not in spam.
+
+Without SMTP, production says "email is not configured" where email is needed. Development never
+sends: it writes each message to `backend/outbox/` (open the `.eml` file to follow a link).
+
+---
+
 ## Production Deployment
 
 The order matters. Commands are for **Ubuntu 24.04** and are run as an administrator with `sudo`.
@@ -369,8 +379,18 @@ Windows (see [nginx](#nginx)). The project's own commands (`manage.py`, `backup.
 
 **1. Register the domain.**
 
-**2. Provision the Linux server** (Ubuntu 24.04 LTS, 2+ CPU cores, 4 GB+ RAM). Allow inbound
-ports 22, 80 and 443 only — never 8000 or 5432.
+**2. Provision the Linux server** (Ubuntu 24.04 LTS, 2+ CPU cores, 4 GB+ RAM). Open SSH, HTTP and
+HTTPS only. The app (8000) and PostgreSQL (5432) listen on 127.0.0.1 and must stay closed. Check the
+clock is synchronised, because payment windows and token expiry depend on it:
+
+```bash
+sudo ufw allow OpenSSH
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw enable
+sudo ufw status            # 22, 80, 443 only
+timedatectl                # "System clock synchronized: yes"
+```
 
 **3. Configure DNS** — see [Domain Configuration](#domain-configuration).
 
@@ -400,6 +420,11 @@ sudo -u postgres createuser --no-superuser --no-createdb --no-createrole --pwpro
 sudo -u postgres createdb --owner=os_academy --encoding=UTF8 os_academy
 ```
 
+PostgreSQL on Ubuntu listens on 127.0.0.1 only; keep it that way. Each web worker holds at most about
+18 connections, so keep `ALGOPATH_WORKERS × 18 + 10` below `max_connections`
+(`sudo -u postgres psql -c 'SHOW max_connections;'`, 100 by default): up to 4 web workers. For more,
+raise `max_connections` in `/etc/postgresql/16/main/postgresql.conf` and restart PostgreSQL.
+
 **7. Upload the application.** A system user runs it; the code lives in `/srv/os-academy`:
 
 ```bash
@@ -419,13 +444,14 @@ rm /tmp/questions.json
 
 ```bash
 sudo install -d -m 750 -o root -g os-academy /etc/os-academy
-sudo install -m 640 -o root -g os-academy /dev/null /etc/os-academy/os-academy.env
-sudo nano /etc/os-academy/os-academy.env      # paste "Production Environment Example" and fill it in
+sudo install -m 640 -o root -g os-academy deploy/os-academy.env.template /etc/os-academy/os-academy.env
+sudo nano /etc/os-academy/os-academy.env      # see "Production Environment Example"
 sudo install -d -m 700 -o os-academy -g os-academy /var/backups/os-academy
 ```
 
-Leave SMTP and OKX values as placeholders or empty for now if you do not have them yet — steps 16
-and 17 fill them in. The rest of this guide runs the project's commands as the service user with that
+Fill in `SECRET_KEY`, the password in `DATABASE_URL`, and `YOUR_DOMAIN` now. Leave the SMTP and OKX
+lines **empty** (not `YOUR_…`) until steps 16 and 17: production refuses to start while a placeholder
+remains. The rest of this guide runs the project's commands as the service user with that
 environment loaded, through this shell helper (paste it into your shell first):
 
 ```bash
@@ -456,8 +482,13 @@ osa .venv/bin/python backend/seed_exams.py --list    # every level: 300 / 300 ok
 osa .venv/bin/python backend/manage.py create-user --role admin --email you@YOUR_DOMAIN --name "Your Name"
 ```
 
-**11. Configure nginx** — write `/etc/nginx/os-academy-proxy.conf` and
-`/etc/nginx/sites-available/os-academy` exactly as in [nginx](#nginx). Do not enable the site yet.
+**11. Configure nginx** from `deploy/nginx/` (see [nginx](#nginx)). Do not enable the site yet:
+
+```bash
+sudo install -m 644 deploy/nginx/os-academy-proxy.conf /etc/nginx/snippets/os-academy-proxy.conf
+sudo install -m 644 deploy/nginx/os-academy.conf /etc/nginx/sites-available/os-academy
+sudo sed -i 's/YOUR_DOMAIN/academy.example.org/g' /etc/nginx/sites-available/os-academy   # your domain
+```
 
 **12. Configure HTTPS** — obtain the certificate while Ubuntu's default site still answers on port 80,
 then switch to the academy's site:
@@ -470,13 +501,12 @@ sudo nginx -t && sudo systemctl reload nginx
 sudo certbot renew --dry-run                         # renewal works
 ```
 
-**13. Configure the application service** — `/etc/systemd/system/os-academy.service`, see
-[systemd services and the worker](#systemd-services-and-the-worker).
-
-**14. Configure the payment worker service** — `/etc/systemd/system/os-academy-worker.service`, plus
-the backup and health timers, from the same section. Then:
+**13. Configure the application service** and **14. the payment worker service**, with the backup
+and health timers. All six unit files are in `deploy/systemd/`
+([systemd services and the worker](#systemd-services-and-the-worker)):
 
 ```bash
+sudo install -m 644 deploy/systemd/*.service deploy/systemd/*.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now os-academy os-academy-worker os-academy-backup.timer os-academy-health.timer
 curl -fsS https://YOUR_DOMAIN/api/health             # {"status":"ok",...}
@@ -575,179 +605,66 @@ Refund the staff purchase by hand if you want the money back, and record it in `
 
 ## nginx
 
-Two files. `/etc/nginx/os-academy-proxy.conf`:
+Two files, installed in step 11:
 
-```nginx
-proxy_http_version 1.1;
-proxy_set_header Connection "";
-proxy_set_header Host $host;                                   # the sign-in origin check needs it
-proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-proxy_set_header X-Forwarded-Proto $scheme;
-proxy_read_timeout 60s;
-```
+| Repository file | Installed as |
+|---|---|
+| [`deploy/nginx/os-academy.conf`](deploy/nginx/os-academy.conf) | `/etc/nginx/sites-available/os-academy` (enabled in step 12) |
+| [`deploy/nginx/os-academy-proxy.conf`](deploy/nginx/os-academy-proxy.conf) | `/etc/nginx/snippets/os-academy-proxy.conf` |
 
-`/etc/nginx/sites-available/os-academy` (replace `YOUR_DOMAIN` four times):
-
-```nginx
-upstream os_academy {
-    server 127.0.0.1:8000;
-    keepalive 32;                      # idle connections kept open to the app
-    keepalive_timeout 60s;             # MUST be shorter than ALGOPATH_KEEPALIVE (75 s)
-}
-
-# Sign-in attempts per address, on top of the application's own limits.
-limit_req_zone $binary_remote_addr zone=signin:10m rate=30r/m;
-
-server_tokens off;                     # do not announce the nginx version
-
-server {
-    listen 80;
-    server_name YOUR_DOMAIN;
-    return 301 https://$host$request_uri;
-}
-
-server {
-    listen 443 ssl http2;              # nginx 1.25.1 and newer: "listen 443 ssl;" plus "http2 on;"
-    server_name YOUR_DOMAIN;
-    ssl_certificate     /etc/letsencrypt/live/YOUR_DOMAIN/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/YOUR_DOMAIN/privkey.pem;
-
-    client_max_body_size 6m;           # progress sync accepts up to 5 MB
-
-    location ~ ^/api/[a-z]+/auth/login$ {
-        limit_req zone=signin burst=60 nodelay;   # a classroom signing in together fits in the burst
-        limit_req_status 429;
-        proxy_pass http://os_academy;
-        include /etc/nginx/os-academy-proxy.conf;
-    }
-
-    location / {
-        proxy_pass http://os_academy;
-        include /etc/nginx/os-academy-proxy.conf;
-    }
-}
-```
-
-- **Routing.** nginx sends everything — pages, static files and `/api` — to the application, which
-  serves `dist/`, answers `/api/*`, returns `index.html` for page URLs (so direct links and refresh
-  work) and applies the page guard. nginx serves no files itself.
+- **HTTPS only.** Port 80 answers with a 301 to `https://` (keeping the path and query); port 443
+  serves TLS 1.2/1.3 with the Let's Encrypt certificate, HTTP/2, over IPv4 and IPv6.
+- **Routing.** nginx sends everything (pages, static files, `/api`, the admin pages) to the
+  application. The application serves `dist/`, answers `/api/*`, returns `index.html` for page URLs
+  (so direct links and refresh work) and applies the page guard. **nginx must never serve `dist/`
+  itself:** each course's code under `/assets/<site>/` is only released to that course's learners by
+  the application. The application uses no WebSockets or server-sent events, so no upgrade headers
+  are needed.
 - **Security headers** (Content-Security-Policy, HSTS, X-Frame-Options, X-Content-Type-Options,
   Referrer-Policy, Permissions-Policy) are set by the application (`backend/app/headers.py`); nginx
-  does not add them. A new third-party script needs `ALGOPATH_CONTENT_SECURITY_POLICY`.
+  adds none and hides its version (`server_tokens off`). A new third-party script needs
+  `ALGOPATH_CONTENT_SECURITY_POLICY`.
 - **Trusted proxy.** The app believes `X-Forwarded-For` only from `ALGOPATH_TRUSTED_PROXIES`
   (`127.0.0.1`) and only the entry nginx added, so a forged header cannot dodge rate limits.
 - **Limits.** 6 MB request bodies at nginx (the app itself refuses progress over 5 MB); sign-in bursts
   over 60 per address get 429 from nginx; the app has its own per-account and per-address limits.
 - **Keep-alive order.** nginx's 60 s upstream keep-alive must stay shorter than the app's
   `ALGOPATH_KEEPALIVE` (75 s), or a request can land on a connection the app is closing.
+- **Cloudflare proxy.** Serve the domain **DNS-only** (grey cloud). If you proxy it through Cloudflare
+  (orange cloud), uncomment the `real_ip_header` / `set_real_ip_from` lines in the site file and list
+  Cloudflare's current ranges. Otherwise every learner appears to come from a Cloudflare address, and
+  the sign-in limits and lockouts hit everyone at once. Use SSL mode **Full (strict)**.
 
-**What has been tested.** This configuration ran for real in a **Windows rehearsal** (nginx 1.31.6,
-self-signed certificate, the app in production mode on PostgreSQL 16, the worker as its own process):
-redirect, TLS, HTTP/2, headers, cookies (`Secure; HttpOnly; SameSite`), forged `X-Forwarded-For`
-ignored, 413 and 429 limits, direct links, and the app unreachable except through nginx — all passed.
-It has **not** yet run on Linux; check it with `sudo nginx -t` and step 19's smoke checks.
+**What has been tested.** These exact files passed `nginx -t` and the proxy test suite in a **Windows
+rehearsal** (nginx 1.31.6, self-signed certificate, the app in production mode on PostgreSQL 16).
+The suite covers the redirect, TLS, HTTP/2, headers, `Secure; HttpOnly; SameSite` cookies, a forged
+`X-Forwarded-For` being ignored (IPv4 and IPv6 addresses recorded correctly), the 413 and 429 limits,
+direct links, and the app being unreachable except through nginx. They have **not** yet run on Linux;
+check them with `sudo nginx -t` and step 19's smoke checks.
 
 ---
 
 ## systemd services and the worker
 
+Six unit files in [`deploy/systemd/`](deploy/systemd/), installed in steps 13–14 into
+`/etc/systemd/system/`. These are the only services the application needs:
+
+| Unit | Runs | Why |
+|---|---|---|
+| `os-academy.service` | `backend/run.py` on 127.0.0.1:8000, `ALGOPATH_WORKERS` processes | the website and the API |
+| `os-academy-worker.service` | `backend/worker.py` | email, OKX deposit polling, purchase confirmation, expiry, reconciliation, the hourly Cloudflare check |
+| `os-academy-backup.service` + `.timer` | `backend/backup.py create --label nightly` at 02:30 | verified nightly `pg_dump` with retention |
+| `os-academy-health.service` + `.timer` | `backend/manage.py health` every 5 minutes | fails when degraded; point its `OnFailure=` at your alerting |
+
 **The worker is required.** It is what detects deposits, confirms purchases, opens courses, expires
-old checkouts, reconciles and sends every email. Without it, payments stay pending forever and no
+old checkouts, reconciles, and sends every email. Without it, payments stay pending forever and no
 email leaves. Running it twice by accident is safe (every job is idempotent).
 
-`/etc/systemd/system/os-academy.service` — the application:
-
-```ini
-[Unit]
-Description=OS Academy
-After=network-online.target postgresql.service
-Wants=network-online.target
-
-[Service]
-User=os-academy
-Group=os-academy
-WorkingDirectory=/srv/os-academy
-EnvironmentFile=/etc/os-academy/os-academy.env
-ExecStart=/srv/os-academy/.venv/bin/python backend/run.py --host 127.0.0.1 --port 8000
-Restart=on-failure
-RestartSec=3
-NoNewPrivileges=true
-PrivateTmp=true
-ProtectSystem=strict
-ReadWritePaths=/var/backups/os-academy
-ProtectHome=true
-
-[Install]
-WantedBy=multi-user.target
-```
-
-`/etc/systemd/system/os-academy-worker.service` — the background worker:
-
-```ini
-[Unit]
-Description=OS Academy background worker (email, payments)
-After=network-online.target postgresql.service
-Wants=network-online.target
-
-[Service]
-User=os-academy
-Group=os-academy
-WorkingDirectory=/srv/os-academy
-EnvironmentFile=/etc/os-academy/os-academy.env
-Environment=ALGOPATH_IN_PROCESS_WORKER=0
-ExecStart=/srv/os-academy/.venv/bin/python backend/worker.py
-Restart=always
-RestartSec=5
-NoNewPrivileges=true
-PrivateTmp=true
-ProtectSystem=strict
-ProtectHome=true
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Nightly backup — `/etc/systemd/system/os-academy-backup.service` and `os-academy-backup.timer`:
-
-```ini
-# os-academy-backup.service
-[Service]
-Type=oneshot
-User=os-academy
-WorkingDirectory=/srv/os-academy
-EnvironmentFile=/etc/os-academy/os-academy.env
-ExecStart=/srv/os-academy/.venv/bin/python backend/backup.py create --label nightly
-
-# os-academy-backup.timer
-[Timer]
-OnCalendar=*-*-* 02:30
-Persistent=true
-[Install]
-WantedBy=timers.target
-```
-
-Health every 5 minutes — `/etc/systemd/system/os-academy-health.service` and `os-academy-health.timer`
-(a non-zero exit fails the unit; point `OnFailure=` at whatever alerts a person):
-
-```ini
-# os-academy-health.service
-[Unit]
-# OnFailure=YOUR_ALERTING_UNIT.service
-[Service]
-Type=oneshot
-User=os-academy
-WorkingDirectory=/srv/os-academy
-EnvironmentFile=/etc/os-academy/os-academy.env
-ExecStart=/srv/os-academy/.venv/bin/python backend/manage.py health
-
-# os-academy-health.timer
-[Timer]
-OnCalendar=*:0/5
-[Install]
-WantedBy=timers.target
-```
-
-Everyday commands:
+Every unit runs as the unprivileged `os-academy` user and reads `/etc/os-academy/os-academy.env`. The
+web and worker units start after PostgreSQL and the network, restart on failure, write
+unbuffered logs to the journal, and run with a read-only system (`ProtectSystem=strict`,
+`ProtectHome`, `PrivateTmp`, `NoNewPrivileges`). No unit prints the environment. The application
+logs never contain passwords, tokens, keys or answer keys.
 
 ```bash
 sudo systemctl daemon-reload                               # after editing a unit file
@@ -760,25 +677,29 @@ journalctl -u os-academy-worker -f   # "background worker started: email.send, p
 systemctl list-timers 'os-academy-*'
 ```
 
-These unit files are the documented templates; the worker was run as its own process, stopped and
-restarted in the Windows rehearsal (health reported it UNAVAILABLE within two minutes, then HEALTHY),
-but **systemd itself has not been executed yet** — check each unit with `systemctl status` after step 14.
+The worker ran as its own process, and was stopped and restarted, in the Windows rehearsal: health
+reported it UNAVAILABLE within two minutes, then HEALTHY again. **systemd itself has not been executed
+yet.** Check each unit with `systemctl status` after step 14.
 
 ---
 
 ## Cloudflare Workers
 
-| Worker | Folder | Deployed name / URL | Secret |
-|---|---|---|---|
-| AI Tutor (AIGoPath lesson pages) | `workers/ai-tutor/` (`worker.js`, `wrangler.toml`) | `algopath-tutor` · `https://algopath-tutor.omar-algopath.workers.dev` | none — uses the Workers AI binding |
-| Kurdish speech relay (KurdishPath) | `workers/kurdish-tts/` (`tts-proxy.js`, `wrangler.toml`) | `kurdish-tts-proxy` · `https://kurdish-tts-proxy.omar-algopath.workers.dev` | `KURDISH_TTS_API_KEY` (your kurdishtts.com key) |
+Two Workers talk to OS Academy. Both are called from the learner's browser and answer only the origins
+on their allow-lists:
+
+| | AI Tutor (AIGoPath lesson pages) | Kurdish speech relay (KurdishPath) |
+|---|---|---|
+| Folder | `workers/ai-tutor/` (`worker.js`, `wrangler.toml`) | `workers/kurdish-tts/` (`tts-proxy.js`, `wrangler.toml`) |
+| Endpoint | `https://algopath-tutor.omar-algopath.workers.dev` | `https://kurdish-tts-proxy.omar-algopath.workers.dev` |
+| Secret | none: uses the Workers AI binding | `KURDISH_TTS_API_KEY` (your kurdishtts.com key), in Cloudflare only |
+| Repository allow-list | `https://YOUR_DOMAIN` + local development origins; **no `*`** | `https://YOUR_DOMAIN` + local development origins; **no `*`** |
+| Deployed copy today | older: allows only the retired GitHub Pages site, so the tutor answers neither local development nor the production domain | older: answers **`*`**, so any website can spend your quota |
+| Redeploy needed | **yes** | **yes** |
 
 Before deploying, replace `"https://YOUR_DOMAIN"` in `ALLOWED_ORIGINS` in **both** `worker.js` and
 `tts-proxy.js` with the production origin (scheme and host, no trailing slash). Left as the
-placeholder, the Workers fail closed: no production page may call them. The localhost entries only
-serve local development. **Never use `"*"`** — it would let any website spend your quota; the Kurdish
-Worker currently deployed answers `Access-Control-Allow-Origin: *` (an older copy than this
-repository's), so it **must** be redeployed from this folder.
+placeholder, the Workers fail closed: no production page may call them. **Never use `"*"`.**
 
 ```bash
 cd workers/ai-tutor
@@ -798,6 +719,9 @@ If a Worker is deployed under a different address, update it in all four places 
 `src/KurdishPath/legacy/config.js` (`TTS_API_URL`), `backend/app/headers.py` (`WORKER_HOSTS`, the
 Content-Security-Policy) and `backend/app/health.py` (`WORKER_ORIGINS`). CORS stops other websites,
 not scripts calling a Worker directly: add a Cloudflare rate-limiting rule if the quotas matter.
+
+**The domain's DNS** may also be at Cloudflare. Keep the `A`/`AAAA` records **DNS-only** (grey
+cloud) unless you set up the proxy as described under [nginx](#nginx).
 
 ---
 
@@ -848,25 +772,52 @@ shows none of it. The health timer runs it every 5 minutes — wire its failures
 
 ### Backups and restore
 
+| What | How | When | Kept |
+|---|---|---|---|
+| PostgreSQL | `backup.py create` (`pg_dump`, verified by reading it back) via `os-academy-backup.timer` | nightly at 02:30, and automatically before every migration | newest 14 on the server (`ALGOPATH_BACKUP_KEEP`) |
+| the same dumps, **off the server** | pulled by another machine (below), or your VPS provider's backup/snapshot service | daily | 30 days or more |
+| `/etc/os-academy/os-academy.env` | a copy in your password manager: it holds every secret, so never in the backup folder or in git | whenever it changes | the current one |
+| nginx and systemd files | already in the repository (`deploy/`); only the domain is substituted | — | — |
+| TLS certificates | not backed up: certbot issues new ones | — | — |
+| `backend/questions.json` | your secure store (it is not in git) | when it changes | the current one |
+
 ```bash
-osa .venv/bin/python backend/backup.py create --label manual   # pg_dump, verified, then old ones pruned
+osa .venv/bin/python backend/backup.py create --label manual   # a backup now
 osa .venv/bin/python backend/backup.py list
 ```
 
-Each backup is verified after it is written; the newest 14 are kept (`ALGOPATH_BACKUP_KEEP`). Copy
-`/var/backups/os-academy` off the server as well (another host or object storage): backups contain
-every account's data — store them privately. A nightly dump can lose up to a day; use your host's
-snapshots or PostgreSQL WAL archiving for more.
+**Off the server.** Pull, so the server holds no credentials for your backup store. Give one
+administrator account read access once, on the server:
+
+```bash
+sudo apt install -y acl
+sudo setfacl -m u:YOUR_ADMIN_USER:rx /var/backups/os-academy
+sudo setfacl -d -m u:YOUR_ADMIN_USER:r /var/backups/os-academy
+```
+
+then, daily from the other machine:
+`rsync -a YOUR_ADMIN_USER@YOUR_DOMAIN:/var/backups/os-academy/ ~/os-academy-backups/`. The dumps
+contain every account's data: keep that copy private and encrypted at rest. A nightly dump can lose up
+to a day; your host's snapshots or PostgreSQL WAL archiving narrow that.
 
 **Restoring never overwrites the live database.** Restore into a new, empty database, check it, then
-switch:
+switch. Start the command with a space, so the password stays out of your shell history:
 
 ```bash
 sudo -u postgres createdb -O os_academy os_academy_restored
-osa .venv/bin/python backend/backup.py restore /var/backups/os-academy/os-academy-<time>-nightly.dump \
+ osa .venv/bin/python backend/backup.py restore /var/backups/os-academy/os-academy-<time>-nightly.dump \
     --into postgresql+psycopg2://os_academy:YOUR_DATABASE_PASSWORD@127.0.0.1:5432/os_academy_restored
 # point DATABASE_URL at os_academy_restored, then:
 sudo systemctl restart os-academy os-academy-worker
+```
+
+**Restore drill, monthly.** Restore the newest dump into `os_academy_restoretest` as above, then:
+
+```bash
+osa env DATABASE_URL=postgresql+psycopg2://os_academy:YOUR_DATABASE_PASSWORD@127.0.0.1:5432/os_academy_restoretest \
+    .venv/bin/python backend/manage.py db-status                    # "up to date"
+sudo -u postgres psql -d os_academy_restoretest -c "select count(*) from users"   # compare with os_academy
+sudo -u postgres dropdb os_academy_restoretest                      # the test copy only, never os_academy
 ```
 
 ### Updating
@@ -917,37 +868,58 @@ learner also sees) are logged. Passwords, hashes, tokens, answer keys and creden
 
 ## Production Go-Live Checklist
 
-- [ ] Linux server ready
-- [ ] domain configured
-- [ ] DNS configured
-- [ ] real TLS certificate active (`certbot renew --dry-run` passes)
-- [ ] PostgreSQL production database ready
-- [ ] backup verified (`backup.py create`, `backup.py list`, and a test restore into a new database)
-- [ ] nginx tested (`sudo nginx -t`, step 19's smoke checks)
-- [ ] systemd app service tested
-- [ ] worker tested (`systemctl status os-academy-worker`; `health` shows it HEALTHY)
-- [ ] Cloudflare workers deployed
-- [ ] production CORS verified (`health --probe`: both Workers allow the domain, and no other)
-- [ ] SMTP tested (`email-check --send-to`, message received)
-- [ ] OKX region verified
-- [ ] OKX API base verified (`OKX_API_BASE` matches the account's OKX entity)
-- [ ] read-only API key configured (IP-restricted to the server)
-- [ ] withdrawal permission disabled
-- [ ] trading permission disabled
-- [ ] USDT-TRC20 deposit verified (listed under Deposit in the OKX app)
-- [ ] receiving address verified (the account's own USDT-TRC20 address)
-- [ ] `payments-check` PASSED
-- [ ] `go-live-check` passed except final controlled payment (exit code 3)
-- [ ] legal pages finalized — replace the drafts in `src/app/pages/LegalPage.tsx` (`/terms`,
-      `/privacy`, `/refunds`, marked "Draft — not the final policy") with approved text, then rebuild
-- [ ] legal, tax and OKX-terms review done for selling courses for USDT
-- [ ] health alerts configured (the health timer's failures reach a person)
-- [ ] controlled real payment completed
-- [ ] OKX deposit verified
-- [ ] enrollment verified
-- [ ] ledger reconciled
-- [ ] final production tests passed (`go-live-check` exit 0, `health` HEALTHY)
-- [ ] PAYMENTS_ENABLED=true only after all gates pass
+Run it on the real server, top to bottom.
+
+**Infrastructure**
+- [ ] Ubuntu 24.04 installed and updated
+- [ ] `node --version` is v24 (at least v22.12); `python3 --version` is 3.11 or newer
+- [ ] PostgreSQL running (`systemctl status postgresql`), listening on 127.0.0.1 only
+- [ ] nginx running; `sudo nginx -t` passes
+- [ ] `os-academy` and `os-academy-worker` running; `os-academy-backup.timer` and
+      `os-academy-health.timer` listed by `systemctl list-timers`
+- [ ] firewall allows 22, 80 and 443 only (`sudo ufw status`); clock synchronised (`timedatectl`)
+- [ ] domain DNS points at the server (`dig +short YOUR_DOMAIN`)
+- [ ] HTTPS certificate valid; `sudo certbot renew --dry-run` passes
+
+**Application**
+- [ ] `manage.py db-status`: up to date (migrations successful)
+- [ ] production build deployed (`npm run build`); `seed_exams.py --list`: 300 / 300 everywhere
+- [ ] API reachable: `curl -fsS https://YOUR_DOMAIN/api/health`
+- [ ] administrator signs in; `/admin/payments` and `/{site}/accounts` open
+- [ ] registration, email verification and password reset work end to end (real emails)
+- [ ] progress saves and appears on a second device
+- [ ] an examination starts, saves, resumes after a reload, and submits
+- [ ] a new learner is locked out of a course; an existing or granted learner is let in
+
+**Security**
+- [ ] secrets only in `/etc/os-academy/os-academy.env` (root:os-academy, 640); none in git
+      (`git status` clean, no `.env` files in the checkout)
+- [ ] HTTP redirects to HTTPS; security headers present (step 19)
+- [ ] sign-in refuses a foreign `Origin`; no CORS headers on the API
+- [ ] `health --probe`: both Workers allow the production origin, and no other
+- [ ] `journalctl -u os-academy -u os-academy-worker` shows no passwords, tokens or keys
+- [ ] a learner gets 403 on `/api/{site}/admin/...`; admin pages need an administrator
+
+**Payments**
+- [ ] `PAYMENTS_ENABLED=false` during the initial deployment
+- [ ] OKX region confirmed; `OKX_API_BASE` matches it
+- [ ] API key is READ-only (no Trade, no Withdraw) and IP-restricted to the server
+- [ ] `PAYMENT_RECEIVING_ADDRESS` is this account's own USDT deposit address on TRC20
+- [ ] `PAYMENT_TOKEN=USDT`, `PAYMENT_NETWORK=TRC20`
+- [ ] `payments-check` prints PASSED
+- [ ] `go-live-check` passes everything except the controlled purchase (exit code 3)
+- [ ] final Terms, Privacy and Refund text replaces the drafts in `src/app/pages/LegalPage.tsx`;
+      legal, tax and OKX-terms review done
+- [ ] health alerts reach a person
+- [ ] controlled real staff purchase confirmed; OKX deposit, enrollment and ledger verified
+      (steps 23–26); payment verification stayed server-side throughout
+
+**Final GO criteria.** Production is **not** GO until the real VPS, the production PostgreSQL, the
+domain, HTTPS, nginx, the systemd services, SMTP, the redeployed Cloudflare Workers and the
+production environment are all verified; the OKX configuration is validated (`payments-check`
+PASSED); `go-live-check` exits 0 after the controlled purchase; and a backup has been restored in a
+drill. Until then: **NO-GO — infrastructure prerequisites not yet validated.** Only then set
+`PAYMENTS_ENABLED=true` for the public and announce the courses.
 
 ---
 
@@ -1053,6 +1025,7 @@ public/           static files per course and the brand logos
 backend/          FastAPI server (app/), migrations (alembic/), manage.py, worker.py, backup.py,
                   seed_exams.py, run.py, tests/
 workers/          the two Cloudflare Workers
+deploy/           production files: env template, nginx site, systemd units and timers
 scripts/          dev runner, catalog and exam-bank generators, e2e and load tests, content audits
 ```
 

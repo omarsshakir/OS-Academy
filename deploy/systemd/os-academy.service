@@ -1,0 +1,25 @@
+# OS Academy — the web application and API (uvicorn, ALGOPATH_WORKERS processes).
+#   sudo install -m 644 deploy/systemd/*.service deploy/systemd/*.timer /etc/systemd/system/
+[Unit]
+Description=OS Academy
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=os-academy
+Group=os-academy
+WorkingDirectory=/srv/os-academy
+EnvironmentFile=/etc/os-academy/os-academy.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/srv/os-academy/.venv/bin/python backend/run.py --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=3
+# hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/backups/os-academy
+
+[Install]
+WantedBy=multi-user.target

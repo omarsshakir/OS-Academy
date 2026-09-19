@@ -81,3 +81,68 @@ def test_jobs_recording_their_status_at_once_do_not_collide(client, caplog):  # 
         with SessionLocal() as db:
             assert db.get(ServiceStatus, key).ok
     assert "could not record the status" not in caplog.text
+
+
+# --------------------------------------------------------------------------
+# production refuses documentation placeholders
+# --------------------------------------------------------------------------
+def _production_settings(values: dict) -> str:
+    """Build Settings in a clean production-mode process with exactly these values."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith(("ALGOPATH_", "PAYMENT", "OKX_", "OS_ACADEMY_"))
+           and k not in ("SECRET_KEY", "DATABASE_URL")}
+    env.update(values)
+    # The settings are built when the module is imported, so the import is the test.
+    code = ("import sys; sys.path.insert(0, '.')\n"
+            "try:\n    import backend.app.config; print('ACCEPTED')\n"
+            "except RuntimeError as e:\n    print('REFUSED', e)\n")
+    root = Path(__file__).resolve().parents[2]
+    return subprocess.run([sys.executable, "-c", code], cwd=root, env=env,
+                          capture_output=True, text=True).stdout
+
+
+def _template_values() -> dict:
+    from pathlib import Path
+    values = {}
+    template = Path(__file__).resolve().parents[2] / "deploy" / "os-academy.env.template"
+    for line in template.read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.lstrip().startswith("#") and "=" in line:
+            key, _, value = line.partition("=")
+            values[key.strip()] = value.strip().strip("'").strip('"')
+    return values
+
+
+def test_production_refuses_to_start_on_the_unfilled_template():
+    """Found while preparing deployment: SECRET_KEY=YOUR_SECRET_KEY_48_RANDOM_CHARACTERS,
+    as printed in the README, was long enough to be accepted — every session
+    would have been signed with a key anyone could read."""
+    values = _template_values()
+    assert values["ALGOPATH_ENV"] == "production" and values["PAYMENTS_ENABLED"] == "false"
+    out = _production_settings(values)
+    assert out.startswith("REFUSED"), out
+    for name in ("SECRET_KEY", "DATABASE_URL", "ALGOPATH_PUBLIC_URL", "ALGOPATH_SMTP_PASSWORD",
+                 "OKX_API_KEY", "OKX_API_SECRET", "PAYMENT_RECEIVING_ADDRESS"):
+        assert name in out, name
+    assert "YOUR_DATABASE_PASSWORD" not in out and "YOUR_API_SECRET" not in out   # names only
+
+
+def test_the_old_readme_secret_key_example_is_refused():
+    values = {"ALGOPATH_ENV": "production", "ALGOPATH_DOTENV": "0",
+              "SECRET_KEY": "YOUR_SECRET_KEY_48_RANDOM_CHARACTERS",
+              "DATABASE_URL": "postgresql+psycopg2://os_academy:test-only-not-a-secret@127.0.0.1:5432/os_academy"}
+    out = _production_settings(values)
+    assert out.startswith("REFUSED") and "SECRET_KEY" in out, out
+
+
+def test_a_filled_in_production_environment_starts():
+    """Real values, with SMTP and OKX simply left empty until they are known."""
+    values = {k: ("" if "YOUR_" in v else v) for k, v in _template_values().items()}
+    values.update({"SECRET_KEY": "test-only-not-a-secret-" + "x" * 24,
+                   "DATABASE_URL": "postgresql+psycopg2://os_academy:test-only-not-a-secret@127.0.0.1:5432/os_academy",
+                   "ALGOPATH_PUBLIC_URL": "https://academy.omar.dev"})
+    assert _production_settings(values).strip() == "ACCEPTED"

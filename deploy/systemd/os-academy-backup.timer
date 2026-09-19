@@ -1,0 +1,9 @@
+[Unit]
+Description=Nightly OS Academy database backup
+
+[Timer]
+OnCalendar=*-*-* 02:30
+Persistent=true
+
+[Install]
+WantedBy=timers.target

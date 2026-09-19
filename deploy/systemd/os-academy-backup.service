@@ -1,0 +1,14 @@
+# OS Academy — one verified PostgreSQL backup (pg_dump), then retention.
+# Started nightly by os-academy-backup.timer.
+[Unit]
+Description=OS Academy nightly database backup
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=os-academy
+Group=os-academy
+WorkingDirectory=/srv/os-academy
+EnvironmentFile=/etc/os-academy/os-academy.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/srv/os-academy/.venv/bin/python backend/backup.py create --label nightly
