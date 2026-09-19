@@ -22,6 +22,9 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+
 from .database import SessionLocal
 from .models import ServiceStatus, utcnow
 
@@ -32,10 +35,14 @@ def record_status(key: str, ok: bool, error: str = "", detail: Optional[dict] = 
     """Note one run of a job. Never raises: bookkeeping must not stop the job."""
     try:
         with SessionLocal() as db:
+            # Create the row race-safely. Two processes recording the same job at
+            # once — workers starting together, or `manage.py health --probe`
+            # beside the worker — would otherwise both find no row and both
+            # insert it, and the second would fail on the primary key.
+            insert = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
+            db.execute(insert(ServiceStatus).values(key=key, ok=ok, last_error="", detail={})
+                       .on_conflict_do_nothing(index_elements=["key"]))
             row = db.get(ServiceStatus, key)
-            if row is None:
-                row = ServiceStatus(key=key, ok=ok, last_error="", detail={})
-                db.add(row)
             now = utcnow()
             row.ok = ok
             row.last_run_at = now

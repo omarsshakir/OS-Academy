@@ -48,7 +48,7 @@ export async function renderListeningPage(container) {
 
   async function draw(groupId) {
     list.innerHTML = `<div class="skeleton" style="height:4rem;"></div>`.repeat(4);
-    let items = [];
+    let items;
     try {
       items = await loadGroup(groupId);
     } catch {

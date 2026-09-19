@@ -201,7 +201,7 @@ export function ExerciseRunner({
 /* ------------------------------------------------------------------ */
 
 function CorrectAnswer({ exercise }: { exercise: Exercise }) {
-  let text: string | null = null;
+  let text: string | null;
   switch (exercise.kind) {
     case 'mcq': text = exercise.options[exercise.answer]; break;
     case 'translate': text = exercise.options[exercise.answer]; break;

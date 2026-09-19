@@ -57,8 +57,13 @@ def payments_active() -> Optional[str]:
 
 def config_check() -> dict:
     from .checks import run_configuration_check
-    if settings.PAYMENT_PROVIDER == "okx" and not (settings.OKX_API_KEY and settings.PAYMENTS_ENABLED):
-        return {"skipped": "OKX is not configured or payments are disabled"}
+    # With payments off there is nothing to verify, whatever the provider: an
+    # unset receiving address is then expected, not a failure. (`manage.py
+    # payments-check` runs the same check on demand before switching them on.)
+    if not settings.PAYMENTS_ENABLED:
+        return {"skipped": "payments are disabled (PAYMENTS_ENABLED=false)"}
+    if settings.PAYMENT_PROVIDER == "okx" and not settings.OKX_API_KEY:
+        return {"skipped": "OKX is not configured"}
     result = run_configuration_check()
     if not result["ok"]:
         raise RuntimeError("; ".join(result["problems"]))

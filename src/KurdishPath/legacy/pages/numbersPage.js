@@ -123,7 +123,7 @@ export async function renderNumbersPage(container) {
   const grid = container.querySelector("#number-grid");
   const resultCount = container.querySelector("#result-count");
   let numbers = [];
-  let topics = [];
+  let topics;
 
   try {
     [numbers, topics] = await Promise.all([contentService.getNumbersCore(), contentService.getNumbersTopics()]);

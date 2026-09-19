@@ -26,6 +26,13 @@ from .config import settings
 
 _hasher = PasswordHasher()          # argon2id with sensible library defaults
 
+# A real hash of a random secret, made with the current parameters. Sign-in
+# checks the password against it when the address has no account, so that
+# case costs what a wrong password costs and timing cannot reveal which
+# addresses have accounts. (A hand-written placeholder hash was rejected by
+# argon2 before any work was done: 0 ms against 40 ms.)
+DUMMY_PASSWORD_HASH = _hasher.hash(secrets.token_urlsafe(32))
+
 
 # --------------------------------------------------------------------------
 # passwords

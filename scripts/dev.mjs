@@ -92,6 +92,10 @@ start('api', PYTHON, ['backend/run.py', '--reload'], {
   // In development the web app comes from Vite; don't serve an old build.
   ALGOPATH_SERVE_STATIC: '0',
   PYTHONUNBUFFERED: '1',
+  // Output is read through a pipe and decoded as UTF-8. On Windows, Python
+  // otherwise writes pipes in the ANSI code page: "—" arrives as "�", and
+  // Arabic or Kurdish text in a log line cannot be written at all.
+  PYTHONIOENCODING: 'utf-8',
 });
 start('web', process.execPath, [path.join('node_modules', 'vite', 'bin', 'vite.js')]);
 

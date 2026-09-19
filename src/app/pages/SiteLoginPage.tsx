@@ -48,6 +48,9 @@ export function safeSiteNext(site: SiteId, raw: string | null): string | null {
   // AIGoPath sent bare page names, e.g. next=python-basics.html
   if (site === 'programming' && /^[\w.-]+\.html/.test(raw)) return `/${raw}`;
   if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes(':') || raw.includes('\\')) return null;
+  // Browsers delete tabs and newlines from URLs, so "/<tab>/evil.example" would
+  // become "//evil.example" — another site. Refuse every control character.
+  if ([...raw].some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f)) return null;
   if (under(raw, '/login')
     || PLATFORMS.some((platform) => ACCOUNT_PAGES.some((page) => under(raw, `${platform.path}/${page}`)))) {
     return null;

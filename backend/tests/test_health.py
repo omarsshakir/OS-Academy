@@ -97,6 +97,24 @@ def test_an_okx_outage_is_visible_and_opens_nothing(client, monkeypatch):
     jobs._backoff.update(failures=0, resume_at=0.0)
 
 
+@pytest.mark.parametrize("provider", ["simulated", "okx"])
+def test_the_hourly_payment_check_is_quiet_while_payments_are_off(monkeypatch, provider):
+    """Reported from `npm run dev`: with payments off and no receiving address, the
+    job logged a traceback every hour. Off means there is nothing to verify."""
+    monkeypatch.setattr(settings, "PAYMENTS_ENABLED", False)
+    monkeypatch.setattr(settings, "PAYMENT_PROVIDER", provider)
+    monkeypatch.setattr(settings, "PAYMENT_RECEIVING_ADDRESS", "")
+    assert "skipped" in jobs.config_check()
+
+
+def test_the_hourly_payment_check_still_fails_loudly_when_payments_are_on(monkeypatch):
+    monkeypatch.setattr(settings, "PAYMENTS_ENABLED", True)
+    monkeypatch.setattr(settings, "PAYMENT_PROVIDER", "simulated")
+    monkeypatch.setattr(settings, "PAYMENT_RECEIVING_ADDRESS", "")
+    with pytest.raises(RuntimeError, match="PAYMENT_RECEIVING_ADDRESS"):
+        jobs.config_check()
+
+
 def test_okx_is_not_configured_until_credentials_exist(monkeypatch):
     monkeypatch.setattr(settings, "PAYMENT_PROVIDER", "okx")
     monkeypatch.setattr(settings, "OKX_API_KEY", "")

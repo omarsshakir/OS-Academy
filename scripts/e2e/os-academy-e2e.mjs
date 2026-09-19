@@ -539,7 +539,7 @@ try {
       } catch (error) {
         const info = await seen();
         const problems = [...new Set(learner.problems)].join(' | ');
-        throw new Error(`${url}: ${error.message.slice(0, 60)} — showed ${JSON.stringify(info)} — ${problems}`);
+        throw new Error(`${url}: ${error.message.slice(0, 60)} — showed ${JSON.stringify(info)} — ${problems}`, { cause: error });
       }
       return seen();
     };
@@ -972,7 +972,7 @@ try {
       expect((await state(page)).text.includes('Paid'), 'My courses does not show the course as paid');
       assertClean(page, 'buying a course');
     } catch (error) {
-      throw new Error(`at step "${step}": ${error.message}`);
+      throw new Error(`at step "${step}": ${error.message}`, { cause: error });
     } finally {
       await context.close();
     }
@@ -998,7 +998,7 @@ try {
         .catch(() => '(page closed)');
       throw new Error(`${error.message}
       page: ${seen.replace(/\s+/g, ' ')}
-      problems: ${page.problems.join(' | ')}`);
+      problems: ${page.problems.join(' | ')}`, { cause: error });
     } finally {
       await context.close();
     }

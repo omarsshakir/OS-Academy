@@ -13,7 +13,7 @@ title OS Academy
 
 where node >nul 2>nul
 if errorlevel 1 (
-  echo Node.js 20 or newer is required: https://nodejs.org
+  echo Node.js 22.12 or newer is required - install Node.js 24 LTS: https://nodejs.org
   pause
   exit /b 1
 )

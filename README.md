@@ -72,7 +72,7 @@ learner's browser ──▶ Cloudflare Workers: AI Tutor (Workers AI) · Kurdish
 |---|---|---|
 | OS | Linux — Ubuntu 24.04 LTS is what these instructions use | Windows, macOS or Linux |
 | Python | 3.11 or newer (tested on 3.11) | same |
-| Node.js | 20 or newer (`package.json` requires `>=20`) — to build the app and the exam banks | same |
+| Node.js | **24 LTS** recommended; 22.12 or newer required (`package.json`: `>=22.12.0`). Odd-numbered releases such as 21 and 23 are short-lived and unsupported | same |
 | PostgreSQL | 14 or newer (tested on 16), plus its client tools `pg_dump`, `pg_restore`, `psql` of the same major version for backups | optional (SQLite by default) |
 | nginx | any current version (Ubuntu 24.04 ships 1.24) | not needed |
 | Domain | a registered domain whose DNS you control | not needed |
@@ -380,9 +380,9 @@ ports 22, 80 and 443 only — never 8000 or 5432.
 sudo apt update
 sudo apt install -y git nginx postgresql postgresql-client python3 python3-venv \
                     certbot python3-certbot-nginx
-# Node.js 20 or newer: Ubuntu 24.04's own "nodejs" package is 18, which is too old.
-# Install Node.js 20 LTS from https://nodejs.org (or NodeSource's packages), then:
-node --version        # v20 or newer
+# Node.js 24 LTS: Ubuntu 24.04's own "nodejs" package is 18, which is too old.
+# Install Node.js 24 LTS from https://nodejs.org (or NodeSource's packages), then:
+node --version        # v24 (at least v22.12)
 python3 --version     # 3.11 or newer
 ```
 
@@ -885,6 +885,26 @@ sudo systemctl restart os-academy os-academy-worker
 
 A learner sitting an examination keeps every saved answer and the server's clock across a restart;
 restart between sittings when you can.
+
+### Dependency security
+
+```bash
+npm audit                                   # JavaScript packages
+pip install pip-audit && pip-audit -r backend/requirements.txt   # Python packages
+```
+
+For each advisory, first ask **where the package runs**. Only `react`, `react-dom`,
+`react-router`/`react-router-dom`, `lucide-react`, `codemirror` and `qrcode-generator` (with the
+packages they depend on) are built into the website that learners download. Everything else in `package.json` (`vite`, `esbuild`, `eslint`,
+`typescript`, `puppeteer-core`, …) runs only on a developer's machine or at build time — never on the
+production server, which runs Python and serves prebuilt files.
+
+Fix an advisory with a **targeted** upgrade to the lowest patched version that fits the rest of the
+project (`npm install <package>@<version>`), then run `npm run typecheck`, `npm run lint`,
+`npm run build`, `npm test` and `npm run test:e2e`, and commit `package.json` and `package-lock.json`
+together. **Never run `npm audit fix --force`:** it jumps packages across major versions without
+checking that the rest of the project is compatible. Here it once moved Vite 5 → 8 (which needs a newer
+Node.js and stopped the build) and React Router 6 → 7 in one step.
 
 ### Logs
 

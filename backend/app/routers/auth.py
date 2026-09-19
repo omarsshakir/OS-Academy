@@ -30,7 +30,7 @@ from ..pageguard import rotated_moments_ago
 from ..ratelimit import login_failures, per_user
 from ..schemas import ChangePasswordRequest, LoginRequest, LoginResponse, UserOut
 from ..security import (
-    create_access_token, hash_password, hash_refresh_token, needs_rehash,
+    DUMMY_PASSWORD_HASH, create_access_token, hash_password, hash_refresh_token, needs_rehash,
     new_refresh_token, password_problems, verify_password,
 )
 
@@ -115,8 +115,7 @@ def login(site: str, payload: LoginRequest, request: Request, response: Response
     if user is None:
         # Spend comparable time on a missing user so the timing does not
         # distinguish "no such account" from "wrong password".
-        verify_password(payload.password, "$argon2id$v=19$m=65536,t=3,p=4$"
-                                          "c29tZXNhbHRzb21lc2FsdA$" + "x" * 43)
+        verify_password(payload.password, DUMMY_PASSWORD_HASH)
         login_failures.record(ip, settings.LOGIN_RATE_WINDOW_S)
         log.info("sign-in failed: unknown address, site=%s from=%s", site, ip)
         raise generic

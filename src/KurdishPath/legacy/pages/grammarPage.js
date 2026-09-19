@@ -14,7 +14,7 @@ export async function renderGrammarPage(container) {
   `;
 
   const grid = container.querySelector("#topics-grid");
-  let topics = [];
+  let topics;
 
   try {
     topics = await contentService.getGrammarTopics();

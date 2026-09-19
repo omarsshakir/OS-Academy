@@ -197,7 +197,7 @@ console.log('  Each check is proved by breaking the content and restoring it.\n'
 
 for (const testCase of CASES) {
   const original = readFileSync(testCase.file, 'utf8');
-  let output = '';
+  let output;
   try {
     const broken = testCase.break(original);
     if (broken === original) {
