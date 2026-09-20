@@ -1,0 +1,251 @@
+{
+  "id": "time-expressions",
+  "title": "التعبير عن الوقت",
+  "lesson": {
+    "explanation": "السؤال عن الساعة في السورانية: کاتژمێر چەندە؟ (كم الساعة؟). والجواب: کاتژمێر سێیە (الساعة الثالثة). وللسؤال عن موعد حدوث شيء: لە چ کاتژمێرێک؟ أو کەی؟ (متى؟).\n\nللنصف تُستعمل و نیو: کاتژمێر چوار و نیوە (الرابعة والنصف). وللربع: و چارەک. وللدقائق: کاتژمێر پێنج و دە خولەک (الخامسة وعشر دقائق).\n\nظروف الزمان الأساسية: ئێستا (الآن)، ئەمڕۆ (اليوم)، دوێنێ (أمس)، سبەی (غداً)، بەیانی (صباحاً)، نیوەڕۆ (ظهراً)، ئێوارە (مساءً)، شەو (ليلاً). وحرف الجر لە يسبق الزمن غالباً: لە بەیانیدا، لە کاتژمێر سێدا.\n\nأيام الأسبوع تبدأ بالسبت في التقويم المحلّي: شەممە، یەکشەممە، دووشەممە، سێشەممە، چوارشەممە، پێنجشەممە، هەینی.",
+    "examples": [
+      {
+        "kurdish": "کاتژمێر چەندە؟",
+        "english": "What time is it?",
+        "note": "السؤال الأساسي عن الساعة."
+      },
+      {
+        "kurdish": "کاتژمێر چوار و نیوە.",
+        "english": "It is half past four.",
+        "note": "و نیو للنصف، و-ە فعل الكينونة."
+      },
+      {
+        "kurdish": "لە کاتژمێر هەشتدا دەست پێدەکات.",
+        "english": "It starts at eight o'clock.",
+        "note": "لە ... دا للدلالة على الوقت."
+      },
+      {
+        "kurdish": "سبەی بەیانی دەچمە کار.",
+        "english": "Tomorrow morning I go to work.",
+        "note": "سبەی (غداً) + بەیانی (صباحاً)."
+      },
+      {
+        "kurdish": "هەینی کار ناکەم.",
+        "english": "I do not work on Friday.",
+        "note": "أسماء الأيام لا تحتاج حرف جر."
+      }
+    ]
+  },
+  "exercises": [
+    {
+      "id": "time-expressions-001",
+      "type": "choiceExercise",
+      "prompt": "كيف تسأل 'كم الساعة؟' بالسورانية؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "کەی؟"
+        },
+        {
+          "id": "b",
+          "label": "کاتژمێر چەندە؟"
+        },
+        {
+          "id": "c",
+          "label": "چۆنە؟"
+        },
+        {
+          "id": "d",
+          "label": "لە کوێیە؟"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "کاتژمێر (ساعة) + چەندە (كم هي)."
+    },
+    {
+      "id": "time-expressions-002",
+      "type": "choiceExercise",
+      "prompt": "ما معنى 'کاتژمێر چوار و نیوە'؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "الرابعة"
+        },
+        {
+          "id": "b",
+          "label": "الرابعة والربع"
+        },
+        {
+          "id": "c",
+          "label": "الرابعة والنصف"
+        },
+        {
+          "id": "d",
+          "label": "الرابعة إلا ربعاً"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "نیو تعني نصفاً."
+    },
+    {
+      "id": "time-expressions-003",
+      "type": "choiceExercise",
+      "prompt": "ما معنى 'دوێنێ'؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "اليوم"
+        },
+        {
+          "id": "b",
+          "label": "غداً"
+        },
+        {
+          "id": "c",
+          "label": "أمس"
+        },
+        {
+          "id": "d",
+          "label": "الآن"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "دوێنێ = أمس، وسبەی = غداً."
+    },
+    {
+      "id": "time-expressions-004",
+      "type": "choiceExercise",
+      "prompt": "أي يوم هو 'دووشەممە'؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "الأحد"
+        },
+        {
+          "id": "b",
+          "label": "الاثنين"
+        },
+        {
+          "id": "c",
+          "label": "الثلاثاء"
+        },
+        {
+          "id": "d",
+          "label": "السبت"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "دوو (اثنان) + شەممە: الاثنين."
+    },
+    {
+      "id": "time-expressions-005",
+      "type": "textInputExercise",
+      "prompt": "ترجم إلى الإنجليزية:",
+      "context": "لە کاتژمێر حەوتدا دەگەمەوە ماڵەوە.",
+      "acceptableAnswers": [
+        "I get home at seven o'clock.",
+        "I return home at seven.",
+        "I get back home at seven o'clock."
+      ],
+      "explanation": "لە ... دا تحدّد الوقت، وگەڕانەوە تعني العودة."
+    },
+    {
+      "id": "time-expressions-006",
+      "type": "textInputExercise",
+      "prompt": "ترجم إلى الإنجليزية:",
+      "context": "سبەی بەیانی سەردانت دەکەم.",
+      "acceptableAnswers": [
+        "I will visit you tomorrow morning.",
+        "Tomorrow morning I will visit you."
+      ],
+      "explanation": "سبەی (غداً) + بەیانی (صباحاً) + سەردان کردن (يزور)."
+    },
+    {
+      "id": "time-expressions-007",
+      "type": "matchingExercise",
+      "prompt": "طابق كل يوم بالعربية.",
+      "pairs": [
+        {
+          "left": "شەممە",
+          "right": "السبت"
+        },
+        {
+          "left": "یەکشەممە",
+          "right": "الأحد"
+        },
+        {
+          "left": "دووشەممە",
+          "right": "الاثنين"
+        },
+        {
+          "left": "سێشەممە",
+          "right": "الثلاثاء"
+        },
+        {
+          "left": "هەینی",
+          "right": "الجمعة"
+        }
+      ],
+      "explanation": "أسماء الأيام مبنية على الأرقام ما عدا هەینی."
+    },
+    {
+      "id": "time-expressions-008",
+      "type": "reorderExercise",
+      "prompt": "رتّب الكلمات بالترتيب الصحيح.",
+      "tokens": [
+        "لە",
+        "کاتژمێر",
+        "هەشتدا",
+        "دەست",
+        "پێدەکات."
+      ],
+      "acceptableAnswers": [
+        "لە کاتژمێر هەشتدا دەست پێدەکات."
+      ],
+      "explanation": "ظرف الزمان أولاً، والفعل المركّب دەست پێکردن في آخر الجملة."
+    },
+    {
+      "id": "time-expressions-009",
+      "type": "completionExercise",
+      "prompt": "أكمل بظرف الزمان المناسب.",
+      "passage": "{{1}} دەچمە قوتابخانە، بەڵام {{2}} لە ماڵەوە دەمێنمەوە.",
+      "blanks": [
+        {
+          "id": "1",
+          "acceptableAnswers": [
+            "ئەمڕۆ",
+            "بەیانی"
+          ]
+        },
+        {
+          "id": "2",
+          "acceptableAnswers": [
+            "هەینی",
+            "سبەی"
+          ]
+        }
+      ],
+      "explanation": "ظرف زمان حاضر أو مستقبل في الفراغين؛ دوێنێ (أمس) لا يصحّ مع فعل مضارع."
+    },
+    {
+      "id": "time-expressions-010",
+      "type": "choiceExercise",
+      "prompt": "أي جملة تسأل عن موعد الحدث لا عن الساعة الحالية؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "کاتژمێر چەندە؟"
+        },
+        {
+          "id": "b",
+          "label": "کەی دەست پێدەکات؟"
+        },
+        {
+          "id": "c",
+          "label": "چەند کاتژمێرە؟"
+        },
+        {
+          "id": "d",
+          "label": "کاتژمێرەکە لە کوێیە؟"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "کەی تعني 'متى'."
+    }
+  ]
+}

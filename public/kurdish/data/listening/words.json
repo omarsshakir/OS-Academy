@@ -10,10 +10,22 @@
       "type": "choiceExercise",
       "prompt": "ما معنى هذه الكلمة؟",
       "options": [
-        { "id": "a", "label": "الماء" },
-        { "id": "b", "label": "الخبز" },
-        { "id": "c", "label": "النار" },
-        { "id": "d", "label": "الحليب" }
+        {
+          "id": "a",
+          "label": "الماء"
+        },
+        {
+          "id": "b",
+          "label": "الخبز"
+        },
+        {
+          "id": "c",
+          "label": "النار"
+        },
+        {
+          "id": "d",
+          "label": "الحليب"
+        }
       ],
       "correctOptionId": "a",
       "explanation": "ئاو تعني 'الماء' بالكردية السورانية."
@@ -29,7 +41,9 @@
     "task": {
       "type": "textInputExercise",
       "prompt": "اكتب الكلمة الكردية التي سمعتها.",
-      "acceptableAnswers": ["سوپاس"],
+      "acceptableAnswers": [
+        "سوپاس"
+      ],
       "explanation": "سوپاس هي الطريقة الشائعة لقول 'شكراً' بالكردية السورانية.",
       "placeholder": "اكتب بالكردية..."
     }
@@ -54,10 +68,22 @@
       "type": "choiceExercise",
       "prompt": "ما معنى هذه الكلمة؟",
       "options": [
-        { "id": "a", "label": "حسناً / جيد" },
-        { "id": "b", "label": "سيء" },
-        { "id": "c", "label": "كبير" },
-        { "id": "d", "label": "صغير" }
+        {
+          "id": "a",
+          "label": "حسناً / جيد"
+        },
+        {
+          "id": "b",
+          "label": "سيء"
+        },
+        {
+          "id": "c",
+          "label": "كبير"
+        },
+        {
+          "id": "d",
+          "label": "صغير"
+        }
       ],
       "correctOptionId": "a",
       "explanation": "تُستخدم باشە بمعنى 'جيد' أو 'حسناً/تمام'."
@@ -73,7 +99,9 @@
     "task": {
       "type": "textInputExercise",
       "prompt": "اكتب الكلمة الكردية التي سمعتها.",
-      "acceptableAnswers": ["کتێب"],
+      "acceptableAnswers": [
+        "کتێب"
+      ],
       "explanation": "کتێب تعني 'كتاب' بالكردية السورانية.",
       "placeholder": "اكتب بالكردية..."
     }
@@ -89,10 +117,22 @@
       "type": "choiceExercise",
       "prompt": "ما معنى هذه الكلمة؟",
       "options": [
-        { "id": "a", "label": "الأخ" },
-        { "id": "b", "label": "الأخت" },
-        { "id": "c", "label": "الأب" },
-        { "id": "d", "label": "الصديق" }
+        {
+          "id": "a",
+          "label": "الأخ"
+        },
+        {
+          "id": "b",
+          "label": "الأخت"
+        },
+        {
+          "id": "c",
+          "label": "الأب"
+        },
+        {
+          "id": "d",
+          "label": "الصديق"
+        }
       ],
       "correctOptionId": "a",
       "explanation": "برا تعني 'الأخ' بالكردية السورانية."
@@ -117,9 +157,267 @@
     "task": {
       "type": "textInputExercise",
       "prompt": "اكتب العبارة الكردية التي سمعتها.",
-      "acceptableAnswers": ["بەیانی باش"],
+      "acceptableAnswers": [
+        "بەیانی باش"
+      ],
       "explanation": "بەیانی باش هي التحية الشائعة لقول 'صباح الخير'.",
       "placeholder": "اكتب بالكردية..."
+    }
+  },
+  {
+    "id": "listen-word-009",
+    "type": "word",
+    "title": "كلمة 'المدرسة'",
+    "audioText": "قوتابخانە",
+    "transcript": "قوتابخانە",
+    "translation": "المدرسة",
+    "task": {
+      "type": "choiceExercise",
+      "prompt": "ما معنى هذه الكلمة؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "المستشفى"
+        },
+        {
+          "id": "b",
+          "label": "المدرسة"
+        },
+        {
+          "id": "c",
+          "label": "السوق"
+        },
+        {
+          "id": "d",
+          "label": "البيت"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "قوتابخانە مركّبة من قوتابی (طالب) و خانە (مكان)."
+    }
+  },
+  {
+    "id": "listen-word-010",
+    "type": "word",
+    "title": "كلمة 'العمل'",
+    "audioText": "کار",
+    "transcript": "کار",
+    "translation": "العمل",
+    "task": {
+      "type": "choiceExercise",
+      "prompt": "ما معنى هذه الكلمة؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "العمل"
+        },
+        {
+          "id": "b",
+          "label": "اللعب"
+        },
+        {
+          "id": "c",
+          "label": "النوم"
+        },
+        {
+          "id": "d",
+          "label": "الطعام"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "کار تعني العمل، ويُقال کار دەکەم أي أعمل."
+    }
+  },
+  {
+    "id": "listen-word-011",
+    "type": "word",
+    "title": "كلمة 'الطريق'",
+    "audioText": "ڕێگا",
+    "transcript": "ڕێگا",
+    "translation": "الطريق",
+    "task": {
+      "type": "choiceExercise",
+      "prompt": "ما معنى هذه الكلمة؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "الجبل"
+        },
+        {
+          "id": "b",
+          "label": "النهر"
+        },
+        {
+          "id": "c",
+          "label": "الطريق"
+        },
+        {
+          "id": "d",
+          "label": "الجسر"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "ڕێگا تعني الطريق أو السبيل."
+    }
+  },
+  {
+    "id": "listen-word-012",
+    "type": "word",
+    "title": "كلمة 'الصديق'",
+    "audioText": "هاوڕێ",
+    "transcript": "هاوڕێ",
+    "translation": "الصديق",
+    "task": {
+      "type": "choiceExercise",
+      "prompt": "ما معنى هذه الكلمة؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "الجار"
+        },
+        {
+          "id": "b",
+          "label": "الأخ"
+        },
+        {
+          "id": "c",
+          "label": "المعلّم"
+        },
+        {
+          "id": "d",
+          "label": "الصديق"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "هاوڕێ حرفياً 'رفيق الطريق': هاو (مع) + ڕێ (طريق)."
+    }
+  },
+  {
+    "id": "listen-word-013",
+    "type": "word",
+    "title": "كلمة 'اليوم'",
+    "audioText": "ئەمڕۆ",
+    "transcript": "ئەمڕۆ",
+    "translation": "اليوم",
+    "task": {
+      "type": "choiceExercise",
+      "prompt": "ما معنى هذه الكلمة؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "أمس"
+        },
+        {
+          "id": "b",
+          "label": "اليوم"
+        },
+        {
+          "id": "c",
+          "label": "غداً"
+        },
+        {
+          "id": "d",
+          "label": "الآن"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "ئەم (هذا) + ڕۆژ (يوم) = اليوم."
+    }
+  },
+  {
+    "id": "listen-word-014",
+    "type": "word",
+    "title": "كلمة 'المال'",
+    "audioText": "پارە",
+    "transcript": "پارە",
+    "translation": "المال",
+    "task": {
+      "type": "choiceExercise",
+      "prompt": "ما معنى هذه الكلمة؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "المال"
+        },
+        {
+          "id": "b",
+          "label": "الورق"
+        },
+        {
+          "id": "c",
+          "label": "الحجر"
+        },
+        {
+          "id": "d",
+          "label": "الوقت"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "پارە تعني المال أو النقود."
+    }
+  },
+  {
+    "id": "listen-word-015",
+    "type": "word",
+    "title": "كلمة 'كبير'",
+    "audioText": "گەورە",
+    "transcript": "گەورە",
+    "translation": "كبير",
+    "task": {
+      "type": "choiceExercise",
+      "prompt": "ما معنى هذه الكلمة؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "صغير"
+        },
+        {
+          "id": "b",
+          "label": "جميل"
+        },
+        {
+          "id": "c",
+          "label": "كبير"
+        },
+        {
+          "id": "d",
+          "label": "جديد"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "گەورە صفة تعني كبيراً، وصيغة المقارنة منها گەورەتر."
+    }
+  },
+  {
+    "id": "listen-word-016",
+    "type": "word",
+    "title": "كلمة 'يتعلّم'",
+    "audioText": "فێربوون",
+    "transcript": "فێربوون",
+    "translation": "التعلّم",
+    "task": {
+      "type": "choiceExercise",
+      "prompt": "ما معنى هذه الكلمة؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "التعليم"
+        },
+        {
+          "id": "b",
+          "label": "التعلّم"
+        },
+        {
+          "id": "c",
+          "label": "القراءة"
+        },
+        {
+          "id": "d",
+          "label": "الكتابة"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "فێربوون مصدر يعني التعلّم، وفێرکردن تعني التعليم."
     }
   }
 ]

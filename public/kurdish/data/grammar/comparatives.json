@@ -1,0 +1,249 @@
+{
+  "id": "comparatives",
+  "title": "المقارنة والتفضيل",
+  "lesson": {
+    "explanation": "المقارنة في السورانية أبسط منها في العربية: الصفة لا تتغيّر، بل تأخذ لاحقة واحدة. أضف -تر لتقول 'أكثر': گەورە (كبير) ← گەورەتر (أكبر)، جوان (جميل) ← جوانتر (أجمل). وأضف -ترین لتقول 'الأكثر': گەورەترین (الأكبر)، جوانترین (الأجمل). لا توجد صيغ شاذّة تُحفظ.\n\nعند ذكر الطرف الثاني للمقارنة تسبقه لە: ئەم کتێبە لەو کتێبە گەورەترە (هذا الكتاب أكبر من ذلك الكتاب). الترتيب ثابت: المُقارَن، ثم لە + المقارَن به، ثم الصفة بـ -تر، ثم فعل الكينونة.\n\nللتساوي تُستعمل وەک (مثل) أو هێندەی (بقدر): برام وەک من درێژە (أخي طويل مثلي). وللتفضيل داخل مجموعة تأتي الصفة بـ -ترین قبل الاسم مباشرة: گەورەترین شار (أكبر مدينة).",
+    "examples": [
+      {
+        "kurdish": "ئەم کتێبە لەو کتێبە گەورەترە.",
+        "english": "This book is bigger than that book.",
+        "note": "لە تسبق الطرف المقارَن به، و-تر تلتصق بالصفة، و-ە هي فعل الكينونة."
+      },
+      {
+        "kurdish": "هەولێر لە دهۆک گەورەترە.",
+        "english": "Erbil is bigger than Duhok.",
+        "note": "البنية نفسها مع أسماء المدن."
+      },
+      {
+        "kurdish": "گەورەترین شاری کوردستان.",
+        "english": "The biggest city in Kurdistan.",
+        "note": "-ترین للتفضيل وتأتي قبل الاسم مباشرة. أمّا الإيزافه -ی في شاری فتربط شار بـ کوردستان (مدينةُ كردستان)، لا الصفةَ بالاسم."
+      },
+      {
+        "kurdish": "ئەمڕۆ لە دوێنێ گەرمترە.",
+        "english": "Today is hotter than yesterday.",
+        "note": "المقارنة تعمل مع ظروف الزمان أيضاً."
+      },
+      {
+        "kurdish": "برام وەک من درێژە.",
+        "english": "My brother is as tall as me.",
+        "note": "وەک للتساوي، لا -تر."
+      }
+    ]
+  },
+  "exercises": [
+    {
+      "id": "comparatives-001",
+      "type": "choiceExercise",
+      "prompt": "ما اللاحقة التي تُضاف إلى الصفة للمقارنة في السورانية؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "-ترین"
+        },
+        {
+          "id": "b",
+          "label": "-تر"
+        },
+        {
+          "id": "c",
+          "label": "-ەکە"
+        },
+        {
+          "id": "d",
+          "label": "-ێک"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "-تر تعني 'أكثر': گەورە ← گەورەتر."
+    },
+    {
+      "id": "comparatives-002",
+      "type": "choiceExercise",
+      "prompt": "أي كلمة تسبق الطرف المقارَن به؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "لە"
+        },
+        {
+          "id": "b",
+          "label": "بۆ"
+        },
+        {
+          "id": "c",
+          "label": "لەگەڵ"
+        },
+        {
+          "id": "d",
+          "label": "وەک"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "لە تؤدّي معنى 'من' في المقارنة: لە دهۆک گەورەترە."
+    },
+    {
+      "id": "comparatives-003",
+      "type": "choiceExercise",
+      "prompt": "أي جملة تعني 'هذه المدينة أجمل'؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "ئەم شارە جوانە"
+        },
+        {
+          "id": "b",
+          "label": "ئەم شارە جوانترە"
+        },
+        {
+          "id": "c",
+          "label": "ئەم شارە جوانترینە"
+        },
+        {
+          "id": "d",
+          "label": "ئەم شارە وەک جوانە"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "جوانتر = أجمل، و-ە فعل الكينونة."
+    },
+    {
+      "id": "comparatives-004",
+      "type": "choiceExercise",
+      "prompt": "كيف تقول 'أكبر مدينة'؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "شاری گەورەتر"
+        },
+        {
+          "id": "b",
+          "label": "گەورەترین شار"
+        },
+        {
+          "id": "c",
+          "label": "لە شار گەورەتر"
+        },
+        {
+          "id": "d",
+          "label": "شارێکی گەورە"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "التفضيل بـ -ترین ويأتي قبل الاسم."
+    },
+    {
+      "id": "comparatives-005",
+      "type": "textInputExercise",
+      "prompt": "ترجم إلى الإنجليزية:",
+      "context": "ئەمڕۆ لە دوێنێ گەرمترە.",
+      "acceptableAnswers": [
+        "Today is hotter than yesterday.",
+        "Today is warmer than yesterday."
+      ],
+      "explanation": "گەرم (حار) + تر = أحرّ، ولە تربط بالطرف الثاني."
+    },
+    {
+      "id": "comparatives-006",
+      "type": "textInputExercise",
+      "prompt": "ترجم إلى الإنجليزية:",
+      "context": "گەورەترین ماڵی گەڕەکەکەیە.",
+      "acceptableAnswers": [
+        "It is the biggest house in the neighbourhood.",
+        "It is the biggest house in the neighborhood.",
+        "It is the biggest house of the neighbourhood."
+      ],
+      "explanation": "گەورەترین يسبق الاسم مباشرة، ثم الإيزافه -ی تربط ماڵ بـ گەڕەکەکە، و-یە فعل الكينونة."
+    },
+    {
+      "id": "comparatives-007",
+      "type": "matchingExercise",
+      "prompt": "طابق الصفة بصيغتها المقارِنة.",
+      "pairs": [
+        {
+          "left": "گەورە",
+          "right": "گەورەتر"
+        },
+        {
+          "left": "بچووک",
+          "right": "بچووکتر"
+        },
+        {
+          "left": "جوان",
+          "right": "جوانتر"
+        },
+        {
+          "left": "گەرم",
+          "right": "گەرمتر"
+        },
+        {
+          "left": "خێرا",
+          "right": "خێراتر"
+        }
+      ],
+      "explanation": "كل الصفات تأخذ -تر دون استثناء."
+    },
+    {
+      "id": "comparatives-008",
+      "type": "reorderExercise",
+      "prompt": "رتّب الكلمات بالترتيب الصحيح.",
+      "tokens": [
+        "ئەم",
+        "شارە",
+        "لەو",
+        "شارە",
+        "گەورەترە."
+      ],
+      "acceptableAnswers": [
+        "ئەم شارە لەو شارە گەورەترە."
+      ],
+      "explanation": "الترتيب: المُقارَن + لە + المقارَن به + الصفة بـ -تر."
+    },
+    {
+      "id": "comparatives-009",
+      "type": "completionExercise",
+      "prompt": "أكمل الجملتين بصيغتي المقارنة والتفضيل.",
+      "passage": "دهۆک لە هەولێر بچووک{{1}}ە، بەڵام هەولێر {{2}} شاری هەرێمەکەیە.",
+      "blanks": [
+        {
+          "id": "1",
+          "acceptableAnswers": [
+            "تر"
+          ]
+        },
+        {
+          "id": "2",
+          "acceptableAnswers": [
+            "گەورەترین"
+          ]
+        }
+      ],
+      "explanation": "الفراغ الأول مقارنة (-تر)، والثاني تفضيل (-ترین)."
+    },
+    {
+      "id": "comparatives-010",
+      "type": "choiceExercise",
+      "prompt": "أي جملة تعبّر عن التساوي لا المقارنة؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "برام لە من درێژترە"
+        },
+        {
+          "id": "b",
+          "label": "برام وەک من درێژە"
+        },
+        {
+          "id": "c",
+          "label": "برام درێژترینە"
+        },
+        {
+          "id": "d",
+          "label": "برام زۆر درێژە"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "وەک تعني 'مثل' وتدل على التساوي."
+    }
+  ]
+}

@@ -112,9 +112,9 @@ export const PROGRAMMING_CATALOG = catalog as {
   bugBounty: number[];
 };
 
-/** Level ids of a category, in the order AIGoPath unlocks them. */
+/** A track's level ids in lesson order, the order AIGoPath unlocks them (the generator lists them that way). */
 export function categoryLevelIds(category: ProgrammingCategoryId): number[] {
-  return [...(PROGRAMMING_CATALOG.categories[category] ?? [])].sort((a, b) => a - b);
+  return [...(PROGRAMMING_CATALOG.categories[category] ?? [])];
 }
 
 export function categoryOfLevel(levelId: number): ProgrammingCategoryId | undefined {

@@ -14,6 +14,7 @@ import { LEVEL_ORDER } from '@/TurkishPath/types/content';
 import { LEVELS, LEVEL_BY_ID } from './levels';
 import { CATEGORIES, CATEGORY_BY_ID } from './categories';
 import { CONVERSATIONS } from './conversations';
+import { EXTRA_GRAMMAR } from './extra/grammar';
 import { READING_LESSONS } from './reading';
 import { ADVANCED_CONVERSATIONS } from './conversations-advanced';
 import { FUNCTIONAL_CONVERSATIONS } from './conversations-functional';
@@ -291,6 +292,7 @@ export const LESSONS: Lesson[] = [
   ...ADVANCED_CONVERSATIONS,
   ...FUNCTIONAL_CONVERSATIONS,
   ...READING_LESSONS,
+  ...EXTRA_GRAMMAR,
 ].map((lesson) => ({ published: true, ...lesson }));
 
 /** Every sentence pack. */

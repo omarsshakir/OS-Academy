@@ -2,10 +2,10 @@
   "counts": {
     "letters": 34,
     "words": 2579,
-    "grammarTopics": 15,
+    "grammarTopics": 23,
     "numberTopics": 12,
-    "listening": 37,
-    "exercises": 299
+    "listening": 58,
+    "exercises": 400
   },
   "topics": [
     {
@@ -279,6 +279,150 @@
       "section": "grammar"
     },
     {
+      "id": "comparatives",
+      "title": "المقارنة والتفضيل",
+      "path": "/kurdish/grammar/comparatives",
+      "exercises": [
+        "comparatives-001",
+        "comparatives-002",
+        "comparatives-003",
+        "comparatives-004",
+        "comparatives-005",
+        "comparatives-006",
+        "comparatives-007",
+        "comparatives-008",
+        "comparatives-009",
+        "comparatives-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "present-continuous",
+      "title": "المضارع المستمر",
+      "path": "/kurdish/grammar/present-continuous",
+      "exercises": [
+        "present-continuous-001",
+        "present-continuous-002",
+        "present-continuous-003",
+        "present-continuous-004",
+        "present-continuous-005",
+        "present-continuous-006",
+        "present-continuous-007",
+        "present-continuous-008",
+        "present-continuous-009",
+        "present-continuous-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "subjunctive-modals",
+      "title": "أفعال الوجوب والرغبة",
+      "path": "/kurdish/grammar/subjunctive-modals",
+      "exercises": [
+        "subjunctive-modals-001",
+        "subjunctive-modals-002",
+        "subjunctive-modals-003",
+        "subjunctive-modals-004",
+        "subjunctive-modals-005",
+        "subjunctive-modals-006",
+        "subjunctive-modals-007",
+        "subjunctive-modals-008",
+        "subjunctive-modals-009",
+        "subjunctive-modals-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "past-transitive",
+      "title": "الماضي المتعدّي والضمائر اللاصقة",
+      "path": "/kurdish/grammar/past-transitive",
+      "exercises": [
+        "past-transitive-001",
+        "past-transitive-002",
+        "past-transitive-003",
+        "past-transitive-004",
+        "past-transitive-005",
+        "past-transitive-006",
+        "past-transitive-007",
+        "past-transitive-008",
+        "past-transitive-009",
+        "past-transitive-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "passive",
+      "title": "المبني للمجهول",
+      "path": "/kurdish/grammar/passive",
+      "exercises": [
+        "passive-001",
+        "passive-002",
+        "passive-003",
+        "passive-004",
+        "passive-005",
+        "passive-006",
+        "passive-007",
+        "passive-008",
+        "passive-009",
+        "passive-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "conditionals",
+      "title": "الجمل الشرطية",
+      "path": "/kurdish/grammar/conditionals",
+      "exercises": [
+        "conditionals-001",
+        "conditionals-002",
+        "conditionals-003",
+        "conditionals-004",
+        "conditionals-005",
+        "conditionals-006",
+        "conditionals-007",
+        "conditionals-008",
+        "conditionals-009",
+        "conditionals-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "relative-clauses",
+      "title": "الجمل الموصولة",
+      "path": "/kurdish/grammar/relative-clauses",
+      "exercises": [
+        "relative-clauses-001",
+        "relative-clauses-002",
+        "relative-clauses-003",
+        "relative-clauses-004",
+        "relative-clauses-005",
+        "relative-clauses-006",
+        "relative-clauses-007",
+        "relative-clauses-008",
+        "relative-clauses-009",
+        "relative-clauses-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "time-expressions",
+      "title": "التعبير عن الوقت",
+      "path": "/kurdish/grammar/time-expressions",
+      "exercises": [
+        "time-expressions-001",
+        "time-expressions-002",
+        "time-expressions-003",
+        "time-expressions-004",
+        "time-expressions-005",
+        "time-expressions-006",
+        "time-expressions-007",
+        "time-expressions-008",
+        "time-expressions-009",
+        "time-expressions-010"
+      ],
+      "section": "grammar"
+    },
+    {
       "id": "0-9",
       "title": "الأعداد ٠-٩",
       "path": "/kurdish/numbers/0-9",
@@ -514,7 +658,15 @@
         "listen-word-005",
         "listen-word-006",
         "listen-word-007",
-        "listen-word-008"
+        "listen-word-008",
+        "listen-word-009",
+        "listen-word-010",
+        "listen-word-011",
+        "listen-word-012",
+        "listen-word-013",
+        "listen-word-014",
+        "listen-word-015",
+        "listen-word-016"
       ],
       "section": "listening"
     },
@@ -538,7 +690,15 @@
         "listen-sentence-013",
         "listen-sentence-014",
         "listen-sentence-015",
-        "listen-sentence-016"
+        "listen-sentence-016",
+        "listen-sentence-017",
+        "listen-sentence-018",
+        "listen-sentence-019",
+        "listen-sentence-020",
+        "listen-sentence-021",
+        "listen-sentence-022",
+        "listen-sentence-023",
+        "listen-sentence-024"
       ],
       "section": "listening"
     },
@@ -551,7 +711,10 @@
         "listen-dialogue-002",
         "listen-dialogue-003",
         "listen-dialogue-004",
-        "listen-dialogue-005"
+        "listen-dialogue-005",
+        "listen-dialogue-006",
+        "listen-dialogue-007",
+        "listen-dialogue-008"
       ],
       "section": "listening"
     },
@@ -567,7 +730,9 @@
         "listen-story-005",
         "listen-story-006",
         "listen-story-007",
-        "listen-story-008"
+        "listen-story-008",
+        "listen-story-009",
+        "listen-story-010"
       ],
       "section": "listening"
     }

@@ -1074,6 +1074,431 @@ print(find_first_negative([3, -1, 5, -7, 2]))`,
   hint: "As soon as you find the first negative number, stop looking — return it immediately instead of storing it and continuing to loop over the rest.",
   testCode: `assert find_first_negative([3, -1, 5, -7, 2]) == -1, f"Expected -1, got {find_first_negative([3, -1, 5, -7, 2])}"
 assert find_first_negative([1, 2, 3]) is None, "Should return None when there are no negatives"`
+},
+
+/* ── expansion: debugging practice ──────────────────────────────
+   Exercises 43-60: floating point, copying, mutation during
+   iteration, silent truncation, scope, dates, regular expressions, streams,
+   rounding, slice assignment, ordering and partial failure. Every buggy
+   version was executed and fails its own tests; every fix was executed
+   and passes them. */
+
+{
+  id: 43,
+  title: "The Total That Never Matches",
+  difficulty: "Beginner",
+  concepts: ["floating point", "== comparison", "math.isclose()"],
+  description: "check_total() compares a sum of prices against the expected total and keeps reporting a mismatch, even when the numbers look identical. Binary floating point cannot represent 0.1 exactly. Compare with a tolerance instead.",
+  buggyCode: `def check_total(prices, expected):
+    return sum(prices) == expected
+
+print(check_total([0.1, 0.2], 0.3))`,
+  solutionCode: `import math
+
+def check_total(prices, expected):
+    return math.isclose(sum(prices), expected, rel_tol=1e-9, abs_tol=1e-9)
+
+print(check_total([0.1, 0.2], 0.3))`,
+  hint: "0.1 + 0.2 is 0.30000000000000004 in binary floating point. Use math.isclose() with a small tolerance rather than ==.",
+  testCode: `assert check_total([0.1, 0.2], 0.3) is True, "0.1 + 0.2 should count as 0.3"
+assert check_total([1.0, 2.0], 3.0) is True, "exact values must still match"
+assert check_total([0.1, 0.2], 0.4) is False, "a real mismatch must still be reported"`
+},
+
+{
+  id: 44,
+  title: "The Copy That Shared a Row",
+  difficulty: "Intermediate",
+  concepts: ["shallow copy", "copy.deepcopy()", "nested lists"],
+  description: "duplicate_board() should return an independent copy of a grid, but editing the copy also changes the original. list() copies only the outer list; the inner rows are still the same objects.",
+  buggyCode: `def duplicate_board(board):
+    return list(board)
+
+original = [[0, 0], [0, 0]]
+copy_of = duplicate_board(original)
+copy_of[0][0] = 9
+print(original)`,
+  solutionCode: `import copy
+
+def duplicate_board(board):
+    return copy.deepcopy(board)
+
+original = [[0, 0], [0, 0]]
+copy_of = duplicate_board(original)
+copy_of[0][0] = 9
+print(original)`,
+  hint: "list(board) makes a new outer list holding the SAME inner lists. You need a copy of every level: copy.deepcopy(), or [row[:] for row in board].",
+  testCode: `board = [[1, 2], [3, 4]]
+clone = duplicate_board(board)
+clone[0][0] = 99
+assert board[0][0] == 1, f"the original row was modified: {board}"
+assert clone[0][0] == 99, "the copy should have changed"
+assert clone == [[99, 2], [3, 4]], f"unexpected copy contents: {clone}"`
+},
+
+{
+  id: 45,
+  title: "The Sort That Returned Nothing",
+  difficulty: "Beginner",
+  concepts: ["list.sort()", "sorted()", "None return value"],
+  description: "ranked() should return the scores in descending order, but it returns None. list.sort() sorts in place and returns nothing.",
+  buggyCode: `def ranked(scores):
+    return scores.sort(reverse=True)
+
+print(ranked([3, 1, 2]))`,
+  solutionCode: `def ranked(scores):
+    return sorted(scores, reverse=True)
+
+print(ranked([3, 1, 2]))`,
+  hint: "list.sort() changes the list and returns None. sorted() returns a new sorted list, which is what a function like this should hand back.",
+  testCode: `assert ranked([3, 1, 2]) == [3, 2, 1], "scores should come back sorted, highest first"
+original = [5, 9, 1]
+assert ranked(original) == [9, 5, 1]
+assert original == [5, 9, 1], f"the caller's list should not be reordered: {original}"`
+},
+
+{
+  id: 46,
+  title: "The Filter That Skipped Every Other One",
+  difficulty: "Intermediate",
+  concepts: ["mutation during iteration", "list.remove()", "list comprehensions"],
+  description: "remove_empty() should drop every blank entry, but some blanks survive. Removing items from a list while looping over it shifts the remaining items under the loop's feet.",
+  buggyCode: `def remove_empty(rows):
+    for row in rows:
+        if row.strip() == "":
+            rows.remove(row)
+    return rows
+
+print(remove_empty(["a", "", "", "b", ""]))`,
+  solutionCode: `def remove_empty(rows):
+    return [row for row in rows if row.strip() != ""]
+
+print(remove_empty(["a", "", "", "b", ""]))`,
+  hint: "When you remove an item, everything after it moves down one position, so the loop skips the next item. Build a new list instead of mutating while iterating.",
+  testCode: `assert remove_empty(["a", "", "", "b", ""]) == ["a", "b"], "every blank should be removed"
+assert remove_empty(["", "", ""]) == [], "an all-blank list should come back empty"
+assert remove_empty(["x", " ", "y"]) == ["x", "y"], "whitespace-only rows count as blank"`
+},
+
+{
+  id: 47,
+  title: "The Search That Found Position Zero",
+  difficulty: "Beginner",
+  concepts: ["str.find()", "truthiness", "-1 sentinel"],
+  description: "contains_word() uses find() and treats any non-zero result as a match, so a word at the very start is reported as missing and a missing word is reported as found. find() returns -1 when there is no match.",
+  buggyCode: `def contains_word(text, word):
+    return bool(text.find(word))
+
+print(contains_word("python rules", "python"))`,
+  solutionCode: `def contains_word(text, word):
+    return text.find(word) != -1
+
+print(contains_word("python rules", "python"))`,
+  hint: "find() returns the index, which is 0 for a match at the start, and -1 for no match. Both 0 and -1 are truthy or falsy in misleading ways: compare with -1 explicitly.",
+  testCode: `assert contains_word("python rules", "python") is True, "a match at index 0 counts"
+assert contains_word("python rules", "java") is False, "a missing word must be False"
+assert contains_word("learn python", "python") is True, "a match later in the string counts"`
+},
+
+{
+  id: 48,
+  title: "The Pairs That Lost a Row",
+  difficulty: "Intermediate",
+  concepts: ["zip()", "silent truncation", "input validation"],
+  description: "pair_up() zips names with scores, but when the two lists have different lengths zip() silently stops at the shorter one and a row disappears without any error. Refuse mismatched input instead.",
+  buggyCode: `def pair_up(names, scores):
+    return dict(zip(names, scores))
+
+print(pair_up(["a", "b", "c"], [1, 2]))`,
+  solutionCode: `def pair_up(names, scores):
+    if len(names) != len(scores):
+        raise ValueError(f"{len(names)} names but {len(scores)} scores")
+    return dict(zip(names, scores))
+
+print(pair_up(["a", "b"], [1, 2]))`,
+  hint: "zip() stops at the shortest input and says nothing. Check the lengths first and raise, or use zip(..., strict=True) on Python 3.10 and later.",
+  testCode: `assert pair_up(["a", "b"], [1, 2]) == {"a": 1, "b": 2}, "equal lengths should pair up"
+try:
+    pair_up(["a", "b", "c"], [1, 2])
+    raise AssertionError("mismatched lengths should raise, not drop a row")
+except ValueError:
+    pass`
+},
+
+{
+  id: 49,
+  title: "The Numbering That Started at Zero",
+  difficulty: "Beginner",
+  concepts: ["enumerate()", "start parameter", "off-by-one errors"],
+  description: "numbered_list() should print a human-friendly list starting at 1, but the first item is numbered 0. enumerate() counts from zero unless you tell it otherwise.",
+  buggyCode: `def numbered_list(items):
+    return [f"{index}. {item}" for index, item in enumerate(items)]
+
+print(numbered_list(["first", "second"]))`,
+  solutionCode: `def numbered_list(items):
+    return [f"{index}. {item}" for index, item in enumerate(items, start=1)]
+
+print(numbered_list(["first", "second"]))`,
+  hint: "enumerate(items) starts at 0. It takes a start argument: enumerate(items, start=1).",
+  testCode: `assert numbered_list(["a", "b"]) == ["1. a", "2. b"], "numbering should start at 1"
+assert numbered_list([]) == [], "an empty list stays empty"
+assert numbered_list(["only"])[0] == "1. only"`
+},
+
+{
+  id: 50,
+  title: "The Case-Sensitive Sort",
+  difficulty: "Intermediate",
+  concepts: ["sorted()", "key functions", "string comparison"],
+  description: "alphabetical() sorts names, but a capitalised name lands before every lowercase one, because comparing strings compares character codes and all capitals sort before all lowercase letters.",
+  buggyCode: `def alphabetical(names):
+    return sorted(names)
+
+print(alphabetical(["bilal", "Zoe", "adam"]))`,
+  solutionCode: `def alphabetical(names):
+    return sorted(names, key=str.casefold)
+
+print(alphabetical(["bilal", "Zoe", "adam"]))`,
+  hint: "'Z' < 'a' because capitals have lower character codes. Sort with a key that ignores case: key=str.casefold.",
+  testCode: `assert alphabetical(["bilal", "Zoe", "adam"]) == ["adam", "bilal", "Zoe"]
+assert alphabetical(["zoe", "Adam"]) == ["Adam", "zoe"], "case must not decide the order"
+assert alphabetical([]) == []`
+},
+
+{
+  id: 51,
+  title: "The Counter That Forgot Its Total",
+  difficulty: "Intermediate",
+  concepts: ["scope", "global variables", "return values"],
+  description: "record_sale() tries to add to a module-level total, but Python treats any assigned name as local, so the function raises UnboundLocalError. Return the new total instead of relying on a global.",
+  buggyCode: `total = 0
+
+def record_sale(amount):
+    total = total + amount
+    return total
+
+print(record_sale(10))`,
+  solutionCode: `def record_sale(total, amount):
+    return total + amount
+
+total = 0
+total = record_sale(total, 10)
+print(total)`,
+  hint: "Assigning to a name inside a function makes it local for the whole function, so reading it first fails. Pass the running total in and return the new one.",
+  testCode: `assert record_sale(0, 10) == 10, "adding to zero should give the amount"
+assert record_sale(10, 5) == 15, "the running total should accumulate"
+assert record_sale(100, 0) == 100, "adding nothing should change nothing"`
+},
+
+{
+  id: 52,
+  title: "The Date That Lost Its Minutes",
+  difficulty: "Intermediate",
+  concepts: ["datetime.strptime()", "format codes", "%m vs %M"],
+  description: "parse_stamp() should read '2026-09-21 14:30', but the format string uses %M where it means the month and %m where it means minutes. The two codes are different and the parse fails.",
+  buggyCode: `from datetime import datetime
+
+def parse_stamp(text):
+    return datetime.strptime(text, "%Y-%M-%d %H:%m")
+
+print(parse_stamp("2026-09-21 14:30"))`,
+  solutionCode: `from datetime import datetime
+
+def parse_stamp(text):
+    return datetime.strptime(text, "%Y-%m-%d %H:%M")
+
+print(parse_stamp("2026-09-21 14:30"))`,
+  hint: "%m is the month (01-12) and %M is minutes (00-59). Swapping them makes 30 an impossible month.",
+  testCode: `stamp = parse_stamp("2026-09-21 14:30")
+assert (stamp.year, stamp.month, stamp.day) == (2026, 9, 21), f"wrong date: {stamp}"
+assert (stamp.hour, stamp.minute) == (14, 30), f"wrong time: {stamp}"`
+},
+
+{
+  id: 53,
+  title: "The Greedy Tag Stripper",
+  difficulty: "Advanced",
+  concepts: ["regular expressions", "greedy matching", "lazy quantifiers"],
+  description: "strip_tags() should remove each HTML tag, but a greedy .* swallows everything between the first < and the last >, taking the text with it.",
+  buggyCode: `import re
+
+def strip_tags(html):
+    return re.sub(r"<.*>", "", html)
+
+print(strip_tags("<b>bold</b> and <i>italic</i>"))`,
+  solutionCode: `import re
+
+def strip_tags(html):
+    return re.sub(r"<[^>]*>", "", html)
+
+print(strip_tags("<b>bold</b> and <i>italic</i>"))`,
+  hint: ".* matches as much as possible, so it runs from the first < to the final >. Match 'anything that is not a closing bracket' instead: [^>]*.",
+  testCode: `assert strip_tags("<b>bold</b>") == "bold", "the text between the tags must survive"
+assert strip_tags("<b>bold</b> and <i>italic</i>") == "bold and italic"
+assert strip_tags("no tags here") == "no tags here"`
+},
+
+{
+  id: 54,
+  title: "The Login That Rejected the Right Answer",
+  difficulty: "Beginner",
+  concepts: ["str.strip()", "case folding", "input normalisation"],
+  description: "matches_code() compares a code the user typed against the expected one, but a trailing space or a capital letter makes it fail. Normalise both sides before comparing.",
+  buggyCode: `def matches_code(typed, expected):
+    return typed == expected
+
+print(matches_code(" abc123 ", "abc123"))`,
+  solutionCode: `def matches_code(typed, expected):
+    return typed.strip().casefold() == expected.strip().casefold()
+
+print(matches_code(" abc123 ", "abc123"))`,
+  hint: "Anything a human types may carry stray spaces and unexpected capitals. Strip and casefold both values before comparing.",
+  testCode: `assert matches_code(" abc123 ", "abc123") is True, "surrounding spaces should not matter"
+assert matches_code("ABC123", "abc123") is True, "case should not matter"
+assert matches_code("abc124", "abc123") is False, "a genuinely different code must fail"`
+},
+
+{
+  id: 55,
+  title: "The File Read Twice",
+  difficulty: "Advanced",
+  concepts: ["file objects", "exhausted iterators", "seek()"],
+  description: "summarise() reads a stream twice: once to count the lines and once to find the longest. The second pass sees nothing, because the first pass consumed the stream.",
+  buggyCode: `def summarise(stream):
+    count = sum(1 for _ in stream)
+    longest = max((line.strip() for line in stream), key=len, default="")
+    return count, longest
+
+import io
+print(summarise(io.StringIO("one\\ntwo\\nthree\\n")))`,
+  solutionCode: `def summarise(stream):
+    lines = [line.strip() for line in stream]
+    longest = max(lines, key=len, default="")
+    return len(lines), longest
+
+import io
+print(summarise(io.StringIO("one\\ntwo\\nthree\\n")))`,
+  hint: "A file or stream is an iterator: once you have read to the end, a second loop yields nothing. Read it into a list once, or seek(0) before reading again.",
+  testCode: `import io
+count, longest = summarise(io.StringIO("one\\ntwo\\nthree\\n"))
+assert count == 3, f"expected 3 lines, got {count}"
+assert longest == "three", f"expected the longest line, got {longest!r}"
+assert summarise(io.StringIO("")) == (0, ""), "an empty stream should not crash"`
+},
+
+{
+  id: 56,
+  title: "The Price That Rounded Down",
+  difficulty: "Intermediate",
+  concepts: ["int() truncation", "round()", "money handling"],
+  description: "to_cents() converts a price in dollars to whole cents, but int() truncates towards zero, so 19.99 becomes 1998 because of binary floating point. Round instead of truncating.",
+  buggyCode: `def to_cents(dollars):
+    return int(dollars * 100)
+
+print(to_cents(19.99))`,
+  solutionCode: `def to_cents(dollars):
+    return round(dollars * 100)
+
+print(to_cents(19.99))`,
+  hint: "19.99 * 100 is 1998.9999999999998 in binary floating point, and int() throws away the fraction. round() gives the nearest whole number.",
+  testCode: `assert to_cents(19.99) == 1999, "19.99 dollars is 1999 cents"
+assert to_cents(0.1) == 10, "0.1 dollars is 10 cents"
+assert to_cents(5) == 500, "whole dollars should still work"`
+},
+
+{
+  id: 57,
+  title: "The Insert That Replaced",
+  difficulty: "Intermediate",
+  concepts: ["slice assignment", "list.insert()", "indexing"],
+  description: "insert_after() should add a value after the given position, but it overwrites the next item instead. Assigning to a single index replaces; inserting needs insert() or an empty slice.",
+  buggyCode: `def insert_after(items, index, value):
+    items[index + 1] = value
+    return items
+
+print(insert_after(["a", "b", "c"], 0, "NEW"))`,
+  solutionCode: `def insert_after(items, index, value):
+    items.insert(index + 1, value)
+    return items
+
+print(insert_after(["a", "b", "c"], 0, "NEW"))`,
+  hint: "items[i] = value replaces what is at position i. To add without removing, use items.insert(i, value) or items[i:i] = [value].",
+  testCode: `assert insert_after(["a", "b", "c"], 0, "NEW") == ["a", "NEW", "b", "c"]
+assert insert_after(["x"], 0, "y") == ["x", "y"], "inserting at the end should append"
+assert len(insert_after(["a", "b"], 0, "z")) == 3, "the list should grow by one"`
+},
+
+{
+  id: 58,
+  title: "The Winner That Was a Name",
+  difficulty: "Beginner",
+  concepts: ["max()", "dictionaries", "key functions"],
+  description: "top_seller() should return the product with the highest sales, but max() on a dictionary compares the keys, so it returns whichever name sorts last.",
+  buggyCode: `def top_seller(sales):
+    return max(sales)
+
+print(top_seller({"mug": 120, "poster": 45, "zebra sticker": 3}))`,
+  solutionCode: `def top_seller(sales):
+    return max(sales, key=sales.get)
+
+print(top_seller({"mug": 120, "poster": 45, "zebra sticker": 3}))`,
+  hint: "Iterating a dictionary gives its keys, so max() compares names alphabetically. Tell it what to compare by: key=sales.get.",
+  testCode: `assert top_seller({"mug": 120, "poster": 45}) == "mug", "the highest value should win"
+assert top_seller({"a": 1, "z": 99}) == "z"
+assert top_seller({"zebra": 3, "mug": 120}) == "mug", "alphabetical order must not decide"`
+},
+
+{
+  id: 59,
+  title: "The Set That Scrambled the Order",
+  difficulty: "Intermediate",
+  concepts: ["sets", "ordering", "deduplication"],
+  description: "unique_sorted() removes duplicates with a set and returns it directly, but a set has no order, so the caller gets an unpredictable sequence. Sort the result before returning it.",
+  buggyCode: `def unique_sorted(values):
+    return list(set(values))
+
+print(unique_sorted([3, 1, 2, 3, 1]))`,
+  solutionCode: `def unique_sorted(values):
+    return sorted(set(values))
+
+print(unique_sorted([3, 1, 2, 3, 1]))`,
+  hint: "set() removes duplicates but keeps no order. If the caller expects a sorted list, say so explicitly with sorted().",
+  testCode: `assert unique_sorted([3, 1, 2, 3, 1]) == [1, 2, 3], "duplicates removed and sorted"
+assert unique_sorted([]) == []
+assert unique_sorted(["b", "a", "b"]) == ["a", "b"]`
+},
+
+{
+  id: 60,
+  title: "The Batch That Stopped at the First Bad Row",
+  difficulty: "Advanced",
+  concepts: ["exception handling", "partial failure", "try inside a loop"],
+  description: "process_all() should process every row and report the ones that failed, but one bad row aborts the entire batch because the try block wraps the whole loop instead of each iteration.",
+  buggyCode: `def process_all(rows):
+    done, failed = [], []
+    try:
+        for row in rows:
+            done.append(int(row))
+    except ValueError:
+        failed.append(row)
+    return done, failed
+
+print(process_all(["1", "x", "3"]))`,
+  solutionCode: `def process_all(rows):
+    done, failed = [], []
+    for row in rows:
+        try:
+            done.append(int(row))
+        except ValueError:
+            failed.append(row)
+    return done, failed
+
+print(process_all(["1", "x", "3"]))`,
+  hint: "The try block surrounds the whole loop, so the first failure exits it. Move the try inside the loop so each row succeeds or fails on its own.",
+  testCode: `done, failed = process_all(["1", "x", "3"])
+assert done == [1, 3], f"good rows should all be processed, got {done}"
+assert failed == ["x"], f"only the bad row should be reported, got {failed}"
+assert process_all([]) == ([], []), "an empty batch should not crash"`
 }
 
 ];

@@ -1,3 +1,4 @@
+import { EXTRA_READINGS } from './reading-extra';
 import type { ReadingText } from './types';
 
 /**
@@ -117,6 +118,7 @@ export const READINGS: ReadingText[] = [
       { q: 'What is the lesson the writer draws?', options: ['Rain always returns', 'Supply must match the city that exists now', 'Cities should not grow', 'Rationing does not work'], answer: 1 },
     ],
   },
+  ...EXTRA_READINGS,
 ];
 
 export const READING_BY_ID: Record<string, ReadingText> = Object.fromEntries(

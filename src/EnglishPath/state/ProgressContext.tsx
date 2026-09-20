@@ -3,6 +3,7 @@ import {
 } from 'react';
 import { LESSONS, LEVEL_IDS, WORDS, lessonsAt, type LevelId } from '@/EnglishPath/content';
 import { createCard, deckStats, dueCards, review, type CardKind, type Grade, type ReviewCard } from '@/EnglishPath/lib/srs';
+import { keepUnlocked, unlockedLevels } from '@/EnglishPath/state/unlock';
 import { readJson, writeJson } from '@/shared/utilities/storage';
 import { dayKey, streakFromDays } from '@/shared/utilities/format';
 import type { Accent } from '@/EnglishPath/lib/speech';
@@ -62,18 +63,7 @@ const DEFAULT_SETTINGS: EnglishSettings = {
   autoSpeak: false,
 };
 
-/** A level opens when three quarters of the level before it is done. */
-export function unlockedLevels(completed: string[]): LevelId[] {
-  const open: LevelId[] = ['a1'];
-  for (let index = 0; index + 1 < LEVEL_IDS.length; index += 1) {
-    const level = LEVEL_IDS[index];
-    const lessons = lessonsAt(level);
-    const done = lessons.filter((lesson) => completed.includes(lesson.id)).length;
-    if (lessons.length > 0 && done / lessons.length >= 0.75) open.push(LEVEL_IDS[index + 1]);
-    else break;
-  }
-  return open;
-}
+export { unlockedLevels };
 
 interface ProgressValue {
   progress: EnglishProgress;
@@ -127,7 +117,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
         ...next,
         revision: current.revision + 1,
         activeDays: next.activeDays.includes(today) ? next.activeDays : [...next.activeDays, today],
-        unlocked: unlockedLevels(next.completedLessons),
+        unlocked: keepUnlocked(current.unlocked, unlockedLevels(next.completedLessons)),
       };
     });
   }, []);

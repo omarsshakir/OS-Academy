@@ -24,6 +24,7 @@ import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from '
 import path from 'node:path';
 import vm from 'node:vm';
 import { pathToFileURL } from 'node:url';
+import { inLessonOrder } from '../src/AIGoPath/data/lesson-order.js';
 
 const ROOT = process.cwd();
 
@@ -58,6 +59,8 @@ const categories = {};
 // Levels per topic within each track (the first part of a level's tag, e.g.
 // "Deep Learning" of "Deep Learning • CNN") — public counts for course pages.
 const topics = {};
+// Levels per difficulty (a level's challenge difficulty) within each track.
+const difficulty = {};
 const titles = {};
 let levelTotal = 0;
 
@@ -67,7 +70,7 @@ for (const name of LEVEL_FILES) {
   if (!Array.isArray(levels) || levels.length === 0) {
     throw new Error(`No levels found in levels/${name}.js`);
   }
-  for (const level of levels) {
+  for (const level of inLessonOrder(levels)) {
     const category = level.category ?? name;
     categories[category] ??= [];
     categories[category].push(level.id);
@@ -75,6 +78,11 @@ for (const name of LEVEL_FILES) {
     if (topic) {
       topics[category] ??= {};
       topics[category][topic] = (topics[category][topic] ?? 0) + 1;
+    }
+    const grade = level.challenge?.difficulty;
+    if (grade) {
+      difficulty[category] ??= {};
+      difficulty[category][grade] = (difficulty[category][grade] ?? 0) + 1;
     }
     titles[level.id] = level.title;
     levelTotal += 1;
@@ -97,6 +105,7 @@ writeIfChanged('src/generated/programming-catalog.json', {
   levels: levelTotal,
   categories,
   topics,
+  difficulty,
   references: {
     fundamentals: fundamentals.length,
     objects: objects.length,

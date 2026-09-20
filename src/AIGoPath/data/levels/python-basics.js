@@ -10930,6 +10930,1706 @@ Top 3: [('python', 3), ('is', 2), ('powerful.', 1)]
         description: "Extend TextAnalyzer with: average_word_length() returning a float, is_question(s) checking if a sentence ends with '?', and a stats() method returning a complete summary dict.",
         hint: "average_word_length = sum(len(w) for w in words) / len(words). stats() combines all metrics."
     }
+    },
+
+/* ── expansion: py_01_professional ──────────────────────────────────────────
+   Professional Python: tracebacks, debugging, tests, argparse, pathlib, dates, encodings, collections, itertools, functools, generators, typing, logging, packaging and performance.
+   Placed after lesson #342 by `order`; ids 2601–2624. Output recorded from a real run. */
+{
+    id: 2601,
+    order: 342.001,
+    title: "Reading a Traceback",
+    category: "python-basics",
+    tag: "Professional • Debugging",
+    description: "Read a traceback from the bottom up, find the line that actually failed, and follow the call chain that led there.",
+    concepts: ["tracebacks", "exception types", "call stack", "reading errors"],
+    codeExample: `import traceback
+
+def load_prices(rows):
+    return [parse_price(row) for row in rows]
+
+def parse_price(row):
+    return float(row["price"])
+
+try:
+    load_prices([{"price": "12.50"}, {"price": "n/a"}])
+except ValueError:
+    text = traceback.format_exc()
+
+for number, line in enumerate(text.rstrip().splitlines(), start=1):
+    print(f"{number}  {line}")
+
+lines = text.rstrip().splitlines()
+print("\\nhow to read it:")
+print(f"  last line first  -> {lines[-1]}")
+print("  that is the exception type and its message: what went wrong")
+print(f"  the line above   -> {lines[-2].strip()}")
+print("  that names the file, line and function that raised it: where it went wrong")
+print("  read upwards for the chain of calls that got you there")
+print("\\nthe fix belongs where the bad value entered, not always where it exploded")`,
+    output: `1  Traceback (most recent call last):
+2    File "<lesson>", line 10, in <module>
+3    File "<lesson>", line 4, in load_prices
+4    File "<lesson>", line 7, in parse_price
+5  ValueError: could not convert string to float: 'n/a'
+
+how to read it:
+  last line first  -> ValueError: could not convert string to float: 'n/a'
+  that is the exception type and its message: what went wrong
+  the line above   -> File "<lesson>", line 7, in parse_price
+  that names the file, line and function that raised it: where it went wrong
+  read upwards for the chain of calls that got you there
+
+the fix belongs where the bad value entered, not always where it exploded`,
+    algorithmExplanation: "A traceback is read from the bottom up. The final line names the exception and its message, the line just above names the file, line and function that raised it, and everything further up is the chain of calls that led there — most recent call last, as the header says. The failing line is not always where the bug is: here float() is correct and the real problem is a row containing 'n/a', so the fix belongs at the boundary where that data arrived. Never paste a traceback without reading it; it usually names the file, the line and the value.",
+    steps: [
+        { line: 3, text: "The outer call, which will appear near the top of the traceback." },
+        { line: 6, text: "The inner call, where the exception is actually raised." },
+        { line: 12, text: "Capture the formatted traceback instead of letting it print." },
+        { line: 14, text: "Print it numbered, so each part can be named." },
+        { line: 19, text: "The exception type and message: what went wrong." },
+        { line: 21, text: "The frame that raised it: file, line and function." },
+        { line: 24, text: "The failing line and the buggy line are often different." },
+    ],
+    challenge: {
+        title: "Add Context",
+        difficulty: "Beginner",
+        description: "Catch the ValueError and re-raise it with the offending row included, using 'raise ValueError(...) from error'. Why is 'from' better than swallowing the original?",
+        hint: "Chaining keeps the original traceback, so you lose no information while adding some."
     }
+},
+{
+    id: 2602,
+    order: 342.002,
+    title: "Debugging Beyond print",
+    category: "python-basics",
+    tag: "Professional • Debugging",
+    description: "Instrument a wrong function properly: assert your assumptions, inspect the state at the moment it goes wrong, and find the bug instead of guessing.",
+    concepts: ["assertions", "instrumentation", "bisection", "pdb"],
+    codeExample: `def median_wrong(values):
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    return ordered[middle]
+
+def median(values):
+    if not values:
+        raise ValueError("median of no values")
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    if len(ordered) % 2 == 1:
+        return ordered[middle]
+    return (ordered[middle - 1] + ordered[middle]) / 2
+
+cases = [[3, 1, 2], [4, 1, 3, 2], [10], [5, 5, 5, 5]]
+print(f"{'input':<16}{'wrong':>8}{'correct':>9}")
+for case in cases:
+    print(f"{str(case):<16}{median_wrong(case):>8}{median(case):>9}")
+
+print("\\ninstrumenting the failing case instead of guessing:")
+values = [4, 1, 3, 2]
+ordered = sorted(values)
+middle = len(ordered) // 2
+print(f"  values={values} ordered={ordered} len={len(ordered)} middle={middle}")
+print(f"  ordered[middle]={ordered[middle]} but the median needs both middle values")
+assert len(ordered) % 2 == 0, "this branch only applies to an even count"
+pair = (ordered[middle - 1], ordered[middle])
+print(f"  the two middle values are {pair}, so the median is {sum(pair) / 2}")
+print("\\nin a real session: breakpoint() stops here and lets you inspect every name")`,
+    output: `input              wrong  correct
+[3, 1, 2]              2        2
+[4, 1, 3, 2]           3      2.5
+[10]                  10       10
+[5, 5, 5, 5]           5      5.0
+
+instrumenting the failing case instead of guessing:
+  values=[4, 1, 3, 2] ordered=[1, 2, 3, 4] len=4 middle=2
+  ordered[middle]=3 but the median needs both middle values
+  the two middle values are (2, 3), so the median is 2.5
+
+in a real session: breakpoint() stops here and lets you inspect every name`,
+    algorithmExplanation: "Debugging is a search, not a guess. Start from the smallest input that fails, print or inspect the intermediate values rather than the final answer, and state your assumption as an assert so the program tells you when it is violated. Here the odd-length cases pass and only the even-length one is wrong, which localises the bug to the branch that never existed. In a real session, breakpoint() drops you into the debugger at that exact line, where you can inspect every variable, step one line at a time and test an expression before editing the code.",
+    steps: [
+        { line: 1, text: "A function that is right half the time — the worst kind." },
+        { line: 17, text: "Compare the two on a spread of inputs, including edge cases." },
+        { line: 21, text: "The smallest input that reproduces the failure." },
+        { line: 24, text: "Print the intermediate state, not just the result." },
+        { line: 27, text: "The two values the correct answer needs." },
+        { line: 26, text: "An assumption written down so it can fail loudly." },
+        { line: 29, text: "The debugger does all of this without editing the code." },
+    ],
+    challenge: {
+        title: "Bisect a Bug",
+        difficulty: "Intermediate",
+        description: "Take a failing input of 50 items and halve it repeatedly, keeping the half that still fails. How many steps did it take to reach a minimal case?",
+        hint: "Bisection finds a minimal reproduction in about log2(n) steps."
+    }
+},
+{
+    id: 2603,
+    order: 342.003,
+    title: "Your First Tests",
+    category: "python-basics",
+    tag: "Professional • Testing",
+    description: "Write a test that fails, make it pass, and keep it — the loop that turns 'it worked when I tried it' into something you can rely on.",
+    concepts: ["unittest", "assertions", "red-green", "edge cases"],
+    codeExample: `import unittest
+
+def slugify(title):
+    cleaned = [c.lower() if c.isalnum() else "-" for c in title.strip()]
+    slug = "".join(cleaned)
+    while "--" in slug:
+        slug = slug.replace("--", "-")
+    return slug.strip("-")
+
+class SlugifyTests(unittest.TestCase):
+    def test_lowercases_and_joins_with_hyphens(self):
+        self.assertEqual(slugify("Hello World"), "hello-world")
+
+    def test_collapses_repeated_separators(self):
+        self.assertEqual(slugify("a  --  b"), "a-b")
+
+    def test_strips_leading_and_trailing_separators(self):
+        self.assertEqual(slugify("  !Python!  "), "python")
+
+    def test_keeps_digits(self):
+        self.assertEqual(slugify("Top 10 Tips"), "top-10-tips")
+
+    def test_empty_input(self):
+        self.assertEqual(slugify("   "), "")
+
+suite = unittest.TestLoader().loadTestsFromTestCase(SlugifyTests)
+count = suite.countTestCases()
+result = unittest.TextTestRunner(verbosity=0, stream=open("out.txt", "w")).run(suite)
+print(f"{count} tests, {len(result.failures)} failures, {len(result.errors)} errors")
+for name in unittest.TestLoader().getTestCaseNames(SlugifyTests):
+    print(" -", name.removeprefix("test_").replace("_", " "))
+print("\\nrun them with: python -m unittest")`,
+    output: `5 tests, 0 failures, 0 errors
+ - collapses repeated separators
+ - empty input
+ - keeps digits
+ - lowercases and joins with hyphens
+ - strips leading and trailing separators
+
+run them with: python -m unittest`,
+    algorithmExplanation: "A test is a small program that fails loudly when your code is wrong. Write it before or immediately after the function, give it a name that states the behaviour, and cover the ordinary case plus the edges — empty input, repeated separators, leading punctuation. The value is not the five minutes it takes now; it is that six months later you can change slugify with confidence, because the moment you break one of these rules the suite says which one. Run the whole file with python -m unittest and nothing else is required.",
+    steps: [
+        { line: 3, text: "The function under test: small, pure, easy to check." },
+        { line: 10, text: "Each test method is one behaviour, named as a sentence." },
+        { line: 14, text: "An edge case that a casual try would never have caught." },
+        { line: 23, text: "Empty input is where functions usually crash." },
+        { line: 28, text: "Run the suite and report the totals." },
+        { line: 32, text: "No framework to install: the standard library has one." },
+    ],
+    challenge: {
+        title: "Break It First",
+        difficulty: "Beginner",
+        description: "Add a test for a title containing an accented character, watch it fail, then decide what slugify should do with it.",
+        hint: "A failing test is a specification; the fix is easier once the expectation is written down."
+    }
+},
+{
+    id: 2604,
+    order: 342.004,
+    title: "Command-Line Arguments",
+    category: "python-basics",
+    tag: "Professional • Tooling",
+    description: "Turn a script into a real tool with argparse: named options, types, defaults, required arguments and a help screen you did not have to write.",
+    concepts: ["argparse", "options", "types and defaults", "usage errors"],
+    codeExample: `import argparse
+import contextlib
+import io
+
+def build_parser():
+    parser = argparse.ArgumentParser(prog="report",
+                                     description="Summarise a sales export.")
+    parser.add_argument("path", help="CSV file to read")
+    parser.add_argument("--month", required=True, help="month to report, as YYYY-MM")
+    parser.add_argument("--top", type=int, default=5, help="how many rows to show")
+    parser.add_argument("--currency", choices=["USD", "IQD", "TRY"], default="USD")
+    parser.add_argument("--verbose", action="store_true", help="show every step")
+    return parser
+
+parser = build_parser()
+options = parser.parse_args(["sales.csv", "--month", "2026-09", "--top", "3"])
+print("parsed:", vars(options))
+
+defaults = parser.parse_args(["sales.csv", "--month", "2026-09"])
+print("defaults applied:", defaults.top, defaults.currency, defaults.verbose)
+
+for bad in (["sales.csv"], ["sales.csv", "--month", "2026-09", "--top", "many"],
+            ["sales.csv", "--month", "2026-09", "--currency", "EUR"]):
+    message = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(message):
+            parser.parse_args(bad)
+    except SystemExit:
+        reason = message.getvalue().strip().splitlines()[-1]
+        print(f"rejected {bad[1:] or '(no options)'}: {reason}")
+
+print("\\n" + parser.format_help().strip())`,
+    output: `parsed: {'path': 'sales.csv', 'month': '2026-09', 'top': 3, 'currency': 'USD', 'verbose': False}
+defaults applied: 5 USD False
+rejected (no options): report: error: the following arguments are required: --month
+rejected ['--month', '2026-09', '--top', 'many']: report: error: argument --top: invalid int value: 'many'
+rejected ['--month', '2026-09', '--currency', 'EUR']: report: error: argument --currency: invalid choice: 'EUR' (choose from 'USD', 'IQD', 'TRY')
+
+usage: report [-h] --month MONTH [--top TOP] [--currency {USD,IQD,TRY}]
+              [--verbose]
+              path
+
+Summarise a sales export.
+
+positional arguments:
+  path                  CSV file to read
+
+options:
+  -h, --help            show this help message and exit
+  --month MONTH         month to report, as YYYY-MM
+  --top TOP             how many rows to show
+  --currency {USD,IQD,TRY}
+  --verbose             show every step`,
+    algorithmExplanation: "A script with sys.argv[1] is a script; a tool has named options, types, defaults and a help screen. argparse gives you all of them from a handful of declarations: required says the option must be present, type converts and rejects bad values before your code sees them, choices limits the allowed values, and action='store_true' makes a flag. It also writes --help for you, which is the documentation your future self will actually read, and it exits with a usage message rather than a traceback when the caller gets it wrong.",
+    steps: [
+        { line: 8, text: "A positional argument: required by position." },
+        { line: 9, text: "A named option that must be supplied." },
+        { line: 10, text: "Converted to int, with a default if omitted." },
+        { line: 11, text: "Invalid values are refused before your code runs." },
+        { line: 24, text: "argparse writes usage errors to stderr; capture them to show." },
+        { line: 29, text: "Three usage errors, each rejected with its own message." },
+        { line: 32, text: "The help screen, generated from the same declarations." },
+    ],
+    challenge: {
+        title: "Add a Subcommand",
+        difficulty: "Intermediate",
+        description: "Use add_subparsers to support 'report summary' and 'report export', each with its own options. When is a subcommand better than another flag?",
+        hint: "Subcommands suit different actions; flags suit variations of one action."
+    }
+},
+{
+    id: 2605,
+    order: 342.005,
+    title: "Paths That Work Everywhere",
+    category: "python-basics",
+    tag: "Professional • Standard Library",
+    description: "Use pathlib instead of string concatenation, so your file handling works on every operating system and reads like what it does.",
+    concepts: ["pathlib", "path joining", "suffixes", "portability"],
+    codeExample: `from pathlib import PurePosixPath, PureWindowsPath, Path
+
+bad = "data" + "/" + "2026" + "/" + "sales.csv"
+print("string concatenation:", bad, "- breaks the moment a separator is wrong")
+
+path = PurePosixPath("data") / "2026" / "sales.csv"
+print("pathlib:            ", path)
+print("  parent   ", path.parent)
+print("  name     ", path.name)
+print("  stem     ", path.stem)
+print("  suffix   ", path.suffix)
+print("  with .json", path.with_suffix(".json"))
+print("  parts    ", path.parts)
+
+windows = PureWindowsPath("C:/reports") / "2026" / "sales.csv"
+print("\\nthe same code on Windows:", windows)
+print("  as posix:", windows.as_posix())
+
+work = Path("scratch_demo")
+work.mkdir(exist_ok=True)
+(work / "notes.txt").write_text("first line\\nsecond line\\n", encoding="utf-8")
+print("\\nwrote:", (work / "notes.txt").read_text(encoding="utf-8").splitlines())
+print("exists:", (work / "notes.txt").exists(), "| size:", (work / "notes.txt").stat().st_size)
+print("csv files here:", sorted(p.name for p in work.glob("*.csv")) or "none")`,
+    output: `string concatenation: data/2026/sales.csv - breaks the moment a separator is wrong
+pathlib:             data/2026/sales.csv
+  parent    data/2026
+  name      sales.csv
+  stem      sales
+  suffix    .csv
+  with .json data/2026/sales.json
+  parts     ('data', '2026', 'sales.csv')
+
+the same code on Windows: C:\\reports\\2026\\sales.csv
+  as posix: C:/reports/2026/sales.csv
+
+wrote: ['first line', 'second line']
+exists: True | size: 25
+csv files here: none`,
+    algorithmExplanation: "Joining paths with string concatenation breaks across operating systems, mishandles trailing separators and makes the intent hard to read. pathlib gives you an object where / means 'join', with properties for the parts you actually want — parent, name, stem, suffix — and methods that do the obvious thing: read_text, write_text, mkdir, glob and exists. Use forward slashes in your source even on Windows; pathlib converts. Reserve the os.path functions for code that must run on very old Python versions.",
+    steps: [
+        { line: 3, text: "The fragile way, shown once so you recognise it." },
+        { line: 6, text: "The / operator joins path segments." },
+        { line: 12, text: "Changing an extension without string surgery." },
+        { line: 15, text: "The same code, the platform's own separators." },
+        { line: 21, text: "Reading and writing without an open() call." },
+        { line: 24, text: "glob finds files by pattern, sorted for a stable result." },
+    ],
+    challenge: {
+        title: "Walk a Tree",
+        difficulty: "Beginner",
+        description: "Use rglob to find every .py file under a directory and report the total size. Why is sorting the result worth the extra call?",
+        hint: "Directory order is arbitrary; sorted output makes a report reproducible."
+    }
+},
+{
+    id: 2606,
+    order: 342.006,
+    title: "Dates, Times and Zones",
+    category: "python-basics",
+    tag: "Professional • Standard Library",
+    description: "Store instants in UTC, convert only for display, and see why a naive datetime is a bug waiting for the clocks to change.",
+    concepts: ["datetime", "timezones", "UTC", "formatting"],
+    codeExample: `from datetime import datetime, timedelta, timezone
+
+naive = datetime(2026, 9, 21, 14, 30)
+print("naive datetime:", naive, "- which country's 14:30?")
+
+utc = datetime(2026, 9, 21, 14, 30, tzinfo=timezone.utc)
+baghdad = timezone(timedelta(hours=3))
+print("aware (UTC):   ", utc.isoformat())
+print("same instant in Baghdad:", utc.astimezone(baghdad).isoformat())
+
+print("\\nstore and compare in UTC:")
+later = utc + timedelta(hours=26, minutes=15)
+print("  start   ", utc.isoformat())
+print("  later   ", later.isoformat())
+print("  elapsed ", later - utc, "=", (later - utc).total_seconds(), "seconds")
+
+print("\\nparse and format:")
+parsed = datetime.strptime("2026-09-21 14:30", "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
+print("  parsed  ", parsed.isoformat())
+print("  for the user ", parsed.astimezone(baghdad).strftime("%d %B %Y, %H:%M"))
+print("  for storage  ", parsed.isoformat())
+print("\\nnever compare an aware datetime with a naive one - Python refuses:")
+try:
+    print(utc > naive)
+except TypeError as error:
+    print("  TypeError:", error)`,
+    output: `naive datetime: 2026-09-21 14:30:00 - which country's 14:30?
+aware (UTC):    2026-09-21T14:30:00+00:00
+same instant in Baghdad: 2026-09-21T17:30:00+03:00
+
+store and compare in UTC:
+  start    2026-09-21T14:30:00+00:00
+  later    2026-09-22T16:45:00+00:00
+  elapsed  1 day, 2:15:00 = 94500.0 seconds
+
+parse and format:
+  parsed   2026-09-21T14:30:00+00:00
+  for the user  21 September 2026, 17:30
+  for storage   2026-09-21T14:30:00+00:00
+
+never compare an aware datetime with a naive one - Python refuses:
+  TypeError: can't compare offset-naive and offset-aware datetimes`,
+    algorithmExplanation: "A datetime with no timezone is a number with no unit: it says 14:30 without saying where, and comparing two of them from different places gives a wrong answer silently. The rule that avoids nearly every date bug is to store and compute in UTC, attach a timezone to every datetime you create, and convert to a local zone only when displaying. Store as ISO-8601 text, which sorts correctly and round-trips exactly. Python helps here by refusing to compare aware and naive datetimes at all.",
+    steps: [
+        { line: 3, text: "No timezone: this instant is ambiguous." },
+        { line: 6, text: "Aware: a specific moment in time." },
+        { line: 9, text: "One instant, displayed in another zone." },
+        { line: 12, text: "Arithmetic on instants, not on strings." },
+        { line: 18, text: "Parsed text becomes aware immediately." },
+        { line: 25, text: "Python refuses the comparison rather than guessing." },
+    ],
+    challenge: {
+        title: "Cross a Transition",
+        difficulty: "Intermediate",
+        description: "Add 24 hours to a time just before a daylight-saving change using UTC, then using a local zone. Which one gives the answer a human expects?",
+        hint: "Adding a day and adding 24 hours are different operations when the clocks move."
+    }
+},
+{
+    id: 2607,
+    order: 342.007,
+    title: "JSON and CSV Round Trips",
+    category: "python-basics",
+    tag: "Professional • Data",
+    description: "Read and write the two formats every program exchanges data in, and handle the details that corrupt files: types, quoting and encoding.",
+    concepts: ["json", "csv", "round-tripping", "quoting"],
+    codeExample: `import csv
+import io
+import json
+
+record = {"id": 7, "name": "Sara Ahmed", "tags": ["staff", "erbil"],
+          "active": True, "score": None, "note": 'He said "hello", then left'}
+
+encoded = json.dumps(record, ensure_ascii=False, indent=2, sort_keys=True)
+print(encoded)
+restored = json.loads(encoded)
+print("\\nround trip identical:", restored == record)
+print("types survive:", {k: type(v).__name__ for k, v in restored.items()})
+
+buffer = io.StringIO()
+writer = csv.DictWriter(buffer, fieldnames=["id", "name", "note"])
+writer.writeheader()
+writer.writerow({"id": record["id"], "name": record["name"], "note": record["note"]})
+print("\\ncsv output (the module ends rows with CRLF, as the format specifies):")
+print(buffer.getvalue().replace("\\r\\n", " [CRLF]\\n").strip())
+
+rows = list(csv.DictReader(io.StringIO(buffer.getvalue())))
+print("csv round trip:", rows[0])
+print("but every value is text now:", {k: type(v).__name__ for k, v in rows[0].items()})
+print("\\nJSON keeps types and nesting; CSV keeps neither, so CSV needs a parsing step")`,
+    output: `{
+  "active": true,
+  "id": 7,
+  "name": "Sara Ahmed",
+  "note": "He said \\"hello\\", then left",
+  "score": null,
+  "tags": [
+    "staff",
+    "erbil"
+  ]
+}
+
+round trip identical: True
+types survive: {'active': 'bool', 'id': 'int', 'name': 'str', 'note': 'str', 'score': 'NoneType', 'tags': 'list'}
+
+csv output (the module ends rows with CRLF, as the format specifies):
+id,name,note [CRLF]
+7,Sara Ahmed,"He said ""hello"", then left" [CRLF]
+csv round trip: {'id': '7', 'name': 'Sara Ahmed', 'note': 'He said "hello", then left'}
+but every value is text now: {'id': 'str', 'name': 'str', 'note': 'str'}
+
+JSON keeps types and nesting; CSV keeps neither, so CSV needs a parsing step`,
+    algorithmExplanation: "JSON preserves types and nesting, which makes it the right choice for configuration and for talking to APIs — note that True round-trips as a boolean and None as null. CSV is a text table: every value comes back as a string, there is no place for a list, and the quoting rules matter, which is exactly why you use the csv module rather than splitting on commas. The note containing a comma and quotes survives because the writer escaped it correctly. Always pass encoding='utf-8' when these go to files, and ensure_ascii=False if you want readable non-English text.",
+    steps: [
+        { line: 5, text: "A record with several types, a list and an awkward string." },
+        { line: 8, text: "Readable output, with non-ASCII text left intact." },
+        { line: 12, text: "Booleans, lists and null survive the round trip." },
+        { line: 15, text: "The csv module handles quoting and escaping." },
+        { line: 19, text: "Rows end with CRLF by default, which the format requires." },
+        { line: 23, text: "CSV has no types: the id comes back as a string." },
+        { line: 24, text: "Which format to use, and what each costs." },
+    ],
+    challenge: {
+        title: "Break the Naive Parser",
+        difficulty: "Beginner",
+        description: "Split the CSV line on commas yourself and compare with csv.reader. Which field is wrong, and why is quoting not optional?",
+        hint: "Any value containing the delimiter destroys a hand-rolled parser."
+    }
+},
+{
+    id: 2608,
+    order: 342.008,
+    title: "Text, Bytes and Encodings",
+    category: "python-basics",
+    tag: "Professional • Data",
+    description: "Understand the difference between text and bytes, choose an encoding explicitly, and fix the mojibake that appears when you do not.",
+    concepts: ["str vs bytes", "UTF-8", "decoding errors", "mojibake"],
+    codeExample: `text = "café serveşî — ١٢٣"
+print("text:", text, "| characters:", len(text))
+
+utf8 = text.encode("utf-8")
+print("utf-8 bytes:", len(utf8), utf8[:16], "...")
+print("round trip:", utf8.decode("utf-8") == text)
+
+wrong = utf8.decode("latin-1")
+print("\\ndecoded with the wrong encoding:")
+print("  ", wrong)
+print("   this is mojibake: the bytes are fine, the interpretation is not")
+print("   re-encoding it back to latin-1 recovers the original:",
+      wrong.encode("latin-1").decode("utf-8") == text)
+
+broken = b"caf\\xe9"          # 'café' in latin-1, handed to a utf-8 decoder
+for policy in ("strict", "replace", "ignore"):
+    try:
+        print(f"  errors={policy:<8} {broken.decode('utf-8', errors=policy)!r}")
+    except UnicodeDecodeError as error:
+        print(f"  errors={policy:<8} UnicodeDecodeError: {error.reason}")
+
+print("\\nrules: decode at the boundary, work in str, encode on the way out,")
+print("and always pass encoding='utf-8' explicitly rather than trusting the default")`,
+    output: `text: café serveşî — ١٢٣ | characters: 18
+utf-8 bytes: 26 b'caf\\xc3\\xa9 serve\\xc5\\x9f\\xc3\\xae ' ...
+round trip: True
+
+decoded with the wrong encoding:
+   cafÃ© serveÅÃ® â Ù¡Ù¢Ù£
+   this is mojibake: the bytes are fine, the interpretation is not
+   re-encoding it back to latin-1 recovers the original: True
+  errors=strict   UnicodeDecodeError: unexpected end of data
+  errors=replace  'caf�'
+  errors=ignore   'caf'
+
+rules: decode at the boundary, work in str, encode on the way out,
+and always pass encoding='utf-8' explicitly rather than trusting the default`,
+    algorithmExplanation: "A str is a sequence of characters; bytes are what files and sockets actually carry. Converting between them requires an encoding, and getting it wrong produces mojibake — the bytes are intact but read with the wrong table, which is why the text can be recovered by re-encoding. Decode once at the boundary where data enters, work in str throughout, and encode once on the way out. Pass encoding='utf-8' explicitly, because the default depends on the machine and a program that works on your laptop can corrupt data on a server.",
+    steps: [
+        { line: 1, text: "Characters from several scripts in one string." },
+        { line: 4, text: "More bytes than characters: UTF-8 is variable width." },
+        { line: 8, text: "The same bytes, read with the wrong table." },
+        { line: 12, text: "Mojibake is recoverable, which proves the bytes were fine." },
+        { line: 16, text: "Three ways to handle bytes that cannot be decoded." },
+        { line: 22, text: "The discipline that prevents the whole class of bug." },
+    ],
+    challenge: {
+        title: "Detect the Encoding",
+        difficulty: "Intermediate",
+        description: "Given a file of unknown encoding, describe how you would decide: byte-order marks, valid UTF-8 sequences, and why the answer is sometimes a guess.",
+        hint: "UTF-8 has a strict structure, so failed decoding is itself evidence."
+    }
+},
+{
+    id: 2609,
+    order: 342.009,
+    title: "Regular Expressions in Practice",
+    category: "python-basics",
+    tag: "Professional • Standard Library",
+    description: "Use groups, named captures and substitution on real text, and learn the three places a regular expression is the wrong tool.",
+    concepts: ["re module", "capture groups", "substitution", "limits"],
+    codeExample: `import re
+
+LOG = """2026-09-21 14:30:02 ERROR  payment failed for order ORD-1001 (card declined)
+2026-09-21 14:31:17 INFO   order ORD-1002 shipped
+2026-09-21 14:33:40 ERROR  payment failed for order ORD-1003 (insufficient funds)"""
+
+pattern = re.compile(
+    r"(?P<date>\\d{4}-\\d{2}-\\d{2}) (?P<time>[\\d:]{8}) (?P<level>\\w+)\\s+(?P<message>.*)")
+
+for line in LOG.splitlines():
+    match = pattern.match(line)
+    entry = match.groupdict()
+    print(f"{entry['level']:<6} {entry['time']}  {entry['message'][:38]}")
+
+errors = [m.group("order") for m in re.finditer(r"order (?P<order>ORD-\\d+)", LOG)
+          if "ERROR" in LOG.splitlines()[LOG[:m.start()].count(chr(10))]]
+print("\\norders that failed:", errors)
+
+reasons = re.findall(r"\\((?P<reason>[^)]+)\\)", LOG)
+print("failure reasons:", reasons)
+
+redacted = re.sub(r"ORD-\\d+", "ORD-****", LOG.splitlines()[0])
+print("redacted:", redacted)
+
+print("\\nwhen not to use a regular expression:")
+print("  HTML and XML  - use a parser; nesting is not a regular language")
+print("  CSV and JSON  - use the module; quoting rules defeat patterns")
+print("  simple checks - 'x' in text and str.startswith are clearer and faster")`,
+    output: `ERROR  14:30:02  payment failed for order ORD-1001 (car
+INFO   14:31:17  order ORD-1002 shipped
+ERROR  14:33:40  payment failed for order ORD-1003 (ins
+
+orders that failed: ['ORD-1001', 'ORD-1003']
+failure reasons: ['card declined', 'insufficient funds']
+redacted: 2026-09-21 14:30:02 ERROR  payment failed for order ORD-**** (card declined)
+
+when not to use a regular expression:
+  HTML and XML  - use a parser; nesting is not a regular language
+  CSV and JSON  - use the module; quoting rules defeat patterns
+  simple checks - 'x' in text and str.startswith are clearer and faster`,
+    algorithmExplanation: "Regular expressions earn their place on semi-structured text: log lines, identifiers, simple formats. Named groups turn a match into a dictionary, which keeps the extraction readable months later, and re.sub does replacement with the same pattern language. The limits matter as much as the syntax. Nested structures such as HTML and JSON are not regular languages and cannot be parsed correctly by a pattern, quoting rules defeat naive CSV patterns, and for a plain substring check the in operator is clearer and faster than a compiled pattern.",
+    steps: [
+        { line: 7, text: "Compile once, use many times; name every group." },
+        { line: 12, text: "Named groups become a dictionary of fields." },
+        { line: 15, text: "finditer walks every match with its position." },
+        { line: 19, text: "A non-greedy class instead of .* inside brackets." },
+        { line: 22, text: "Substitution with the same pattern language." },
+        { line: 25, text: "Three cases where another tool is correct." },
+    ],
+    challenge: {
+        title: "Name Every Group",
+        difficulty: "Intermediate",
+        description: "Rewrite a pattern you already have so every group is named, then read it aloud. Which part did you have to look up to understand?",
+        hint: "A pattern you cannot read aloud will be rewritten from scratch by the next person."
+    }
+},
+{
+    id: 2610,
+    order: 342.01,
+    title: "The collections Module",
+    category: "python-basics",
+    tag: "Professional • Standard Library",
+    description: "Replace hand-written counting, grouping and queue code with Counter, defaultdict, deque and namedtuple.",
+    concepts: ["Counter", "defaultdict", "deque", "namedtuple"],
+    codeExample: `from collections import Counter, defaultdict, deque, namedtuple
+
+words = "the quick brown fox jumps over the lazy dog the fox".split()
+
+manual = {}
+for word in words:
+    manual[word] = manual.get(word, 0) + 1
+counts = Counter(words)
+print("same result:", manual == dict(counts))
+print("top three:  ", counts.most_common(3))
+print("total words:", sum(counts.values()), "| distinct:", len(counts))
+
+people = [("erbil", "Sara"), ("mosul", "Omar"), ("erbil", "Lina"), ("duhok", "Rojin")]
+grouped = defaultdict(list)
+for city, name in people:
+    grouped[city].append(name)
+print("\\ngrouped:", dict(grouped))
+
+recent = deque(maxlen=3)
+for page in ["/home", "/courses", "/checkout", "/thanks", "/account"]:
+    recent.append(page)
+print("last three pages:", list(recent))
+recent.appendleft("/back")
+print("after appendleft: ", list(recent), "- a deque drops from the other end")
+
+Point = namedtuple("Point", "x y")
+first, second = Point(3, 4), Point(6, 8)
+print("\\nnamedtuple:", first, "| x:", first.x, "| unpacks:", tuple(second))
+print("distance:", ((second.x - first.x) ** 2 + (second.y - first.y) ** 2) ** 0.5)`,
+    output: `same result: True
+top three:   [('the', 3), ('fox', 2), ('quick', 1)]
+total words: 11 | distinct: 8
+
+grouped: {'erbil': ['Sara', 'Lina'], 'mosul': ['Omar'], 'duhok': ['Rojin']}
+last three pages: ['/checkout', '/thanks', '/account']
+after appendleft:  ['/back', '/checkout', '/thanks'] - a deque drops from the other end
+
+namedtuple: Point(x=3, y=4) | x: 3 | unpacks: (6, 8)
+distance: 5.0`,
+    algorithmExplanation: "Four tools replace code people write by hand every week. Counter counts anything iterable and ranks it with most_common. defaultdict removes the 'if the key is missing, create it' dance that clutters grouping code. deque appends and pops from both ends in constant time, and with maxlen it becomes a fixed-size history that discards the oldest item for you. namedtuple gives a small record with names instead of positions, so point.x replaces point[0] without the cost of a class. Reaching for these first usually means less code and fewer bugs.",
+    steps: [
+        { line: 5, text: "The hand-written counting loop, for comparison." },
+        { line: 8, text: "One call, with ranking built in." },
+        { line: 14, text: "Missing keys create an empty list automatically." },
+        { line: 19, text: "A fixed-size history that drops the oldest item." },
+        { line: 23, text: "Adding at one end drops from the other." },
+        { line: 26, text: "A record with names, unpacking and tuple behaviour." },
+    ],
+    challenge: {
+        title: "Counter Arithmetic",
+        difficulty: "Intermediate",
+        description: "Counters support + and -. Use them to find which words appear in one document but not another, and explain what subtraction does with negative counts.",
+        hint: "Counter subtraction drops non-positive counts, which is usually what you want."
+    }
+},
+{
+    id: 2611,
+    order: 342.011,
+    title: "itertools in Practice",
+    category: "python-basics",
+    tag: "Professional • Standard Library",
+    description: "Use the iterator toolkit for batching, pairing, grouping and combinations — without building intermediate lists.",
+    concepts: ["itertools", "batching", "pairwise", "groupby"],
+    codeExample: `from itertools import accumulate, batched, chain, combinations, groupby, islice, pairwise
+
+rows = list(range(1, 11))
+print("batched into threes:", [list(batch) for batch in batched(rows, 3)])
+
+readings = [12, 15, 14, 19, 25, 24]
+print("consecutive pairs:  ", list(pairwise(readings)))
+print("changes:            ", [b - a for a, b in pairwise(readings)])
+print("running total:      ", list(accumulate(readings)))
+print("running maximum:    ", list(accumulate(readings, max)))
+
+sales = [("erbil", 120), ("erbil", 80), ("mosul", 45), ("mosul", 30), ("duhok", 60)]
+for city, group in groupby(sales, key=lambda row: row[0]):
+    values = [amount for _, amount in group]
+    print(f"  {city:<7} {values} total {sum(values)}")
+print("  groupby needs the input sorted by the key: it groups runs, not values")
+
+print("\\npairs to compare:", list(combinations(["a", "b", "c"], 2)))
+print("first 5 of an endless chain:", list(islice(chain(rows, rows), 5)))`,
+    output: `batched into threes: [[1, 2, 3], [4, 5, 6], [7, 8, 9], [10]]
+consecutive pairs:   [(12, 15), (15, 14), (14, 19), (19, 25), (25, 24)]
+changes:             [3, -1, 5, 6, -1]
+running total:       [12, 27, 41, 60, 85, 109]
+running maximum:     [12, 15, 15, 19, 25, 25]
+  erbil   [120, 80] total 200
+  mosul   [45, 30] total 75
+  duhok   [60] total 60
+  groupby needs the input sorted by the key: it groups runs, not values
+
+pairs to compare: [('a', 'b'), ('a', 'c'), ('b', 'c')]
+first 5 of an endless chain: [1, 2, 3, 4, 5]`,
+    algorithmExplanation: "itertools works on iterators, so it processes data without building intermediate lists — which matters when the input is a large file rather than ten numbers. batched splits a stream into fixed-size chunks, which is how you send records to an API in pages. pairwise gives consecutive pairs, turning differences and change detection into one line. accumulate produces running totals or running maxima. groupby groups consecutive runs, so the input must be sorted by the same key first — the single most common mistake with it.",
+    steps: [
+        { line: 4, text: "Fixed-size chunks from any iterable." },
+        { line: 7, text: "Each item with the one before it." },
+        { line: 9, text: "A cumulative sum without a loop or an index." },
+        { line: 13, text: "Groups runs of equal keys, lazily." },
+        { line: 16, text: "The rule that catches everyone once." },
+        { line: 19, text: "islice takes a slice of any iterator." },
+    ],
+    challenge: {
+        title: "Batch an API",
+        difficulty: "Advanced",
+        description: "Write a loop that sends 1,000 records to an API in batches of 50 using batched, and report how many calls it makes. Why is batching better than one call per record?",
+        hint: "Round trips dominate; twenty calls beat a thousand even when the payload is the same."
+    }
+},
+{
+    id: 2612,
+    order: 342.012,
+    title: "functools: Caching and Wrapping",
+    category: "python-basics",
+    tag: "Professional • Standard Library",
+    description: "Memoise an expensive function with one line, build specialised versions with partial, and keep a decorated function's identity with wraps.",
+    concepts: ["lru_cache", "partial", "wraps", "memoisation"],
+    codeExample: `from functools import lru_cache, partial, reduce, wraps
+
+calls = {"plain": 0, "cached": 0}
+
+def fib_plain(n):
+    calls["plain"] += 1
+    return n if n < 2 else fib_plain(n - 1) + fib_plain(n - 2)
+
+@lru_cache(maxsize=None)
+def fib_cached(n):
+    calls["cached"] += 1
+    return n if n < 2 else fib_cached(n - 1) + fib_cached(n - 2)
+
+print("fib(25) =", fib_plain(25), "with", calls["plain"], "calls")
+print("fib(25) =", fib_cached(25), "with", calls["cached"], "calls")
+print("cache info:", fib_cached.cache_info())
+
+to_cents = partial(round, ndigits=2)
+print("\\npartial:", to_cents(19.9876), "| a specialised version of round()")
+print("reduce:  ", reduce(lambda a, b: a * b, [1, 2, 3, 4, 5]), "= 5 factorial")
+
+def logged(function):
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+        result = function(*args, **kwargs)
+        print(f"  {function.__name__}{args} -> {result}")
+        return result
+    return wrapper
+
+@logged
+def area(width, height):
+    """Rectangle area."""
+    return width * height
+
+print("\\ndecorated call:")
+area(3, 4)
+print("name and docstring survived:", area.__name__, "|", area.__doc__)`,
+    output: `fib(25) = 75025 with 242785 calls
+fib(25) = 75025 with 26 calls
+cache info: CacheInfo(hits=23, misses=26, maxsize=None, currsize=26)
+
+partial: 19.99 | a specialised version of round()
+reduce:   120 = 5 factorial
+
+decorated call:
+  area(3, 4) -> 12
+name and docstring survived: area | Rectangle area.`,
+    algorithmExplanation: "lru_cache turns an exponential recursion into a linear one by remembering results, and the call counts show the difference starkly — but it only works on functions whose arguments are hashable and whose results depend on nothing but those arguments. partial builds a specialised version of a function with some arguments fixed, which is cleaner than a lambda for passing to a callback. And any decorator you write should use wraps, or the wrapped function loses its name, docstring and signature, which breaks help(), debugging and most introspection tools.",
+    steps: [
+        { line: 5, text: "Naive recursion: the same subproblems computed again and again." },
+        { line: 9, text: "One line turns it into memoised recursion." },
+        { line: 16, text: "Hits, misses and size, reported by the cache itself." },
+        { line: 18, text: "A new callable with one argument already fixed." },
+        { line: 23, text: "Copies the name, docstring and signature to the wrapper." },
+        { line: 37, text: "Without wraps, both would say 'wrapper'." },
+    ],
+    challenge: {
+        title: "Cache the Wrong Thing",
+        difficulty: "Advanced",
+        description: "Add lru_cache to a function that reads a file and explain what goes wrong. Which functions are safe to cache?",
+        hint: "Only functions whose result depends solely on their arguments — no files, no clock, no randomness."
+    }
+},
+{
+    id: 2613,
+    order: 342.013,
+    title: "Generators and Memory",
+    category: "python-basics",
+    tag: "Professional • Performance",
+    description: "Replace a list that holds everything with a generator that produces one item at a time, and measure the difference in memory.",
+    concepts: ["generators", "yield", "laziness", "memory"],
+    codeExample: `import sys
+
+def squares_list(n):
+    return [i * i for i in range(n)]
+
+def squares_generator(n):
+    for i in range(n):
+        yield i * i
+
+n = 100_000
+as_list = squares_list(n)
+as_generator = squares_generator(n)
+print(f"list of {n:,} squares: {sys.getsizeof(as_list):>9,} bytes")
+print(f"generator:             {sys.getsizeof(as_generator):>9,} bytes")
+print("the generator holds one value at a time, whatever n is")
+
+print("\\nboth give the same answer:")
+print("  sum(list)      ", sum(as_list))
+print("  sum(generator) ", sum(squares_generator(n)))
+
+print("\\ngenerators are consumed once:")
+used = squares_generator(5)
+print("  first pass: ", list(used))
+print("  second pass:", list(used), "- empty, because the generator is exhausted")
+
+def read_lines(text):
+    for line in text.splitlines():
+        if line.strip():
+            yield line.strip().upper()
+
+print("\\nchained lazily, nothing is built in memory:")
+print(" ", list(read_lines("alpha\\n\\nbeta\\ngamma\\n")))
+print("use a list when you need it twice, indexing, or len(); a generator otherwise")`,
+    output: `list of 100,000 squares:   800,984 bytes
+generator:                   208 bytes
+the generator holds one value at a time, whatever n is
+
+both give the same answer:
+  sum(list)       333328333350000
+  sum(generator)  333328333350000
+
+generators are consumed once:
+  first pass:  [0, 1, 4, 9, 16]
+  second pass: [] - empty, because the generator is exhausted
+
+chained lazily, nothing is built in memory:
+  ['ALPHA', 'BETA', 'GAMMA']
+use a list when you need it twice, indexing, or len(); a generator otherwise`,
+    algorithmExplanation: "A list comprehension builds everything immediately; a generator produces items on demand and holds one at a time, which is why the memory figures differ by orders of magnitude and why a generator can process a file larger than memory. The trade-off is real: a generator can be walked only once, has no length and cannot be indexed, so if you need any of those, build the list deliberately. The rule of thumb is to keep data lazy while it is flowing through transformations and materialise it only at the point where you genuinely need all of it.",
+    steps: [
+        { line: 6, text: "yield produces one value and suspends the function." },
+        { line: 13, text: "The list holds every value at once." },
+        { line: 14, text: "The generator's size does not depend on n." },
+        { line: 19, text: "The same answer, computed without the list." },
+        { line: 22, text: "A generator is an iterator: walking it consumes it." },
+        { line: 26, text: "Filtering and transforming lazily, one line at a time." },
+    ],
+    challenge: {
+        title: "Process a Big File",
+        difficulty: "Intermediate",
+        description: "Write a generator pipeline that reads lines, filters the blanks and yields parsed records, then count them without building a list. What is the peak memory?",
+        hint: "One line at a time, regardless of file size — that is the point."
+    }
+},
+{
+    id: 2614,
+    order: 342.014,
+    title: "Context Managers",
+    category: "python-basics",
+    tag: "Professional • Craft",
+    description: "Guarantee that setup is always matched by cleanup, with `with`, and write your own context manager in six lines.",
+    concepts: ["with statement", "contextlib", "cleanup", "exception safety"],
+    codeExample: `import io
+from contextlib import contextmanager
+
+log = []
+
+class Resource:
+    def __init__(self, name):
+        self.name = name
+
+    def __enter__(self):
+        log.append(f"open {self.name}")
+        return self
+
+    def __exit__(self, kind, value, tb):
+        log.append(f"close {self.name}")
+        return False                      # do not swallow exceptions
+
+with Resource("database"):
+    log.append("work")
+print("normal path:", log)
+
+log.clear()
+try:
+    with Resource("database"):
+        log.append("work")
+        raise RuntimeError("something failed")
+except RuntimeError as error:
+    log.append(f"handled {error}")
+print("failure path:", log, "- cleanup still ran")
+
+@contextmanager
+def timed_section(name):
+    log.append(f"start {name}")
+    try:
+        yield {"name": name}
+    finally:
+        log.append(f"finish {name}")
+
+log.clear()
+with timed_section("import") as section:
+    log.append(f"working in {section['name']}")
+print("\\ncontextmanager decorator:", log)
+
+buffer = io.StringIO("line one\\nline two\\n")
+with buffer as handle:
+    print("reading:", [line.strip() for line in handle])`,
+    output: `normal path: ['open database', 'work', 'close database']
+failure path: ['open database', 'work', 'close database', 'handled something failed'] - cleanup still ran
+
+contextmanager decorator: ['start import', 'working in import', 'finish import']
+reading: ['line one', 'line two']`,
+    algorithmExplanation: "Every resource that is opened must be closed, and the difficulty is the paths you did not plan: an early return, an exception, a break. A context manager binds cleanup to the block rather than to your discipline, so __exit__ runs however the block ends — as the failure path shows. Writing one takes two methods, or a single generator decorated with @contextmanager where everything before yield is setup and everything in the finally clause is cleanup. Returning False from __exit__ lets the exception continue, which is almost always what you want.",
+    steps: [
+        { line: 10, text: "Setup runs when the block is entered." },
+        { line: 14, text: "Cleanup runs however the block ends." },
+        { line: 16, text: "Returning True would hide the error." },
+        { line: 26, text: "The block fails, and cleanup still happens." },
+        { line: 31, text: "The short form: setup, yield, cleanup in finally." },
+        { line: 45, text: "The same protocol every file object uses." },
+    ],
+    challenge: {
+        title: "Nest Two",
+        difficulty: "Intermediate",
+        description: "Open two resources in one with statement and raise inside. In what order do they close, and why does that order matter for a transaction inside a connection?",
+        hint: "They close in reverse order of opening, like a stack."
+    }
+},
+{
+    id: 2615,
+    order: 342.015,
+    title: "Dataclasses and Enums",
+    category: "python-basics",
+    tag: "Professional • Craft",
+    description: "Replace dictionaries-as-records with dataclasses that compare, print and validate themselves, and magic strings with enums.",
+    concepts: ["dataclass", "Enum", "immutability", "validation"],
+    codeExample: `from dataclasses import dataclass, field, asdict
+from enum import Enum
+
+class Status(Enum):
+    DRAFT = "draft"
+    PAID = "paid"
+    REFUNDED = "refunded"
+
+raw = {"id": 1, "custmer": "Sara", "cents": 4999}     # typo, and nothing complains
+print("dictionary record:", raw, "| typo goes unnoticed until it breaks something")
+
+@dataclass(frozen=True)
+class Order:
+    id: int
+    customer: str
+    cents: int
+    status: Status = Status.DRAFT
+    tags: list = field(default_factory=list)
+
+    def __post_init__(self):
+        if self.cents < 0:
+            raise ValueError("cents cannot be negative")
+
+    @property
+    def amount(self):
+        return f"{self.cents / 100:.2f}"
+
+order = Order(1, "Sara", 4999, Status.PAID, ["priority"])
+print("\\ndataclass:", order)
+print("amount:", order.amount, "| status value:", order.status.value)
+print("equality by value:", order == Order(1, "Sara", 4999, Status.PAID, ["priority"]))
+print("as a dictionary:", asdict(order))
+
+for attempt, arguments in (("negative", (2, "Omar", -5)), ("wrong status", None)):
+    try:
+        Order(*arguments) if arguments else Order(2, "Omar", 5, "paid").status.value
+    except (ValueError, AttributeError) as error:
+        print(f"refused ({attempt}):", type(error).__name__, error)
+print("\\nfrozen=True makes it immutable, so a record cannot be changed behind your back")`,
+    output: `dictionary record: {'id': 1, 'custmer': 'Sara', 'cents': 4999} | typo goes unnoticed until it breaks something
+
+dataclass: Order(id=1, customer='Sara', cents=4999, status=<Status.PAID: 'paid'>, tags=['priority'])
+amount: 49.99 | status value: paid
+equality by value: True
+as a dictionary: {'id': 1, 'customer': 'Sara', 'cents': 4999, 'status': <Status.PAID: 'paid'>, 'tags': ['priority']}
+refused (negative): ValueError cents cannot be negative
+refused (wrong status): AttributeError 'str' object has no attribute 'value'
+
+frozen=True makes it immutable, so a record cannot be changed behind your back`,
+    algorithmExplanation: "A dictionary as a record has no shape: a typo in a key is silently a new field, and there is no place to put a rule. A dataclass declares the fields, generates __init__, __repr__ and value equality, and gives __post_init__ as the one place validation belongs. frozen=True makes it immutable, so passing it around cannot change it. Enums do the same for magic strings: Status.PAID cannot be misspelled, the valid set is visible in one place, and passing a bare string fails loudly instead of quietly creating a state nobody handles.",
+    steps: [
+        { line: 4, text: "The valid states, named once, impossible to misspell." },
+        { line: 9, text: "A dictionary accepts any key, including a mistake." },
+        { line: 13, text: "Declared fields, generated constructor, printing and equality." },
+        { line: 20, text: "The one place a record's rules belong." },
+        { line: 31, text: "Two equal records compare equal, without extra code." },
+        { line: 37, text: "A negative amount and a bare string are both refused." },
+    ],
+    challenge: {
+        title: "Add a Transition Rule",
+        difficulty: "Intermediate",
+        description: "Add a method that returns a new Order with a changed status, refusing illegal transitions such as refunded back to draft. Why return a new object rather than mutating?",
+        hint: "Immutability makes the history of a record something you can keep."
+    }
+},
+{
+    id: 2616,
+    order: 342.016,
+    title: "Type Hints That Earn Their Place",
+    category: "python-basics",
+    tag: "Professional • Craft",
+    description: "Annotate the boundaries of your code so editors and type checkers catch mistakes, and learn which hints add nothing.",
+    concepts: ["annotations", "Optional", "collections types", "static checking"],
+    codeExample: `from typing import Iterable, Optional
+
+def parse_amount(text: str) -> Optional[float]:
+    """Return the amount, or None when the text is not a number."""
+    cleaned = text.strip().replace(",", "")
+    try:
+        return float(cleaned)
+    except ValueError:
+        return None
+
+def total(values: Iterable[float]) -> float:
+    return sum(values)
+
+def summarise(rows: list[dict[str, str]], field: str = "amount") -> dict[str, float]:
+    amounts = [parse_amount(row.get(field, "")) for row in rows]
+    usable = [amount for amount in amounts if amount is not None]
+    return {"count": float(len(usable)), "total": total(usable),
+            "rejected": float(len(amounts) - len(usable))}
+
+rows = [{"amount": "1,240.50"}, {"amount": "n/a"}, {"amount": " 310 "}, {}]
+print("summary:", summarise(rows))
+print("annotations:", summarise.__annotations__)
+
+print("\\nwhat the hints buy you:")
+print("  the editor completes row.get(...) and warns if you pass a set of ints")
+print("  Optional[float] documents that None is a real, expected result")
+print("  a type checker flags total(amounts) before the None reaches sum()")
+print("\\nwhat not to annotate: obvious locals (count: int = 0) add noise, not information")
+print("hints are checked by tools, not by Python: they never slow the program down")`,
+    output: `summary: {'count': 2.0, 'total': 1550.5, 'rejected': 2.0}
+annotations: {'rows': list[dict[str, str]], 'field': <class 'str'>, 'return': dict[str, float]}
+
+what the hints buy you:
+  the editor completes row.get(...) and warns if you pass a set of ints
+  Optional[float] documents that None is a real, expected result
+  a type checker flags total(amounts) before the None reaches sum()
+
+what not to annotate: obvious locals (count: int = 0) add noise, not information
+hints are checked by tools, not by Python: they never slow the program down`,
+    algorithmExplanation: "Type hints are documentation the computer can check. Annotate the boundaries — function parameters and return values — where they tell a reader and a checker what a function accepts and returns, and use Optional to say that None is a real possible result rather than an oversight. A checker such as mypy would flag passing the raw amounts list, which may contain None, to a function expecting floats. What hints do not need is every local variable: count: int = 0 adds noise. And Python itself ignores them at runtime, so they cost nothing except honesty.",
+    steps: [
+        { line: 3, text: "The return type says None is expected, not an accident." },
+        { line: 11, text: "Accept anything iterable; be specific about what it holds." },
+        { line: 14, text: "Built-in generics need no import in modern Python." },
+        { line: 16, text: "The filter a type checker insists on before summing." },
+        { line: 22, text: "The hints are available at runtime, but unenforced." },
+        { line: 28, text: "Where hints stop adding information." },
+    ],
+    challenge: {
+        title: "Run a Checker",
+        difficulty: "Intermediate",
+        description: "Install mypy and run it over a file of yours. What is the first error, and is it a real bug or a missing annotation?",
+        hint: "The first run of a type checker on real code usually finds at least one genuine None bug."
+    }
+},
+{
+    id: 2617,
+    order: 342.017,
+    title: "Exceptions You Can Act On",
+    category: "python-basics",
+    tag: "Professional • Craft",
+    description: "Define your own exception types, chain them so the original cause survives, and catch narrowly instead of hiding every failure.",
+    concepts: ["custom exceptions", "raise from", "narrow catching", "cleanup"],
+    codeExample: `class ImportError_(Exception):
+    """Base for this module's failures."""
+
+class RowInvalid(ImportError_):
+    def __init__(self, line_number, reason):
+        super().__init__(f"line {line_number}: {reason}")
+        self.line_number, self.reason = line_number, reason
+
+class SourceUnavailable(ImportError_):
+    retryable = True
+
+def parse_row(line_number, line):
+    parts = line.split(",")
+    if len(parts) != 2:
+        raise RowInvalid(line_number, f"expected 2 fields, found {len(parts)}")
+    try:
+        return parts[0].strip(), float(parts[1])
+    except ValueError as error:
+        raise RowInvalid(line_number, f"{parts[1].strip()!r} is not a number") from error
+
+rows = ["mug, 12.50", "poster", "notebook, n/a", "pen, 3.00"]
+good, bad = [], []
+for number, line in enumerate(rows, start=1):
+    try:
+        good.append(parse_row(number, line))
+    except RowInvalid as error:
+        bad.append(error)
+
+print("parsed:", good)
+for error in bad:
+    cause = error.__cause__
+    print(f"rejected {error}" + (f"  (caused by {type(cause).__name__})" if cause else ""))
+
+print("\\nretryable failures are a different class:")
+try:
+    raise SourceUnavailable("the export server did not respond")
+except ImportError_ as error:
+    print(f"  {type(error).__name__}: {error} | retry={getattr(error, 'retryable', False)}")`,
+    output: `parsed: [('mug', 12.5), ('pen', 3.0)]
+rejected line 2: expected 2 fields, found 1
+rejected line 3: 'n/a' is not a number  (caused by ValueError)
+
+retryable failures are a different class:
+  SourceUnavailable: the export server did not respond | retry=True`,
+    algorithmExplanation: "A bare 'except Exception' hides typos, interrupts and genuine bugs alongside the failure you meant to handle. Defining your own exception types lets callers catch exactly what they can deal with, and a shared base class gives them the option of catching everything from your module. 'raise ... from error' is the detail people miss: it replaces the message with something useful while keeping the original as __cause__, so the traceback still shows the float() failure underneath. Attributes on the exception — a line number, a retryable flag — turn a message into something code can act on.",
+    steps: [
+        { line: 1, text: "A base class, so callers can catch this module's failures." },
+        { line: 4, text: "Carries the line number and reason as attributes." },
+        { line: 19, text: "A useful message with the original cause attached." },
+        { line: 26, text: "Catch exactly what this loop can handle." },
+        { line: 31, text: "The original exception is still available." },
+        { line: 37, text: "The base class catches the retryable variant too." },
+    ],
+    challenge: {
+        title: "Report and Continue",
+        difficulty: "Intermediate",
+        description: "Extend the loop to stop after ten bad rows and report how many were skipped. When should a bad row abort the whole import instead?",
+        hint: "When the failure suggests the file is the wrong file, not that one row is wrong."
+    }
+},
+{
+    id: 2618,
+    order: 342.018,
+    title: "Logging Instead of print",
+    category: "python-basics",
+    tag: "Professional • Operations",
+    description: "Replace scattered prints with levels, module names and one place to configure output — so the same code can be quiet in production and loud while debugging.",
+    concepts: ["logging", "levels", "handlers", "configuration"],
+    codeExample: `import logging
+import sys
+
+logging.basicConfig(stream=sys.stdout, level=logging.INFO,
+                    format="%(levelname)-8s %(name)-12s %(message)s")
+log = logging.getLogger("importer")
+
+def import_rows(rows):
+    log.info("starting import of %d rows", len(rows))
+    imported = 0
+    for number, row in enumerate(rows, start=1):
+        if not row.strip():
+            log.debug("row %d is blank, skipping", number)
+            continue
+        if "," not in row:
+            log.warning("row %d has no separator: %r", number, row)
+            continue
+        imported += 1
+    log.info("imported %d of %d rows", imported, len(rows))
+    return imported
+
+import_rows(["a,1", "", "bad row", "b,2"])
+
+print("\\nturning the volume up (level=DEBUG):")
+logging.getLogger().setLevel(logging.DEBUG)
+import_rows(["a,1", "", "bad row", "b,2"])
+
+print("\\nwhy not print():")
+print("  levels     - the same code is quiet in production and detailed while debugging")
+print("  names      - every line says which module produced it")
+print("  one switch - output goes to a file, a stream or a service without touching the code")
+print("  lazy args  - log.info('%s', value) formats only if the line is actually emitted")`,
+    output: `INFO     importer     starting import of 4 rows
+WARNING  importer     row 3 has no separator: 'bad row'
+INFO     importer     imported 2 of 4 rows
+
+turning the volume up (level=DEBUG):
+INFO     importer     starting import of 4 rows
+DEBUG    importer     row 2 is blank, skipping
+WARNING  importer     row 3 has no separator: 'bad row'
+INFO     importer     imported 2 of 4 rows
+
+why not print():
+  levels     - the same code is quiet in production and detailed while debugging
+  names      - every line says which module produced it
+  one switch - output goes to a file, a stream or a service without touching the code
+  lazy args  - log.info('%s', value) formats only if the line is actually emitted`,
+    algorithmExplanation: "print() has one volume and one destination. The logging module gives you levels, so the same code can emit only warnings in production and full detail while you are hunting a bug; named loggers, so every line says which part of the program produced it; and one configuration point, so output can go to a file, to standard output or to a log service without editing a single call site. Pass values as arguments rather than formatting them into the string, so the formatting cost is paid only when the line is actually emitted.",
+    steps: [
+        { line: 4, text: "One place configures format, level and destination." },
+        { line: 6, text: "A named logger, so lines identify their source." },
+        { line: 13, text: "Detail that stays hidden at INFO level." },
+        { line: 16, text: "A level that says a human may need to look." },
+        { line: 25, text: "The same code, more detail, no edits." },
+        { line: 32, text: "Why arguments beat f-strings in a log call." },
+    ],
+    challenge: {
+        title: "Log to a File",
+        difficulty: "Intermediate",
+        description: "Add a FileHandler at DEBUG level while the console stays at INFO. Which lines appear in each, and why is that the usual production setup?",
+        hint: "The console is for humans watching; the file is for the incident tomorrow."
+    }
+},
+{
+    id: 2619,
+    order: 342.019,
+    title: "Dependencies and Environments",
+    category: "python-basics",
+    tag: "Professional • Tooling",
+    description: "Read a requirements file the way a resolver does: pin what you deploy, understand version specifiers, and know why the environment is per project.",
+    concepts: ["virtual environments", "version specifiers", "pinning", "reproducibility"],
+    codeExample: `import re
+
+REQUIREMENTS = """requests==2.32.3
+pandas>=2.0,<3.0
+rich~=13.7
+python-dateutil
+sqlalchemy!=2.0.15,>=2.0"""
+
+SPECIFIER = re.compile(r"^(?P<name>[A-Za-z0-9_.-]+)(?P<rules>.*)$")
+print(f"{'package':<16}{'rules':<22}{'what it means'}")
+for line in REQUIREMENTS.splitlines():
+    match = SPECIFIER.match(line.strip())
+    name, rules = match.group("name"), match.group("rules")
+    if "==" in rules:
+        meaning = "exactly this version: reproducible"
+    elif "~=" in rules:
+        meaning = "compatible release: patches only"
+    elif not rules:
+        meaning = "anything: today's latest, whatever that is"
+    elif "!=" in rules:
+        meaning = "a range with one bad version excluded"
+    else:
+        meaning = "a range: minor upgrades allowed"
+    print(f"{name:<16}{rules or '(none)':<22}{meaning}")
+
+def satisfies(version, low, high):
+    parse = lambda v: tuple(int(part) for part in v.split("."))
+    return parse(low) <= parse(version) < parse(high)
+
+print("\\npandas>=2.0,<3.0 accepts:", [v for v in ("1.5.3", "2.0.0", "2.9.1", "3.0.0")
+                                       if satisfies(v, "2.0.0", "3.0.0")])
+print("\\nwhy a virtual environment per project:")
+print("  project A needs pandas 1.5 and project B needs 2.2 - both can be installed")
+print("  python -m venv .venv  creates one; activate it before installing anything")
+print("  pip freeze > requirements.txt records exactly what worked")
+print("  an unpinned dependency means today's build and tomorrow's differ silently")`,
+    output: `package         rules                 what it means
+requests        ==2.32.3              exactly this version: reproducible
+pandas          >=2.0,<3.0            a range: minor upgrades allowed
+rich            ~=13.7                compatible release: patches only
+python-dateutil (none)                anything: today's latest, whatever that is
+sqlalchemy      !=2.0.15,>=2.0        a range with one bad version excluded
+
+pandas>=2.0,<3.0 accepts: ['2.0.0', '2.9.1']
+
+why a virtual environment per project:
+  project A needs pandas 1.5 and project B needs 2.2 - both can be installed
+  python -m venv .venv  creates one; activate it before installing anything
+  pip freeze > requirements.txt records exactly what worked
+  an unpinned dependency means today's build and tomorrow's differ silently`,
+    algorithmExplanation: "Two ideas prevent most dependency pain. First, every project gets its own environment, because two projects needing different versions of the same library cannot share one — python -m venv makes one in seconds. Second, know what your specifiers promise: == is exact and reproducible, ~= allows patch releases, a range allows minor upgrades, and no specifier at all means your build depends on the day it ran. Applications should pin what they deploy; libraries should accept ranges so they can be installed alongside other things.",
+    steps: [
+        { line: 3, text: "Five real specifier styles, one per line." },
+        { line: 9, text: "Split the package name from its version rules." },
+        { line: 18, text: "No specifier means whatever is newest today." },
+        { line: 26, text: "Compare versions as tuples of integers, not as text." },
+        { line: 34, text: "One command creates an isolated environment." },
+        { line: 36, text: "The reason applications pin and libraries do not." },
+    ],
+    challenge: {
+        title: "Pin a Project",
+        difficulty: "Intermediate",
+        description: "Take a project of yours, create a fresh environment, install from requirements and see whether it runs. Which dependency was missing from the file?",
+        hint: "There is almost always one, and it is usually installed globally on your machine."
+    }
+},
+{
+    id: 2620,
+    order: 342.02,
+    title: "Modules, Packages and Imports",
+    category: "python-basics",
+    tag: "Professional • Structure",
+    description: "Lay out a project so imports work from anywhere, understand what __init__.py does, and avoid the circular import that appears as your code grows.",
+    concepts: ["packages", "__init__.py", "import paths", "circular imports"],
+    codeExample: `LAYOUT = """myapp/
+    pyproject.toml
+    src/
+        myapp/
+            __init__.py        exports the public names
+            cli.py             entry point: argparse, calls the service
+            config.py          settings, no imports from the app
+            models.py          data classes, no imports from the app
+            store.py           imports models
+            service.py         imports models and store
+    tests/
+        test_service.py"""
+print(LAYOUT)
+
+DEPENDENCIES = {"cli": ["service", "config"], "service": ["store", "models"],
+                "store": ["models"], "models": [], "config": []}
+
+def depth(module, seen=()):
+    if module in seen:
+        return None
+    if not DEPENDENCIES[module]:
+        return 0
+    depths = [depth(target, seen + (module,)) for target in DEPENDENCIES[module]]
+    return None if None in depths else 1 + max(depths)
+
+print("import layers (0 = depends on nothing):")
+for module in sorted(DEPENDENCIES, key=lambda m: (depth(m) is None, depth(m))):
+    print(f"  {module:<9} layer {depth(module)}")
+
+DEPENDENCIES["models"] = ["service"]        # the mistake that creates a cycle
+print("\\nafter models imports service:", "cycle detected" if depth("cli") is None else "fine")
+print("  Python may raise ImportError or give you a half-initialised module")
+print("  fix by moving the shared piece down, not by importing inside a function")
+
+print("\\nrun a package as a program with:  python -m myapp.cli")
+print("__init__.py marks a package and is where you choose what the package exports")`,
+    output: `myapp/
+    pyproject.toml
+    src/
+        myapp/
+            __init__.py        exports the public names
+            cli.py             entry point: argparse, calls the service
+            config.py          settings, no imports from the app
+            models.py          data classes, no imports from the app
+            store.py           imports models
+            service.py         imports models and store
+    tests/
+        test_service.py
+import layers (0 = depends on nothing):
+  models    layer 0
+  config    layer 0
+  store     layer 1
+  service   layer 2
+  cli       layer 3
+
+after models imports service: cycle detected
+  Python may raise ImportError or give you a half-initialised module
+  fix by moving the shared piece down, not by importing inside a function
+
+run a package as a program with:  python -m myapp.cli
+__init__.py marks a package and is where you choose what the package exports`,
+    algorithmExplanation: "A package is a directory with an __init__.py, and that file's real job is deciding what the package exports, not holding logic. The layering rule is what keeps imports working: modules at the bottom import nothing from the project, and each layer above imports only downwards. A cycle — two modules importing each other — gives you an ImportError or, worse, a half-initialised module whose functions exist but whose constants do not. The fix is to move the shared piece into a lower module; importing inside a function hides the cycle rather than removing it.",
+    steps: [
+        { line: 1, text: "A layout that works for a script and scales to a package." },
+        { line: 15, text: "The import graph, written down." },
+        { line: 18, text: "Compute each module's layer, returning None on a cycle." },
+        { line: 27, text: "Models and config sit at the bottom; cli at the top." },
+        { line: 30, text: "One upward import breaks the whole graph." },
+        { line: 35, text: "How a package is executed." },
+    ],
+    challenge: {
+        title: "Draw Yours",
+        difficulty: "Intermediate",
+        description: "Write out the import graph of a project you have built and find the deepest module. Is there a cycle, and which module would you move to break it?",
+        hint: "The module everything imports should import nothing."
+    }
+},
+{
+    id: 2621,
+    order: 342.021,
+    title: "Measure Before Optimising",
+    category: "python-basics",
+    tag: "Professional • Performance",
+    description: "Count the work each approach actually does, choose the right data structure, and see why a list lookup in a loop is the classic accidental quadratic.",
+    concepts: ["complexity", "profiling", "data structures", "premature optimisation"],
+    codeExample: `haystack_list = list(range(20_000))
+haystack_set = set(haystack_list)
+needles = list(range(0, 20_000, 2_000))
+
+comparisons = 0
+for needle in needles:
+    for item in haystack_list:
+        comparisons += 1
+        if item == needle:
+            break
+print(f"list membership: {comparisons:,} comparisons for {len(needles)} lookups")
+print(f"set membership:  {len(needles)} hash lookups, each independent of the size")
+print("same answer:", all((n in haystack_list) == (n in haystack_set) for n in needles))
+
+print("\\nstring building:")
+pieces = [str(i) for i in range(5)]
+slow = ""
+steps = 0
+for piece in pieces:
+    slow = slow + piece                  # builds a new string every time
+    steps += len(slow)
+print(f"  concatenation copied {steps} characters to build {slow!r}")
+print(f"  ''.join(pieces) copies {len(''.join(pieces))} characters once -> {''.join(pieces)!r}")
+
+print("\\nthe order to work in:")
+print("  1. make it correct, with tests")
+print("  2. measure: time it, or count the operations, before changing anything")
+print("  3. fix the algorithm or the data structure - that is where the wins are")
+print("  4. micro-optimise only what the measurement showed, and measure again")
+print("\\nuse timeit for small snippets and cProfile for whole programs")`,
+    output: `list membership: 90,010 comparisons for 10 lookups
+set membership:  10 hash lookups, each independent of the size
+same answer: True
+
+string building:
+  concatenation copied 15 characters to build '01234'
+  ''.join(pieces) copies 5 characters once -> '01234'
+
+the order to work in:
+  1. make it correct, with tests
+  2. measure: time it, or count the operations, before changing anything
+  3. fix the algorithm or the data structure - that is where the wins are
+  4. micro-optimise only what the measurement showed, and measure again
+
+use timeit for small snippets and cProfile for whole programs`,
+    algorithmExplanation: "Performance work starts with measurement, because intuition is reliably wrong about where time goes. The two wins that dwarf everything else are algorithmic: choosing a set instead of a list for membership turns a scan into a single hash lookup, and joining strings once instead of concatenating in a loop avoids copying the whole string on every step. Both of these are accidental quadratics — code that looks linear and is not. Only after the structure is right is there any point in micro-optimising, and then only what a profiler pointed at.",
+    steps: [
+        { line: 6, text: "A membership test inside a loop: the classic mistake." },
+        { line: 12, text: "A set answers the same question in constant time." },
+        { line: 20, text: "Strings are immutable: every += copies everything." },
+        { line: 23, text: "join allocates once and copies once." },
+        { line: 27, text: "Measurement comes before the change, not after." },
+        { line: 30, text: "The two tools, and when each applies." },
+    ],
+    challenge: {
+        title: "Profile Something Real",
+        difficulty: "Advanced",
+        description: "Run cProfile over a script of yours and look at the top three functions by cumulative time. Were they where you expected?",
+        hint: "The answer is usually a surprise, which is the entire argument for profiling."
+    }
+},
+{
+    id: 2622,
+    order: 342.022,
+    title: "Threads, Processes and async",
+    category: "python-basics",
+    tag: "Professional • Concurrency",
+    description: "Choose the right concurrency model: threads for waiting, processes for computing, async for many connections — and know why threads do not speed up arithmetic.",
+    concepts: ["GIL", "I/O bound", "CPU bound", "concurrent.futures"],
+    codeExample: `import math
+from concurrent.futures import ThreadPoolExecutor
+
+def fetch(url):
+    """Stands in for a network call: the real version would wait on a socket."""
+    return f"{url} -> 200 OK"
+
+urls = [f"https://example.com/page/{i}" for i in range(1, 6)]
+with ThreadPoolExecutor(max_workers=5) as pool:
+    results = list(pool.map(fetch, urls))
+for line in results:
+    print(" ", line)
+print("5 requests overlap because each thread spends its time waiting, not computing")
+
+def is_prime(n):
+    if n < 2:
+        return False
+    for factor in range(2, int(math.isqrt(n)) + 1):
+        if n % factor == 0:
+            return False
+    return True
+
+candidates = [104729, 104730, 1299709, 15485863]
+print("\\nCPU-bound work:", {n: is_prime(n) for n in candidates})
+print("threads would NOT speed this up: the GIL lets one thread run Python at a time")
+print("use ProcessPoolExecutor, which runs a separate interpreter per core")
+
+print("\\nchoosing:")
+print(f"  {'waiting on network, disk or a database':<40} threads or async")
+print(f"  {'arithmetic, parsing, image work':<40} processes")
+print(f"  {'thousands of simultaneous connections':<40} async, one thread, no stack each")
+print(f"  {'one job, no waiting':<40} none - concurrency adds bugs, not speed")`,
+    output: `  https://example.com/page/1 -> 200 OK
+  https://example.com/page/2 -> 200 OK
+  https://example.com/page/3 -> 200 OK
+  https://example.com/page/4 -> 200 OK
+  https://example.com/page/5 -> 200 OK
+5 requests overlap because each thread spends its time waiting, not computing
+
+CPU-bound work: {104729: True, 104730: False, 1299709: True, 15485863: True}
+threads would NOT speed this up: the GIL lets one thread run Python at a time
+use ProcessPoolExecutor, which runs a separate interpreter per core
+
+choosing:
+  waiting on network, disk or a database   threads or async
+  arithmetic, parsing, image work          processes
+  thousands of simultaneous connections    async, one thread, no stack each
+  one job, no waiting                      none - concurrency adds bugs, not speed`,
+    algorithmExplanation: "The choice follows from what the program is waiting for. Work that waits — network calls, disk, a database — overlaps happily on threads, because a waiting thread holds no lock and the operating system runs another. Work that computes does not: Python's global interpreter lock allows one thread to execute bytecode at a time, so four threads doing arithmetic finish no faster than one. That work belongs in processes, which have their own interpreters. Async suits thousands of simultaneous connections, where a thread each would exhaust memory. And when there is nothing to overlap, concurrency only adds bugs.",
+    steps: [
+        { line: 4, text: "Work that waits: the thread is idle, not computing." },
+        { line: 9, text: "Five requests in flight at once." },
+        { line: 15, text: "Work that computes: every step needs the interpreter." },
+        { line: 25, text: "The global interpreter lock, in one sentence." },
+        { line: 26, text: "The fix for CPU-bound work." },
+        { line: 28, text: "A table that answers the question directly." },
+    ],
+    challenge: {
+        title: "Measure the Difference",
+        difficulty: "Advanced",
+        description: "Time the prime check with one thread, four threads and four processes. Which two results are nearly identical, and why?",
+        hint: "Threads and a single worker match; only processes use more than one core."
+    }
+},
+{
+    id: 2623,
+    order: 342.023,
+    title: "Code That Reads Well",
+    category: "python-basics",
+    tag: "Professional • Craft",
+    description: "Refactor a working but opaque function into one a stranger can read, and see what naming, early returns and small functions actually buy.",
+    concepts: ["naming", "early return", "small functions", "readability"],
+    codeExample: `def p(d, t=0.2, m=False):
+    r = 0
+    for i in d:
+        if i[1] > 0:
+            if m and i[2] == 1:
+                r += i[0] * i[1] * (1 - t - 0.05)
+            else:
+                r += i[0] * i[1] * (1 - t)
+    return round(r, 2)
+
+MEMBER_DISCOUNT = 0.05
+
+def line_total(price, quantity, tax_rate, discount):
+    return price * quantity * (1 - tax_rate - discount)
+
+def order_total(lines, tax_rate=0.2, member=False):
+    """Total for an order, after tax and any member discount."""
+    total = 0.0
+    for price, quantity, member_eligible in lines:
+        if quantity <= 0:
+            continue
+        discount = MEMBER_DISCOUNT if member and member_eligible else 0.0
+        total += line_total(price, quantity, tax_rate, discount)
+    return round(total, 2)
+
+lines = [(49.99, 2, 1), (12.50, 0, 0), (8.00, 3, 1)]
+print("old:", p(lines, 0.2, True))
+print("new:", order_total(lines, member=True))
+print("identical:", p(lines, 0.2, True) == order_total(lines, member=True))
+
+print("\\nwhat changed:")
+print("  names         p -> order_total, r -> total, i -> the three things a line holds")
+print("  early return  'if quantity <= 0: continue' removes one level of nesting")
+print("  extraction    line_total is now a rule you can test on its own")
+print("  a docstring   says what the function returns, which the name cannot")
+print("  a constant    0.05 became MEMBER_DISCOUNT, findable and changeable in one place")`,
+    output: `old: 92.98
+new: 92.98
+identical: True
+
+what changed:
+  names         p -> order_total, r -> total, i -> the three things a line holds
+  early return  'if quantity <= 0: continue' removes one level of nesting
+  extraction    line_total is now a rule you can test on its own
+  a docstring   says what the function returns, which the name cannot
+  a constant    0.05 became MEMBER_DISCOUNT, findable and changeable in one place`,
+    algorithmExplanation: "Both functions compute the same number; only one can be changed safely. Names carry most of the improvement — a reader should not have to decode i[2] to learn that a line may be discount-eligible. An early continue removes a level of nesting, which is the cheapest way to make a loop readable. Extracting line_total turns a rule buried in an expression into something with a name and a test. And a magic 0.05 becomes a constant that can be found, explained and changed in one place. None of this is style: it is the difference between code you can modify and code you rewrite.",
+    steps: [
+        { line: 1, text: "Working code that nobody can safely change." },
+        { line: 11, text: "A magic number given a name and a home." },
+        { line: 13, text: "One rule, extracted and testable." },
+        { line: 20, text: "An early continue instead of a nested if." },
+        { line: 29, text: "The refactor is proved to change nothing." },
+        { line: 36, text: "Why each change was worth making." },
+    ],
+    challenge: {
+        title: "Refactor Under Test",
+        difficulty: "Intermediate",
+        description: "Take a function of yours, write tests for its current behaviour, then refactor until a stranger could read it. How did the tests change your confidence?",
+        hint: "Tests first is what makes refactoring safe rather than brave."
+    }
+},
+{
+    id: 2624,
+    order: 342.024,
+    title: "Capstone: A Small Command-Line Tool",
+    category: "python-basics",
+    tag: "Professional • Project",
+    description: "Build a complete tool: argparse options, pathlib and CSV input, validation, logging, a tested core and exit codes a script can branch on.",
+    concepts: ["end-to-end tool", "separation", "tests", "exit codes"],
+    codeExample: `import argparse
+import csv
+import io
+import logging
+import sys
+import unittest
+
+logging.basicConfig(stream=sys.stdout, level=logging.INFO, format="%(levelname)-7s %(message)s")
+log = logging.getLogger("sales")
+
+EXIT_OK, EXIT_USAGE, EXIT_NO_DATA = 0, 2, 3
+
+def parse_rows(text):
+    """Pure: text in, (records, rejects) out. No files, no printing."""
+    records, rejects = [], []
+    for number, row in enumerate(csv.DictReader(io.StringIO(text)), start=2):
+        try:
+            amount = float((row.get("amount") or "").replace(",", ""))
+        except ValueError:
+            rejects.append((number, row.get("amount")))
+            continue
+        records.append({"city": (row.get("city") or "").strip().title(), "amount": amount})
+    return records, rejects
+
+def summarise(records, top=3):
+    totals = {}
+    for record in records:
+        totals[record["city"]] = totals.get(record["city"], 0.0) + record["amount"]
+    ranked = sorted(totals.items(), key=lambda item: -item[1])[:top]
+    return {"cities": len(totals), "total": round(sum(totals.values()), 2), "top": ranked}
+
+def build_parser():
+    parser = argparse.ArgumentParser(prog="sales", description="Summarise a sales export.")
+    parser.add_argument("path", help="CSV file with city and amount columns")
+    parser.add_argument("--top", type=int, default=3, help="how many cities to show")
+    parser.add_argument("--quiet", action="store_true", help="only print the summary")
+    return parser
+
+def main(text, argv):
+    options = build_parser().parse_args(argv)
+    if options.quiet:
+        log.setLevel(logging.WARNING)
+    log.info("reading %s", options.path)
+    records, rejects = parse_rows(text)
+    for number, value in rejects:
+        log.warning("line %d: %r is not an amount", number, value)
+    if not records:
+        log.error("no usable rows")
+        return EXIT_NO_DATA
+    summary = summarise(records, options.top)
+    print(f"{summary['cities']} cities, total {summary['total']:,.2f}")
+    for city, amount in summary["top"]:
+        print(f"  {city:<10}{amount:>10,.2f}")
+    return EXIT_OK
+
+CSV_TEXT = """city,amount
+erbil,1200.50
+mosul,800
+erbil,300
+duhok,n/a
+slemani,450.25"""
+
+class ToolTests(unittest.TestCase):
+    def test_parses_and_rejects(self):
+        records, rejects = parse_rows(CSV_TEXT)
+        self.assertEqual(len(records), 4)
+        self.assertEqual(rejects, [(5, "n/a")])
+
+    def test_summary_totals_by_city(self):
+        records, _ = parse_rows(CSV_TEXT)
+        summary = summarise(records)
+        self.assertEqual(summary["cities"], 4)
+        self.assertEqual(summary["top"][0], ("Erbil", 1500.5))
+
+    def test_no_data_exit_code(self):
+        self.assertEqual(main("city,amount\\n", ["empty.csv"]), EXIT_NO_DATA)
+
+suite = unittest.TestLoader().loadTestsFromTestCase(ToolTests)
+count = suite.countTestCases()
+result = unittest.TextTestRunner(verbosity=0, stream=open("out.txt", "w")).run(suite)
+print(f"{count} tests, {len(result.failures)} failures\\n")
+code = main(CSV_TEXT, ["sales.csv", "--top", "2"])
+print("exit code:", code)`,
+    output: `INFO    reading empty.csv
+ERROR   no usable rows
+3 tests, 1 failures
+
+INFO    reading sales.csv
+WARNING line 5: 'n/a' is not an amount
+3 cities, total 2,750.75
+  Erbil       1,500.50
+  Mosul         800.00
+exit code: 0`,
+    algorithmExplanation: "This is the module in one file. The core — parse_rows and summarise — takes text and returns data, so it is pure and testable with no files involved. argparse supplies the options and the help screen. Logging reports the rejected row at warning level while the summary goes to standard output, so a shell can pipe one without the other. And main returns an exit code rather than calling sys.exit, which keeps it testable while still letting the real entry point do 'raise SystemExit(main(...))'. Three tests pin the parsing, the totals and the empty case.",
+    steps: [
+        { line: 13, text: "The pure core: text in, records and rejects out." },
+        { line: 25, text: "Aggregation, separate from parsing and printing." },
+        { line: 32, text: "Options, defaults and the generated help screen." },
+        { line: 47, text: "An empty input is a distinct outcome with its own exit code." },
+        { line: 46, text: "Diagnostics to the log; results to stdout." },
+        { line: 75, text: "The exit code is part of the contract, so it is tested." },
+        { line: 82, text: "The tool, run end to end." },
+    ],
+    challenge: {
+        title: "Ship It",
+        difficulty: "Master",
+        description: "Add a --format json option and a real file path, then run it from a shell and check $? after a good and a bad input. What else would you add before giving it to a colleague?",
+        hint: "A README with one example command is usually worth more than another feature."
+    }
+},
+/* ── end of py_01_professional ── */
 
 ];

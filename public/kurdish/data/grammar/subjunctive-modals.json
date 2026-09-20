@@ -1,0 +1,249 @@
+{
+  "id": "subjunctive-modals",
+  "title": "أفعال الوجوب والرغبة",
+  "lesson": {
+    "explanation": "الأفعال التي تعبّر عن الوجوب والإمكان والرغبة تحتاج بعدها فعلاً في صيغة خاصّة تُسمّى المضارع المنصوب (subjunctive). تُصاغ بإبدال البادئة دە- بالبادئة ب-: دەڕۆم (أذهب) ← بڕۆم (أن أذهب)، دەخۆم ← بخۆم، دەکەم ← بکەم.\n\nدەبێت تعني 'يجب': دەبێت بڕۆم (يجب أن أذهب). وهي لا تُصرَّف مع الفاعل، بل الفعل الثاني هو الذي يحمل اللاحقة الشخصية: دەبێت بڕۆیت (يجب أن تذهب)، دەبێت بڕۆن (يجب أن يذهبوا).\n\nدەکرێت تعني 'يمكن/يجوز': دەکرێت بێیت (يمكنك أن تأتي). وللقدرة الشخصية تُستعمل دەتوانم: دەتوانم بنووسم (أستطيع أن أكتب). أما الرغبة فبالفعل ویستن مع الضمائر اللاصقة: دەمەوێت بڕۆم (أريد أن أذهب)، دەتەوێت بێیت (تريد أن تأتي).",
+    "examples": [
+      {
+        "kurdish": "دەبێت بڕۆم.",
+        "english": "I must go.",
+        "note": "دەبێت ثابتة، واللاحقة الشخصية -م على الفعل الثاني."
+      },
+      {
+        "kurdish": "دەکرێت بێیتە ژوورەوە.",
+        "english": "You may come in.",
+        "note": "دەکرێت للإذن أو الإمكان."
+      },
+      {
+        "kurdish": "دەمەوێت فێری کوردی ببم.",
+        "english": "I want to learn Kurdish.",
+        "note": "دەمەوێت = أريد؛ الضمير اللاصق -م داخل الفعل."
+      },
+      {
+        "kurdish": "دەتوانم بنووسم.",
+        "english": "I can write.",
+        "note": "دەتوانم للقدرة، ثم الفعل بصيغة ب-."
+      },
+      {
+        "kurdish": "نابێت لێرە جگەرە بکێشیت.",
+        "english": "You must not smoke here.",
+        "note": "نابێت هي نفي دەبێت وتعني المنع."
+      }
+    ]
+  },
+  "exercises": [
+    {
+      "id": "subjunctive-modals-001",
+      "type": "choiceExercise",
+      "prompt": "كيف تُصاغ صيغة المضارع المنصوب من دەڕۆم؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "ڕۆیشتم"
+        },
+        {
+          "id": "b",
+          "label": "بڕۆم"
+        },
+        {
+          "id": "c",
+          "label": "دەڕۆیت"
+        },
+        {
+          "id": "d",
+          "label": "ڕۆیشتووم"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "تُبدل البادئة دە- بالبادئة ب-."
+    },
+    {
+      "id": "subjunctive-modals-002",
+      "type": "choiceExercise",
+      "prompt": "أي جملة تعني 'يجب أن تذهب'؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "دەبێت بڕۆم"
+        },
+        {
+          "id": "b",
+          "label": "دەبێت بڕۆیت"
+        },
+        {
+          "id": "c",
+          "label": "دەکرێت بڕۆیت"
+        },
+        {
+          "id": "d",
+          "label": "دەتەوێت بڕۆیت"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "اللاحقة -یت تدل على المخاطب، ودەبێت تبقى ثابتة."
+    },
+    {
+      "id": "subjunctive-modals-003",
+      "type": "choiceExercise",
+      "prompt": "ما معنى دەکرێت؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "يجب"
+        },
+        {
+          "id": "b",
+          "label": "يمكن/يجوز"
+        },
+        {
+          "id": "c",
+          "label": "لا يجوز"
+        },
+        {
+          "id": "d",
+          "label": "أريد"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "دەکرێت تفيد الإمكان أو الإذن."
+    },
+    {
+      "id": "subjunctive-modals-004",
+      "type": "choiceExercise",
+      "prompt": "كيف تقول 'لا يجوز أن تدخّن هنا'؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "دەبێت جگەرە بکێشیت"
+        },
+        {
+          "id": "b",
+          "label": "نابێت لێرە جگەرە بکێشیت"
+        },
+        {
+          "id": "c",
+          "label": "دەکرێت جگەرە بکێشیت"
+        },
+        {
+          "id": "d",
+          "label": "دەمەوێت جگەرە بکێشیت"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "نابێت هي صيغة النفي وتفيد المنع."
+    },
+    {
+      "id": "subjunctive-modals-005",
+      "type": "textInputExercise",
+      "prompt": "ترجم إلى الإنجليزية:",
+      "context": "دەمەوێت سبەی بچمە بازاڕ.",
+      "acceptableAnswers": [
+        "I want to go to the market tomorrow.",
+        "I want to go to the bazaar tomorrow."
+      ],
+      "explanation": "دەمەوێت (أريد) + بچم (أن أذهب) + ە (إلى)."
+    },
+    {
+      "id": "subjunctive-modals-006",
+      "type": "textInputExercise",
+      "prompt": "ترجم إلى الإنجليزية:",
+      "context": "دەبێت زووتر بێیتەوە.",
+      "acceptableAnswers": [
+        "You must come back earlier.",
+        "You have to come back earlier."
+      ],
+      "explanation": "دەبێت + بێیتەوە (أن تعود) واللاحقة -یت للمخاطب."
+    },
+    {
+      "id": "subjunctive-modals-007",
+      "type": "matchingExercise",
+      "prompt": "طابق الفعل بمعناه.",
+      "pairs": [
+        {
+          "left": "دەبێت",
+          "right": "يجب"
+        },
+        {
+          "left": "نابێت",
+          "right": "لا يجوز"
+        },
+        {
+          "left": "دەکرێت",
+          "right": "يمكن"
+        },
+        {
+          "left": "دەتوانم",
+          "right": "أستطيع"
+        },
+        {
+          "left": "دەمەوێت",
+          "right": "أريد"
+        }
+      ],
+      "explanation": "هذه هي أدوات الوجوب والإمكان والرغبة الأساسية."
+    },
+    {
+      "id": "subjunctive-modals-008",
+      "type": "reorderExercise",
+      "prompt": "رتّب الكلمات بالترتيب الصحيح.",
+      "tokens": [
+        "دەبێت",
+        "سبەی",
+        "زوو",
+        "هەستین."
+      ],
+      "acceptableAnswers": [
+        "دەبێت سبەی زوو هەستین."
+      ],
+      "explanation": "دەبێت أولاً، ثم ظرف الزمان، والفعل في آخر الجملة."
+    },
+    {
+      "id": "subjunctive-modals-009",
+      "type": "completionExercise",
+      "prompt": "أكمل الجملة بصيغة المضارع المنصوب.",
+      "passage": "دەمەوێت کوردی {{1}} و لە کوردستان {{2}}.",
+      "blanks": [
+        {
+          "id": "1",
+          "acceptableAnswers": [
+            "بخوێنم",
+            "فێربم"
+          ]
+        },
+        {
+          "id": "2",
+          "acceptableAnswers": [
+            "بژیم",
+            "بمێنمەوە"
+          ]
+        }
+      ],
+      "explanation": "كلا الفعلين يأتيان بعد دەمەوێت فيلزمان صيغة ب-."
+    },
+    {
+      "id": "subjunctive-modals-010",
+      "type": "choiceExercise",
+      "prompt": "أين تظهر اللاحقة الشخصية في 'دەبێت بڕۆین'؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "على دەبێت"
+        },
+        {
+          "id": "b",
+          "label": "على الفعل الثاني: بڕۆین"
+        },
+        {
+          "id": "c",
+          "label": "على كليهما"
+        },
+        {
+          "id": "d",
+          "label": "لا تظهر إطلاقاً"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "دەبێت لا تُصرَّف؛ الفعل الثاني هو الذي يحمل الفاعل."
+    }
+  ]
+}

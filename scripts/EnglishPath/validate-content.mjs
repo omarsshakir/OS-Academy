@@ -35,6 +35,23 @@ try {
   unlinkSync(bundle);
 }
 
+const unlockBundle = path.join(ROOT, 'node_modules', '.cache', `os-english-unlock-${process.pid}.mjs`);
+await build({
+  entryPoints: [path.join(ROOT, 'src', 'EnglishPath', 'state', 'unlock.ts')],
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  outfile: unlockBundle,
+  alias: { '@': path.join(ROOT, 'src') },
+  logLevel: 'error',
+});
+let unlock;
+try {
+  unlock = await import(pathToFileURL(unlockBundle).href);
+} finally {
+  unlinkSync(unlockBundle);
+}
+
 const {
   WORDS, WORD_BY_ID, GRAMMAR, GRAMMAR_BY_ID, LESSONS, LEVELS, LEVEL_IDS,
   IRREGULAR_VERBS, PHONEMES, MINIMAL_PAIRS, READINGS, COUNTS,
@@ -196,6 +213,39 @@ for (const text of READINGS) {
       fail(at, `a question's answer index is outside its options`);
     }
   }
+}
+
+/* ---- access ---------------------------------------------------------------
+ * The unlock rule is a share of a level, so every added lesson lowers an
+ * existing learner's percentage. These checks are what stop the next expansion
+ * from quietly closing a level somebody had already opened.
+ */
+{
+  const { unlockedLevels, keepUnlocked, UNLOCK_THRESHOLD } = unlock;
+  const at = 'unlock rule';
+
+  if (JSON.stringify(unlockedLevels([])) !== JSON.stringify(['a1'])) {
+    fail(at, 'a learner with no progress should see A1 only');
+  }
+
+  const a1 = LESSONS.filter((lesson) => lesson.level === 'a1');
+  const needed = Math.ceil(a1.length * UNLOCK_THRESHOLD);
+  const enough = a1.slice(0, needed).map((lesson) => lesson.id);
+  if (!unlockedLevels(enough).includes('a2')) {
+    fail(at, `${needed} of ${a1.length} A1 lessons should open A2`);
+  }
+  if (unlockedLevels(a1.slice(0, needed - 1).map((lesson) => lesson.id)).includes('a2')) {
+    fail(at, 'A2 opened before the threshold was reached');
+  }
+
+  // The regression this file exists for: a learner who already reached B1 keeps
+  // it after the curriculum grows, even though their percentage has fallen.
+  const kept = keepUnlocked(['a1', 'a2', 'b1'], unlockedLevels([]));
+  if (!kept.includes('b1')) fail(at, 'adding lessons re-locked a level the learner had already opened');
+  if (kept.length !== 3) fail(at, `expected a1, a2, b1 to stay open; got ${kept.join(', ')}`);
+
+  const grown = keepUnlocked(['a1'], unlockedLevels(enough));
+  if (!grown.includes('a2')) fail(at, 'new progress should still open the next level');
 }
 
 /* ---- report -------------------------------------------------------------- */

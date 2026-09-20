@@ -717,7 +717,13 @@ try {
     await open(student, '/programming/python-basics');
     await student.waitForSelector('.level-card', { timeout: 45000 });
     const cards = await student.$$eval('.level-card', (list) => list.length);
-    expect(cards === 250, `Python Basics shows ${cards} levels, expected 250`);
+    // Derived from the generated catalogue rather than pinned: the curriculum
+    // grows, and a hard-coded count turns every expansion into a failing test.
+    const pythonLevels = JSON.parse(
+      fs.readFileSync(path.join(ROOT, 'src', 'generated', 'programming-catalog.json'), 'utf8'),
+    ).categories['python-basics'].length;
+    expect(cards === pythonLevels, `Python Basics shows ${cards} levels, catalogue says ${pythonLevels}`);
+    expect(pythonLevels > 200, `catalogue only lists ${pythonLevels} Python levels`);
     await student.click('.open-lesson-btn');
     await student.waitForFunction(() => (document.querySelector('.panel-title')?.textContent ?? '').trim().length > 0, { timeout: 20000 });
     await student.click('#next-step-btn');

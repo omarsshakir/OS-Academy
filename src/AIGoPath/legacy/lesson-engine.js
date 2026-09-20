@@ -1,4 +1,5 @@
 import { syntaxHighlightPython } from "./python-highlight.js";
+import { byLessonOrder, inLessonOrder, reconcileUnlocks, unlockFrontiers } from "../data/lesson-order.js";
 
 /* =========================================================
    AIGoPath — lesson engine for the eight learning tracks.
@@ -46,15 +47,16 @@ const LEVEL_CATEGORIES = {
 const levelData = [
     // Level data now lives in the per-category files under /levels/.
     // Each levels/<category>.js file populates window.LEVELS[<category>].
-    // Edit those files to change questions; this just stitches them together.
-    ...(LEVELS["python-basics"] || []),
-    ...(LEVELS["applications"] || []),
-    ...(LEVELS["user-interface"] || []),
-    ...(LEVELS["artificial-intelligence"] || []),
-    ...(LEVELS["cyber-security"] || []),
-    ...(LEVELS["data-analysis"] || []),
-    ...(LEVELS["concept-fusion"] || []),
-    ...(LEVELS["concept-clarity"] || [])
+    // Edit those files to change questions; this just stitches them together,
+    // each track in lesson order (data/lesson-order.js).
+    ...inLessonOrder(LEVELS["python-basics"] || []),
+    ...inLessonOrder(LEVELS["applications"] || []),
+    ...inLessonOrder(LEVELS["user-interface"] || []),
+    ...inLessonOrder(LEVELS["artificial-intelligence"] || []),
+    ...inLessonOrder(LEVELS["cyber-security"] || []),
+    ...inLessonOrder(LEVELS["data-analysis"] || []),
+    ...inLessonOrder(LEVELS["concept-fusion"] || []),
+    ...inLessonOrder(LEVELS["concept-clarity"] || [])
 ];
 
   /* =========================
@@ -258,6 +260,7 @@ function dedentCode(code) {
       earnedBadges: state.earnedBadges,
 
       unlockedByCategory: state.unlockedByCategory,
+      unlockedFrontier: unlockFrontiers(levelData, state.unlockedByCategory),
 
       predictionAttempts: state.predictionAttempts,
       correctPredictions: state.correctPredictions,
@@ -296,6 +299,11 @@ function dedentCode(code) {
         ...(data.unlockedByCategory || {})
 
       };
+      // Lessons added to a track must not close lessons a learner had open,
+      // and must open for learners who had finished the track.
+      state.unlockedByCategory = reconcileUnlocks(
+        levelData, state.unlockedByCategory, data.unlockedFrontier || {}, state.completedLessons
+      );
 
       state.predictionAttempts = data.predictionAttempts || 0;
       state.correctPredictions = data.correctPredictions || 0;
@@ -716,7 +724,7 @@ function isLevelUnlocked(levelId) {
 
   const categoryLevels = levelData
     .filter((item) => item.category === level.category)
-    .sort((a, b) => a.id - b.id);
+    .sort(byLessonOrder);
 
   const positionInCategory =
     categoryLevels.findIndex((item) => item.id === levelId) + 1;
@@ -1090,7 +1098,7 @@ function updateLevelCardStyles() {
 
     const categoryLevels = levelData
       .filter((item) => item.category === level.category)
-      .sort((a, b) => a.id - b.id);
+      .sort(byLessonOrder);
 
     const positionInCategory =
       categoryLevels.findIndex((item) => item.id === levelId) + 1;
@@ -1489,7 +1497,7 @@ function updateLevelCardStyles() {
 
     const categoryLevels = levelData
       .filter((level) => level.category === currentLevel.category)
-      .sort((a, b) => a.id - b.id);
+      .sort(byLessonOrder);
 
     const currentIndex = categoryLevels.findIndex(
       (level) => level.id === state.currentLevelId
@@ -1527,7 +1535,7 @@ function updateLevelCardStyles() {
 
     const categoryLevels = levelData
       .filter((level) => level.category === currentLevel.category)
-      .sort((a, b) => a.id - b.id);
+      .sort(byLessonOrder);
 
     const currentIndex = categoryLevels.findIndex(
       (level) => level.id === state.currentLevelId
@@ -1803,7 +1811,7 @@ async function copyCurrentLessonCode() {
       if (!currentLevel || currentLevel.category !== pageCategory) {
         const catLevels = levelData
           .filter(l => l.category === pageCategory)
-          .sort((a, b) => a.id - b.id);
+          .sort(byLessonOrder);
         const firstUnlocked = catLevels.find(l => isLevelUnlocked(l.id)) || catLevels[0];
         if (firstUnlocked) state.currentLevelId = firstUnlocked.id;
       }

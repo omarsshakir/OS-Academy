@@ -1,0 +1,250 @@
+{
+  "id": "relative-clauses",
+  "title": "الجمل الموصولة",
+  "lesson": {
+    "explanation": "لوصف اسم بجملة كاملة — 'الرجل الذي جاء'، 'الكتاب الذي قرأته' — تحتاج السورانية إلى عنصرين معاً: لاحقة الإيزافه -ی على الاسم الموصوف، ثم الأداة کە، ثم الجملة.\n\nالمثال الأساسي: ئەو پیاوەی کە دێت = الرجل الذي يأتي. لاحظ ترتيبها: ئەو (اسم إشارة) + پیاو + ە (تعريف) + ی (إيزافه) + کە + الجملة.\n\nوإذا كان الاسم الموصوف مفعولاً داخل الجملة الموصولة تُطبَّق قاعدة الماضي المتعدّي نفسها: ئەو کتێبەی کە خوێندمەوە = الكتاب الذي قرأته، حيث الضمير -م داخل خوێندمەوە هو الفاعل.\n\nفي الكلام اليومي كثيراً ما تُحذف کە ويُكتفى بلاحقة -ی: ئەو پیاوەی دێت. كلاهما صحيح، والحذف أكثر شيوعاً في السورانية المحكية.",
+    "examples": [
+      {
+        "kurdish": "ئەو پیاوەی کە دێت، مامۆستایە.",
+        "english": "The man who is coming is a teacher.",
+        "note": "-ی على پیاوە ثم کە ثم الجملة الموصولة."
+      },
+      {
+        "kurdish": "ئەو کتێبەی کە خوێندمەوە زۆر باش بوو.",
+        "english": "The book that I read was very good.",
+        "note": "الضمير -م داخل الفعل هو الفاعل، لأن الفعل متعدٍّ في الماضي."
+      },
+      {
+        "kurdish": "ئەو شارەی کە لێی دەژیم گەورەیە.",
+        "english": "The city I live in is big.",
+        "note": "لێی تعني 'فيه' وتعود على الاسم الموصوف."
+      },
+      {
+        "kurdish": "ئەو کچەی دوێنێ بینیمان، خوشکی ئەحمەدە.",
+        "english": "The girl we saw yesterday is Ahmad's sister.",
+        "note": "کە محذوفة هنا، وهذا شائع في الكلام."
+      },
+      {
+        "kurdish": "ئەو خواردنەی کە دروستت کرد خۆش بوو.",
+        "english": "The food you made was delicious.",
+        "note": "-ت ضمير الفاعل اللاصق داخل الجملة الموصولة."
+      }
+    ]
+  },
+  "exercises": [
+    {
+      "id": "relative-clauses-001",
+      "type": "choiceExercise",
+      "prompt": "ما العنصران اللذان تحتاجهما الجملة الموصولة؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "کە فقط"
+        },
+        {
+          "id": "b",
+          "label": "لاحقة -ی على الاسم + کە"
+        },
+        {
+          "id": "c",
+          "label": "ئەگەر + الفعل"
+        },
+        {
+          "id": "d",
+          "label": "-ەوە في آخر الجملة"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "الإيزافه -ی ثم الأداة کە."
+    },
+    {
+      "id": "relative-clauses-002",
+      "type": "choiceExercise",
+      "prompt": "أي جملة تعني 'الرجل الذي جاء'؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "ئەو پیاوە هات"
+        },
+        {
+          "id": "b",
+          "label": "ئەو پیاوەی کە هات"
+        },
+        {
+          "id": "c",
+          "label": "پیاوێک هات"
+        },
+        {
+          "id": "d",
+          "label": "ئەو پیاوە کە"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "-ی + کە + الفعل."
+    },
+    {
+      "id": "relative-clauses-003",
+      "type": "choiceExercise",
+      "prompt": "في 'ئەو کتێبەی کە خوێندمەوە'، ماذا يدل عليه -م؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "المفعول"
+        },
+        {
+          "id": "b",
+          "label": "الفاعل: أنا"
+        },
+        {
+          "id": "c",
+          "label": "الملكية"
+        },
+        {
+          "id": "d",
+          "label": "الجمع"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "في الماضي المتعدّي يكون الضمير اللاصق هو الفاعل."
+    },
+    {
+      "id": "relative-clauses-004",
+      "type": "choiceExercise",
+      "prompt": "هل يجوز حذف کە؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "لا، أبداً"
+        },
+        {
+          "id": "b",
+          "label": "نعم، وهو شائع في الكلام مع بقاء -ی"
+        },
+        {
+          "id": "c",
+          "label": "نعم، مع حذف -ی أيضاً"
+        },
+        {
+          "id": "d",
+          "label": "فقط في الأسئلة"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "ئەو پیاوەی دێت صحيحة وشائعة."
+    },
+    {
+      "id": "relative-clauses-005",
+      "type": "textInputExercise",
+      "prompt": "ترجم إلى الإنجليزية:",
+      "context": "ئەو شارەی کە لێی دەژیم گەورەیە.",
+      "acceptableAnswers": [
+        "The city I live in is big.",
+        "The city where I live is big.",
+        "The city that I live in is big."
+      ],
+      "explanation": "لێی تربط الجملة الموصولة بالاسم الموصوف."
+    },
+    {
+      "id": "relative-clauses-006",
+      "type": "textInputExercise",
+      "prompt": "ترجم إلى الإنجليزية:",
+      "context": "ئەو خواردنەی کە دروستت کرد خۆش بوو.",
+      "acceptableAnswers": [
+        "The food you made was delicious.",
+        "The food that you made was tasty.",
+        "The food you made was tasty."
+      ],
+      "explanation": "-ت ضمير الفاعل اللاصق: أنتَ."
+    },
+    {
+      "id": "relative-clauses-007",
+      "type": "matchingExercise",
+      "prompt": "طابق الجملة الموصولة بترجمتها.",
+      "pairs": [
+        {
+          "left": "ئەو پیاوەی کە دێت",
+          "right": "الرجل الذي يأتي"
+        },
+        {
+          "left": "ئەو کتێبەی کە خوێندمەوە",
+          "right": "الكتاب الذي قرأته"
+        },
+        {
+          "left": "ئەو کچەی دوێنێ بینیمان",
+          "right": "الفتاة التي رأيناها أمس"
+        },
+        {
+          "left": "ئەو شارەی لێی دەژیم",
+          "right": "المدينة التي أسكن فيها"
+        }
+      ],
+      "explanation": "لاحظ لاحقة -ی في كل مثال."
+    },
+    {
+      "id": "relative-clauses-008",
+      "type": "reorderExercise",
+      "prompt": "رتّب الكلمات بالترتيب الصحيح.",
+      "tokens": [
+        "ئەو",
+        "پیاوەی",
+        "کە",
+        "دێت",
+        "مامۆستایە."
+      ],
+      "acceptableAnswers": [
+        "ئەو پیاوەی کە دێت مامۆستایە."
+      ],
+      "explanation": "الاسم الموصوف + -ی + کە + الجملة + الخبر."
+    },
+    {
+      "id": "relative-clauses-009",
+      "type": "completionExercise",
+      "prompt": "أكمل الجملة الموصولة.",
+      "passage": "ئەو کتێبە{{1}} کە دوێنێ{{2}} کڕی، زۆر باشە.",
+      "blanks": [
+        {
+          "id": "1",
+          "acceptableAnswers": [
+            "ی"
+          ]
+        },
+        {
+          "id": "2",
+          "acceptableAnswers": [
+            "م",
+            "ت",
+            "مان",
+            "تان",
+            "یان"
+          ]
+        }
+      ],
+      "explanation": "الفراغ الأول لاحقة الإيزافه -ی، والثاني ضمير الفاعل اللاصق. لاحظ أنه يلتصق بأول كلمة داخل الجملة الموصولة (دوێنێ) لا بالفعل."
+    },
+    {
+      "id": "relative-clauses-010",
+      "type": "choiceExercise",
+      "prompt": "ما الخطأ في 'ئەو پیاوە کە دێت'؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "لا خطأ"
+        },
+        {
+          "id": "b",
+          "label": "نقصت لاحقة الإيزافه -ی على پیاوە"
+        },
+        {
+          "id": "c",
+          "label": "کە زائدة"
+        },
+        {
+          "id": "d",
+          "label": "الفعل يجب أن يكون ماضياً"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "الصواب: ئەو پیاوەی کە دێت."
+    }
+  ]
+}
