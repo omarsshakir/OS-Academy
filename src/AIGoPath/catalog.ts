@@ -1,14 +1,32 @@
 import catalog from '@/generated/programming-catalog.json';
 
 /**
- * The Programming platform's structure: AIGoPath's eight learning tracks, its
- * three reference libraries and its practice areas. Public metadata only —
- * the lessons themselves load with the private Programming bundle.
+ * The Programming platform's structure: AIGoPath's learning tracks, its three
+ * reference libraries and its practice areas. Public metadata only — the
+ * lessons themselves load with the private Programming bundle.
+ *
+ * Tracks come in two modes, and they are not interchangeable:
+ *
+ *   curriculum  a sequence. Each lesson builds on the one before it, so the
+ *               track opens one lesson at a time and the order is the course.
+ *   clarity     a concept library. Every level is a self-contained example of
+ *               exactly one idea, so none of them is locked behind any other
+ *               and a learner can open any concept directly. The canonical
+ *               list of these lives in data/lesson-order.js (CLARITY_TRACKS),
+ *               which is what the lesson engine and the generator both read.
+ *
+ * Both modes cover the same subjects. A learner working through Artificial
+ * Intelligence and a learner who just needs "what is recall, exactly?" are
+ * doing different things, and merging the two into one lesson list would
+ * serve neither.
  */
 
 export type ProgrammingCategoryId =
   | 'python-basics' | 'applications' | 'user-interface' | 'artificial-intelligence'
-  | 'cyber-security' | 'data-analysis' | 'concept-fusion' | 'concept-clarity';
+  | 'cyber-security' | 'data-analysis' | 'concept-fusion' | 'concept-clarity'
+  | 'ai-clarity' | 'security-clarity' | 'data-clarity' | 'apps-clarity' | 'ui-clarity';
+
+export type ProgrammingMode = 'curriculum' | 'clarity';
 
 export interface ProgrammingCategory {
   id: ProgrammingCategoryId;
@@ -18,6 +36,10 @@ export interface ProgrammingCategory {
   /** Page theme (matches the category's own accent palette). */
   description: string;
   cta: string;
+  /** How this track is learned — see the note above. Curriculum unless stated. */
+  mode?: ProgrammingMode;
+  /** For a clarity track, the curriculum track whose subject it explains. */
+  explains?: ProgrammingCategoryId;
 }
 
 export const PROGRAMMING_CATEGORIES: ProgrammingCategory[] = [
@@ -86,14 +108,86 @@ export const PROGRAMMING_CATEGORIES: ProgrammingCategory[] = [
   },
   {
     id: 'concept-clarity',
-    title: 'Concept Clarity',
+    title: 'Concept Clarity — Python',
     image: 'clean-code.png',
     emoji: '💠',
     description:
       'The same concepts as Concept Fusion, taught the opposite way — one short, self-contained example per level.',
-    cta: 'Start Learning',
+    cta: 'Open a Concept',
+    mode: 'clarity',
+    explains: 'python-basics',
+  },
+  {
+    id: 'ai-clarity',
+    title: 'Concept Clarity — AI',
+    image: 'ai.png',
+    emoji: '💠',
+    description:
+      'Every idea the AI course relies on, one at a time: dataset, feature, loss, overfitting, precision and recall, embeddings, context windows, drift.',
+    cta: 'Open a Concept',
+    mode: 'clarity',
+    explains: 'artificial-intelligence',
+  },
+  {
+    id: 'security-clarity',
+    title: 'Concept Clarity — Security',
+    image: 'cyber-security.png',
+    emoji: '💠',
+    description:
+      'The security vocabulary on its own terms: hashing versus encryption, salts, entropy, timing-safe comparison, authentication versus authorisation, injection, least privilege.',
+    cta: 'Open a Concept',
+    mode: 'clarity',
+    explains: 'cyber-security',
+  },
+  {
+    id: 'data-clarity',
+    title: 'Concept Clarity — Data',
+    image: 'data-analysis.png',
+    emoji: '💠',
+    description:
+      'One idea per example across the data vocabulary: tidy data, joins, aggregation, mean against median, sampling, correlation, confidence, seasonality.',
+    cta: 'Open a Concept',
+    mode: 'clarity',
+    explains: 'data-analysis',
+  },
+  {
+    id: 'apps-clarity',
+    title: 'Concept Clarity — Apps',
+    image: 'application.png',
+    emoji: '💠',
+    description:
+      'What application development is actually made of: modules, dependencies, configuration, HTTP verbs, status codes, schemas, transactions, migrations, logging, tests.',
+    cta: 'Open a Concept',
+    mode: 'clarity',
+    explains: 'applications',
+  },
+  {
+    id: 'ui-clarity',
+    title: 'Concept Clarity — UI',
+    image: 'ui.png',
+    emoji: '💠',
+    description:
+      'Interface ideas in isolation: state, events, rendering, layout, validation, focus order, contrast, empty states, debouncing, optimistic updates.',
+    cta: 'Open a Concept',
+    mode: 'clarity',
+    explains: 'user-interface',
   },
 ];
+
+/** True when a track is a concept library rather than a sequence of lessons. */
+export const isClarityCategory = (id: ProgrammingCategoryId): boolean =>
+  PROGRAMMING_CATEGORY_BY_ID[id]?.mode === 'clarity';
+
+/** The progressive courses, in the order the platform presents them. */
+export const CURRICULUM_CATEGORIES = PROGRAMMING_CATEGORIES.filter((c) => c.mode !== 'clarity');
+
+/** The concept libraries, in the same order. */
+export const CLARITY_CATEGORIES = PROGRAMMING_CATEGORIES.filter((c) => c.mode === 'clarity');
+
+/** The concept library that explains a curriculum track's subject, if there is one. */
+export const clarityCompanion = (
+  id: ProgrammingCategoryId,
+): ProgrammingCategory | undefined => CLARITY_CATEGORIES.find((c) => c.explains === id);
 
 export const PROGRAMMING_CATEGORY_BY_ID = Object.fromEntries(
   PROGRAMMING_CATEGORIES.map((category) => [category.id, category]),

@@ -16,6 +16,34 @@
    lessons alone, in id order, which is what they meant when saved.
    ========================================================= */
 
+/**
+ * Concept Clarity tracks.
+ *
+ * A curriculum track is a sequence: each lesson builds on the one before it,
+ * so it opens one lesson at a time. A Concept Clarity track is the opposite
+ * design — every level is a self-contained example of exactly one idea, with
+ * nothing carried over from the level before it. Gating those sequentially
+ * would contradict the thing that makes them useful: a learner who does not
+ * understand decorators should be able to open "Decorators" and read it,
+ * without first working through everything numbered below it.
+ *
+ * So these tracks are never locked. They are a concept library, not a course.
+ * This list is the single source of truth: the lesson engine reads it to
+ * decide what is open, the catalogue generator copies it into the generated
+ * index for the UI, and the content validator checks the two agree.
+ */
+export const CLARITY_TRACKS = [
+  "concept-clarity",      // Python
+  "ai-clarity",           // Artificial Intelligence
+  "security-clarity",     // Cybersecurity
+  "data-clarity",         // Data Analysis
+  "apps-clarity",         // Application Development
+  "ui-clarity",           // UI Development
+];
+
+/** True when a track is a concept library rather than a sequence. */
+export const isClarityTrack = (category) => CLARITY_TRACKS.includes(category);
+
 export const lessonOrder = (level) => (typeof level.order === "number" ? level.order : level.id);
 
 export const byLessonOrder = (a, b) => lessonOrder(a) - lessonOrder(b);
@@ -40,6 +68,13 @@ export function reconcileUnlocks(levels, counts = {}, frontiers = {}, completed 
   const result = { ...counts };
   for (const [category, list] of Object.entries(byCategory)) {
     const ordered = inLessonOrder(list);
+
+    // Concept Clarity: every concept is independently accessible, always.
+    if (isClarityTrack(category)) {
+      result[category] = ordered.length;
+      continue;
+    }
+
     let open = 1;
 
     const frontier = ordered.findIndex((level) => level.id === frontiers[category]);

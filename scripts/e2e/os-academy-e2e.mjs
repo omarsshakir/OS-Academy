@@ -234,8 +234,10 @@ async function newPage(context, { mobile = false } = {}) {
     if (!ownOrigin(url) || reason.includes('ERR_ABORTED')) return;
     page.problems.push(`request failed: ${reason} ${url}`);
   });
+  page.fetched = [];
   page.on('response', (response) => {
     const url = response.url();
+    if (ownOrigin(url)) page.fetched.push(url);
     if (!ownOrigin(url) || response.status() < 400) return;
     if (response.status() === 401 && SESSION_PROBE.test(url)) return;
     page.problems.push(`HTTP ${response.status()} ${url}`);
@@ -734,6 +736,65 @@ try {
     assertClean(student, 'lesson');
   });
 
+  await test('AIGoPath: a course page does not download the concept libraries', async () => {
+    const catalogue = JSON.parse(
+      fs.readFileSync(path.join(ROOT, 'src', 'generated', 'programming-catalog.json'), 'utf8'),
+    );
+    const isLibraryChunk = (url) => catalogue.clarityTracks
+      .some((track) => new RegExp(`/${track}-[A-Za-z0-9_-]+\\.js$`).test(url));
+
+    // A curriculum page needs none of their content: the engine counts and
+    // reconciles unlocks from the level index instead.
+    student.fetched.length = 0;
+    await open(student, '/programming/python-basics');
+    await student.waitForSelector('.level-card', { timeout: 45000 });
+    const onCourse = student.fetched.filter(isLibraryChunk);
+    expect(onCourse.length === 0, `a course page fetched ${onCourse.join(', ')}`);
+
+    // Opening one library fetches that library, and still none of the others.
+    const [first, second] = catalogue.clarityTracks;
+    student.fetched.length = 0;
+    await open(student, `/programming/${first}`);
+    await student.waitForSelector('.level-card', { timeout: 45000 });
+    const fetched = student.fetched.filter(isLibraryChunk);
+    expect(fetched.length === 1, `opening ${first} fetched ${fetched.length} libraries`);
+    expect(fetched[0].includes(first), `opening ${first} fetched ${fetched[0]}`);
+    expect(!fetched.some((url) => url.includes(second)), `opening ${first} also fetched ${second}`);
+
+    // The totals still span every track, loaded or not.
+    const total = await student.$eval('.stat-box .stat-number', (el) => Number(el.textContent));
+    expect(total === catalogue.levels, `Total Levels shows ${total}, catalogue says ${catalogue.levels}`);
+  });
+
+  await test('AIGoPath: every Concept Clarity concept is open, with no sequence to follow', async () => {
+    const catalogue = JSON.parse(
+      fs.readFileSync(path.join(ROOT, 'src', 'generated', 'programming-catalog.json'), 'utf8'),
+    );
+    expect(catalogue.clarityTracks.length >= 2, 'the catalogue lists no concept libraries');
+    for (const track of catalogue.clarityTracks) {
+      await open(student, `/programming/${track}`);
+      await student.waitForSelector('.level-card', { timeout: 45000 });
+      const cards = await student.$$eval('.level-card', (list) => list.map((el) => el.dataset.locked));
+      const expected = catalogue.categories[track].length;
+      expect(cards.length === expected, `${track} shows ${cards.length} concepts, catalogue says ${expected}`);
+      const locked = cards.filter((value) => value === 'true').length;
+      // This is the whole point of the mode: concept 50 must not need concepts 1-49.
+      expect(locked === 0, `${track} locks ${locked} of ${cards.length} concepts`);
+    }
+    // The last concept of a library opens directly, without touching the first.
+    const last = catalogue.clarityTracks[catalogue.clarityTracks.length - 1];
+    await open(student, `/programming/${last}`);
+    await student.waitForSelector('.level-card', { timeout: 45000 });
+    await student.$$eval('.level-card', (list) => list[list.length - 1]
+      .querySelector('.open-lesson-btn').click());
+    await student.waitForFunction(
+      () => (document.querySelector('.panel-title')?.textContent ?? '').trim().length > 0,
+      { timeout: 20000 },
+    );
+    const title = await student.$eval('.panel-title', (el) => el.textContent.trim());
+    expect(title.length > 0, 'the last concept did not open');
+  });
+
   await test('AIGoPath: reference libraries, entry pages, refresh and old addresses', async () => {
     await open(student, '/programming/fundamentals');
     await student.waitForSelector('#fc-grid a', { timeout: 30000 });
@@ -1111,7 +1172,8 @@ try {
     await signIn(phone, 'kurdishLearner', '/kurdish');
     for (const url of ['/kurdish', '/kurdish/vocabulary']) await measure(url);
     await signIn(phone, 'programmingStudent', '/programming');
-    for (const url of ['/programming', '/programming/python-basics', '/programming/fundamentals', '/programming/exam']) {
+    for (const url of ['/programming', '/programming/python-basics', '/programming/fundamentals',
+      '/programming/exam', '/programming/ai-clarity', '/programming/ui-clarity']) {
       await measure(url);
     }
     expect(wide.length === 0, wide.join('\n'));

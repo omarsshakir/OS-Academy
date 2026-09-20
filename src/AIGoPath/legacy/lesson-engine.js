@@ -1,15 +1,19 @@
 import { syntaxHighlightPython } from "./python-highlight.js";
-import { byLessonOrder, inLessonOrder, reconcileUnlocks, unlockFrontiers } from "../data/lesson-order.js";
+import { byLessonOrder, inLessonOrder, isClarityTrack, reconcileUnlocks, unlockFrontiers } from "../data/lesson-order.js";
 
 /* =========================================================
-   AIGoPath — lesson engine for the eight learning tracks.
+   AIGoPath — lesson engine for the curriculum tracks and the
+   Concept Clarity libraries.
 
    Originally script.js, run on DOMContentLoaded of every category page.
    In OS Academy it is mounted by the category route and receives:
 
      ctx.category   the track shown on this page
-     ctx.levels     every track's levels, keyed by category (the XP and
-                    "Total Levels" figures span all tracks, as before)
+     ctx.levels     the loaded tracks' levels, keyed by category
+     ctx.levelIndex every lesson in the platform as { id, category, order? },
+                    including tracks whose content this page did not load.
+                    The XP and "Total Levels" figures span all tracks, as
+                    before, and unlocks are reconciled across all of them.
      ctx.life       lifecycle: document/window listeners, timers and
                     observers registered through it are removed on unmount
    ========================================================= */
@@ -39,7 +43,14 @@ const LEVEL_CATEGORIES = {
   CYBER_SECURITY: "cyber-security",
   DATA_ANALYSIS: "data-analysis",
   CONCEPT_FUSION: "concept-fusion",
-  CONCEPT_CLARITY: "concept-clarity"
+  CONCEPT_CLARITY: "concept-clarity",
+  // Concept Clarity for the other technical courses. Same mode: each
+  // level is one self-contained idea, and none of them is ever locked.
+  AI_CLARITY: "ai-clarity",
+  SECURITY_CLARITY: "security-clarity",
+  DATA_CLARITY: "data-clarity",
+  APPS_CLARITY: "apps-clarity",
+  UI_CLARITY: "ui-clarity"
 };
 
 
@@ -56,8 +67,20 @@ const levelData = [
     ...inLessonOrder(LEVELS["cyber-security"] || []),
     ...inLessonOrder(LEVELS["data-analysis"] || []),
     ...inLessonOrder(LEVELS["concept-fusion"] || []),
-    ...inLessonOrder(LEVELS["concept-clarity"] || [])
+    ...inLessonOrder(LEVELS["concept-clarity"] || []),
+    ...inLessonOrder(LEVELS["ai-clarity"] || []),
+    ...inLessonOrder(LEVELS["security-clarity"] || []),
+    ...inLessonOrder(LEVELS["data-clarity"] || []),
+    ...inLessonOrder(LEVELS["apps-clarity"] || []),
+    ...inLessonOrder(LEVELS["ui-clarity"] || [])
 ];
+
+  // levelData is what this page can render; levelIndex is every lesson in the
+  // platform as { id, category, order? }, including the concept libraries whose
+  // content this page did not load. Counting and unlock reconciliation read the
+  // index, so they span every track exactly as they did when all of them were
+  // loaded. A caller that supplies no index gets the old behaviour.
+  const levelIndex = ctx.levelIndex ?? levelData;
 
   /* =========================
      2. DOM References
@@ -71,7 +94,12 @@ const levelData = [
       [LEVEL_CATEGORIES.CYBER_SECURITY]: document.getElementById("cyber-security-grid"),
       [LEVEL_CATEGORIES.DATA_ANALYSIS]: document.getElementById("data-analysis-grid"),
       [LEVEL_CATEGORIES.CONCEPT_FUSION]: document.getElementById("concept-fusion-grid"),
-      [LEVEL_CATEGORIES.CONCEPT_CLARITY]: document.getElementById("concept-clarity-grid")
+      [LEVEL_CATEGORIES.CONCEPT_CLARITY]: document.getElementById("concept-clarity-grid"),
+      [LEVEL_CATEGORIES.AI_CLARITY]: document.getElementById("ai-clarity-grid"),
+      [LEVEL_CATEGORIES.SECURITY_CLARITY]: document.getElementById("security-clarity-grid"),
+      [LEVEL_CATEGORIES.DATA_CLARITY]: document.getElementById("data-clarity-grid"),
+      [LEVEL_CATEGORIES.APPS_CLARITY]: document.getElementById("apps-clarity-grid"),
+      [LEVEL_CATEGORIES.UI_CLARITY]: document.getElementById("ui-clarity-grid")
     },
     levelCards: [],
     lessonPanel: document.querySelector(".lesson-panel"),
@@ -119,7 +147,12 @@ const levelData = [
       [LEVEL_CATEGORIES.CYBER_SECURITY]: 1,
       [LEVEL_CATEGORIES.DATA_ANALYSIS]: 1,
       [LEVEL_CATEGORIES.CONCEPT_FUSION]: 1,
-      [LEVEL_CATEGORIES.CONCEPT_CLARITY]: 1
+      [LEVEL_CATEGORIES.CONCEPT_CLARITY]: 1,
+      [LEVEL_CATEGORIES.AI_CLARITY]: 1,
+      [LEVEL_CATEGORIES.SECURITY_CLARITY]: 1,
+      [LEVEL_CATEGORIES.DATA_CLARITY]: 1,
+      [LEVEL_CATEGORIES.APPS_CLARITY]: 1,
+      [LEVEL_CATEGORIES.UI_CLARITY]: 1
     },
 
     predictionAttempts: 0,
@@ -260,7 +293,7 @@ function dedentCode(code) {
       earnedBadges: state.earnedBadges,
 
       unlockedByCategory: state.unlockedByCategory,
-      unlockedFrontier: unlockFrontiers(levelData, state.unlockedByCategory),
+      unlockedFrontier: unlockFrontiers(levelIndex, state.unlockedByCategory),
 
       predictionAttempts: state.predictionAttempts,
       correctPredictions: state.correctPredictions,
@@ -296,13 +329,18 @@ function dedentCode(code) {
         [LEVEL_CATEGORIES.DATA_ANALYSIS]: 1,
         [LEVEL_CATEGORIES.CONCEPT_FUSION]: 1,
         [LEVEL_CATEGORIES.CONCEPT_CLARITY]: 1,
+        [LEVEL_CATEGORIES.AI_CLARITY]: 1,
+        [LEVEL_CATEGORIES.SECURITY_CLARITY]: 1,
+        [LEVEL_CATEGORIES.DATA_CLARITY]: 1,
+        [LEVEL_CATEGORIES.APPS_CLARITY]: 1,
+        [LEVEL_CATEGORIES.UI_CLARITY]: 1,
         ...(data.unlockedByCategory || {})
 
       };
       // Lessons added to a track must not close lessons a learner had open,
       // and must open for learners who had finished the track.
       state.unlockedByCategory = reconcileUnlocks(
-        levelData, state.unlockedByCategory, data.unlockedFrontier || {}, state.completedLessons
+        levelIndex, state.unlockedByCategory, data.unlockedFrontier || {}, state.completedLessons
       );
 
       state.predictionAttempts = data.predictionAttempts || 0;
@@ -731,6 +769,10 @@ function isLevelUnlocked(levelId) {
 
   if (positionInCategory <= 0) return false;
 
+  // Concept Clarity is a concept library: every concept stands on its own, so
+  // none of them is ever locked behind the ones numbered before it.
+  if (isClarityTrack(level.category)) return true;
+
   // Always unlock the first lesson in every category
   if (positionInCategory === 1) return true;
 
@@ -1134,20 +1176,20 @@ function updateLevelCardStyles() {
       0
     );
 
-    const maxXP = levelData.length * 180;
+    const maxXP = levelIndex.length * 180;
     if (dom.progressFill) {
       const percent = maxXP > 0 ? Math.min(100, Math.round((xp / maxXP) * 100)) : 0;
       dom.progressFill.style.width = `${percent}%`;
     }
 
     if (dom.xpText) {
-      dom.xpText.textContent = `${xp} XP earned — ${state.completedLessons.size} of ${levelData.length} lessons completed`;
+      dom.xpText.textContent = `${xp} XP earned — ${state.completedLessons.size} of ${levelIndex.length} lessons completed`;
     }
 
     if (dom.statBoxes.length >= 4) {
-      dom.statBoxes[0].querySelector(".stat-number").textContent = String(levelData.length);
+      dom.statBoxes[0].querySelector(".stat-number").textContent = String(levelIndex.length);
       dom.statBoxes[1].querySelector(".stat-number").textContent = String(totalUnlockedLevels);
-      dom.statBoxes[2].querySelector(".stat-number").textContent = String(levelData.length - state.completedLessons.size);
+      dom.statBoxes[2].querySelector(".stat-number").textContent = String(levelIndex.length - state.completedLessons.size);
       dom.statBoxes[3].querySelector(".stat-number").textContent = String(state.completedLessons.size);
 
       dom.statBoxes[0].querySelector(".stat-label").textContent = "Total Levels";
@@ -1771,25 +1813,28 @@ async function copyCurrentLessonCode() {
   /* =========================
      15. Initialize
      ========================= */
-  // Count the levels that actually exist in each category (derived from
-  // levelData) and write those numbers into the UI. Because this reads the
-  // data directly, adding or removing a level automatically updates every
+  // Count the levels that actually exist in each category (derived from the
+  // level index, which spans every track whether or not this page loaded its
+  // content) and write those numbers into the UI. Because this reads the data
+  // directly, adding or removing a level automatically updates every
   // "N Levels" label and the homepage totals — no manual editing needed.
   function updateLevelCounts() {
     const counts = {};
-    levelData.forEach((level) => {
+    levelIndex.forEach((level) => {
       counts[level.category] = (counts[level.category] || 0) + 1;
     });
 
     // Per-category labels: <... data-level-count="python-basics">N Levels</...>
+    // A label may name its own noun, which the concept libraries use.
     document.querySelectorAll("[data-level-count]").forEach((el) => {
       const key = el.getAttribute("data-level-count");
-      el.textContent = `${counts[key] || 0} Levels`;
+      const noun = el.getAttribute("data-count-noun") || "Levels";
+      el.textContent = `${counts[key] || 0} ${noun}`;
     });
 
     // Homepage hero totals (number only, the word lives in a sibling label)
     const totalEl = document.querySelector("[data-level-total]");
-    if (totalEl) totalEl.textContent = levelData.length;
+    if (totalEl) totalEl.textContent = levelIndex.length;
 
     const categoryEl = document.querySelector("[data-category-total]");
     if (categoryEl) categoryEl.textContent = Object.keys(counts).length;

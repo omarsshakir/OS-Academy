@@ -96,6 +96,24 @@ function modulesOf(id: TrackId, spec: Array<[string, string[], string]>): Course
     .filter((module) => module.count > 0);
 }
 
+/**
+ * A course's Concept Clarity library.
+ *
+ * This is a second way to learn the same subject, not more curriculum: every
+ * concept is a short self-contained example and none of them is locked behind
+ * another, so a learner can open one directly. The count comes from the
+ * generated catalogue, which is generated from the lesson data itself.
+ */
+const clarityModule = (id: TrackId, detail: string): CourseModule => ({
+  title: 'Concept Clarity',
+  detail,
+  count: track(id),
+  unit: 'concepts',
+});
+
+/** How many concepts a course's clarity library holds — for the facts strip. */
+const conceptClarityCount = (id: TrackId) => track(id);
+
 const n = (value: number) => value.toLocaleString('en-US');
 const tech = programmingCatalog;
 const pythonLevels = track('python-basics') + track('concept-fusion') + track('concept-clarity');
@@ -150,12 +168,9 @@ const technology: Course[] = [
         count: track('concept-fusion'),
         unit: 'levels',
       },
-      {
-        title: 'Concept Clarity',
-        detail: 'The same concepts taught the opposite way: one short, self-contained example per level.',
-        count: track('concept-clarity'),
-        unit: 'levels',
-      },
+      clarityModule('concept-clarity',
+        'The same concepts taught the opposite way: one short, self-contained example '
+        + 'per concept, none of them locked behind any other.'),
       {
         title: 'Debugging Practice',
         detail: 'Real programs with one deliberate bug each. Find it, fix it, and let the tests confirm your fix.',
@@ -217,7 +232,8 @@ const technology: Course[] = [
       'Developers adding AI features to their applications',
     ],
     prerequisites: ['Comfortable Python (the Python Programming course covers it)', 'Basic maths: averages, percentages, simple algebra'],
-    modules: modulesOf('artificial-intelligence', [
+    modules: [
+      ...modulesOf('artificial-intelligence', [
       ['AI Foundations', ['Foundations'], 'What AI can and cannot do, data and features, a first model built by hand, baselines, overfitting and honest evaluation.'],
       ['Machine Learning from Scratch', ['ML from Scratch'], 'k-nearest neighbours, logistic regression, Naive Bayes, decision trees, k-means and regularisation, implemented line by line.'],
       ['Machine Learning with Libraries', ['ML'], 'Decision trees, random forests, logistic regression, SVMs, clustering, cross-validation, feature engineering, PCA, anomaly detection, SHAP explanations and ML pipelines.'],
@@ -232,9 +248,13 @@ const technology: Course[] = [
       ['Responsible AI', ['Responsible AI'], 'Privacy, prompt injection, fairness, model documentation, knowing when to abstain and detecting drift.'],
       ['AI in Production', ['Production'], 'AI agents, workflow automation, AI APIs, model deployment, and a capstone AI system.'],
       ['AI Projects', ['AI Projects'], 'End-to-end builds, from a spam filter and a recommender to a guarded support assistant.'],
-    ]),
+      ]),
+      clarityModule('ai-clarity',
+        'Every idea the course relies on, one at a time: dataset, feature, loss, gradient descent, overfitting, precision and recall, embeddings, context windows and drift — each a short example you can open on its own.'),
+    ],
     facts: [
       { value: n(track('artificial-intelligence')), label: 'hands-on lessons' },
+      { value: n(conceptClarityCount('ai-clarity')), label: 'Concept Clarity concepts' },
       { value: MODULES, label: 'modules' },
       { value: 'Capstone', label: 'AI system project' },
     ],
@@ -268,7 +288,8 @@ const technology: Course[] = [
       'IT staff who want to understand security from the inside',
     ],
     prerequisites: ['Comfortable Python (the Python Programming course covers it)'],
-    modules: modulesOf('cyber-security', [
+    modules: [
+      ...modulesOf('cyber-security', [
       ['Security Foundations', ['Security Foundations'], 'Confidentiality, integrity and availability, risk, threat modelling, defence in depth, least privilege and the attacker mindset.'],
       ['Networking for Security', ['Networking'], 'Addressing and ports, TCP, DNS, HTTP, TLS, segmentation, flow logs and reading traffic for signs of trouble.'],
       ['Operating System Security', ['OS Security'], 'Permissions, accounts and groups, privilege escalation paths, services, logs and practical hardening.'],
@@ -282,9 +303,13 @@ const technology: Course[] = [
       ['Network Security', ['Network Security'], 'Port scanning, traffic analysis, TLS connections, DNS checks, DDoS detection, firewall rules, proxies and VPN concepts.'],
       ['Security Assessment', ['Security Assessment', 'Security Testing', 'Maintenance', 'Compliance'], 'Scope and authorisation, discovery in a private lab, CVSS scoring, validating findings, patch management and reporting.'],
       ['Capstone Project', ['Advanced'], 'Bring it all together in a complete security suite.'],
-    ]),
+      ]),
+      clarityModule('security-clarity',
+        'The security vocabulary in isolation: hashing against encryption, salts and work factors, entropy, timing-safe comparison, authentication against authorisation, injection, least privilege and secrets management.'),
+    ],
     facts: [
       { value: n(track('cyber-security')), label: 'hands-on lessons' },
+      { value: n(conceptClarityCount('security-clarity')), label: 'Concept Clarity concepts' },
       { value: MODULES, label: 'modules' },
       { value: 'Capstone', label: 'security suite project' },
     ],
@@ -318,7 +343,8 @@ const technology: Course[] = [
       'Students who need analysis for research or projects',
     ],
     prerequisites: ['Comfortable Python (the Python Programming course covers it)'],
-    modules: modulesOf('data-analysis', [
+    modules: [
+      ...modulesOf('data-analysis', [
       ['Data Analysis Foundations', ['Data Foundations'], 'Asking a precise question, measurement scales, reading CSV files, tidy data, averages, spread, distributions, outliers and grouping.'],
       ['SQL for Analysts', ['SQL'], 'Querying and filtering, aggregation, HAVING, joins, subqueries, common table expressions, window functions, dates, NULLs, indexes and table design.'],
       ['Cleaning & Data Quality', ['Cleaning', 'Quality'], 'Profiling a messy file, parsing numbers and dates, normalising categories, validation and quarantine, duplicates, missing data, units and joining sources.'],
@@ -331,9 +357,13 @@ const technology: Course[] = [
       ['Business Analytics', ['Analytics'], 'Cohort retention, RFM segmentation, clustering and regression diagnostics.'],
       ['Performance & Pipelines', ['Performance', 'Engineering', 'Capstone'], 'Memory optimisation, large files in chunks, composable pipelines and a production analytics pipeline.'],
       ['Analysis Projects', ['Projects'], 'Server logs, surveys, spending statements, sales pipelines, sensor quality, text feedback and a full capstone analysis.'],
-    ]),
+      ]),
+      clarityModule('data-clarity',
+        'One idea per example across the data vocabulary: tidy data, keys, joins and fan-out, mean against median, skew, percentiles, sampling bias, confidence, seasonality and Simpson’s paradox.'),
+    ],
     facts: [
       { value: n(track('data-analysis')), label: 'hands-on lessons' },
+      { value: n(conceptClarityCount('data-clarity')), label: 'Concept Clarity concepts' },
       { value: MODULES, label: 'modules' },
       { value: 'Capstone', label: 'analytics pipeline' },
     ],
@@ -366,7 +396,8 @@ const technology: Course[] = [
       'Anyone automating work with their own tools',
     ],
     prerequisites: ['Comfortable Python (the Python Programming course covers it)'],
-    modules: modulesOf('applications', [
+    modules: [
+      ...modulesOf('applications', [
       ['Application Architecture', ['Architecture'], 'Layers, separating logic from input and output, domain models, dependencies as parameters, configuration, error design, logging and a walking skeleton.'],
       ['HTTP & API Design', ['APIs', 'HTTP', 'JWT', 'Routing', 'Cache', 'Threading'], 'HTTP by hand, resource design, status codes, validation, error envelopes, pagination, idempotency, authentication, rate limiting, versioning and testing a running service.'],
       ['Persistence & Databases', ['Persistence', 'SQLAlchemy', 'CRUD', 'Alembic', 'Builder', 'Backup'], 'Schema constraints, transactions, migrations, the repository pattern, the N+1 problem, concurrent updates, connection pools, caching, backups and restore drills.'],
@@ -379,9 +410,13 @@ const technology: Course[] = [
       ['Security & Secrets', ['Encrypt', 'Secrets', 'AES'], 'Password and credential managers, API-key storage and file encryption.'],
       ['Automation & Operations', ['Schedule', 'Batch', 'Logging', 'Monitor'], 'Task schedulers, batch processing, log analysis and system monitoring.'],
       ['Complete Projects', ['Management', 'Finance', 'Wiki', 'Collab', 'Integration'], 'A project manager, budget tracker, personal wiki, collaborative notes and a full-stack suite.'],
-    ]),
+      ]),
+      clarityModule('apps-clarity',
+        'What application development is made of: modules and packages, dependencies and pinning, configuration, HTTP verbs and status codes, schemas, transactions, migrations, idempotency, timeouts, logging and tests.'),
+    ],
     facts: [
       { value: n(track('applications')), label: 'hands-on lessons' },
+      { value: n(conceptClarityCount('apps-clarity')), label: 'Concept Clarity concepts' },
       { value: MODULES, label: 'modules' },
       { value: 'Full-stack', label: 'capstone suite' },
     ],
@@ -414,7 +449,8 @@ const technology: Course[] = [
       'Learners interested in interaction and interface design',
     ],
     prerequisites: ['Comfortable Python (the Python Programming course covers it)'],
-    modules: modulesOf('user-interface', [
+    modules: [
+      ...modulesOf('user-interface', [
       ['Interface Foundations', ['UI Foundations'], 'Model-view-update, the box model, distributing space, spacing scales, visual hierarchy, colour contrast, type scale, design tokens and dark themes.'],
       ['Interaction & State', ['Interaction'], 'Event loops, UI state machines, validation timing, debounce and throttle, keyboard focus, undo, optimistic updates, disclosure and perceived speed.'],
       ['Structure & Content', ['Structure'], 'Navigation depth, card sorting, content-driven breakpoints, long lists, readable tables, the states every screen has, notifications, microcopy and right-to-left support.'],
@@ -428,9 +464,13 @@ const technology: Course[] = [
       ['Accessibility & Internationalisation', ['UX'], 'Keyboard navigation, accessibility and interfaces in several languages.'],
       ['Performance, Testing & Graphics', ['Performance', 'Testing', 'Graphics', 'Networking'], 'High-performance rendering, UI testing, animation and real-time collaboration.'],
       ['Capstone Project', ['Capstone'], 'A complete, professional application.'],
-    ]),
+      ]),
+      clarityModule('ui-clarity',
+        'Interface ideas on their own: state, props, events, rendering, controlled inputs, layout and responsive design, contrast, focus management, empty states, debouncing, optimistic updates and design tokens.'),
+    ],
     facts: [
       { value: n(track('user-interface')), label: 'hands-on lessons' },
+      { value: n(conceptClarityCount('ui-clarity')), label: 'Concept Clarity concepts' },
       { value: MODULES, label: 'modules' },
       { value: 'Capstone', label: 'professional application' },
     ],

@@ -9,6 +9,8 @@ export function mountProgrammingHome(root, ctx) {
   const counts = ctx.counts || {};
   root.querySelectorAll("[data-level-count]").forEach((el) => {
     const key = el.getAttribute("data-level-count");
-    el.textContent = `${counts[key] || 0} Levels`;
+    // Concept libraries count concepts, not levels; the label says which.
+    const noun = el.getAttribute("data-count-noun") || "Levels";
+    el.textContent = `${counts[key] || 0} ${noun}`;
   });
 }

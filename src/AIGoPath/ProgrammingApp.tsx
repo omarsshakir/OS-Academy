@@ -15,13 +15,14 @@ import { readProgrammingProgress } from '@/shared/progress/summaries';
 import { useStorageVersion } from '@/shared/progress/useStorageVersion';
 import { readJson } from '@/shared/utilities/storage';
 import {
-  PROGRAMMING_CATALOG, PROGRAMMING_CATEGORIES, programmingAsset, type ProgrammingCategoryId,
+  CLARITY_CATEGORIES, CURRICULUM_CATEGORIES, PROGRAMMING_CATALOG, PROGRAMMING_CATEGORIES,
+  programmingAsset, type ProgrammingCategoryId,
 } from './catalog';
 import {
   mountBugBounty, mountChatTutor, mountExamHall, mountLessonEngine, mountProgrammingHome,
   mountReferenceDetail, mountReferenceList, type ProgrammingMount,
 } from './legacy/index.js';
-import { loadAllLevels, loadBugBounty, loadCodeMirror, loadReference } from './data/loaders.js';
+import { loadBugBounty, loadCodeMirror, loadLevels, loadReference } from './data/loaders.js';
 import { PROGRAMMING_ASSETS, PYODIDE_WORKER_URL, withAssets } from './styles';
 import ProgrammingDashboard from './pages/ProgrammingDashboard';
 import AdminConsolePage from './pages/AdminConsolePage';
@@ -167,8 +168,8 @@ function ProgrammingPage({
   }, [user]);
 
   const render = useCallback<LegacyRender>(async (container, legacy) => {
-    const [levels, items, exercises, CodeMirror] = await Promise.all([
-      needs.levels ? loadAllLevels() : undefined,
+    const [lessons, items, exercises, CodeMirror] = await Promise.all([
+      needs.levels ? loadLevels(category) : undefined,
       needs.reference ? loadReference(needs.reference.id) : undefined,
       needs.bugBounty ? loadBugBounty() : undefined,
       needs.codeMirror ? loadCodeMirror() : undefined,
@@ -180,7 +181,10 @@ function ProgrammingPage({
     const context = {
       ...legacy,
       category,
-      levels,
+      levels: lessons?.levels,
+      // Every lesson as id and track, including the concept libraries this
+      // page did not load. The engine counts and reconciles unlocks with it.
+      levelIndex: lessons?.index,
       counts: LEVEL_COUNTS,
       exercises,
       CodeMirror,
@@ -230,13 +234,26 @@ function ProgrammingSidebar({ onNavigate }: { onNavigate?: () => void }) {
         <NavItem to="/programming" end icon={<Home size={17} />} label="Home" onNavigate={onNavigate} />
         <NavItem to="/programming/dashboard" icon={<LayoutDashboard size={17} />} label="My progress" onNavigate={onNavigate} />
       </NavGroup>
-      <NavGroup title="Learning tracks">
-        {PROGRAMMING_CATEGORIES.map((category) => (
+      <NavGroup title="Courses">
+        {CURRICULUM_CATEGORIES.map((category) => (
           <NavItem
             key={category.id}
             to={`/programming/${category.id}`}
             icon={<img src={programmingAsset(category.image)} alt="" loading="lazy" />}
             label={category.title}
+            meta={progress.byTrack[category.id]}
+            onNavigate={onNavigate}
+          />
+        ))}
+      </NavGroup>
+      {/* A second mode, not more tracks: concept libraries, open end to end. */}
+      <NavGroup title="Concept Clarity">
+        {CLARITY_CATEGORIES.map((category) => (
+          <NavItem
+            key={category.id}
+            to={`/programming/${category.id}`}
+            icon={<img src={programmingAsset(category.image)} alt="" loading="lazy" />}
+            label={category.title.replace('Concept Clarity — ', '')}
             meta={progress.byTrack[category.id]}
             onNavigate={onNavigate}
           />

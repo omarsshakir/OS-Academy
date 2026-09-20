@@ -1,0 +1,219 @@
+<!-- Concept Clarity track: Concept Clarity — UI. Generated from one template so every
+     clarity track reads the same way. These levels are never locked -- the track is
+     listed in data/lesson-order.js CLARITY_TRACKS, and the lesson engine reads it. -->
+<nav class="ap-subnav" aria-label="On this page">
+  <div class="container ap-subnav__inner">
+    <ul class="nav-list">
+          <li><a href="#levels" class="nav-link">Concepts</a></li>
+          <li><a href="#playground" class="nav-link">Playground</a></li>
+          <li><a href="#challenges" class="nav-link">Challenges</a></li>
+          <li><a href="#progress" class="nav-link">Progress</a></li>
+    </ul>
+    <div class="cat-switch" aria-label="Switch Concept Clarity track">
+      <span class="cat-switch-label">Clarity</span>
+        <a href="/programming/concept-clarity" class="cat-switch-link" title="Concept Clarity — Python">
+          <img src="{{assets}}images/clean-code.png" alt="Concept Clarity — Python">
+        </a>
+        <a href="/programming/ai-clarity" class="cat-switch-link" title="Concept Clarity — AI">
+          <img src="{{assets}}images/ai.png" alt="Concept Clarity — AI">
+        </a>
+        <a href="/programming/security-clarity" class="cat-switch-link" title="Concept Clarity — Security">
+          <img src="{{assets}}images/cyber-security.png" alt="Concept Clarity — Security">
+        </a>
+        <a href="/programming/data-clarity" class="cat-switch-link" title="Concept Clarity — Data">
+          <img src="{{assets}}images/data-analysis.png" alt="Concept Clarity — Data">
+        </a>
+        <a href="/programming/apps-clarity" class="cat-switch-link" title="Concept Clarity — Apps">
+          <img src="{{assets}}images/application.png" alt="Concept Clarity — Apps">
+        </a>
+        <a href="/programming/ui-clarity" class="cat-switch-link is-active" title="Concept Clarity — UI">
+          <img src="{{assets}}images/ui.png" alt="Concept Clarity — UI">
+        </a>
+      <span class="cat-switch-label">Course</span>
+        <a href="/programming/user-interface" class="cat-switch-link" title="User Interface">
+          <img src="{{assets}}images/ui.png" alt="User Interface">
+        </a>
+    </div>
+  </div>
+</nav>
+<!-- Category Hero -->
+    <section class="cat-hero-section">
+      <div class="container cat-hero-inner">
+
+        <span class="cat-hero-icon-large">
+          <img src="{{assets}}images/ui.png" alt="Concept Clarity — UI">
+        </span>
+
+        <h1 class="cat-hero-title">Concept Clarity — UI</h1>
+
+        <p class="cat-hero-desc">
+          Interface ideas in isolation — state, props, events, rendering, controlled
+          inputs, layout and responsive design, contrast, focus management, empty states,
+          debouncing, optimistic updates, design tokens. Every level is a short example
+          of exactly one concept, with nothing to work through first.
+        </p>
+
+        <div class="cat-hero-meta">
+          <span class="cat-hero-count" data-level-count="ui-clarity" data-count-noun="Concepts">Concepts</span>
+          <span class="cat-hero-count">All open from the start</span>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Concepts -->
+    <section class="cat-levels-section" id="levels">
+      <div class="container">
+        <div class="section-heading">
+          <p class="section-label">Concept Library</p>
+          <h2 class="section-title">One Concept, Fully Isolated</h2>
+          <p class="section-description">
+            Open any concept directly — none of them is locked behind the ones before it.
+            Every level is a fresh, standalone example, so nothing earlier is needed to
+            understand it.
+          </p>
+        </div>
+        <div class="level-category" data-category="ui-clarity">
+          <div class="category-header">
+            <div class="category-navigation">
+              <button class="category-arrow category-arrow-left"
+                data-scroll-target="ui-clarity-grid"
+                data-direction="left">&#9664;</button>
+              <button class="category-arrow category-arrow-right"
+                data-scroll-target="ui-clarity-grid"
+                data-direction="right">&#9654;</button>
+            </div>
+          </div>
+          <div class="levels-row" id="ui-clarity-grid"><p class="ap-loading" role="status">Loading concepts&hellip;</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lesson Playground -->
+    <section class="demo-section" id="playground">
+      <div class="container">
+        <div class="section-heading">
+          <p class="section-label">Interactive Lesson</p>
+          <h2 class="section-title">Step Through One Idea at a Time</h2>
+          <p class="section-description">
+            Pick a concept above to load it here, then step through each line of a
+            short, focused example — no accumulated code to untangle first.
+          </p>
+        </div>
+        <div class="demo-layout">
+          <article class="lesson-panel">
+            <div class="panel-header">
+              <div class="lesson-header-text">
+                <h3 class="panel-title">Select a concept above to begin</h3>
+                <span class="lesson-tag">Concept Clarity — UI</span>
+              </div>
+              <button class="btn btn-secondary" id="copy-code-btn" type="button">Copy Code</button>
+            </div>
+
+            <div class="code-display-box" aria-label="Python Code Display">
+              <div class="code-display-topbar">
+                <span class="window-dot dot-red"></span>
+                <span class="window-dot dot-yellow"></span>
+                <span class="window-dot dot-green"></span>
+                <span class="code-filename">example.py</span>
+              </div>
+              <pre class="python-code"><code></code></pre>
+              <div class="vsc-terminal" id="code-output-section" style="display:none;">
+                <div class="vsc-terminal-bar">
+                  <div class="vsc-terminal-tabs">
+                    <span class="vsc-terminal-dot vsc-dot-red"></span>
+                    <span class="vsc-terminal-dot vsc-dot-yellow"></span>
+                    <span class="vsc-terminal-dot vsc-dot-green"></span>
+                    <span class="vsc-terminal-tab-label">TERMINAL</span>
+                  </div>
+                  <span class="vsc-terminal-cmd">python&nbsp;example.py</span>
+                </div>
+                <div class="vsc-terminal-body">
+                  <div class="vsc-terminal-prompt-row">
+                    <span class="vsc-term-ps">PS</span>
+                    <span class="vsc-term-path">&nbsp;C:\AIGoPath&gt;</span>
+                    <span class="vsc-term-cmd">&nbsp;python example.py</span>
+                  </div>
+                  <div class="vsc-terminal-output" id="output-value"></div>
+                  <div class="vsc-terminal-cursor-row">
+                    <span class="vsc-term-ps">PS</span>
+                    <span class="vsc-term-path">&nbsp;C:\AIGoPath&gt;</span>
+                    <span class="vsc-terminal-cursor">&#9612;</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="step-progress-wrap">
+              <div class="step-progress-bar" id="step-progress-bar">
+                <div class="step-progress-fill" id="step-progress-fill"></div>
+              </div>
+              <span class="step-counter" id="step-counter">Ready</span>
+            </div>
+
+            <div class="lesson-controls">
+              <button class="btn btn-primary" id="run-code-btn">Run Code</button>
+              <button class="btn btn-outline" id="prev-level-btn">Previous Concept</button>
+              <button class="btn btn-secondary" id="prev-step-btn">&larr; Prev Step</button>
+              <button class="btn btn-secondary" id="next-step-btn">Next Step &rarr;</button>
+              <button class="btn btn-outline" id="next-level-btn">Next Concept</button>
+            </div>
+            <p class="keyboard-hint">Tip: press <kbd>&larr;</kbd> / <kbd>&rarr;</kbd> to step through the code</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Challenges -->
+    <section class="challenges-section" id="challenges">
+      <div class="container">
+        <div class="section-heading">
+          <p class="section-label">Clarity Challenges</p>
+          <h2 class="section-title">Try Each Concept Yourself</h2>
+          <p class="section-description">
+            Each concept ends with a small challenge focused only on that concept —
+            nothing else is required to attempt it.
+          </p>
+        </div>
+        <div class="challenges-grid"></div>
+      </div>
+    </section>
+
+    <!-- Progress -->
+    <section class="progress-section" id="progress">
+      <div class="container">
+        <div class="section-heading">
+          <p class="section-label">Your Progress</p>
+          <h2 class="section-title">Track Your Learning</h2>
+          <p class="section-description">
+            Every completed concept is one more idea you can explain cleanly, on its own.
+          </p>
+        </div>
+        <div class="progress-layout">
+          <article class="progress-card xp-card">
+            <h3 class="progress-title">XP Progress</h3>
+            <div class="xp-bar-wrapper">
+              <div class="xp-bar"><div class="xp-fill" style="width:0%;"></div></div>
+              <p class="xp-text">0 XP earned</p>
+            </div>
+          </article>
+          <article class="progress-card stats-card">
+            <h3 class="progress-title">Learning Stats</h3>
+            <div class="stats-grid">
+              <div class="stat-box"><span class="stat-number">0</span><span class="stat-label">Total Levels</span></div>
+              <div class="stat-box"><span class="stat-number">0</span><span class="stat-label">Unlocked</span></div>
+              <div class="stat-box"><span class="stat-number">0</span><span class="stat-label">Remaining</span></div>
+              <div class="stat-box"><span class="stat-number">0</span><span class="stat-label">Completed</span></div>
+            </div>
+          </article>
+          <article class="progress-card unlock-card">
+            <h3 class="progress-title">Unlock Status</h3>
+            <p class="unlock-text">Every concept in this library is open. Completing one marks it done; nothing is locked.</p>
+          </article>
+          <article class="progress-card badges-card">
+            <h3 class="progress-title">Earned Badges</h3>
+            <div class="badges-grid"><div class="badge-item">Start learning to earn badges</div></div>
+          </article>
+        </div>
+      </div>
+    </section>

@@ -30,6 +30,12 @@ const CARD_CLASS: Record<ProgrammingCategoryId, string> = {
   'data-analysis': 'cat-card-data',
   'concept-fusion': 'cat-card-fusion',
   'concept-clarity': 'cat-card-clarity',
+  // The other Concept Clarity libraries reuse the same card treatment.
+  'ai-clarity': 'cat-card-clarity',
+  'security-clarity': 'cat-card-clarity',
+  'data-clarity': 'cat-card-clarity',
+  'apps-clarity': 'cat-card-clarity',
+  'ui-clarity': 'cat-card-clarity',
 };
 
 interface ExamSummary {
@@ -103,7 +109,7 @@ export default function ProgrammingDashboard() {
           <h1 className="cat-hero-title">My Programming Progress</h1>
           <p className="cat-hero-desc">
             Every level you have completed, the XP and badges you have earned, and your practice results —
-            across all eight learning tracks.
+            across every course and every concept library.
           </p>
           <div className="cat-hero-meta">
             <span className="cat-hero-count">{formatNumber(data.xp)} XP</span>
@@ -179,11 +185,11 @@ export default function ProgrammingDashboard() {
       <section className="categories-section" aria-labelledby="dash-tracks">
         <div className="container">
           <div className="section-heading">
-            <p className="section-label">Learning Tracks</p>
-            <h2 id="dash-tracks" className="section-title">Progress by Track</h2>
+            <p className="section-label">Courses</p>
+            <h2 id="dash-tracks" className="section-title">Progress by Course</h2>
           </div>
           <div className="categories-grid">
-            {data.tracks.map((track) => (
+            {data.tracks.filter((track) => track.mode !== 'clarity').map((track) => (
               <Link key={track.id} to={`/programming/${track.id}`} className={`cat-card ${CARD_CLASS[track.id]}`}>
                 <span className="cat-card-icon"><img src={programmingAsset(track.image)} alt="" /></span>
                 <h3 className="cat-card-title">{track.title}</h3>
@@ -192,6 +198,34 @@ export default function ProgrammingDashboard() {
                 </div>
                 <div className="cat-card-meta">
                   <span className="cat-card-count">{track.finished} / {track.total} levels · {track.value}%</span>
+                </div>
+                <span className="cat-card-link">{track.finished > 0 ? 'Continue →' : `${track.cta} →`}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="categories-section" aria-labelledby="dash-clarity">
+        <div className="container">
+          <div className="section-heading">
+            <p className="section-label">Concept Clarity</p>
+            <h2 id="dash-clarity" className="section-title">Progress by Concept Library</h2>
+            <p className="section-description">
+              Concept libraries are not sequences — every concept is open from the start, so
+              these figures are how many you have read, not how far you have unlocked.
+            </p>
+          </div>
+          <div className="categories-grid">
+            {data.tracks.filter((track) => track.mode === 'clarity').map((track) => (
+              <Link key={track.id} to={`/programming/${track.id}`} className={`cat-card ${CARD_CLASS[track.id]}`}>
+                <span className="cat-card-icon"><img src={programmingAsset(track.image)} alt="" /></span>
+                <h3 className="cat-card-title">{track.title}</h3>
+                <div className="xp-bar" role="progressbar" aria-label={`${track.title} progress`} aria-valuenow={track.value} aria-valuemin={0} aria-valuemax={100}>
+                  <div className="xp-fill" style={{ width: `${track.value}%` }} />
+                </div>
+                <div className="cat-card-meta">
+                  <span className="cat-card-count">{track.finished} / {track.total} concepts read</span>
                 </div>
                 <span className="cat-card-link">{track.finished > 0 ? 'Continue →' : `${track.cta} →`}</span>
               </Link>

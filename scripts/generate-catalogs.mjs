@@ -24,7 +24,7 @@ import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from '
 import path from 'node:path';
 import vm from 'node:vm';
 import { pathToFileURL } from 'node:url';
-import { inLessonOrder } from '../src/AIGoPath/data/lesson-order.js';
+import { CLARITY_TRACKS, inLessonOrder } from '../src/AIGoPath/data/lesson-order.js';
 
 const ROOT = process.cwd();
 
@@ -52,6 +52,7 @@ function evaluateData(file) {
 const LEVEL_FILES = [
   'python-basics', 'applications', 'user-interface', 'artificial-intelligence',
   'cyber-security', 'data-analysis', 'concept-fusion', 'concept-clarity',
+  'ai-clarity', 'security-clarity', 'data-clarity', 'apps-clarity', 'ui-clarity',
 ];
 
 const DATA = path.join(ROOT, 'src', 'AIGoPath', 'data');
@@ -106,6 +107,10 @@ writeIfChanged('src/generated/programming-catalog.json', {
   categories,
   topics,
   difficulty,
+  // Which tracks are concept libraries rather than sequences. Copied from
+  // data/lesson-order.js so the UI and the lesson engine cannot disagree,
+  // and narrowed to tracks that actually have levels.
+  clarityTracks: CLARITY_TRACKS.filter((id) => categories[id]?.length),
   references: {
     fundamentals: fundamentals.length,
     objects: objects.length,
