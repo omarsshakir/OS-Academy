@@ -12,13 +12,14 @@ import { isProgressKey, platformOfKey, progressKeysOf } from './platformStorage'
 import { STORAGE_CHANGE_EVENT, withSilentStorage, type StorageChangeDetail } from './storageEvents';
 
 /**
- * Progress sync: each site's progress, mirrored to that site's account.
+ * Progress sync: each learning area's progress, mirrored to the account.
  *
  * Each site keeps working exactly as it did — reading and writing its own
- * localStorage keys. While the learner is signed in to a site, its keys are
- * mirrored to their account on that site (/api/{site}/progress). The three
- * sites sync independently, each with its own account, so AIGoPath progress
- * can never reach a TurkishPath account, locally or on the server.
+ * localStorage keys. While the learner is signed in, each site's keys are
+ * mirrored to its own record on the account (/api/{site}/progress). The
+ * sites sync independently, one record per site, and the server accepts
+ * only a site's own keys into its record — so technology progress can never
+ * reach the Turkish record, locally or on the server.
  *
  * The rules are conservative, because progress is precious:
  *
@@ -28,6 +29,13 @@ import { STORAGE_CHANGE_EVENT, withSilentStorage, type StorageChangeDetail } fro
  *     device that already has progress   -> ask the learner; nothing is
  *                                             discarded without a choice, and
  *                                             "use my account" keeps a backup
+ *
+ * A device's own write is never mistaken for another device's. Progress is
+ * uploaded when a page is hidden, which includes leaving it: that write can
+ * reach the server after the page is gone, so the page never learns the new
+ * revision. Each upload is remembered before it is sent, and the next page
+ * recognises the account's newest revision as its own when it is exactly
+ * that upload.
  */
 
 export const PROGRESS_APPLIED_EVENT = 'os-academy:progress-applied';
@@ -44,6 +52,12 @@ interface SyncMeta {
   revision: number;
   hash: string;
   at: number;
+}
+
+/** An upload on its way: the revision it was based on and what it carried. */
+interface PendingWrite {
+  base: number;
+  hash: string;
 }
 
 export interface SyncConflict {
@@ -111,6 +125,16 @@ const writeMeta = (userId: number, platform: PlatformId, revision: number, hash:
   writeJson(metaKey(userId, platform), { revision, hash, at: Date.now() } satisfies SyncMeta)
 );
 
+const pendingKey = (userId: number, platform: PlatformId) => `${OS_PREFIX}sync-pending:${userId}:${platform}`;
+const readPending = (userId: number, platform: PlatformId) => (
+  readJson<PendingWrite | null>(pendingKey(userId, platform), null)
+);
+
+/** True when the account's record is exactly this device's unanswered upload. */
+const isOwnWrite = (pending: PendingWrite | null, server: ServerRecord) => Boolean(
+  pending && server.revision === pending.base + 1 && hashOf(server.data) === pending.hash,
+);
+
 function applyServerData(platform: PlatformId, data: Record<string, string>) {
   withSilentStorage(() => {
     for (const key of progressKeysOf(platform)) removeKey(key);
@@ -134,7 +158,12 @@ interface PlatformSync {
 
 function usePlatformSync(account: SiteAuth): PlatformSync {
   const { site: platform, client } = account;
-  const userId = account.status === 'authenticated' ? account.user?.id ?? null : null;
+  // One session reaches every site, so being signed in is not enough: a course
+  // the account does not hold has nothing to mirror, and asking after it on
+  // every page load would be four requests where one is due. Access returning
+  // (a grant restored) starts the sync again, and finds the progress waiting.
+  const holdsCourse = account.status === 'authenticated' && account.user?.has_course_access === true;
+  const userId = holdsCourse ? account.user?.id ?? null : null;
   const endpoint = `/api/${platform}/progress`;
 
   const [phase, setPhase] = useState<SyncPhase>('disabled');
@@ -148,25 +177,56 @@ function usePlatformSync(account: SiteAuth): PlatformSync {
 
   const push = useCallback(async (uid: number, baseRevision: number | null) => {
     const data = snapshot(platform);
-    try {
-      const saved = await client.request<{ revision: number }>(endpoint, {
+    const hash = hashOf(data);
+    // An earlier upload whose answer this device never saw (see the note at the top).
+    const previous = readPending(uid, platform);
+    const send = (base: number | null) => {
+      writeJson(pendingKey(uid, platform), { base: base ?? 0, hash } satisfies PendingWrite);
+      return client.request<{ revision: number }>(endpoint, {
         method: 'PUT',
-        body: { data, base_revision: baseRevision },
+        body: { data, base_revision: base },
       });
-      writeMeta(uid, platform, saved.revision, hashOf(data));
+    };
+    const conflictWith = async () => {
+      removeKey(pendingKey(uid, platform));
+      setConflict({ platform, server: await client.request<ServerRecord>(endpoint) });
+    };
+
+    let saved: { revision: number };
+    try {
+      saved = await send(baseRevision);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        setConflict({ platform, server: await client.request<ServerRecord>(endpoint) });
+      if (!(err instanceof ApiError && err.status === 409)) throw err;
+      const server = await client.request<ServerRecord>(endpoint);
+      if (!isOwnWrite(previous, server)) {
+        removeKey(pendingKey(uid, platform));
+        setConflict({ platform, server });
         return;
       }
-      throw err;
+      // The newer revision was this device's own: upload again on top of it.
+      try {
+        saved = await send(server.revision);
+      } catch (again) {
+        if (again instanceof ApiError && again.status === 409) {
+          await conflictWith();
+          return;
+        }
+        throw again;
+      }
     }
+    writeMeta(uid, platform, saved.revision, hash);
+    removeKey(pendingKey(uid, platform));
   }, [client, endpoint, platform]);
 
   const reconcile = useCallback(async (uid: number, server: ServerRecord) => {
     const local = snapshot(platform);
     const localHash = hashOf(local);
     const localEmpty = Object.keys(local).length === 0;
+    // The account's newest revision may be this device's own upload, sent as
+    // the previous page closed: then it is simply what this device last synced.
+    const pending = readPending(uid, platform);
+    removeKey(pendingKey(uid, platform));
+    if (pending && isOwnWrite(pending, server)) writeMeta(uid, platform, server.revision, pending.hash);
     const meta = readMeta(uid, platform);
 
     if (server.revision === 0) {

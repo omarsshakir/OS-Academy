@@ -96,9 +96,10 @@ def _authenticate(site: str, request: Request,
             detail="Your session has expired. Sign in again.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    # Learners have separate accounts per site, so a learner's token opens
-    # only the site that issued it. An administrator's token carries the
-    # academy-wide site and opens all of them.
+    # An academy-wide token opens every site; a token from an account migration
+    # 0005 left on one site opens only that one. Opening a site is not holding
+    # its course: that is enrollment.has_course_access, checked by the course's
+    # own routes (require_course_access, programming_user) and the page guard.
     if payload.get("site") not in (site, settings.ADMIN_SITE):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

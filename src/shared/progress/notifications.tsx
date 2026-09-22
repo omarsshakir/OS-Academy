@@ -18,7 +18,7 @@ export interface AcademyNotification {
 /**
  * Notifications the academy can honestly raise: things that need the
  * learner's attention right now, derived from real state — never marketing.
- * Each site's account raises its own.
+ * Each learning area's session raises its own.
  */
 export function useNotifications(): AcademyNotification[] {
   const accounts = useAccounts();

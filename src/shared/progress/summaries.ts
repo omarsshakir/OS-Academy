@@ -72,6 +72,24 @@ export function readProgrammingProgress(): ProgrammingProgress {
   return readJson<ProgrammingProgress>('algopath-progress-v1', {});
 }
 
+/**
+ * One technology course's own progress: the levels of its track that are
+ * completed. The technology courses share one learning environment, and each
+ * course is one track of it — the track its entry path opens
+ * (/programming/<track>). Null for a path that is not a track.
+ */
+export function technologyCourseProgress(entryPath: string | undefined): {
+  completed: number; total: number; percent: number;
+} | null {
+  const track = entryPath?.split('/')[2];
+  if (!track || !(track in PROGRAMMING_CATEGORY_BY_ID)) return null;
+  const ids = categoryLevelIds(track as keyof typeof PROGRAMMING_CATALOG.categories);
+  if (ids.length === 0) return null;
+  const done = new Set(readProgrammingProgress().completedLessons ?? []);
+  const completed = ids.filter((id) => done.has(id)).length;
+  return { completed, total: ids.length, percent: percent(completed, ids.length) };
+}
+
 export function programmingSummary(): PlatformSummary {
   const progress = readProgrammingProgress();
   const allIds = new Set(Object.values(PROGRAMMING_CATALOG.categories).flat());
@@ -322,7 +340,7 @@ export function overallProgress(summaries: AcademySummaries, platforms: Platform
 }
 
 /**
- * Live summaries of all three sites, read from this browser's saved progress.
+ * Live summaries of every learning area, read from this browser's saved progress.
  * Re-reads whenever progress changes, and — while signed in to TurkishPath,
  * whose code is only served to its signed-in learners — quietly brings a
  * stale Turkish summary up to date in the background.

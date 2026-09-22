@@ -6,6 +6,7 @@ import { ApiError, SITE_CLIENTS } from '@/shared/auth/api';
 import { ErrorState, LoadingState } from '@/shared/components/States';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
 import { formatDateTime } from '@/shared/commerce/api';
+import { AdminNav } from './admin/AdminShell';
 
 /**
  * /admin/payments — the administrators' payments console.
@@ -548,13 +549,14 @@ export default function AdminPaymentsPage() {
     return <main id="os-main" className="os-page"><LoadingState label="Checking your session…" /></main>;
   }
   if (status !== 'authenticated' || !user) {
-    return <Navigate to={`/programming/login?next=${encodeURIComponent('/admin/payments')}`} replace />;
+    return <Navigate to={`/login?next=${encodeURIComponent('/admin/payments')}`} replace />;
   }
   if (user.role !== 'admin') {
     return <main id="os-main" className="os-page"><ErrorState title="Administrators only" message="This page is for the academy's administrators." /></main>;
   }
   return (
-    <main id="os-main" tabIndex={-1} className="os-page outline-none" data-platform="account">
+    <main id="os-main" tabIndex={-1} className="os-page adm outline-none" data-platform="account">
+      <AdminNav />
       <header className="os-page-header">
         <div>
           <p className="os-eyebrow">Administration</p>

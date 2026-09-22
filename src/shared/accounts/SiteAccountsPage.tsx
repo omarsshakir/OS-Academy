@@ -1,24 +1,28 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle, CheckCircle2, KeyRound, RefreshCcw, ShieldCheck, Trash2, Unlock, UserMinus, UserPlus,
 } from 'lucide-react';
 import { useSiteAuth } from '@/shared/auth/AuthProvider';
 import { ApiError, type SiteId } from '@/shared/auth/api';
 import { Modal } from '@/shared/components/Modal';
+import { AREA_LABEL } from '@/shared/courses/catalog';
 import { PlatformGlyph } from '@/shared/icons/Logo';
 import { PLATFORMS, PLATFORM_BY_ID } from '@/shared/platforms';
 import { timeAgo } from '@/shared/utilities/format';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
 
 /**
- * The academy's accounts, for administrators: reached at /turkish/accounts and
- * /kurdish/accounts. (AIGoPath keeps its original console, with Exam Hall
- * results, at /programming/accounts.)
+ * The academy's accounts, for administrators: reached at /turkish/accounts,
+ * /kurdish/accounts and /english/accounts. (The technology courses keep their
+ * original console, with Exam Hall results, at /programming/accounts.)
  *
- * Administrators are academy-wide, so this console shows every site's accounts
- * and can add one to any site, whichever door it was opened from. Everything
- * goes through /api/{site}/admin; hiding this page from learners is
- * presentation, and the server is the boundary.
+ * Accounts are academy-wide — one per person — so this console shows every
+ * account whichever door it was opened from: passwords, roles, deactivation.
+ * Which courses an account holds is managed in the Admin Dashboard (/admin),
+ * where enrollments are granted and revoked. Everything goes through
+ * /api/{site}/admin; hiding this page from learners is presentation, and the
+ * server is the boundary.
  */
 
 interface SiteCount {
@@ -137,7 +141,7 @@ export default function SiteAccountsPage({ site }: { site: SiteId }) {
   }, [load]);
 
   const saving = rows.filter((row) => row.progress_revision !== null).length;
-  const visible = showing === 'everywhere' ? rows : rows.filter((row) => row.site === showing);
+  const visible = showing === 'everywhere' ? rows : rows.filter((row) => row.role === showing);
 
   return (
     <div className="os-page" dir="ltr" lang="en" data-platform={site}>
@@ -148,8 +152,8 @@ export default function SiteAccountsPage({ site }: { site: SiteId }) {
             <p className="os-eyebrow">Administration · {platform.brand}</p>
             <h1 className="os-page-title">OS Academy accounts</h1>
             <p className="os-page-desc">
-              Every account in the academy, from any console. A learner belongs to one site;
-              an administrator has one account and one password for all three.
+              Every account in the academy: one account and one password per person. Courses are
+              granted and revoked in the <Link className="os-link" to="/admin/users">Admin Dashboard</Link>.
             </p>
           </div>
         </div>
@@ -196,8 +200,8 @@ export default function SiteAccountsPage({ site }: { site: SiteId }) {
         onCreate={(body) => act(
           () => client.request(`${base}/users`, { method: 'POST', body }),
           body.role === 'admin'
-            ? `Created ${body.email} as an administrator of every site.`
-            : `Created ${body.email} on ${PLATFORM_BY_ID[body.site as SiteId]?.brand ?? body.site}.`,
+            ? `Created ${body.email} as an administrator.`
+            : `Created ${body.email} and enrolled them in the ${AREA_LABEL[body.site as SiteId]?.toLowerCase() ?? body.site}.`,
         )}
       />
 
@@ -205,14 +209,14 @@ export default function SiteAccountsPage({ site }: { site: SiteId }) {
         <div className="os-card__head">
           <div>
             <h2 id={`${site}-accounts-list`} className="os-card__title">Accounts</h2>
-            <p className="os-card__subtitle">Sign-in state and saved progress, for every site.</p>
+            <p className="os-card__subtitle">Sign-in state and saved progress, for every account.</p>
           </div>
           <div className="os-field">
             <label className="os-label" htmlFor={`${site}-showing`}>Showing</label>
             <select id={`${site}-showing`} className="os-select" value={showing} onChange={(event) => setShowing(event.target.value)}>
-              <option value="everywhere">Every site</option>
-              <option value="all">Administrators</option>
-              {PLATFORMS.map((one) => <option key={one.id} value={one.id}>{one.brand}</option>)}
+              <option value="everywhere">Everyone</option>
+              <option value="student">Learners</option>
+              <option value="admin">Administrators</option>
             </select>
           </div>
         </div>
@@ -228,7 +232,7 @@ export default function SiteAccountsPage({ site }: { site: SiteId }) {
               <thead>
                 <tr className="os-label">
                   <th className="px-2 py-2 font-bold">Account</th>
-                  <th className="px-2 py-2 font-bold">Site</th>
+                  <th className="px-2 py-2 font-bold">Scope</th>
                   <th className="px-2 py-2 font-bold">Role</th>
                   <th className="px-2 py-2 font-bold">Status</th>
                   <th className="px-2 py-2 font-bold">Last sign-in</th>
@@ -247,7 +251,7 @@ export default function SiteAccountsPage({ site }: { site: SiteId }) {
                       </td>
                       <td className="px-2 py-3">
                         <span className="os-hint">
-                          {row.site === 'all' ? 'every site' : PLATFORM_BY_ID[row.site as SiteId]?.brand ?? row.site}
+                          {row.site === 'all' ? 'academy-wide' : `${PLATFORM_BY_ID[row.site as SiteId]?.brand ?? row.site} only`}
                         </span>
                       </td>
                       <td className="px-2 py-3">
@@ -282,18 +286,18 @@ export default function SiteAccountsPage({ site }: { site: SiteId }) {
                             title={self
                               ? 'You cannot change your own role.'
                               : row.role === 'admin'
-                                ? `A learner belongs to one site — this makes them a ${platform.brand} learner.`
-                                : 'An administrator opens every site.'}
+                                ? 'Makes them a learner: the same account, opening only the courses it is enrolled in.'
+                                : 'An administrator opens every course.'}
                             onClick={() => void act(
                               () => client.request(`${base}/users/${row.id}`, {
                                 method: 'PATCH',
-                                // A learner belongs to one site, so stepping
-                                // down needs one: this console's.
+                                // The account stays academy-wide either way; the
+                                // server ignores the site for an academy account.
                                 body: row.role === 'admin' ? { role: 'student', site } : { role: 'admin' },
                               }),
                               row.role === 'admin'
-                                ? `${row.email} is now a learner on ${platform.brand}.`
-                                : `${row.email} is now an administrator of every site.`,
+                                ? `${row.email} is now a learner.`
+                                : `${row.email} is now an administrator.`,
                             )}
                           >
                             <ShieldCheck size={14} aria-hidden /> {row.role === 'admin' ? 'Make learner' : 'Make admin'}
@@ -401,8 +405,8 @@ export default function SiteAccountsPage({ site }: { site: SiteId }) {
       >
         <p>
           {deleteFor?.site === 'all'
-            ? 'This administrator account and the progress saved to it are deleted, on every site. This cannot be undone.'
-            : `This ${PLATFORM_BY_ID[(deleteFor?.site ?? site) as SiteId]?.brand ?? 'site'} account and the progress saved to it are deleted. An account with the same address on another site is not affected. This cannot be undone.`}
+            ? 'This account and the progress saved to it are deleted, for every course. This cannot be undone.'
+            : `This ${PLATFORM_BY_ID[(deleteFor?.site ?? site) as SiteId]?.brand ?? 'site'} account and the progress saved to it are deleted. This cannot be undone.`}
         </p>
       </Modal>
     </div>
@@ -417,8 +421,8 @@ function AddAccount({ site, onCreate }: {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('student');
-  // Which site a learner belongs to. This console's own site to begin with,
-  // because that is usually the one in mind — but any site can be chosen.
+  // The course a new learner is enrolled in. This console's own to begin with,
+  // because that is usually the one in mind — but any can be chosen.
   const [target, setTarget] = useState<string>(site);
   const [mustChange, setMustChange] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -489,7 +493,7 @@ function AddAccount({ site, onCreate }: {
           </select>
         </div>
         <div className="os-field content-start">
-          <label className="os-label" htmlFor={`${site}-new-site`}>Site</label>
+          <label className="os-label" htmlFor={`${site}-new-site`}>Course</label>
           <select
             id={`${site}-new-site`}
             className="os-select"
@@ -499,13 +503,13 @@ function AddAccount({ site, onCreate }: {
             aria-describedby={`${site}-new-site-hint`}
           >
             {role === 'admin'
-              ? <option value="all">Every site</option>
-              : PLATFORMS.map((one) => <option key={one.id} value={one.id}>{one.brand}</option>)}
+              ? <option value="all">Every course</option>
+              : PLATFORMS.map((one) => <option key={one.id} value={one.id}>{AREA_LABEL[one.id]}</option>)}
           </select>
           <span id={`${site}-new-site-hint`} className="os-hint">
             {role === 'admin'
-              ? 'Administrators sign in to every site with one password.'
-              : 'A learner signs in to this site only.'}
+              ? 'Administrators open every course with one password.'
+              : 'One account for the whole academy, enrolled in this course. Add more courses from the Admin Dashboard.'}
           </span>
         </div>
         <label className="flex items-center gap-2 text-sm sm:col-span-2" style={{ color: 'var(--os-text-secondary)' }}>

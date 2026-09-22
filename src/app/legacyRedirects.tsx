@@ -7,7 +7,8 @@ import { Navigate, Route, useLocation, useSearchParams } from 'react-router-dom'
  */
 const PAGE_REDIRECTS: Array<{ from: string; to: string; withId?: boolean; keepSearch?: boolean }> = [
   { from: 'index.html', to: '/' },
-  // AIGoPath's sign-in and admin pages belong to the Programming site's own accounts.
+  // AIGoPath's sign-in and admin pages: the academy sign-in (returning to the
+  // technology courses) and the technology courses' accounts console.
   { from: 'login.html', to: '/programming/login', keepSearch: true },
   { from: 'admin.html', to: '/programming/accounts' },
   { from: 'python-basics.html', to: '/programming/python-basics' },

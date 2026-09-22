@@ -1,17 +1,17 @@
 # -*- coding: utf-8 -*-
-"""Server-side gate for the three learning sites.
+"""Server-side gate for the course sites and the administration pages.
 
-OS Academy is one web application with three sites, and each site has its own
-learner accounts: AIGoPath (/programming), TurkishPath (/turkish) and
-KurdishPath (/kurdish). A site's pages and content open only with a session
-that covers it, so one learner's AIGoPath account never opens TurkishPath.
+OS Academy is one web application with one course site per product area:
+/programming, /turkish, /kurdish and /english. An account is academy-wide —
+one session, the academy cookie, is accepted by every site — but a session
+only proves who the visitor is. Which courses it opens is decided by the
+account's enrollments, checked here for every page and file of a course.
 
-Administrators are academy-wide: their account belongs to no single site, and
-their session — the academy-wide cookie — opens all three sites and every
-accounts page. A site's own cookie is checked first, so a learner account on
-a site stays that site's session even in a browser that also holds one.
+A few accounts from before accounts were academy-wide could not be merged
+(migration 0005) and still belong to one site, with that site's own cookie.
+Either cookie is honoured for the account it belongs to.
 
-WHAT NEEDS A SITE SESSION
+WHAT NEEDS A SESSION
 
   /programming, /turkish, /kurdish     the site's pages. Without a session the
   and everything under them            visitor is redirected to that site's
@@ -29,7 +29,9 @@ WHAT NEEDS A SITE SESSION
   /kurdish/data/*, /turkish/audio/*    the sites' data files.
                                        Both refused with 401 without a session,
                                        so content cannot be downloaded by URL.
-  /api/docs, /api/openapi.json         an administrator of any site.
+  /api/docs, /api/openapi.json         an administrator.
+  /admin and everything under it       an administrator. A signed-in learner
+                                       is sent home; a visitor to sign in.
 
 A PAID SITE NEEDS THE COURSE AS WELL
 
@@ -40,8 +42,9 @@ A PAID SITE NEEDS THE COURSE AS WELL
 
 WHAT IS PUBLIC, AND WHY
 
-  /, /login, /learning, /profile,      the academy home and pages that show
-  /settings                            which sites you are signed in to.
+  /, /login, /signup, /learning,       the academy home, sign-in and sign-up,
+  /profile, /settings                  and the account's own pages (they ask
+                                       the API, which checks the session).
   /api/*                               each router authenticates its own routes
                                        and answers with a clean 401.
   other files                          the application shell, stylesheets,
@@ -115,11 +118,12 @@ def _aware(value: dt.datetime) -> dt.datetime:
 
 
 def session_for(request, site: str) -> Optional[User]:
-    """The account opening this site: its own session, else an administrator's."""
-    user = user_from_cookie(request.cookies.get(settings.COOKIE_NAMES[site]), site)
+    """The account opening this site: the academy session, else a session of
+    this site's own from before accounts were academy-wide."""
+    user = user_from_cookie(
+        request.cookies.get(settings.COOKIE_NAMES[settings.ACADEMY_SITE]), site)
     if user is None:
-        user = user_from_cookie(
-            request.cookies.get(settings.COOKIE_NAMES[settings.ADMIN_SITE]), site)
+        user = user_from_cookie(request.cookies.get(settings.COOKIE_NAMES[site]), site)
     return user
 
 
@@ -200,15 +204,15 @@ async def page_guard(request, call_next):
 
     path = request.url.path
 
-    # Academy-level administration pages (/admin/payments): an administrator's
-    # session, whichever site's cookie carries it.
-    if _under(path, "/admin") and path.rstrip("/") != "/admin" and is_page(path):
+    # The academy's administration pages (/admin, /admin/users, /admin/payments,
+    # …): an administrator's session, whichever cookie carries it.
+    if _under(path.rstrip("/") or "/", "/admin") and is_page(path):
         accounts = [session_for(request, site) for site in settings.SITES]
         if any(user is not None and user.role == "admin" for user in accounts):
             return await call_next(request)
         if any(accounts):
             return _redirect("/")
-        return _sign_in_redirect("programming", path, request.url.query)
+        return _sign_in_redirect(None, path, request.url.query)
 
     if path.startswith(ADMIN_API_PREFIXES):
         accounts = [session_for(request, site) for site in settings.SITES]

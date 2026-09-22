@@ -564,10 +564,14 @@ def test_one_learner_cannot_open_anothers_paper(client):
                        headers=auth(other)).status_code == 404
 
 
-def test_a_learner_of_one_site_cannot_sit_anothers_exam(client):
+def test_a_learner_cannot_sit_an_exam_for_a_course_they_do_not_hold(client):
+    """The account is academy-wide and signed in everywhere; the course is what
+    it lacks, so the refusal is "not your course" rather than "wrong site"."""
     token = signin(client, TURKISH_LEARNER)
     r = client.post("/api/english/exams/start", json={"level": "a1"}, headers=auth(token))
-    assert r.status_code == 401
+    assert r.status_code == 403
+    assert client.post("/api/turkish/exams/start", json={"level": "a1"},
+                       headers=auth(token)).status_code in (200, 201, 409)
 
 
 def test_the_programming_site_has_no_graded_exams(client):
@@ -936,7 +940,7 @@ def test_the_pass_decision_uses_the_exact_ratio(correct, size, pass_mark, expect
             ExamQuestion.site == "english", ExamQuestion.level == "b2").limit(size).all()
         if len(questions) < size:
             pytest.skip("fixture bank smaller than this size")
-        learner = db.query(User).filter(User.site == "english").first()
+        learner = db.query(User).filter(User.email == ENGLISH_LEARNER[1]).one()
         attempt = ExamAttempt(user_id=learner.id, site="english", level="b2", seed=7,
                               question_ids=[q.id for q in questions], status="in_progress",
                               pass_mark=pass_mark)
@@ -959,7 +963,7 @@ def test_a_deleted_question_does_not_make_an_old_paper_unmarkable():
     """An editor's change must not penalise a candidate retrospectively."""
     db = SessionLocal()
     try:
-        learner = db.query(User).filter(User.site == "english").first()
+        learner = db.query(User).filter(User.email == ENGLISH_LEARNER[1]).one()
         questions = exambank.pool(db, "english", "a1")[:3]
         attempt = ExamAttempt(
             user_id=learner.id, site="english", level="a1", seed=1,

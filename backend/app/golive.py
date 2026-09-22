@@ -252,36 +252,47 @@ def okx_account():
 
 def existing_learners():
     """Every learner migration 0004 carried over from before the commercial
-    system (its `enrollment.migrated` ledger entries name them) still opens
-    their site — unless an administrator withdrew it, which enrollment.revoke()
-    records in the ledger and the audit log.
+    system still holds the course they had — unless an administrator withdrew
+    it, which enrollment.revoke() records in the ledger and the audit log.
+
+    0004's `enrollment.migrated` ledger entries name each learner and the
+    product they held. Accounts that migration 0005 merged are followed to the
+    account they became (its `account.merged` entries), because the ledger is
+    append-only and its older rows still name the merged ids.
 
     Not "every account an administrator made": the console may deliberately
     create an account without the course.
     """
-    from .enrollment import has_course_access
     from .models import CommerceEvent, CourseEnrollment, User
     with SessionLocal() as db:
-        migrated = set(db.scalars(select(CommerceEvent.user_id)
-                                  .where(CommerceEvent.kind == "enrollment.migrated")))
-        learners = list(db.scalars(select(User).where(User.id.in_(migrated)))) if migrated else []
-        revoked = set(db.scalars(select(CourseEnrollment.user_id)
-                                 .where(CourseEnrollment.status == "revoked")))
-        without = [u.id for u in learners if not has_course_access(db, u, u.site)]
-    if not migrated:
+        pairs = set(db.execute(select(CommerceEvent.user_id, CommerceEvent.product_id)
+                               .where(CommerceEvent.kind == "enrollment.migrated")).all())
+        merged_into = {}
+        for into, detail in db.execute(select(CommerceEvent.user_id, CommerceEvent.detail)
+                                       .where(CommerceEvent.kind == "account.merged")):
+            for old in (detail or {}).get("merged_account_ids", []):
+                merged_into[old] = into
+        pairs = {(merged_into.get(uid, uid), pid) for uid, pid in pairs}
+        owners = {uid for uid, _ in pairs}
+        present = set(db.scalars(select(User.id).where(User.id.in_(owners)))) if owners else set()
+        held = {(row.user_id, row.product_id): row.status for row in db.scalars(
+            select(CourseEnrollment).where(CourseEnrollment.user_id.in_(present)))} if present else {}
+    if not pairs:
         return PASS, "no learners from before paid courses (a new installation)"
-    missing = [uid for uid in without if uid not in revoked]
+    live = [pair for pair in pairs if pair[0] in present]
+    without = [pair for pair in live if held.get(pair) != "active"]
+    missing = [pair for pair in without if held.get(pair) != "revoked"]
     notes = []
     if len(without) > len(missing):
         notes.append(f"{len(without) - len(missing)} withdrawn by an administrator, on record")
-    if len(learners) < len(migrated):
-        notes.append(f"{len(migrated) - len(learners)} account(s) since deleted")
+    if len(live) < len(pairs):
+        notes.append(f"{len(pairs) - len(live)} belonging to account(s) since deleted")
     note = "; " + "; ".join(notes) if notes else ""
     if missing:
-        return FAIL, (f"{len(missing)} of {len(migrated)} learner(s) from before paid courses lost "
-                      f"their course with no revocation on record{note}")
-    return PASS, (f"all {len(learners) - len(without)} learner(s) from before paid courses "
-                  f"keep their course{note}")
+        return FAIL, (f"{len(missing)} of {len(pairs)} course(s) held before paid courses were "
+                      f"lost with no revocation on record{note}")
+    return PASS, (f"all {len(live) - len(without)} course(s) held before paid courses are "
+                  f"still held{note}")
 
 
 def ledger_integrity():

@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  ArrowRight, Bell, ChevronDown, Compass, Home, Info, Languages, LogIn, LogOut, Map, Menu, PanelLeftClose,
-  PanelLeftOpen, Settings, BookMarked, GraduationCap, ShieldCheck, Sparkles, User, UserRound, Wallet, X,
+  ArrowRight, Bell, ChevronDown, Compass, Home, Info, KeyRound, Languages, LayoutDashboard, LogIn, LogOut, Map,
+  Menu, PanelLeftClose, PanelLeftOpen, Settings, GraduationCap, Sparkles, User, UserPlus, UserRound, Wallet, X,
 } from 'lucide-react';
 import { LogoMark, PlatformGlyph } from '@/shared/icons/Logo';
 import { ThemeToggle } from '@/shared/components/ThemeToggle';
-import { useAccounts, useGlobalAccount, useSignedInSites } from '@/shared/auth/AuthProvider';
-import { AREA_LABEL } from '@/shared/courses/catalog';
-import { PLATFORMS, PLATFORM_BY_ID, areaFromPath, type PlatformId, type PlatformInfo } from '@/shared/platforms';
+import { useAccount, useSignedInSites } from '@/shared/auth/AuthProvider';
+import { PLATFORMS, PLATFORM_BY_ID, areaFromPath, type PlatformId } from '@/shared/platforms';
 import { useNotifications } from '@/shared/progress/notifications';
 import { cx, initials } from '@/shared/utilities/format';
 import { readRaw, writeRaw } from '@/shared/utilities/storage';
@@ -59,8 +58,8 @@ function AcademyNav() {
 }
 
 /**
- * The OS Academy application shell: one header, one platform switcher, one
- * account menu, one drawer and one tab bar for all three learning platforms.
+ * The OS Academy application shell: one header, one course switcher, one
+ * account menu, one drawer and one tab bar for every learning area.
  */
 export function AppShell() {
   const location = useLocation();
@@ -226,8 +225,7 @@ function Drawer({ area, onClose, slotRef }: {
   slotRef: (node: HTMLElement | null) => void;
 }) {
   const closeButton = useRef<HTMLButtonElement>(null);
-  const accounts = useAccounts();
-  const academy = useGlobalAccount();
+  const account = useAccount();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -281,65 +279,43 @@ function Drawer({ area, onClose, slotRef }: {
 
         <NavGroup title="You">
           <NavItem to="/learning" label="My Learning" icon={<Sparkles size={17} />} onNavigate={onClose} />
-          <NavItem to="/my-courses" label="My courses" icon={<BookMarked size={17} />} onNavigate={onClose} />
           <NavItem to="/profile" label="Profile" icon={<User size={17} />} onNavigate={onClose} />
+          <NavItem to="/settings#security" label="Security" icon={<KeyRound size={17} />} onNavigate={onClose} />
           <NavItem to="/settings" label="Settings" icon={<Settings size={17} />} onNavigate={onClose} />
         </NavGroup>
 
-        {/* Learners sign in to each site; an administrator signs in once. */}
-        <NavGroup title={academy ? 'Your account' : 'Sign in'}>
-          {academy ? (
+        {account.isAdmin && (
+          <NavGroup title="Administration">
+            <NavItem to="/admin" label="Admin Dashboard" icon={<LayoutDashboard size={17} />} onNavigate={onClose} />
+            <NavItem to="/admin/payments" label="Payments" icon={<Wallet size={17} />} onNavigate={onClose} />
+          </NavGroup>
+        )}
+
+        <NavGroup title="Account">
+          {account.user ? (
+            <button
+              type="button"
+              className="os-nav-link w-full"
+              onClick={async () => {
+                onClose();
+                await account.signOut();
+                navigate('/');
+              }}
+            >
+              <span className="os-nav-link__icon" aria-hidden><LogOut size={17} /></span>
+              <span className="os-nav-link__label text-left">Sign out</span>
+            </button>
+          ) : (
             <>
               <NavItem
-                to={PLATFORM_BY_ID[area as PlatformId]?.accountsPath ?? '/programming/accounts'}
-                label="Accounts"
-                icon={<ShieldCheck size={17} />}
-                onNavigate={onClose}
-              />
-              <NavItem to="/admin/payments" label="Payments" icon={<Wallet size={17} />} onNavigate={onClose} />
-              <button
-                type="button"
-                className="os-nav-link w-full"
-                onClick={async () => {
-                  onClose();
-                  await academy.logout();
-                  navigate('/');
-                }}
-              >
-                <span className="os-nav-link__icon" aria-hidden><LogOut size={17} /></span>
-                <span className="os-nav-link__label text-left">Sign out of OS Academy</span>
-              </button>
-            </>
-          ) : PLATFORMS.map((platform) => {
-            const account = accounts[platform.id];
-            if (account.status === 'authenticated' && account.user) {
-              return (
-                <button
-                  key={platform.id}
-                  type="button"
-                  className="os-nav-link w-full"
-                  onClick={async () => {
-                    onClose();
-                    await account.logout();
-                    if (area === platform.id) navigate('/');
-                  }}
-                >
-                  <span className="os-nav-link__icon" aria-hidden><LogOut size={17} /></span>
-                  <span className="os-nav-link__label text-left">Sign out · {AREA_LABEL[platform.id]}</span>
-                </button>
-              );
-            }
-            const next = area === platform.id ? location.pathname + location.search : platform.path;
-            return (
-              <NavItem
-                key={platform.id}
-                to={`${platform.loginPath}?next=${encodeURIComponent(next)}`}
-                label={AREA_LABEL[platform.id]}
+                to={`/login?next=${encodeURIComponent(signInReturn(area, location.pathname, location.search))}`}
+                label="Sign in"
                 icon={<LogIn size={17} />}
                 onNavigate={onClose}
               />
-            );
-          })}
+              <NavItem to="/signup" label="Create an account" icon={<UserPlus size={17} />} onNavigate={onClose} />
+            </>
+          )}
         </NavGroup>
       </div>
     </div>
@@ -348,9 +324,19 @@ function Drawer({ area, onClose, slotRef }: {
 
 /* -------------------------------------------------------------------------- */
 
+/**
+ * Where signing in returns to: the page the visitor is on, unless it is an
+ * account page (signing in from the sign-in page returns to My Learning).
+ */
+function signInReturn(area: string, pathname: string, search: string): string {
+  if (area === 'account' && /^\/(login|signup|forgot-password|reset-password|verify-email)\b/.test(pathname)) return '/learning';
+  if (/^\/[a-z]+\/(login|signup|forgot-password|reset-password|verify-email)\b/.test(pathname)) return '/learning';
+  return `${pathname}${search}`;
+}
+
+/** The account menu: one account for every course, and its pages. */
 function AccountMenu() {
-  const accounts = useAccounts();
-  const academy = useGlobalAccount();
+  const account = useAccount();
   const navigate = useNavigate();
   const location = useLocation();
   const area = areaFromPath(location.pathname);
@@ -363,34 +349,12 @@ function AccountMenu() {
     setOpen(false);
   }, [location.pathname]);
 
-  // Inside a site the menu is about that site's account; elsewhere, about all of them.
-  const here: PlatformInfo | null = area in PLATFORM_BY_ID ? PLATFORM_BY_ID[area as PlatformId] : null;
-  const signedIn = PLATFORMS.filter((platform) => accounts[platform.id].status === 'authenticated' && accounts[platform.id].user);
-  const shown = here
-    ? (accounts[here.id].status === 'authenticated' ? accounts[here.id].user : null)
-    : (signedIn[0] ? accounts[signedIn[0].id].user : null);
-  const name = shown ? (shown.full_name || shown.email) : null;
-
-  let headline: string;
-  let detail: string;
-  if (academy?.user) {
-    // One account for the whole academy, so the menu says so once.
-    headline = academy.user.full_name || academy.user.email;
-    detail = `Administrator · every site · ${academy.user.email}`;
-  } else if (here) {
-    headline = name ?? AREA_LABEL[here.id];
-    detail = shown ? `${AREA_LABEL[here.id]} · ${shown.email}` : `Not signed in to the ${AREA_LABEL[here.id].toLowerCase()}`;
-  } else if (signedIn.length > 0) {
-    headline = name ?? 'Signed in';
-    detail = `Signed in: ${signedIn.map((platform) => AREA_LABEL[platform.id]).join(', ')}`;
-  } else {
-    headline = 'Sign in';
-    detail = 'Choose the course you are enrolled in';
-  }
-
-  const nextFor = (platform: PlatformInfo) => encodeURIComponent(
-    area === platform.id ? `${location.pathname}${location.search}` : platform.path,
-  );
+  const user = account.user;
+  const name = user ? (user.full_name || user.email) : null;
+  const headline = name ?? (account.status === 'loading' ? 'Checking…' : 'Not signed in');
+  const detail = user
+    ? `${account.isAdmin ? 'Administrator · ' : ''}${user.email}`
+    : 'One account for every OS Academy course';
 
   return (
     <div className="os-popover" ref={container}>
@@ -421,102 +385,73 @@ function AccountMenu() {
             </div>
           </div>
 
-          {academy ? (
-            <button
-              type="button"
-              role="menuitem"
-              className="os-menu__item"
-              onClick={async () => {
-                close();
-                await academy.logout();
-                navigate('/');
-              }}
-            >
-              <LogOut size={16} aria-hidden />
-              <span className="min-w-0">
-                <span className="block">Sign out of OS Academy</span>
-                <span className="os-hint block truncate">Ends your session on every site</span>
-              </span>
-            </button>
-          ) : PLATFORMS.map((platform) => {
-            const account = accounts[platform.id];
-            if (account.status === 'authenticated' && account.user) {
-              return (
-                <button
-                  key={platform.id}
-                  type="button"
-                  role="menuitem"
-                  className="os-menu__item"
-                  onClick={async () => {
-                    close();
-                    await account.logout();
-                    if (area === platform.id) navigate('/');
-                  }}
-                >
-                  <PlatformGlyph platform={platform.id} size={18} />
-                  <span className="min-w-0">
-                    <span className="block">Sign out · {AREA_LABEL[platform.id]}</span>
-                    <span className="os-hint block truncate">{account.user.email}</span>
-                  </span>
-                </button>
-              );
-            }
-            return (
-              <Link
-                key={platform.id}
+          {user ? (
+            <>
+              <Link role="menuitem" className="os-menu__item" to="/learning" onClick={close}>
+                <Sparkles size={16} aria-hidden />
+                My Learning
+              </Link>
+              <Link role="menuitem" className="os-menu__item" to="/profile" onClick={close}>
+                <User size={16} aria-hidden />
+                Profile
+              </Link>
+              <Link role="menuitem" className="os-menu__item" to="/settings#security" onClick={close}>
+                <KeyRound size={16} aria-hidden />
+                Security
+              </Link>
+              <Link role="menuitem" className="os-menu__item" to="/settings" onClick={close}>
+                <Settings size={16} aria-hidden />
+                Settings
+              </Link>
+              {account.isAdmin && (
+                <>
+                  <div className="os-menu__sep" />
+                  <Link role="menuitem" className="os-menu__item" to="/admin" onClick={close}>
+                    <LayoutDashboard size={16} aria-hidden />
+                    Admin Dashboard
+                  </Link>
+                </>
+              )}
+              <div className="os-menu__sep" />
+              <button
+                type="button"
                 role="menuitem"
                 className="os-menu__item"
-                to={`${platform.loginPath}?next=${nextFor(platform)}`}
+                onClick={async () => {
+                  close();
+                  await account.signOut();
+                  navigate('/');
+                }}
+              >
+                <LogOut size={16} aria-hidden />
+                <span className="min-w-0">
+                  <span className="block">Sign out</span>
+                  <span className="os-hint block truncate">Ends your session on every course</span>
+                </span>
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                role="menuitem"
+                className="os-menu__item"
+                to={`/login?next=${encodeURIComponent(signInReturn(area, location.pathname, location.search))}`}
                 onClick={close}
               >
-                <PlatformGlyph platform={platform.id} size={18} />
-                <span className="min-w-0">
-                  <span className="block">{AREA_LABEL[platform.id]}</span>
-                  <span className="os-hint block">Sign in</span>
-                </span>
+                <LogIn size={16} aria-hidden />
+                Sign in
               </Link>
-            );
-          })}
-
-          <div className="os-menu__sep" />
-          <Link role="menuitem" className="os-menu__item" to="/my-courses" onClick={close}>
-            <BookMarked size={16} aria-hidden />
-            My courses
-          </Link>
-          <Link role="menuitem" className="os-menu__item" to="/learning" onClick={close}>
-            <Sparkles size={16} aria-hidden />
-            My Learning
-          </Link>
-          <Link role="menuitem" className="os-menu__item" to="/profile" onClick={close}>
-            <User size={16} aria-hidden />
-            Profile
-          </Link>
-          <Link role="menuitem" className="os-menu__item" to="/settings" onClick={close}>
-            <Settings size={16} aria-hidden />
-            Settings
-          </Link>
-          {academy ? (
-            <Link
-              role="menuitem"
-              className="os-menu__item"
-              to={PLATFORM_BY_ID[area as PlatformId]?.accountsPath ?? '/programming/accounts'}
-              onClick={close}
-            >
-              <ShieldCheck size={16} aria-hidden />
-              Accounts
-            </Link>
-          ) : null}
-          {academy ? (
-            <Link role="menuitem" className="os-menu__item" to="/admin/payments" onClick={close}>
-              <Wallet size={16} aria-hidden />
-              Payments
-            </Link>
-          ) : PLATFORMS.filter((platform) => accounts[platform.id].isAdmin).map((platform) => (
-            <Link key={`${platform.id}-accounts`} role="menuitem" className="os-menu__item" to={platform.accountsPath} onClick={close}>
-              <ShieldCheck size={16} aria-hidden />
-              Accounts · {AREA_LABEL[platform.id]}
-            </Link>
-          ))}
+              <Link role="menuitem" className="os-menu__item" to="/signup" onClick={close}>
+                <UserPlus size={16} aria-hidden />
+                Create an account
+              </Link>
+              <div className="os-menu__sep" />
+              <Link role="menuitem" className="os-menu__item" to="/settings" onClick={close}>
+                <Settings size={16} aria-hidden />
+                Settings
+              </Link>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -666,7 +601,7 @@ function Footer({ compact }: { compact: boolean }) {
       title: 'Languages',
       links: [['English', '/courses/learn-english'], ['Turkish', '/courses/learn-turkish'], ['Kurdish', '/courses/learn-kurdish'], ['Coming soon', '/courses?category=languages']],
     },
-    { title: 'Account', links: [['Sign in', '/login'], ['My Learning', '/learning'], ['My courses', '/my-courses'], ['Settings', '/settings']] },
+    { title: 'Account', links: [['Sign in', '/login'], ['My Learning', '/learning'], ['Profile', '/profile'], ['Settings', '/settings']] },
     { title: 'Legal', links: [['Terms of Service', '/terms'], ['Privacy Policy', '/privacy'], ['Refund Policy', '/refunds']] },
   ];
 

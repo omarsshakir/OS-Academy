@@ -23,7 +23,8 @@ import Favourites from '@/EnglishPath/pages/Favourites';
 import Settings from '@/EnglishPath/pages/Settings';
 
 /**
- * EnglishPath inside OS Academy, mounted at /english with its own accounts.
+ * EnglishPath inside OS Academy, mounted at /english. It opens for an account
+ * enrolled in the English course (the server checks every page and file).
  *
  * When the account sync replaces this device's English progress, the provider
  * is remounted so it reads the new copy instead of saving its stale one over

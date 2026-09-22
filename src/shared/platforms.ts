@@ -1,5 +1,5 @@
 /**
- * The three learning platforms of OS Academy.
+ * The learning areas of OS Academy (technology, Turkish, English, Kurdish).
  *
  * One registry drives the header switcher, the mobile tab bar, the home page
  * cards, the footer and the profile — so a platform is described once.
@@ -23,11 +23,11 @@ export interface PlatformInfo {
   description: string;
   features: string[];
   cta: string;
-  /** Every site has its own accounts and requires signing in to that site. */
+  /** Every site needs a signed-in account enrolled in its course. */
   requiresAccount: boolean;
-  /** The site's own sign-in page. */
+  /** The academy sign-in page in this site's colours, returning here. */
   loginPath: string;
-  /** Where the site's administrators manage its accounts. */
+  /** The administrators' accounts console, opened from this site. */
   accountsPath: string;
   /** Language of the platform's interface. */
   lang: string;

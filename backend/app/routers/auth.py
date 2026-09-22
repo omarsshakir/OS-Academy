@@ -1,17 +1,20 @@
 # -*- coding: utf-8 -*-
-"""Sign in, refresh, sign out, and change your own password — per site.
+"""Sign in, refresh, sign out, and change your own password.
 
-Every route lives under /api/{site}/auth, where site is programming
-(AIGoPath), turkish (TurkishPath) or kurdish (KurdishPath). Each site has its
-own learner accounts and its own refresh cookie: one learner's AIGoPath
-session never opens TurkishPath, and signing out of one site leaves the
-others signed in.
+Every route lives under /api/{site}/auth, where site is one of the course
+sites (programming, turkish, kurdish, english). An account is academy-wide:
+one address and one password sign in from any site's page, and the session
+lives in the academy cookie, which every site accepts. So a learner signs in
+once and is signed in everywhere, and signing out anywhere ends that one
+session everywhere.
 
-Administrators are the deliberate exception. An administrator account is
-academy-wide: the same address and password sign in from any site's page, and
-the session gets the academy-wide cookie, which every site accepts. So an
-administrator signs in once and is signed in everywhere — and signing out
-anywhere ends that one session everywhere.
+Being signed in is not being enrolled. Which courses the account opens is
+decided by its enrollments (see enrollment.py), reported here as
+course_access so the browser can show the right door, and enforced on every
+course request by the server.
+
+Accounts from before this change had one cookie per site. Such a cookie is
+still honoured once, renewed into the academy cookie, and removed.
 """
 from __future__ import annotations
 
@@ -53,12 +56,27 @@ def _clear_refresh_cookie(response: Response, site: str) -> None:
     response.delete_cookie(settings.COOKIE_NAMES[site], path=settings.COOKIE_PATH)
 
 
+def _presented_session(request: Request, site: str) -> tuple[str, str | None]:
+    """The refresh cookie to use, and the scope it belongs to.
+
+    The academy cookie first: it is where every account's session lives. A
+    site cookie is only a session from before accounts were academy-wide,
+    renewed into the academy cookie the first time it is used.
+    """
+    for scope in (settings.ACADEMY_SITE, site):
+        raw = request.cookies.get(settings.COOKIE_NAMES[scope])
+        if raw:
+            return scope, raw
+    return site, None
+
+
 def user_out(db: Session, user: User, site: str | None) -> UserOut:
     """The account as the browser sees it, for the site it is signed in to."""
+    from ..enrollment import has_course_access
     out = UserOut.model_validate(user)
+    out.course_access = {one: has_course_access(db, user, one) for one in settings.SITES}
     if site in settings.SITES:
-        from ..enrollment import has_course_access
-        out.has_course_access = has_course_access(db, user, site)
+        out.has_course_access = out.course_access[site]
     return out
 
 
@@ -78,6 +96,15 @@ def issue_session(db: Session, user: User, request: Request, response: Response,
         ip=client_ip(request),
     ))
     _set_refresh_cookie(response, user.site, raw)
+    # An academy-wide session lives in the academy cookie. A site cookie left
+    # from before accounts were academy-wide would otherwise be presented on a
+    # later refresh, look like a replayed token, and end every session the
+    # learner has — or outlive a sign-out. Every one the browser still holds
+    # goes the first time the session is renewed.
+    if user.site == settings.ACADEMY_SITE:
+        for legacy in settings.SITES:
+            if legacy == site or request.cookies.get(settings.COOKIE_NAMES[legacy]):
+                _clear_refresh_cookie(response, legacy)
     access, expires_in = create_access_token(user.id, user.role, user.site)
     return LoginResponse(access_token=access, expires_in=expires_in,
                          user=user_out(db, user, site))
@@ -162,12 +189,7 @@ def login(site: str, payload: LoginRequest, request: Request, response: Response
 def refresh(site: str, request: Request, response: Response,
             db: Session = Depends(get_db)) -> LoginResponse:
     site = check_site(site)
-    # A learner's session is this site's cookie; an administrator's is the
-    # academy-wide one. Whichever it is, it rotates in its own place.
-    scope, raw = site, request.cookies.get(settings.COOKIE_NAMES[site])
-    if not raw:
-        scope = settings.ADMIN_SITE
-        raw = request.cookies.get(settings.COOKIE_NAMES[scope])
+    scope, raw = _presented_session(request, site)
     if not raw:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
                             detail="No session to refresh.")
@@ -231,21 +253,23 @@ def refresh(site: str, request: Request, response: Response,
 def logout(site: str, request: Request, response: Response,
            db: Session = Depends(get_db)) -> None:
     site = check_site(site)
-    # An administrator holds one session for the whole academy, so signing out
-    # of a site signs them out of all of them — the honest reading of one
-    # session, and what the sign-out button tells them.
-    scope, raw = site, request.cookies.get(settings.COOKIE_NAMES[site])
-    if not raw:
-        scope = settings.ADMIN_SITE
+    # An account holds one session for the whole academy, so signing out of a
+    # site signs out of all of them — the honest reading of one session, and
+    # what the sign-out button says. Any site cookie left from before accounts
+    # were academy-wide is ended too, whichever site it was for, so nothing is
+    # left that could sign the browser back in.
+    ended = dict.fromkeys((settings.ACADEMY_SITE, site))
+    for scope in (settings.ACADEMY_SITE, *settings.SITES):
         raw = request.cookies.get(settings.COOKIE_NAMES[scope])
-    if raw:
-        row = db.scalar(select(RefreshToken).where(
-            RefreshToken.token_hash == hash_refresh_token(raw)))
-        if row is not None and row.revoked_at is None:
-            row.revoked_at = utcnow()
-            db.commit()
-    # Cookie removal is applied from the injected response object.
-    _clear_refresh_cookie(response, scope)
+        if raw:
+            row = db.scalar(select(RefreshToken).where(
+                RefreshToken.token_hash == hash_refresh_token(raw)))
+            if row is not None and row.revoked_at is None:
+                row.revoked_at = utcnow()
+            ended[scope] = None
+    for scope in ended:
+        _clear_refresh_cookie(response, scope)
+    db.commit()
 
 
 @router.get("/me", response_model=UserOut)

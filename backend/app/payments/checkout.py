@@ -46,9 +46,11 @@ def open_checkout(db: Session, *, user: User, site: str, product: Product, ip: s
     if user.is_admin:
         raise _refuse(status.HTTP_400_BAD_REQUEST,
                       "Administrators already open every course.")
-    if product.site != site or user.site != site:
+    # The course is sold on its own site, and bought by any account that can
+    # open that site: every academy-wide account can.
+    if product.site != site or not user.can_open(site):
         raise _refuse(status.HTTP_400_BAD_REQUEST,
-                      f"Sign in to {brand} with a {brand} account to buy this course.")
+                      f"{brand} is bought from its own course page.")
     if has_course_access(db, user, site):
         raise _refuse(status.HTTP_409_CONFLICT, "Your account already includes this course.")
     if (settings.EMAIL_VERIFICATION_REQUIRED and user.signup_source == "self"

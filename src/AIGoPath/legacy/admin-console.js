@@ -52,13 +52,22 @@ export function mountAdminConsole(root, ctx) {
     detailRecent: $("ad-detail-recent"),
   };
 
-  // Administrators are academy-wide, so this console lists and creates
-  // accounts for every site, not only AIGoPath's.
+  // Accounts are academy-wide (one per person), so this console lists and
+  // creates every account. A site name here marks one of the few accounts that
+  // could not be made academy-wide; COURSE_NAMES names the course a new
+  // learner is enrolled in.
   const SITE_NAMES = {
-    all: "every site",
-    programming: "AIGoPath",
-    turkish: "TurkishPath",
-    kurdish: "KurdishPath",
+    all: "Academy-wide",
+    programming: "Technology only",
+    turkish: "Turkish only",
+    kurdish: "Kurdish only",
+    english: "English only",
+  };
+  const COURSE_NAMES = {
+    programming: "the technology courses",
+    turkish: "the Turkish course",
+    kurdish: "the Kurdish course",
+    english: "the English course",
   };
 
   let me = null;
@@ -386,8 +395,8 @@ export function mountAdminConsole(root, ctx) {
     const admin = dom.newRole.value === "admin";
     dom.newSite.disabled = admin;
     dom.newSiteHint.textContent = admin
-      ? "An administrator signs in to all three sites with one password."
-      : "A student signs in to this site only.";
+      ? "An administrator opens every course with one password."
+      : "One account for the whole academy, enrolled in this course.";
   });
 
   dom.addForm.addEventListener("submit", async (e) => {
@@ -399,12 +408,13 @@ export function mountAdminConsole(root, ctx) {
         full_name: dom.newName.value.trim(),
         password: dom.newPassword.value,
         role: dom.newRole.value,
-        // An administrator belongs to every site, so the site is theirs to
-        // choose only for a student.
+        // An administrator opens every course; a student is enrolled in the
+        // course chosen here (more can be added from the Admin Dashboard).
         site: dom.newRole.value === "admin" ? "all" : dom.newSite.value,
         must_change_password: dom.newMustChange.checked,
       });
-      notify(`Created ${created.email} for ${SITE_NAMES[created.site] || created.site}. `
+      const enrolled = created.role === "admin" ? "" : ` and enrolled them in ${COURSE_NAMES[dom.newSite.value] || "the course"}`;
+      notify(`Created ${created.email}${enrolled}. `
         + "Give them the password now — it cannot be shown again.");
       dom.addForm.reset();
       dom.newMustChange.checked = true;

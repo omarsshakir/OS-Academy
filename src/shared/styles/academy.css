@@ -1832,6 +1832,24 @@
     margin-top: auto;
   }
 
+  .ac-learn__meta {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--os-text-muted);
+  }
+
+  /* A withdrawn course: the record stays visible, the door does not open. */
+  .ac-learn__card--unavailable {
+    border-style: dashed;
+    border-color: rgba(var(--os-tint-rgb), 0.16);
+    background: var(--os-surface-sunken);
+  }
+
+  .ac-learn__card--unavailable .ac-learn__icon {
+    color: var(--os-text-muted);
+    background: rgba(var(--os-tint-rgb), 0.06);
+  }
+
   /* ---- footer --------------------------------------------------------------------------- */
   .ac-footer__inner {
     display: grid;

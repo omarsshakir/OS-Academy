@@ -3,24 +3,24 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, LogIn } from 'lucide-react';
 import { useSiteAuth } from '@/shared/auth/AuthProvider';
 import { ApiError, serverIsUp, type SiteId } from '@/shared/auth/api';
-import { PlatformGlyph } from '@/shared/icons/Logo';
+import { LogoMark, PlatformGlyph } from '@/shared/icons/Logo';
 import { PLATFORMS, PLATFORM_BY_ID } from '@/shared/platforms';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
 import { AREA_LABEL } from '@/shared/courses/catalog';
 
 /**
- * A site's own sign-in page: /programming/login, /turkish/login, /kurdish/login.
+ * Signing in to OS Academy: /login, and /programming/login, /turkish/login, …
  *
- * AIGoPath, TurkishPath and KurdishPath have separate learner accounts, so
- * each site signs in on its own page, in the shared OS Academy design with the
- * site's identity. An administrator's account is academy-wide: it signs in
- * from any of these three pages and opens all of them. Carried over from AIGoPath's sign-in page, including two details
- * that matter more than they look:
+ * One account opens every course the learner is enrolled in, so every
+ * sign-in page signs in to the same account. A course's own sign-in page only
+ * wears that course's colours and returns there afterwards. Carried over from
+ * AIGoPath's sign-in page, including two details that matter more than they
+ * look:
  *
  *  - `next` is validated before it is followed. Redirecting to whatever a query
  *    string says is how open-redirect phishing works, so only a path on this
- *    same site is accepted: never a full URL, never `//host`, never another
- *    site's pages.
+ *    same origin is accepted: never a full URL, never `//host`, never a
+ *    sign-in page.
  *  - The server answers a wrong password and an unknown address identically.
  *    This page does not try to be more helpful than that.
  */
@@ -36,38 +36,46 @@ const under = (path: string, base: string) => (
   path === base || path.startsWith(`${base}/`) || path.startsWith(`${base}?`) || path.startsWith(`${base}#`)
 );
 
-/** A site's own account pages, reachable without a session. */
+/** The account pages, reachable without a session (/login, /signup, /<site>/login, …). */
 export const ACCOUNT_PAGES = ['login', 'signup', 'forgot-password', 'reset-password', 'verify-email'] as const;
 
 /**
- * Where to go after signing in: a page of this site or of the academy itself
- * (/learning, /settings, …). Never another origin, never a sign-in page, and
- * never another site's pages — this account cannot open them.
+ * Where to go after signing in: a page of this origin. Never another origin
+ * and never an account page. Any course's pages are allowed — the account is
+ * academy-wide, and the server decides what it opens.
  */
-export function safeSiteNext(site: SiteId, raw: string | null): string | null {
+export function safeSiteNext(site: SiteId | undefined, raw: string | null): string | null {
   if (!raw) return null;
   // AIGoPath sent bare page names, e.g. next=python-basics.html
-  if (site === 'programming' && /^[\w.-]+\.html/.test(raw)) return `/${raw}`;
+  if ((site ?? 'programming') === 'programming' && /^[\w.-]+\.html/.test(raw)) return `/${raw}`;
   if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes(':') || raw.includes('\\')) return null;
   // Browsers delete tabs and newlines from URLs, so "/<tab>/evil.example" would
   // become "//evil.example" — another site. Refuse every control character.
   if ([...raw].some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f)) return null;
-  if (under(raw, '/login')
+  if (ACCOUNT_PAGES.some((page) => under(raw, `/${page}`))
     || PLATFORMS.some((platform) => ACCOUNT_PAGES.some((page) => under(raw, `${platform.path}/${page}`)))) {
     return null;
   }
-  if (PLATFORMS.some((platform) => platform.id !== site && under(raw, platform.path))) return null;
   return raw;
 }
 
-export default function SiteLoginPage({ site }: { site: SiteId }) {
-  const platform = PLATFORM_BY_ID[site];
-  useDocumentTitle(`Sign in · ${platform.brand}`);
-  const { status, user, login, recheck, restoreTried } = useSiteAuth(site);
+/** The course site a `next` path belongs to, if any. */
+export function siteOfPath(path: string | null): SiteId | undefined {
+  if (!path) return undefined;
+  if (/^\/?[\w.-]+\.html/.test(path)) return 'programming';
+  return PLATFORMS.find((platform) => under(path, platform.path))?.id;
+}
+
+export default function SiteLoginPage({ site }: { site?: SiteId }) {
+  const platform = site ? PLATFORM_BY_ID[site] : null;
+  useDocumentTitle(platform ? `Sign in · ${AREA_LABEL[platform.id]}` : 'Sign in');
+  // Every client signs in to the same academy account; a course's own page
+  // uses its own, so an old account that belongs to that site alone still works.
+  const { status, user, login, recheck, restoreTried } = useSiteAuth(site ?? 'programming');
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = safeSiteNext(site, params.get('next'));
-  const destination = next ?? platform.path;
+  const destination = next ?? platform?.path ?? '/learning';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -76,8 +84,8 @@ export default function SiteLoginPage({ site }: { site: SiteId }) {
   const [error, setError] = useState<string | null>(null);
   const [serverDown, setServerDown] = useState(false);
 
-  // This browser may already hold a session for the site: try its refresh
-  // cookie before asking for a password.
+  // This browser may already hold a session: try its refresh cookie before
+  // asking for a password.
   useEffect(() => {
     if (status === 'anonymous' && !restoreTried) void recheck();
   }, [status, restoreTried, recheck]);
@@ -123,11 +131,12 @@ export default function SiteLoginPage({ site }: { site: SiteId }) {
     }
   };
 
-  const greeting = GREETING[site];
-  const others = PLATFORMS.filter((other) => other.id !== site);
+  const greeting = site ? GREETING[site] : null;
+  const carry = next ? `?next=${encodeURIComponent(next)}` : '';
+  const accountPage = (page: string) => (site ? `/${site}/${page}` : `/${page}`);
 
   return (
-    <main id="os-main" className="os-auth" tabIndex={-1} data-platform={site}>
+    <main id="os-main" className="os-auth" tabIndex={-1} data-platform={site ?? 'account'}>
       <div className="os-auth__card">
         <Link to="/" className="os-btn os-btn--ghost os-btn--sm mb-5" style={{ paddingInline: '0.5rem' }}>
           <ArrowLeft size={15} aria-hidden />
@@ -135,19 +144,18 @@ export default function SiteLoginPage({ site }: { site: SiteId }) {
         </Link>
 
         <div className="mb-5 flex items-center gap-3">
-          <PlatformGlyph platform={site} size={56} />
+          {site ? <PlatformGlyph platform={site} size={56} /> : <LogoMark size={56} />}
           <div>
             <p className="os-platform-card__kicker">OS Academy</p>
-            <p className="os-card__title" style={{ fontSize: '1.3rem' }}>{AREA_LABEL[site]}</p>
+            <p className="os-card__title" style={{ fontSize: '1.3rem' }}>{site ? AREA_LABEL[site] : 'Your account'}</p>
           </div>
         </div>
 
-        <h1 className="os-auth__title">Sign in to {platform.brand}</h1>
+        <h1 className="os-auth__title">Sign in to OS Academy</h1>
         <p className="os-auth__sub">
-          {platform.brand} has its own learner accounts — use the email address and password of your
-          {' '}{platform.brand} account. Administrators sign in here too: one account for the whole
-          academy.
-          <span className="mt-2 block" lang={greeting.lang} dir={greeting.dir}>{greeting.text}</span>
+          One account for every course you take at OS Academy.
+          {site && <> After signing in you return to the {AREA_LABEL[site].toLowerCase()}.</>}
+          {greeting && <span className="mt-2 block" lang={greeting.lang} dir={greeting.dir}>{greeting.text}</span>}
         </p>
 
         {serverDown && (
@@ -230,26 +238,17 @@ export default function SiteLoginPage({ site }: { site: SiteId }) {
             </div>
           </div>
 
-          <button type="submit" className="os-btn os-btn--platform os-btn--block" disabled={busy}>
+          <button type="submit" className={`os-btn ${site ? 'os-btn--platform' : 'os-btn--primary'} os-btn--block`} disabled={busy}>
             <LogIn size={17} aria-hidden />
-            {busy ? 'Signing in…' : `Sign in to ${platform.brand}`}
+            {busy ? 'Signing in…' : 'Sign in'}
           </button>
           <p className="text-center text-sm">
-            <Link to={`/${site}/forgot-password`}>Forgot your password?</Link>
+            <Link to={`/${site ?? 'programming'}/forgot-password`}>Forgot your password?</Link>
           </p>
         </form>
 
         <p className="os-auth__foot">
-          New to {platform.brand}?{' '}
-          <Link to={`/${site}/signup${next ? `?next=${encodeURIComponent(next)}` : ''}`}>Create an account</Link>.
-          <br />
-          Other sites have their own accounts:{' '}
-          {others.map((other, index) => (
-            <span key={other.id}>
-              {index > 0 && ' · '}
-              <Link to={other.loginPath}>{other.brand}</Link>
-            </span>
-          ))}
+          New to OS Academy? <Link to={`${accountPage('signup')}${carry}`}>Create an account</Link>.
         </p>
       </div>
     </main>

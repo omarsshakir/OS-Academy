@@ -197,7 +197,7 @@ export function mountChatTutor(root, ctx) {
   const fab = document.createElement("button");
   fab.className = "ct-fab";
   fab.type = "button";
-  fab.setAttribute("aria-label", "Open AIGoPath Tutor");
+  fab.setAttribute("aria-label", "Open the AI Tutor");
   fab.textContent = "💬";
 
   const panel = document.createElement("div");
@@ -206,7 +206,7 @@ export function mountChatTutor(root, ctx) {
     <div class="ct-head">
       <div class="ct-avatar">${avatarHTML()}</div>
       <div class="ct-htext">
-        <span class="ct-title">AIGoPath Tutor</span>
+        <span class="ct-title">AI Tutor</span>
         <span class="ct-status"><span class="ct-dot"></span>Ready to help</span>
       </div>
       <button class="ct-close" type="button" aria-label="Close">×</button>

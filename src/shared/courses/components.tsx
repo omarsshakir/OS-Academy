@@ -1,9 +1,12 @@
 import { useId, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, CheckCircle2, Clock3, Layers, LogIn, PlayCircle, ShieldCheck } from 'lucide-react';
+import {
+  ArrowRight, BookOpen, CheckCircle2, Clock3, Layers, Lock, LogIn, PlayCircle, ShieldCheck,
+} from 'lucide-react';
 import { useSiteAuth } from '@/shared/auth/AuthProvider';
 import { PLATFORM_BY_ID } from '@/shared/platforms';
 import { formatUsd, type Catalogue } from '@/shared/commerce/api';
+import { enrollmentFor, useMyEnrollments } from '@/shared/commerce/enrollments';
 import { coursesOfProduct, type Course, type CourseVisual as VisualKind } from './catalog';
 import { productFor } from './useCatalogue';
 
@@ -272,41 +275,62 @@ export function CourseCard({ course, catalogue, headingLevel = 3 }: {
 /* ------------------------------------------------------------------------ */
 
 /**
- * What a visitor can do about a course, from their session on the course's
- * learning environment and what the server says about the product. Every
- * button only navigates: enrolment itself is decided by the server, and
- * access only ever follows a payment verified there (or an administrator's
- * grant).
+ * What a visitor can do about a course, from the account's access to the
+ * course's learning environment and what the server says about the product:
+ *
+ *   Continue Learning    the account holds the course (or is an administrator)
+ *   Access unavailable   the account's enrollment was withdrawn
+ *   Enroll now           the course is on sale
+ *   Enrollment opens…    it is not on sale yet
+ *
+ * Every button only navigates: enrollment itself is decided by the server,
+ * and access only ever follows a payment verified there (or an
+ * administrator's grant).
  */
 export function EnrollPanel({ course, catalogue }: { course: Course; catalogue: Catalogue | null }) {
   const site = course.site ?? 'programming';
   const platform = PLATFORM_BY_ID[site];
   const { status, user } = useSiteAuth(site);
+  const mine = useMyEnrollments();
   const product = productFor(course, catalogue);
   const siblings = course.productSlug ? coursesOfProduct(course.productSlug) : [];
   const checkout = `/checkout/${course.productSlug}`;
   const entry = course.entryPath ?? platform.path;
   const open = Boolean(catalogue?.payments.enabled && product?.on_sale);
   const signedIn = status === 'authenticated' && Boolean(user);
+  const enrollment = course.productSlug ? enrollmentFor(mine.enrollments, course.productSlug) : undefined;
+  const withdrawn = signedIn && !user?.has_course_access && enrollment?.status === 'revoked';
 
   let actions: ReactNode;
-  if (!product) {
-    actions = <p className="os-hint">{catalogue ? 'This course is not on sale.' : 'Loading…'}</p>;
-  } else if (signedIn && user?.has_course_access) {
+  if (signedIn && user?.has_course_access) {
     actions = (
       <Link to={entry} className="os-btn os-btn--primary os-btn--block os-btn--lg">
-        <PlayCircle size={18} aria-hidden /> Continue learning
+        <PlayCircle size={18} aria-hidden /> Continue Learning
       </Link>
     );
+  } else if (withdrawn) {
+    actions = (
+      <>
+        <button type="button" className="os-btn os-btn--outline os-btn--block os-btn--lg" disabled aria-describedby={`withdrawn-${course.slug}`}>
+          <Lock size={18} aria-hidden /> Access unavailable
+        </button>
+        <p id={`withdrawn-${course.slug}`} className="os-hint">
+          Your access to this course has been withdrawn. Your progress is kept and returns if access is
+          restored — contact OS Academy if you think this is a mistake.
+        </p>
+      </>
+    );
+  } else if (!product) {
+    actions = <p className="os-hint">{catalogue ? 'This course is not on sale.' : 'Loading…'}</p>;
   } else if (open) {
-    const to = signedIn ? checkout : `/${site}/signup?next=${encodeURIComponent(checkout)}`;
+    const to = signedIn ? checkout : `/signup?next=${encodeURIComponent(checkout)}`;
     actions = (
       <>
         <Link to={to} className="os-btn os-btn--primary os-btn--block os-btn--lg">
           Enroll now — {formatUsd(product.price_usd)}
         </Link>
         {!signedIn && (
-          <Link to={`${platform.loginPath}?next=${encodeURIComponent(checkout)}`} className="os-btn os-btn--outline os-btn--block">
+          <Link to={`/login?next=${encodeURIComponent(checkout)}`} className="os-btn os-btn--outline os-btn--block">
             <LogIn size={16} aria-hidden /> I already have an account
           </Link>
         )}
@@ -322,7 +346,7 @@ export function EnrollPanel({ course, catalogue }: { course: Course; catalogue: 
           Enrollment for this course is not open yet. Please check back soon.
         </p>
         {!signedIn && (
-          <Link to={`${platform.loginPath}?next=${encodeURIComponent(entry)}`} className="os-btn os-btn--outline os-btn--block">
+          <Link to={`/login?next=${encodeURIComponent(entry)}`} className="os-btn os-btn--outline os-btn--block">
             <LogIn size={16} aria-hidden /> Already enrolled? Sign in
           </Link>
         )}

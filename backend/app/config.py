@@ -135,16 +135,21 @@ class Settings:
     KEEPALIVE_S: int = _int("ALGOPATH_KEEPALIVE", 75)
 
     # ---- sites ----------------------------------------------------------
-    # Each learning site has its own learner accounts and its own session
-    # cookie, so a learner signing in to one is not signed in to another.
-    # AIGoPath keeps its original cookie name, which keeps its existing
-    # sessions valid.
+    # The four learning sites. Each keeps its own sign-in page and API paths,
+    # and each once had its own learner accounts and session cookie; those
+    # site cookies are still read, so a session from before accounts became
+    # academy-wide keeps working until it is next renewed.
     SITES: tuple[str, ...] = ("programming", "turkish", "kurdish", "english")
-    # Administrators are academy-wide: one account and one password that open
-    # every site and manage every site's accounts. Their account belongs to no
-    # single site, so it is stored with this site value and its session gets
-    # its own cookie, which every site accepts.
-    ADMIN_SITE: str = "all"
+    # Accounts are academy-wide: one account, one password and one session for
+    # the whole academy (migration 0005). Such an account belongs to no single
+    # site, so it is stored with this site value, and its session has its own
+    # cookie, which every site accepts. Which courses it opens is decided by
+    # its enrollments alone (enrollment.has_course_access); an administrator
+    # opens every course.
+    ACADEMY_SITE: str = "all"
+    # The same value under its older name: administrators were academy-wide
+    # before learners were, and existing callers still use it.
+    ADMIN_SITE: str = ACADEMY_SITE
     COOKIE_NAMES: dict[str, str] = {
         "programming": "algopath_refresh",
         "turkish": "turkishpath_refresh",

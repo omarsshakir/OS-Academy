@@ -29,8 +29,8 @@ setting and secret goes, and how to deploy it to a Linux server in the right ord
 | **EnglishPath** | `/english` | English A1 → C1+; graded examinations |
 | **KurdishPath** | `/kurdish` | Sorani Kurdish for Arabic speakers; graded examinations |
 
-The home page (`/`) leads to each course. Each course has its own sign-up and sign-in pages and its
-own learner accounts; administrators have one account for the whole academy.
+The home page (`/`) leads to each course. One OS Academy account per person holds every course it is
+enrolled in; each course's pages open only for an account enrolled in it (or an administrator).
 
 ```
 learners ──HTTPS──▶ nginx  (TLS, HTTP→HTTPS redirect, sign-in rate limit, 6 MB body limit)
@@ -976,26 +976,52 @@ end-to-end suite.
 
 ### Accounts and administration
 
-- Learners have one account per course; the same email may hold separate accounts on different
-  courses. Self-registered learners verify their email and open nothing until they buy the course.
-- Administrators are academy-wide: one account signs in from any course and manages every course's
-  accounts. Learners who existed before paid courses were given access by migration and keep it.
+- **One account per person.** An account is academy-wide (`users.site = 'all'`): one address, one
+  password, one session that every course accepts. Signing in is not enrolling.
+- **Courses are enrollments.** `course_enrollments` holds one row per (account, product), with its
+  source (`purchase` or `admin_granted`), status (`active` / `revoked`), dates, the granting
+  administrator, the purchase and an internal note. A unique constraint on (account, product) allows
+  one enrollment per account and product; a payment and a grant for the same product leave one row.
+  Revoking keeps the row and the learner's progress; granting again restores the same row.
+- **Products, not pages, are sold.** The Technology product (`aigopath`, $300) opens all six technology
+  courses — Python, AI, Cybersecurity, Data Analysis, Application Development, UI Development; Turkish,
+  English and Kurdish are one product each. Every course page, file and API call is checked on the
+  server (`enrollment.has_course_access`); the web app only chooses which door to show.
+- Self-registered learners verify their email and open nothing until they enroll. Administrators open
+  every course and are never enrolled.
 
 | Page | For |
 |---|---|
-| `/{site}/signup`, `/{site}/login` | learners (`site` = `programming`, `turkish`, `english`, `kurdish`) |
-| `/courses`, `/my-courses` | buying and listing courses |
-| `/programming/accounts`, `/turkish/accounts`, `/english/accounts`, `/kurdish/accounts` | administrators: every course's accounts |
+| `/login`, `/signup` (and `/{site}/login`, `/{site}/signup` in a course's colours) | everyone: one account |
+| `/learning`, `/profile`, `/settings` (`#security`) | learners: their courses, account, purchases, password |
+| `/courses`, `/courses/{slug}`, `/checkout/{product}` | browsing and enrolling |
+| `/admin`, `/admin/users`, `/admin/users/{id}`, `/admin/courses`, `/admin/courses/{product}`, `/admin/enrollments` | administrators: people, courses and enrollments; grant and revoke |
+| `/programming/accounts`, `/turkish/accounts`, `/english/accounts`, `/kurdish/accounts` | administrators: passwords, roles, deactivation |
 | `/{site}/exam-bank` | administrators: the examination banks (TurkishPath, EnglishPath, KurdishPath) |
 | `/admin/payments` | administrators: health, purchases, review queue, enrollments, products, ledger |
+
+The admin pages read `/api/{site}/admin/academy/*` (read-only, paginated, one query per table per
+page) and grant or revoke through `/api/{site}/admin/commerce/enrollments`, which records the ledger
+and the audit log. A learner's own enrollments are `/api/{site}/commerce/enrollments`, which takes
+the account from the session and no id.
 
 ```bash
 python backend/manage.py list-users [--site turkish]
 python backend/manage.py create-user --role admin --email you@example.com --name "Your Name"
 python backend/manage.py create-user --site turkish --email learner@example.com
 python backend/manage.py promote --email someone@example.com
-python backend/manage.py copy-user --email learner@example.com --from programming --to turkish
+python backend/manage.py grant-course --email learner@example.com --site english
 ```
+
+**Upgrading to academy-wide accounts (migration 0005).** Run `manage.py migrate` as for any
+release; it takes a verified backup first. The migration keeps every account, enrollment, purchase,
+progress record and examination attempt. Accounts that shared an address on different sites become
+one: the survivor is the most recently used *trusted* account (created by an administrator, or with a
+verified email) — an unverified self-sign-up never supplies the password — and everything the others
+owned moves to it. An address shared with an administrator is left alone and logged. If two merged
+accounts would collide (progress for the same course, two open checkouts for one product, two
+examinations in progress), the migration stops and changes nothing. It cannot be reversed; restore the
+`before-0005` backup instead. Sessions of merged-away accounts end, so those learners sign in once more.
 
 In production, prefix these with `osa .venv/bin/` as in the deployment steps.
 

@@ -644,9 +644,20 @@ def list_enrollments(product: Optional[str] = None, source: Optional[str] = None
     return [_enrollment_row(db, r) for r in rows]
 
 
-class ManualGrant(Reason):
+class ManualGrant(BaseModel):
     user_id: int
     product: str = Field(max_length=64)
+    # An optional internal note. The grant is recorded with who made it and
+    # when either way; without a note it says it came from the console.
+    reason: str = Field(default="", max_length=1000)
+
+
+class ManualRevoke(BaseModel):
+    reason: str = Field(default="", max_length=1000)
+
+
+GRANT_NOTE = "Granted by an administrator."
+REVOKE_NOTE = "Access withdrawn by an administrator."
 
 
 @router.post("/enrollments", status_code=status.HTTP_201_CREATED)
@@ -657,30 +668,44 @@ def grant_enrollment(payload: ManualGrant, request: Request, admin: User = Depen
     user = db.get(User, payload.user_id)
     product = db.scalar(select(Product).where(Product.slug == payload.product))
     if user is None or product is None:
-        raise HTTPException(status_code=404, detail="No such learner or product.")
+        raise HTTPException(status_code=404, detail="No such learner or course.")
     if user.is_admin:
         raise HTTPException(status_code=422, detail="Administrators open every course already.")
-    if user.site != product.site:
-        raise HTTPException(status_code=422, detail="That learner's account belongs to another site.")
+    if product.status != "active" or not product.published:
+        raise HTTPException(status_code=422, detail="This course is not available.")
+    if not user.can_open(product.site):
+        # Only an account migration 0005 had to leave on one site (its address is
+        # also an administrator's): it cannot sign in to another site at all.
+        raise HTTPException(status_code=422,
+                            detail="This account belongs to one site and cannot open that "
+                                   "course. Give it its own email address first.")
     row, changed = grant(db, user=user, product=product, source="admin_granted",
-                         reason=payload.reason, actor=admin, ip=client_ip(request))
+                         reason=payload.reason.strip() or GRANT_NOTE, actor=admin,
+                         ip=client_ip(request))
     if not changed:
-        raise HTTPException(status_code=409, detail="The learner already has this course.")
+        raise HTTPException(status_code=409,
+                            detail="This user already has active access to this course.")
     db.commit()
+    # The learner is told the course by its public name, never the product's internal title.
     emailer.send_enrollment_granted(to=user.email_display, name=user.full_name or "there",
-                                    product=product.title, site=product.site,
+                                    product=emailer.BRAND.get(product.site, product.title),
+                                    site=product.site,
                                     dedupe_key=f"enrollment-granted:{row.id}:{row.enrolled_at.isoformat()}")
     return _enrollment_row(db, row)
 
 
 @router.post("/enrollments/{enrollment_id}/revoke")
-def revoke_enrollment(enrollment_id: int, payload: Reason, request: Request,
+def revoke_enrollment(enrollment_id: int, payload: ManualRevoke, request: Request,
                       admin: User = Depends(require_admin), db: Session = Depends(get_db)) -> dict:
+    """Withdraw a course. The enrollment is kept, marked revoked, so the record of
+    who had access and when survives; the learner's progress is kept too, so
+    it is all still there if access is given back."""
     _write_limit(admin)
     row = db.get(CourseEnrollment, enrollment_id)
     if row is None:
         raise HTTPException(status_code=404, detail="No such enrollment.")
-    if not revoke(db, enrollment=row, actor=admin, reason=payload.reason, ip=client_ip(request)):
+    if not revoke(db, enrollment=row, actor=admin, reason=payload.reason.strip() or REVOKE_NOTE,
+                  ip=client_ip(request)):
         raise HTTPException(status_code=409, detail="This enrollment is not active.")
     db.commit()
     return _enrollment_row(db, row)

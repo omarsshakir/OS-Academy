@@ -78,14 +78,18 @@ def register(site: str, payload: RegisterRequest, request: Request, response: Re
     _password_errors(payload.password, payload.password_confirmation)
 
     email = str(payload.email).strip().lower()
-    if clashing_account(db, email, site) is not None:
+    # One account per person for the whole academy, whichever course page they
+    # signed up from: the address must be free everywhere.
+    if clashing_account(db, email, settings.ACADEMY_SITE) is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"An account with this email address already exists on {BRAND[site]}. "
+            detail="An OS Academy account with this email address already exists. "
                    "Sign in, or reset your password.")
 
     now = utcnow()
-    user = User(site=site, email=email, email_display=str(payload.email).strip(),
+    # The account opens no course by itself: an enrollment does, through a
+    # payment or an administrator.
+    user = User(site=settings.ACADEMY_SITE, email=email, email_display=str(payload.email).strip(),
                 full_name=payload.full_name, role="student",
                 password_hash=hash_password(payload.password), must_change_password=False,
                 signup_source="self", terms_accepted_at=now)

@@ -3,9 +3,12 @@
 
 Design notes worth stating, because they are decisions rather than defaults:
 
-* Accounts belong to one site: programming (AIGoPath), turkish (TurkishPath)
-  or kurdish (KurdishPath). The same address can hold separate accounts, with
-  separate passwords, on different sites.
+* Accounts are academy-wide: one account per person, stored with site "all",
+  whatever courses they take. Which courses open is decided by enrollments
+  (CourseEnrollment), never by the account. Until migration 0005 a learner's
+  account belonged to one site and the same address could hold a separate
+  account on each; 0005 merged those. An address shared with an administrator
+  was left as it was, so the code still reads a site-bound account correctly.
 * Emails are stored lowercased in `email` and compared on that column, so
   "Hakar1995@..." and "hakar1995@..." are the same account on a site. The form
   the user typed is kept in `email_display` for the admin panel.
@@ -52,8 +55,9 @@ class User(Base):
     __table_args__ = (UniqueConstraint("site", "email", name="uq_users_site_email"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    # programming | turkish | kurdish — or "all" for an administrator, whose
-    # account is academy-wide and opens every site (see config.ADMIN_SITE).
+    # "all" for every account since migration 0005 (config.ACADEMY_SITE): one
+    # account for the whole academy. A site name only for an account 0005 had
+    # to leave where it was (see its docstring).
     site: Mapped[str] = mapped_column(String(16), default="programming", index=True)
     email: Mapped[str] = mapped_column(String(255), index=True)
     email_display: Mapped[str] = mapped_column(String(255))
@@ -103,7 +107,7 @@ class User(Base):
 
     @property
     def is_global(self) -> bool:
-        """An academy-wide account: every administrator, and only those."""
+        """An academy-wide account: every administrator and, since 0005, every learner."""
         return self.site == "all"
 
     def can_open(self, site: str) -> bool:

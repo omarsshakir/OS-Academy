@@ -7,13 +7,14 @@ real database or dist/, and the order of tests does not matter.
 
 The tests that matter most are the ones asserting what must NOT happen:
 an unanswered question must not carry its answer, a student must not reach
-admin routes, one learner's account must not open another site, a site's pages
-and content must not be delivered without a session that covers them, and
-saved progress must not leak between accounts.
+admin routes, a learner must not open a course they are not enrolled in, a
+site's pages and content must not be delivered without a session and an
+enrollment that cover them, and saved progress must not leak between accounts.
 
-Administrators are academy-wide by design: one account, one password, every
-site. The suite pins both halves of that — what it opens, and the rule that
-keeps it unambiguous (an administrator's address is theirs alone).
+Accounts are academy-wide by design: one account, one password and one session
+per person, whatever courses they take (migration 0005). Enrollments alone
+decide which courses open. The suite pins both halves — what one account opens,
+and the rule that keeps a sign-in unambiguous (one address, one account).
 """
 from __future__ import annotations
 
@@ -88,7 +89,7 @@ from backend.app.main import app                     # noqa: E402
 from backend.app.migrations import upgrade           # noqa: E402
 from backend.app.models import PlatformProgress, User  # noqa: E402
 from backend.app.security import hash_password, verify_password  # noqa: E402
-from backend.manage import AccountError, copy_user, create_user, promote  # noqa: E402
+from backend.manage import AccountError, create_user, grant_course, promote  # noqa: E402
 
 # (site, email, password). For an administrator the site is the sign-in page
 # used, not a scope: their account is academy-wide and opens all three.
@@ -99,7 +100,9 @@ TURKISH_LEARNER = ("turkish", "learner@turkishpath-qa.com", "Turkish-Learner-6&w
 TURKISH_OTHER = ("turkish", "other@turkishpath-qa.com", "Turkish-Other-5%q")
 KURDISH_LEARNER = ("kurdish", "learner@kurdishpath-qa.com", "Kurdish-Learner-3*p")
 ENGLISH_LEARNER = ("english", "learner@englishpath-qa.com", "English-Learner-7!d")
-# The same address as STUDENT, with a separate account and password on TurkishPath.
+# The same address as STUDENT. Accounts are academy-wide, so this is not a second
+# account: it gives STUDENT's one account the Turkish course as well, and this
+# password — which would have been the second account's — opens nothing.
 STUDENT_ON_TURKISH = ("turkish", STUDENT[1], "Turkish-Student-2@k")
 
 SEEDED = [
@@ -116,15 +119,19 @@ def _seed():
     try:
         if db.query(User).count() == 0:
             for (site, email, password), role in SEEDED:
-                # Administrators belong to every site, learners to one.
-                user = User(site="all" if role == "admin" else site, email=email,
-                            email_display=email, full_name=f"Test {site} {role}", role=role,
-                            password_hash=hash_password(password))
-                db.add(user)
-                db.flush()
+                # Every account is academy-wide: one per address. A learner listed
+                # under a second site (STUDENT_ON_TURKISH) is the same account
+                # with a second course, and keeps its first password.
+                user = db.query(User).filter(User.email == email).one_or_none()
+                if user is None:
+                    user = User(site="all", email=email, email_display=email,
+                                full_name=f"Test {site} {role}", role=role,
+                                password_hash=hash_password(password))
+                    db.add(user)
+                    db.flush()
                 # These accounts stand for learners who had access before
                 # courses were sold: migration 0004 enrolls those the same way.
-                grant_admin_created(db, user, None, "test seed")
+                grant_admin_created(db, user, None, "test seed", site=site)
             db.commit()
     finally:
         db.close()
@@ -170,20 +177,22 @@ def test_health_is_public(client):
     assert r.json()["questions"] == 300
 
 
-def test_login_succeeds_and_sets_the_sites_refresh_cookie(client):
+def test_login_sets_the_academy_session_cookie(client):
     r = login(client, ADMIN)
     assert r.status_code == 200
     body = r.json()
     assert body["user"]["role"] == "admin"
-    # An administrator belongs to every site, and their session says so.
     assert body["user"]["site"] == "all"
     assert body["expires_in"] > 0
     assert "osacademy_refresh" in r.cookies
 
+    # A learner's account is academy-wide too, so their session is the academy's,
+    # whichever course's sign-in page they used.
     client.cookies.clear()
     r = login(client, TURKISH_LEARNER)
     assert r.status_code == 200
-    assert "turkishpath_refresh" in r.cookies and "algopath_refresh" not in r.cookies
+    assert r.json()["user"]["site"] == "all"
+    assert "osacademy_refresh" in r.cookies and "turkishpath_refresh" not in r.cookies
     client.cookies.clear()
 
 
@@ -219,34 +228,34 @@ def test_garbage_token_is_rejected(client):
 def test_refresh_rotates_the_token(client):
     client.cookies.clear()
     r = login(client, STUDENT)
-    first = r.cookies["algopath_refresh"]
+    first = r.cookies["osacademy_refresh"]
     r2 = client.post("/api/programming/auth/refresh")
     assert r2.status_code == 200
-    second = r2.cookies["algopath_refresh"]
+    second = r2.cookies["osacademy_refresh"]
     assert second != first, "refresh token must rotate"
 
     # Reused within the rotation grace — two tabs opening together, or a
     # refresh retried after its response was lost — it gets a session of its
     # own, and the session it was rotated into is left alone.
     client.cookies.clear()
-    client.cookies.set("algopath_refresh", first)
+    client.cookies.set("osacademy_refresh", first)
     again = client.post("/api/programming/auth/refresh")
     assert again.status_code == 200
-    assert again.cookies["algopath_refresh"] not in (first, second)
+    assert again.cookies["osacademy_refresh"] not in (first, second)
     client.cookies.clear()
-    client.cookies.set("algopath_refresh", second)
+    client.cookies.set("osacademy_refresh", second)
     r3 = client.post("/api/programming/auth/refresh")
     assert r3.status_code == 200
-    third = r3.cookies["algopath_refresh"]
+    third = r3.cookies["osacademy_refresh"]
 
     # Reused after the grace, it is a replay: refused, and every session for
     # that account ends.
     _age_revocations(STUDENT, minutes=5)
     client.cookies.clear()
-    client.cookies.set("algopath_refresh", first)
+    client.cookies.set("osacademy_refresh", first)
     assert client.post("/api/programming/auth/refresh").status_code == 401
     client.cookies.clear()
-    client.cookies.set("algopath_refresh", third)
+    client.cookies.set("osacademy_refresh", third)
     replayed = client.post("/api/programming/auth/refresh")
     assert replayed.status_code == 401, "a replay must end every session for the account"
     client.cookies.clear()
@@ -254,10 +263,10 @@ def test_refresh_rotates_the_token(client):
 
 def test_a_signed_out_token_gets_no_grace(client):
     client.cookies.clear()
-    token = login(client, STUDENT).cookies["algopath_refresh"]
+    token = login(client, STUDENT).cookies["osacademy_refresh"]
     assert client.post("/api/programming/auth/logout").status_code == 204
     client.cookies.clear()
-    client.cookies.set("algopath_refresh", token)
+    client.cookies.set("osacademy_refresh", token)
     assert client.post("/api/programming/auth/refresh").status_code == 401
     client.cookies.clear()
 
@@ -266,7 +275,7 @@ def _age_revocations(account, *, minutes: int) -> None:
     """Pretend the account's revoked tokens were revoked `minutes` ago."""
     from backend.app.models import RefreshToken
     with SessionLocal() as db:
-        user = db.query(User).filter_by(email=account[1], site=account[0]).one()
+        user = db.get(User, user_id(account))
         for token in db.query(RefreshToken).filter(RefreshToken.user_id == user.id,
                                                     RefreshToken.revoked_at.isnot(None)):
             token.revoked_at = token.revoked_at - dt.timedelta(minutes=minutes)
@@ -296,28 +305,40 @@ def test_cookie_endpoints_refuse_other_origins(client):
 
 
 # ------------------------------------------------------ separate accounts ---
-def test_the_same_address_has_separate_accounts_on_each_site(client):
-    """STUDENT's address exists on AIGoPath and TurkishPath with different passwords."""
-    assert login(client, STUDENT).status_code == 200
-    assert login(client, STUDENT_ON_TURKISH).status_code == 200
-    # Each password opens only its own site's account.
-    assert client.post("/api/turkish/auth/login",
-                       json={"email": STUDENT[1], "password": STUDENT[2]}).status_code == 401
-    assert client.post("/api/programming/auth/login",
-                       json={"email": STUDENT[1], "password": STUDENT_ON_TURKISH[2]}).status_code == 401
-    # And the Kurdish site has no account for that address at all.
-    assert client.post("/api/kurdish/auth/login",
-                       json={"email": STUDENT[1], "password": STUDENT[2]}).status_code == 401
+def test_one_address_is_one_account_with_one_password_across_the_academy(client):
+    """STUDENT takes two courses, Programming and Turkish, on one account. Its one
+    password opens it from every site's sign-in page — including a site whose
+    course it does not hold — and the second password the seed lists for the
+    address (what used to be a separate TurkishPath account) opens nothing."""
+    uid = user_id(STUDENT)
+    for site in ("programming", "turkish", "kurdish", "english"):
+        r = client.post(f"/api/{site}/auth/login", json={"email": STUDENT[1], "password": STUDENT[2]})
+        assert r.status_code == 200, site
+        assert r.json()["user"]["id"] == uid, "the same account from every site"
+    assert login(client, STUDENT_ON_TURKISH).status_code == 401
     client.cookies.clear()
 
 
-def test_a_token_only_works_on_the_site_that_issued_it(client):
-    programming = signin(client, STUDENT)
-    turkish = signin(client, TURKISH_LEARNER)
-    assert client.get("/api/programming/auth/me", headers=auth(programming)).json()["site"] == "programming"
-    assert client.get("/api/turkish/auth/me", headers=auth(programming)).status_code == 401
-    assert client.get("/api/programming/auth/me", headers=auth(turkish)).status_code == 401
-    assert client.get("/api/kurdish/progress", headers=auth(turkish)).status_code == 401
+def test_one_session_opens_every_site_and_enrollments_decide_the_courses(client):
+    both = signin(client, STUDENT)                 # Programming and Turkish
+    turkish = signin(client, TURKISH_LEARNER)      # Turkish only
+    # One session is good on every site's API...
+    for site in ("programming", "turkish", "kurdish", "english"):
+        me = client.get(f"/api/{site}/auth/me", headers=auth(turkish))
+        assert me.status_code == 200 and me.json()["site"] == "all", site
+    # ...and what it opens is the enrollments' decision, reported for every
+    # course at once, so one shared session never reports one site's answer for
+    # another.
+    me = client.get("/api/programming/auth/me", headers=auth(turkish)).json()
+    assert me["course_access"] == {"programming": False, "turkish": True,
+                                   "kurdish": False, "english": False}
+    assert me["has_course_access"] is False
+    two = client.get("/api/kurdish/auth/me", headers=auth(both)).json()
+    assert two["course_access"] == {"programming": True, "turkish": True,
+                                    "kurdish": False, "english": False}
+    # A course's own API still needs the course: refused, not "wrong site".
+    assert client.get("/api/kurdish/exams", headers=auth(turkish)).status_code == 403
+    assert client.get("/api/turkish/exams", headers=auth(turkish)).status_code == 200
     client.cookies.clear()
 
 
@@ -367,25 +388,105 @@ def test_an_administrator_keeps_progress_on_each_site(client):
     client.cookies.clear()
 
 
-def test_only_aigopath_accounts_can_sit_the_exam(client):
+def test_only_learners_holding_the_programming_course_can_sit_the_exam(client):
     turkish = signin(client, TURKISH_LEARNER)
-    assert client.get("/api/programming/exam/paper", headers=auth(turkish)).status_code == 401
+    assert client.get("/api/programming/exam/paper", headers=auth(turkish)).status_code == 403
     client.cookies.clear()
 
 
-def test_signing_in_or_out_of_one_site_leaves_the_others(client):
+def test_signing_out_anywhere_ends_the_one_academy_session(client):
     client.cookies.clear()
-    login(client, STUDENT)
     login(client, TURKISH_LEARNER)
-    assert "algopath_refresh" in client.cookies and "turkishpath_refresh" in client.cookies
+    assert "osacademy_refresh" in client.cookies
+    # The one session renews from every site...
+    for site in ("programming", "turkish", "kurdish", "english"):
+        assert client.post(f"/api/{site}/auth/refresh").status_code == 200, site
+    # ...and signing out of any site ends it on all of them, as the button says.
+    assert client.post("/api/kurdish/auth/logout").status_code == 204
+    for site in ("programming", "turkish", "kurdish", "english"):
+        assert client.post(f"/api/{site}/auth/refresh").status_code == 401, site
+    client.cookies.clear()
 
-    # No Kurdish session exists, whatever else is signed in.
-    assert client.post("/api/kurdish/auth/refresh").status_code == 401
 
-    assert client.post("/api/turkish/auth/logout").status_code == 204
-    assert client.post("/api/turkish/auth/refresh").status_code == 401
-    assert client.post("/api/programming/auth/refresh").status_code == 200, \
-        "signing out of TurkishPath must not sign you out of AIGoPath"
+def test_a_session_from_before_accounts_were_academy_wide_moves_to_the_academy_cookie(client):
+    """A learner signed in before migration 0005 holds a site cookie. It must
+    keep working, be replaced by the academy cookie the first time it is used,
+    and never later look like a replayed token — which would end every session
+    the learner has."""
+    from backend.app.models import RefreshToken
+    from backend.app.security import new_refresh_token
+
+    raw, digest = new_refresh_token()
+    db = SessionLocal()
+    try:
+        db.add(RefreshToken(user_id=user_id(TURKISH_LEARNER), token_hash=digest,
+                            expires_at=dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=5),
+                            user_agent="before 0005", ip=""))
+        db.commit()
+    finally:
+        db.close()
+
+    client.cookies.clear()
+    # Held as the server set it before 0005: this host, the whole site.
+    client.cookies.set("turkishpath_refresh", raw, domain="testserver.local", path="/")
+    first = client.post("/api/turkish/auth/refresh")
+    assert first.status_code == 200 and first.json()["user"]["site"] == "all"
+    assert any(h.startswith('turkishpath_refresh=""') and "Max-Age=0" in h
+               for h in first.headers.get_list("set-cookie")), "the old site cookie is deleted"
+    assert "osacademy_refresh" in client.cookies
+    assert "turkishpath_refresh" not in client.cookies
+
+    # Long after the rotation grace, the session still renews from any site.
+    _age_revocations(TURKISH_LEARNER, minutes=5)
+    for site in ("programming", "turkish", "kurdish", "english"):
+        assert client.post(f"/api/{site}/auth/refresh").status_code == 200, site
+
+    # Even if a browser kept the old site cookie, the academy cookie is used.
+    client.cookies.set("turkishpath_refresh", raw, domain="testserver.local", path="/")
+    assert client.post("/api/turkish/auth/refresh").status_code == 200
+    client.cookies.clear()
+
+
+def test_signing_out_leaves_no_old_site_cookie_that_could_sign_back_in(client):
+    """A learner whose two accounts were merged may still hold both old site
+    cookies. Signing out from a third site must end both: otherwise the next
+    visit to either site would quietly sign the browser back in."""
+    from backend.app.models import RefreshToken
+    from backend.app.security import new_refresh_token
+
+    held = {}
+    db = SessionLocal()
+    try:
+        for cookie in ("turkishpath_refresh", "englishpath_refresh"):
+            raw, digest = new_refresh_token()
+            db.add(RefreshToken(user_id=user_id(TURKISH_LEARNER), token_hash=digest,
+                                expires_at=dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=5),
+                                user_agent="before 0005", ip=""))
+            held[cookie] = raw
+        db.commit()
+    finally:
+        db.close()
+
+    client.cookies.clear()
+    for cookie, raw in held.items():
+        client.cookies.set(cookie, raw, domain="testserver.local", path="/")
+    # Renewing clears every old site cookie, not only the one it was renewed from.
+    first = client.post("/api/turkish/auth/refresh")
+    assert first.status_code == 200
+    cleared = first.headers.get_list("set-cookie")
+    for cookie in held:
+        assert any(h.startswith(f'{cookie}=""') and "Max-Age=0" in h for h in cleared), cookie
+
+    # And a sign-out ends them, even when the browser still presents them.
+    token = first.json()["access_token"]
+    for cookie, raw in held.items():
+        client.cookies.set(cookie, raw, domain="testserver.local", path="/")
+    assert client.post("/api/programming/auth/logout", headers=auth(token)).status_code == 204
+    for cookie, raw in held.items():
+        client.cookies.clear()
+        client.cookies.set(cookie, raw, domain="testserver.local", path="/")
+        site = cookie.removesuffix("path_refresh")
+        assert client.post(f"/api/{site}/auth/refresh").status_code == 401, cookie
     client.cookies.clear()
 
 
@@ -618,7 +719,7 @@ def test_deleting_an_account_deletes_its_saved_progress(client):
         "role": "student", "must_change_password": False})
     assert created.status_code == 201, created.text
     uid = created.json()["id"]
-    assert created.json()["site"] == "turkish"
+    assert created.json()["site"] == "all"
 
     client.cookies.clear()
     token = signin(client, ("turkish", "leaving@turkishpath-qa.com", "Leaving-Password-5%t"))
@@ -646,85 +747,93 @@ def test_students_cannot_reach_admin_routes(client):
                        ).status_code == 403
 
 
-def test_an_administrator_manages_every_site_from_any_console(client):
+def test_an_administrator_manages_every_account_from_any_console(client):
     token = signin(client, ADMIN)
+    learners = {user_id(account) for account in (STUDENT, TURKISH_LEARNER, KURDISH_LEARNER,
+                                                ENGLISH_LEARNER)}
     for console in ("programming", "turkish", "kurdish", "english"):
         rows = client.get(f"/api/{console}/admin/users", headers=auth(token))
         assert rows.status_code == 200, f"{console}: {rows.text}"
-        sites = {row["site"] for row in rows.json()}
-        assert {"all", "programming", "turkish", "kurdish", "english"} <= sites, console
+        assert learners <= {row["id"] for row in rows.json()}, console
+        assert {row["site"] for row in rows.json()} == {"all"}, "every account is academy-wide"
 
-    # A learner of any site can be read and changed from any console, by id.
+    # Any learner can be read and changed from any console, by id.
     learner = user_id(KURDISH_LEARNER)
     assert client.get(f"/api/turkish/admin/users/{learner}", headers=auth(token)).status_code == 200
     renamed = client.patch(f"/api/programming/admin/users/{learner}", headers=auth(token),
                            json={"full_name": "Renamed From AIGoPath"})
-    assert renamed.status_code == 200 and renamed.json()["site"] == "kurdish"
+    assert renamed.status_code == 200 and renamed.json()["full_name"] == "Renamed From AIGoPath"
     client.cookies.clear()
 
 
-def test_an_administrator_adds_an_account_to_any_site(client):
-    """The console you are standing in does not limit where an account goes."""
+def test_an_administrator_adds_an_account_for_any_course(client):
+    """The console you are standing in does not limit which course an account opens."""
     token = signin(client, ADMIN)
     created = client.post("/api/programming/admin/users", headers=auth(token), json={
         "email": "added.from.aigopath@kurdishpath-qa.com", "password": "Added-Password-5!v",
         "site": "kurdish", "must_change_password": False})
     assert created.status_code == 201, created.text
-    assert created.json()["site"] == "kurdish"
+    assert created.json()["site"] == "all"
 
-    # It is a KurdishPath account: it opens KurdishPath and nothing else.
-    assert client.post("/api/kurdish/auth/login", json={
-        "email": "added.from.aigopath@kurdishpath-qa.com",
-        "password": "Added-Password-5!v"}).status_code == 200
-    assert client.post("/api/turkish/auth/login", json={
-        "email": "added.from.aigopath@kurdishpath-qa.com",
-        "password": "Added-Password-5!v"}).status_code == 401
+    # One academy account holding the Kurdish course: it signs in anywhere, and
+    # the Kurdish course is the one it opens.
+    r = client.post("/api/turkish/auth/login", json={
+        "email": "added.from.aigopath@kurdishpath-qa.com", "password": "Added-Password-5!v"})
+    assert r.status_code == 200
+    assert r.json()["user"]["course_access"] == {"programming": False, "turkish": False,
+                                                 "kurdish": True, "english": False}
 
-    # With no site named, the account belongs to the console's own site.
+    # With no course named, the account is made for the console's own course.
     here = client.post("/api/turkish/admin/users", headers=auth(token), json={
         "email": "added.here@turkishpath-qa.com", "password": "Added-Password-6!v"})
-    assert here.status_code == 201 and here.json()["site"] == "turkish"
+    assert here.status_code == 201
+    here_login = client.post("/api/programming/auth/login", json={
+        "email": "added.here@turkishpath-qa.com", "password": "Added-Password-6!v"})
+    assert here_login.json()["user"]["course_access"]["turkish"] is True
     assert client.post("/api/turkish/admin/users", headers=auth(token), json={
         "email": "added.nowhere@turkishpath-qa.com", "password": "Added-Password-7!v",
         "site": "chess"}).status_code == 422
     client.cookies.clear()
 
 
-def test_an_address_is_either_one_administrator_or_learners_on_sites(client):
+def test_one_address_is_one_account_whatever_its_role(client):
     """Otherwise a sign-in could mean two different accounts."""
     token = signin(client, ADMIN)
     taken = client.post("/api/kurdish/admin/users", headers=auth(token), json={
         "email": ADMIN[1], "password": "Another-Password-8!v", "site": "kurdish"})
     assert taken.status_code == 409
-
     as_admin = client.post("/api/programming/admin/users", headers=auth(token), json={
         "email": STUDENT[1], "password": "Another-Password-9!v", "role": "admin"})
     assert as_admin.status_code == 409
-
-    # Promoting a learner whose address is used on another site is refused too.
-    assert client.patch(f"/api/turkish/admin/users/{user_id(STUDENT_ON_TURKISH)}",
-                        headers=auth(token), json={"role": "admin"}).status_code == 409
+    # A learner already holding a course is not given a second account for another.
+    second = client.post("/api/english/admin/users", headers=auth(token), json={
+        "email": STUDENT[1], "password": "Another-Password-7!v", "site": "english"})
+    assert second.status_code == 409 and "another course" in second.json()["detail"]
     client.cookies.clear()
 
 
-def test_promoting_makes_an_account_academy_wide_and_demoting_returns_it(client):
+def test_promoting_and_demoting_keeps_the_one_account_and_its_courses(client):
     token = signin(client, ADMIN)
     learner_id = user_id(TURKISH_LEARNER)
 
     promoted = client.patch(f"/api/kurdish/admin/users/{learner_id}", headers=auth(token),
                             json={"role": "admin"})
     assert promoted.status_code == 200, promoted.text
-    assert promoted.json()["site"] == "all"
-    # The same password now opens a site the account never belonged to.
-    assert client.post("/api/programming/auth/login", json={
-        "email": TURKISH_LEARNER[1], "password": TURKISH_LEARNER[2]}).status_code == 200
+    assert promoted.json()["site"] == "all" and promoted.json()["role"] == "admin"
+    r = client.post("/api/programming/auth/login", json={
+        "email": TURKISH_LEARNER[1], "password": TURKISH_LEARNER[2]})
+    assert r.status_code == 200 and all(r.json()["user"]["course_access"].values()), \
+        "an administrator opens every course"
 
     demoted = client.patch(f"/api/kurdish/admin/users/{learner_id}", headers=auth(token),
-                           json={"role": "student", "site": "turkish"})
-    assert demoted.status_code == 200 and demoted.json()["site"] == "turkish"
-    assert client.post("/api/programming/auth/login", json={
-        "email": TURKISH_LEARNER[1], "password": TURKISH_LEARNER[2]}).status_code == 401
-    assert login(client, TURKISH_LEARNER).status_code == 200
+                           json={"role": "student"})
+    assert demoted.status_code == 200 and demoted.json()["site"] == "all"
+    back = client.post("/api/programming/auth/login", json={
+        "email": TURKISH_LEARNER[1], "password": TURKISH_LEARNER[2]})
+    assert back.status_code == 200
+    assert back.json()["user"]["course_access"] == {"programming": False, "turkish": True,
+                                                    "kurdish": False, "english": False}, \
+        "back to exactly the courses it holds"
     client.cookies.clear()
 
 
@@ -815,10 +924,10 @@ def test_password_reset_revokes_sessions(client):
     assert r.json()["must_change_password"] is True
 
     assert login(client, STUDENT).status_code == 401
-    assert client.post("/api/programming/auth/login", json={
-        "email": STUDENT[1], "password": "Reset-Password-3!q"}).status_code == 200
-    # The TurkishPath account with the same address is untouched.
-    assert login(client, STUDENT_ON_TURKISH).status_code == 200
+    # One account: the new password opens it from every site's sign-in page.
+    for site in ("programming", "turkish"):
+        assert client.post(f"/api/{site}/auth/login", json={
+            "email": STUDENT[1], "password": "Reset-Password-3!q"}).status_code == 200
 
     # Put the shared fixture back for the tests that follow.
     client.cookies.clear()
@@ -981,7 +1090,7 @@ def test_students_cannot_read_the_dashboard(client):
 # ------------------------------------------------ the web application ---
 # The gate is server-side on purpose: a JavaScript redirect fires after the
 # HTML has already been delivered, so it stops a person, not a `curl`.
-PUBLIC_PAGES = ["/", "/login", "/learning", "/profile", "/settings", "/admin",
+PUBLIC_PAGES = ["/", "/login", "/signup", "/learning", "/profile", "/settings",
                 "/programming/login", "/turkish/login", "/english/login",
                 "/kurdish/login?next=%2Fkurdish%2Falphabet", "/python-basics.html"]
 SITE_PAGES = {
@@ -1059,17 +1168,24 @@ def test_site_content_needs_that_sites_session(client):
             assert "content" not in r.text and "recording" not in r.text, path
 
 
-def test_a_session_opens_only_its_own_site(client):
+def test_a_session_opens_only_the_courses_it_holds(client):
+    """Every learner is signed in academy-wide, so this is the course boundary:
+    another course's pages send them to that course's page, and its code and
+    data are refused outright."""
     for site, account in ACCOUNT_FOR.items():
         cookie_session(client, account)
+        held = {site} | ({"turkish"} if account == STUDENT else set())
         for other, pages in SITE_PAGES.items():
             for page in pages:
                 r = client.get(page, follow_redirects=False)
-                expected = 200 if other == site else 303
-                assert r.status_code == expected, f"{site} session → {page}: {r.status_code}"
+                if other in held:
+                    assert r.status_code == 200, f"{site} session → {page}: {r.status_code}"
+                else:
+                    assert r.status_code == 303, f"{site} session → {page}: {r.status_code}"
+                    assert r.headers["location"] == f"/courses?site={other}&locked=1"
             for path in PRIVATE_FILES[other]:
                 r = client.get(path)
-                expected = 200 if other == site else 401
+                expected = 200 if other in held else 403
                 assert r.status_code == expected, f"{site} session → {path}: {r.status_code}"
         chunk = client.get(PRIVATE_FILES[site][0])
         assert chunk.headers["cache-control"] == "private, no-cache"
@@ -1114,16 +1230,16 @@ def test_api_docs_need_an_administrator_of_any_site(client):
     client.cookies.clear()
 
 
-def test_signing_out_closes_that_site_again(client):
+def test_signing_out_closes_the_courses_again(client):
     cookie_session(client, KURDISH_LEARNER)
-    raw = client.cookies["kurdishpath_refresh"]
+    raw = client.cookies["osacademy_refresh"]
     assert client.get("/kurdish/alphabet", follow_redirects=False).status_code == 200
     client.post("/api/kurdish/auth/logout")
 
     assert client.get("/kurdish/alphabet", follow_redirects=False).status_code == 303
     # Even a copy of the old cookie no longer works: sign-out is server-side.
     client.cookies.clear()
-    client.cookies.set("kurdishpath_refresh", raw)
+    client.cookies.set("osacademy_refresh", raw)
     assert client.get("/kurdish/alphabet", follow_redirects=False).status_code == 303
     assert client.get("/kurdish/data/words.json").status_code == 401
     client.cookies.clear()
@@ -1133,21 +1249,21 @@ def test_a_request_racing_a_token_refresh_still_loads(client):
     """Rotation grace: a chunk requested alongside a refresh carries the old token."""
     chunk = PRIVATE_FILES["programming"][0]
     cookie_session(client, STUDENT)
-    old = client.cookies["algopath_refresh"]
+    old = client.cookies["osacademy_refresh"]
     assert client.post("/api/programming/auth/refresh").status_code == 200
-    new = client.cookies["algopath_refresh"]
+    new = client.cookies["osacademy_refresh"]
 
     client.cookies.clear()
-    client.cookies.set("algopath_refresh", old)
+    client.cookies.set("osacademy_refresh", old)
     assert client.get(chunk).status_code == 200
 
     # Once the successor is signed out, the replaced token is refused too.
     client.cookies.clear()
-    client.cookies.set("algopath_refresh", new)
+    client.cookies.set("osacademy_refresh", new)
     client.post("/api/programming/auth/logout")
     for token in (new, old):
         client.cookies.clear()
-        client.cookies.set("algopath_refresh", token)
+        client.cookies.set("osacademy_refresh", token)
         assert client.get(chunk).status_code == 401
     client.cookies.clear()
 
@@ -1177,52 +1293,50 @@ def test_a_deactivated_account_cannot_open_its_site(client):
 
 
 # ------------------------------------------------------ account tooling ---
-def test_copy_user_gives_a_learner_a_separate_account_on_another_site(client):
+def test_grant_course_adds_a_course_to_the_learners_one_account(client):
     db = SessionLocal()
     try:
-        copied = copy_user(db, email=STUDENT[1], source_site="programming", target_site="kurdish")
-        assert copied.site == "kurdish" and copied.role == "student"
-        assert verify_password(STUDENT[2], copied.password_hash)
+        before = db.query(User).filter(User.email == KURDISH_LEARNER[1]).count()
+        learner = grant_course(db, email=KURDISH_LEARNER[1], site="english")
+        assert learner.id == user_id(KURDISH_LEARNER)
+        assert db.query(User).filter(User.email == KURDISH_LEARNER[1]).count() == before, \
+            "no second account"
         with pytest.raises(AccountError):
-            copy_user(db, email=STUDENT[1], source_site="programming", target_site="kurdish")
+            grant_course(db, email=KURDISH_LEARNER[1], site="english")     # already held
         with pytest.raises(AccountError):
-            copy_user(db, email="nobody@algopath-qa.com", source_site="programming", target_site="turkish")
-        # An administrator already opens every site, so there is nothing to copy.
+            grant_course(db, email="nobody@algopath-qa.com", site="turkish")
         with pytest.raises(AccountError):
-            copy_user(db, email=ADMIN[1], source_site="programming", target_site="kurdish",
-                      role="admin")
+            grant_course(db, email=ADMIN[1], site="kurdish")               # opens everything
     finally:
         db.close()
 
-    # The copy signs in to KurdishPath with the same password, as its own account.
-    assert client.post("/api/kurdish/auth/login",
-                       json={"email": STUDENT[1], "password": STUDENT[2]}).status_code == 200
+    r = login(client, KURDISH_LEARNER)
+    assert r.json()["user"]["course_access"]["english"] is True
     client.cookies.clear()
 
 
-def test_the_command_line_makes_academy_wide_administrators(client):
+def test_the_command_line_makes_academy_wide_accounts(client):
     db = SessionLocal()
     try:
         learner = create_user(db, site="kurdish", email="tooling@kurdishpath-qa.com",
                               password="Tooling-Password-2!z")
-        assert learner.site == "kurdish"
+        assert learner.site == "all" and learner.role == "student"
         promoted = promote(db, email="tooling@kurdishpath-qa.com")
         assert promoted.site == "all" and promoted.role == "admin"
         with pytest.raises(AccountError):
-            promote(db, email="tooling@kurdishpath-qa.com")      # already academy-wide
+            promote(db, email="tooling@kurdishpath-qa.com")      # already an administrator
         with pytest.raises(AccountError):
-            # The address is an administrator's now, so no site may reuse it.
+            # One address is one account: no second one for another course.
             create_user(db, site="turkish", email="tooling@kurdishpath-qa.com",
                         password="Tooling-Password-3!z")
         with pytest.raises(AccountError):
             create_user(db, email="no.site@osacademy-qa.com", password="Tooling-Password-4!z")
         straight = create_user(db, email="cli.admin@osacademy-qa.com",
                                password="Tooling-Password-5!z", role="admin")
-        assert straight.site == "all", "an administrator is never made for one site"
+        assert straight.site == "all"
     finally:
         db.close()
 
-    # The promoted learner now signs in from a site they never belonged to.
     assert client.post("/api/programming/auth/login", json={
         "email": "tooling@kurdishpath-qa.com", "password": "Tooling-Password-2!z"}).status_code == 200
     client.cookies.clear()

@@ -6,6 +6,7 @@ import { COURSES, SITE_COURSE_PAGE, type Course } from '@/shared/courses/catalog
 import { CourseCard } from '@/shared/courses/components';
 import { useCatalogue } from '@/shared/courses/useCatalogue';
 import type { PlatformId } from '@/shared/platforms';
+import { enrollmentFor, useMyEnrollments } from '@/shared/commerce/enrollments';
 import { EnrollmentJourney, SectionHead } from '@/app/academy/sections';
 
 /**
@@ -13,7 +14,8 @@ import { EnrollmentJourney, SectionHead } from '@/app/academy/sections';
  *
  * The filters live in the URL (?q=&category=&level=&lang=&soon=), so a
  * filtered view can be linked to. A learner the server sent here from a
- * course they do not have yet (?site=…&locked=1) is told so plainly.
+ * course their account does not hold (?site=…&locked=1) is told so plainly —
+ * and told when access was withdrawn rather than never held.
  */
 
 const LOCKED_NOUN: Record<PlatformId, string> = {
@@ -119,18 +121,7 @@ export default function CoursesPage() {
       </header>
 
       <div className="os-container ac-catalogue__body">
-        {locked && (
-          <div className="os-alert os-alert--warning mb-6" role="status">
-            <Lock size={18} aria-hidden />
-            <div>
-              <p className="os-alert__title">Your account does not include {locked.noun} yet</p>
-              <p>
-                Enroll to open it — you stay signed in while you do.{' '}
-                <Link className="os-link" to={locked.to}>See what&apos;s included</Link>
-              </p>
-            </div>
-          </div>
-        )}
+        {locked && lockedSite && <LockedNotice site={lockedSite as PlatformId} noun={locked.noun} to={locked.to} />}
 
         <div className="ac-filters" role="group" aria-label="Filter courses">
           <div className="ac-segmented" role="group" aria-label="Category">
@@ -201,5 +192,34 @@ export default function CoursesPage() {
         </section>
       </div>
     </main>
+  );
+}
+
+/** Why a course did not open: never enrolled, or access withdrawn. */
+function LockedNotice({ site, noun, to }: { site: PlatformId; noun: string; to: string }) {
+  const mine = useMyEnrollments();
+  const product = COURSES.find((course) => course.site === site && course.productSlug)?.productSlug;
+  const withdrawn = product ? enrollmentFor(mine.enrollments, product)?.status === 'revoked' : false;
+  return (
+    <div className="os-alert os-alert--warning mb-6" role="status">
+      <Lock size={18} aria-hidden />
+      {withdrawn ? (
+        <div>
+          <p className="os-alert__title">Access to {noun} is unavailable</p>
+          <p>
+            Your access to {noun} has been withdrawn. Your progress is kept and returns if access is restored —
+            contact OS Academy if you think this is a mistake.
+          </p>
+        </div>
+      ) : (
+        <div>
+          <p className="os-alert__title">Your account does not include {noun} yet</p>
+          <p>
+            Enroll to open it — you stay signed in while you do.{' '}
+            <Link className="os-link" to={to}>See what&apos;s included</Link>
+          </p>
+        </div>
+      )}
+    </div>
   );
 }

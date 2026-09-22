@@ -23,6 +23,7 @@
 @import './pages.css';
 @import './commerce.css';
 @import './academy.css';
+@import './admin.css';
 
 @import '../../TurkishPath/styles/turkish.css';
 @import '../../EnglishPath/styles/english.css';

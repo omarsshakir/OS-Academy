@@ -3,31 +3,31 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, CheckCircle2, MailCheck, UserPlus } from 'lucide-react';
 import { useSiteAuth } from '@/shared/auth/AuthProvider';
 import { ApiError, serverIsUp, type SiteId, type VerificationEmailState } from '@/shared/auth/api';
-import { PlatformGlyph } from '@/shared/icons/Logo';
-import { PLATFORM_BY_ID } from '@/shared/platforms';
+import { LogoMark, PlatformGlyph } from '@/shared/icons/Logo';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
-import { safeSiteNext } from './SiteLoginPage';
+import { safeSiteNext, siteOfPath } from './SiteLoginPage';
 import { PasswordField, PASSWORD_RULE } from './authFields';
 import { AREA_LABEL, SITE_COURSE_PAGE } from '@/shared/courses/catalog';
 
 /**
- * A site's sign-up page: /programming/signup, /turkish/signup, …
+ * Creating an OS Academy account: /signup, and /programming/signup,
+ * /turkish/signup, … when the learner arrives from a course.
  *
- * Creates the same learner account an administrator creates in the accounts
- * console — one account on this site, signed in the same way. It opens no
- * course: that is bought separately, and the page says so up front rather
- * than after the learner has typed a password.
+ * Creates the same academy-wide account an administrator creates — one
+ * account for every course, signed in the same way. It opens no course by
+ * itself: each course is enrolled in separately, and the page says so up
+ * front rather than after the learner has typed a password.
  *
  * Validation here is a courtesy; the server checks every rule again
- * (password policy, matching confirmation, terms, one address per site).
+ * (password policy, matching confirmation, terms, one account per address).
  */
-export default function SignUpPage({ site }: { site: SiteId }) {
-  const platform = PLATFORM_BY_ID[site];
-  useDocumentTitle(`Create an account · ${platform.brand}`);
-  const { status, user, register, recheck, restoreTried } = useSiteAuth(site);
+export default function SignUpPage({ site: given }: { site?: SiteId }) {
   const [params] = useSearchParams();
+  const site = given ?? siteOfPath(params.get('next'));
+  useDocumentTitle('Create your account');
+  const { status, user, register, recheck, restoreTried } = useSiteAuth(site ?? 'programming');
   const next = safeSiteNext(site, params.get('next'));
-  const destination = next ?? SITE_COURSE_PAGE[site];
+  const destination = next ?? (site ? SITE_COURSE_PAGE[site] : '/courses');
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -53,7 +53,7 @@ export default function SignUpPage({ site }: { site: SiteId }) {
     };
   }, []);
 
-  // Already signed in to this site (and not the account just created here).
+  // Already signed in (and not the account just created here).
   if (status === 'authenticated' && user && !created) {
     return <Navigate to={destination} replace />;
   }
@@ -93,7 +93,7 @@ export default function SignUpPage({ site }: { site: SiteId }) {
 
   if (created) {
     return (
-      <main id="os-main" className="os-auth" tabIndex={-1} data-platform={site}>
+      <main id="os-main" className="os-auth" tabIndex={-1} data-platform={site ?? 'account'}>
         <div className="os-auth__card">
           <div className="mb-4 flex items-center gap-3">
             <CheckCircle2 size={34} className="text-emerald-500" aria-hidden />
@@ -121,10 +121,10 @@ export default function SignUpPage({ site }: { site: SiteId }) {
             </div>
           )}
           <p className="os-auth__sub">
-            You are signed in to {platform.brand}. Your account does not include the full course yet —
-            you can enroll next.
+            You are signed in to OS Academy. Your account does not include a course yet — you can
+            enroll next, and every course you take is added to this one account.
           </p>
-          <Link to={destination} replace className="os-btn os-btn--platform os-btn--block">
+          <Link to={destination} replace className={`os-btn ${site ? 'os-btn--platform' : 'os-btn--primary'} os-btn--block`}>
             Continue
           </Link>
         </div>
@@ -133,7 +133,7 @@ export default function SignUpPage({ site }: { site: SiteId }) {
   }
 
   return (
-    <main id="os-main" className="os-auth" tabIndex={-1} data-platform={site}>
+    <main id="os-main" className="os-auth" tabIndex={-1} data-platform={site ?? 'account'}>
       <div className="os-auth__card">
         <Link to="/" className="os-btn os-btn--ghost os-btn--sm mb-5" style={{ paddingInline: '0.5rem' }}>
           <ArrowLeft size={15} aria-hidden />
@@ -141,16 +141,16 @@ export default function SignUpPage({ site }: { site: SiteId }) {
         </Link>
 
         <div className="mb-5 flex items-center gap-3">
-          <PlatformGlyph platform={site} size={56} />
+          {site ? <PlatformGlyph platform={site} size={56} /> : <LogoMark size={56} />}
           <div>
             <p className="os-platform-card__kicker">OS Academy</p>
-            <p className="os-card__title" style={{ fontSize: '1.3rem' }}>{AREA_LABEL[site]}</p>
+            <p className="os-card__title" style={{ fontSize: '1.3rem' }}>{site ? AREA_LABEL[site] : 'Your account'}</p>
           </div>
         </div>
 
-        <h1 className="os-auth__title">Create your {platform.brand} account</h1>
+        <h1 className="os-auth__title">Create your OS Academy account</h1>
         <p className="os-auth__sub">
-          A free account for {platform.brand}. The full course is a separate purchase, made after you
+          One free account for every OS Academy course. Each course is enrolled in separately, after you
           sign up.
         </p>
 
@@ -224,16 +224,15 @@ export default function SignUpPage({ site }: { site: SiteId }) {
             </span>
           </label>
 
-          <button type="submit" className="os-btn os-btn--platform os-btn--block" disabled={busy}>
+          <button type="submit" className={`os-btn ${site ? 'os-btn--platform' : 'os-btn--primary'} os-btn--block`} disabled={busy}>
             <UserPlus size={17} aria-hidden />
             {busy ? 'Creating your account…' : 'Create account'}
           </button>
         </form>
 
         <p className="os-auth__foot">
-          Already have a {platform.brand} account?{' '}
-          <Link to={`${platform.loginPath}${next ? `?next=${encodeURIComponent(next)}` : ''}`}>Sign in</Link>.
-          Each OS Academy site has its own accounts.
+          Already have an OS Academy account?{' '}
+          <Link to={`${site ? `/${site}/login` : '/login'}${next ? `?next=${encodeURIComponent(next)}` : ''}`}>Sign in</Link>.
         </p>
       </div>
     </main>

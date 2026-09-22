@@ -9,8 +9,8 @@ import adminHtml from '../legacy/fragments/admin.html?raw';
 const ADMIN_HTML = withAssets(adminHtml);
 
 /**
- * AIGoPath's accounts, at /programming/accounts: the original admin console
- * (results dashboard, users, activity log) for AIGoPath's own accounts. The
+ * The technology courses' admin console, at /programming/accounts: the
+ * original console (Exam Hall results dashboard, users, activity log). The
  * API enforces the administrator role on every call; hiding this page from
  * students is presentation, not security.
  */

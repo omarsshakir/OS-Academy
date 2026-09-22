@@ -187,11 +187,16 @@ def test_administrators_do_not_buy(client):
     client.cookies.clear()
 
 
-def test_a_course_is_bought_with_that_sites_account(client):
+def test_a_course_is_bought_from_its_own_site(client):
+    # One account buys any course, but each from that course's own site: the
+    # English site does not sell the Turkish course.
     _, token = buyer(client, "english")
     r = client.post("/api/english/commerce/checkout", headers=auth(token),
                     json={"product": "turkishpath"})
     assert r.status_code == 400
+    r = client.post("/api/turkish/commerce/checkout", headers=auth(token),
+                    json={"product": "turkishpath"})
+    assert r.status_code == 201, r.text
 
 
 def test_no_payment_instructions_while_payments_are_disabled(client, monkeypatch):

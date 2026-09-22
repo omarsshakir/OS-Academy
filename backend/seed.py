@@ -6,10 +6,12 @@ nothing. It never overwrites a password — if an account is present, the
 password in seed_accounts.json is ignored, so re-seeding cannot silently
 undo a password someone has since changed.
 
-Each learner entry may name its site ("programming", "turkish" or "kurdish");
-entries without one belong to programming (AIGoPath), as they always did. An
-entry with "role": "admin" is academy-wide — one account for all three sites —
-so its site is ignored.
+Every account is academy-wide: one per address. A learner entry's site
+("programming", "turkish", "kurdish" or "english"; programming when left out)
+names the course that account opens, so the same address listed under two
+sites is one account with two courses — the password of its first entry is
+the one set. An entry with "role": "admin" opens every course, so its site is
+ignored.
 
     python backend/seed.py               create anything missing
     python backend/seed.py --list        show what is in the database
@@ -30,7 +32,7 @@ sys.path.insert(0, str(BACKEND_DIR.parent))
 
 from backend.app.config import settings                          # noqa: E402
 from backend.app.database import SessionLocal, create_all       # noqa: E402
-from backend.app.enrollment import grant_admin_created          # noqa: E402
+from backend.app.enrollment import grant_admin_created, has_course_access  # noqa: E402
 from backend.app.models import User                              # noqa: E402
 from backend.app.security import hash_password, password_problems  # noqa: E402
 
@@ -89,19 +91,17 @@ def main() -> None:
             if problems:
                 sys.exit(f"{site}/{email_display}: password " + "; ".join(problems) + ".")
 
-            # One address is one account per site, and an administrator's is
-            # theirs across the whole academy.
+            # One address is one account across the academy.
             matches = db.query(User).filter(User.email == email).all()
-            user = next((row for row in matches if row.site == site), None)
-            if user is None and any(row.site == settings.ADMIN_SITE or site == settings.ADMIN_SITE
-                                    for row in matches):
-                sys.exit(f"{email_display}: that address already belongs to another account "
-                         f"({', '.join(sorted(row.site for row in matches))}); "
-                         "an administrator's address is theirs across the academy.")
+            user = next((row for row in matches if row.is_global), matches[0] if matches else None)
+            if user is not None and user.role != role:
+                sys.exit(f"{email_display}: that address already belongs to "
+                         f"{'an administrator' if user.is_admin else 'a learner'}; "
+                         "one address is one account across the academy.")
             label = f"{site}/{email_display}"
             if user is None:
                 user = User(
-                    site=site,
+                    site=settings.ACADEMY_SITE,
                     email=email,
                     email_display=email_display,
                     full_name=entry.get("full_name", "").strip(),
@@ -112,9 +112,13 @@ def main() -> None:
                 db.add(user)
                 db.flush()
                 # Seeded accounts are made by the administrator who runs this,
-                # so they open their site, as they always have.
-                grant_admin_created(db, user, None, "seed.py")
+                # so they open their course, as they always have.
+                grant_admin_created(db, user, None, "seed.py", site=site)
                 created.append(label)
+            elif role == "student" and not has_course_access(db, user, site):
+                # The same learner listed under another site: that course too.
+                grant_admin_created(db, user, None, "seed.py", site=site)
+                created.append(label + " (course added)")
             elif args.force_reset:
                 user.password_hash = hash_password(password)
                 user.failed_attempts = 0

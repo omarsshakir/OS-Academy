@@ -40,8 +40,9 @@ import './legacy/styles/pages/numbers.css';
 import './legacy/styles/defaults.scoped.css';
 
 /**
- * KurdishPath inside OS Academy, mounted at /kurdish. It has its own accounts:
- * its pages open only with a KurdishPath session (/kurdish/login).
+ * KurdishPath inside OS Academy, mounted at /kurdish. Its pages open only for
+ * an account enrolled in the Kurdish course (the server checks every page
+ * and file); signing in is at /kurdish/login or /login.
  *
  * Every page is KurdishPath's own renderer, unchanged: the React layer only
  * replaces its hash router and navbar with OS Academy routes and the shared

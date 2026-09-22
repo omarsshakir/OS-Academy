@@ -422,7 +422,9 @@ export function PurchasePage() {
         </button>
       )}
       <p className="os-hint">
-        <Link className="os-link" to="/my-courses">My courses and purchases</Link>
+        <Link className="os-link" to="/learning">My Learning</Link>
+        {' · '}
+        <Link className="os-link" to="/profile#purchases">Purchase history</Link>
       </p>
     </Frame>
   );

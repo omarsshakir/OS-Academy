@@ -24,13 +24,14 @@ from __future__ import annotations
 import datetime as dt
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import check_site, client_ip, record_audit, require_admin
 from ..models import (
-    Answer, AuditLog, Paper, PlatformProgress, RefreshToken, Reveal, User, utcnow,
+    Answer, AuditLog, CourseEnrollment, Paper, PlatformProgress, Product, RefreshToken, Reveal,
+    User, utcnow,
 )
 from ..questions import BAND_RANK, get_bank
 from ..config import settings
@@ -85,10 +86,13 @@ def _clashing_account(db: Session, email: str, target_site: str,
 
 
 def _clash_error(clash: User) -> HTTPException:
-    where = ("an administrator, who signs in on every site" if clash.is_global
+    where = ("an administrator's" if clash.is_admin
+             else "a learner's account" if clash.is_global
              else f"an account on {clash.site}")
     return HTTPException(status_code=status.HTTP_409_CONFLICT,
-                         detail=f"That email address is already {where}.")
+                         detail=f"That email address is already {where}. One address is one "
+                                "account across the academy; give it another course from its "
+                                "page instead.")
 
 
 def _target_site(value: str | None, fallback: str) -> str:
@@ -103,6 +107,20 @@ def _audit_site(console_site: str, user: User) -> str:
     """Where a change is filed: the account's own site, or the console the
     administrator was standing in when the account belongs to every site."""
     return console_site if user.is_global else user.site
+
+
+def _holds_course(site: str):
+    """A WHERE clause: the user holds an active enrollment in this site's course.
+
+    The same rule as enrollment.has_course_access, as SQL, for counting and
+    listing many learners at once.
+    """
+    return User.id.in_(
+        select(CourseEnrollment.user_id)
+        .join(Product, Product.id == CourseEnrollment.product_id)
+        .where(CourseEnrollment.status == "active", Product.site == site,
+               or_(CourseEnrollment.source != "purchase",
+                   CourseEnrollment.environment == settings.PAYMENT_ENVIRONMENT)))
 
 
 def _require_exam_site(site: str) -> None:
@@ -161,12 +179,15 @@ def overview(site: str, db: Session = Depends(get_db)) -> AdminOverview:
     users = db.scalar(select(func.count(User.id))) or 0
     active = db.scalar(select(func.count(User.id)).where(User.is_active.is_(True))) or 0
     admins = db.scalar(select(func.count(User.id)).where(User.role == "admin")) or 0
+    # A site's learners are the accounts holding its course: accounts are
+    # academy-wide, and the course is what ties a learner to a site.
     by_site = [
         SiteCount(
             site=one,
-            users=db.scalar(select(func.count(User.id)).where(User.site == one)) or 0,
-            active_users=db.scalar(select(func.count(User.id)).where(
-                User.site == one, User.is_active.is_(True))) or 0,
+            users=db.scalar(select(func.count(func.distinct(User.id)))
+                            .where(_holds_course(one))) or 0,
+            active_users=db.scalar(select(func.count(func.distinct(User.id)))
+                                   .where(_holds_course(one), User.is_active.is_(True))) or 0,
         )
         for one in settings.SITES
     ]
@@ -221,7 +242,9 @@ def dashboard(site: str, db: Session = Depends(get_db)) -> dict:
         })
 
     # ---- per-student standings ------------------------------------------
-    students = db.scalars(select(User).where(User.site == site, User.role == "student")).all()
+    # The Exam Hall's learners: every learner holding this site's course.
+    students = db.scalars(select(User).where(User.role == "student", _holds_course(site))
+                          .order_by(User.id)).all()
     leaderboard = []
     for u in students:
         answers = list(db.scalars(select(Answer).where(Answer.user_id == u.id)))
@@ -289,10 +312,10 @@ def create_user(site: str, payload: AdminUserCreate, request: Request,
                 admin: User = Depends(require_admin),
                 db: Session = Depends(get_db)) -> AdminUserRow:
     site = check_site(site)
-    # An administrator belongs to the whole academy; a learner to one site,
-    # which the console chooses and defaults to the one it is standing in.
-    target = (settings.ADMIN_SITE if payload.role == "admin"
-              else _target_site(payload.site, site))
+    # Every account is academy-wide. For a learner, `site` names the course the
+    # account is made for — this console's own unless another is chosen.
+    course_site = None if payload.role == "admin" else _target_site(payload.site, site)
+    target = settings.ACADEMY_SITE
     email = payload.email.strip().lower()
     clash = _clashing_account(db, email, target)
     if clash is not None:
@@ -310,10 +333,11 @@ def create_user(site: str, payload: AdminUserCreate, request: Request,
     db.add(user)
     db.flush()
     record_audit(db, actor=admin, action="user.created", target_email=user.email_display,
-                 detail={"role": user.role, "site": user.site}, ip=client_ip(request),
-                 site=site if user.is_global else user.site)
-    if payload.grant_access:
-        grant_admin_created(db, user, admin, "accounts console", ip=client_ip(request))
+                 detail={"role": user.role, "site": user.site, "course": course_site},
+                 ip=client_ip(request), site=course_site or site)
+    if payload.grant_access and course_site:
+        grant_admin_created(db, user, admin, "accounts console", ip=client_ip(request),
+                            site=course_site)
     db.commit()
     db.refresh(user)
     return _row(db, user)
@@ -399,10 +423,9 @@ def update_user(site: str, user_id: int, payload: AdminUserUpdate, request: Requ
         if user.role == "admin" and _active_admin_count(db, exclude_id=user.id) == 0:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                                 detail="That is the last active administrator.")
-        # An administrator belongs to every site; a learner to exactly one, so
-        # stepping down needs a site — this console's unless another is named.
-        target = (settings.ADMIN_SITE if payload.role == "admin"
-                  else _target_site(payload.site, site))
+        # Every account is academy-wide, so a change of role never moves it; a
+        # learner's courses are enrollments, granted from their page.
+        target = settings.ACADEMY_SITE
         clash = _clashing_account(db, user.email, target, exclude_id=user.id)
         if clash is not None:
             raise _clash_error(clash)

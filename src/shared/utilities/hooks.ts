@@ -1,4 +1,19 @@
 import { useEffect, type RefObject } from 'react';
+import { useLocation } from 'react-router-dom';
+
+/**
+ * Scrolls to the element the URL's fragment names (/settings#security) once
+ * the page has rendered it — `ready` says when that is. A router navigation
+ * does not do this by itself.
+ */
+export function useScrollToHash(ready = true) {
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!ready || !hash) return;
+    const target = document.getElementById(decodeURIComponent(hash.slice(1)));
+    target?.scrollIntoView({ block: 'start' });
+  }, [hash, ready]);
+}
 
 /** Sets the document title, suffixed with the academy name. */
 export function useDocumentTitle(title: string | undefined) {

@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """Course access: who may open a paid site, and the record of every change.
 
+An account is academy-wide (one per person); a course is opened by an
+enrollment, and a learner holds as many enrollments as courses they take.
 The rule, in one place (has_course_access), used by every gate:
 
   * an administrator opens every site, as before;
@@ -109,6 +111,9 @@ def grant(db: Session, *, user: User, product: Product, source: str, reason: str
         return row, False
 
     previous = "" if created else (row.status if counts_here else f"{row.status}:{row.environment}")
+    # Access given back after it was withdrawn is recorded as a restoration,
+    # so the ledger and the audit log tell it apart from a first grant.
+    kind = "enrollment.restored" if previous == "revoked" else "enrollment.granted"
     row.status = "active"
     row.source = source
     row.environment = environment if source == "purchase" else None
@@ -119,12 +124,12 @@ def grant(db: Session, *, user: User, product: Product, source: str, reason: str
     row.revoked_at = None
     row.updated_at = now
     db.flush()
-    record_event(db, kind="enrollment.granted", actor=actor, actor_label=actor_label,
+    record_event(db, kind=kind, actor=actor, actor_label=actor_label,
                  user_id=user.id, product_id=product.id, purchase_id=purchase_id,
                  enrollment_id=row.id, previous_state=previous, new_state="active",
                  reason=reason, environment=environment or "",
                  detail={"source": source, "site": product.site})
-    record_audit(db, actor=actor, action="enrollment.granted", site=product.site,
+    record_audit(db, actor=actor, action=kind, site=product.site,
                  target_email=user.email_display, ip=ip,
                  detail={"product": product.slug, "source": source, "reason": reason,
                          "purchase_id": purchase_id})
@@ -153,11 +158,16 @@ def revoke(db: Session, *, enrollment: CourseEnrollment, actor: Optional[User], 
 
 
 def grant_admin_created(db: Session, user: User, actor: Optional[User], via: str,
-                        ip: str = "") -> None:
-    """An account an administrator creates opens its site, as it always has."""
-    if user.is_admin or user.site not in settings.SITES:
+                        ip: str = "", site: Optional[str] = None) -> None:
+    """An account an administrator creates opens the course it was made for.
+
+    `site` names that course. An account left on one site by migration 0005
+    opens its own site when none is named, as site accounts always did.
+    """
+    site = site or (user.site if user.site in settings.SITES else None)
+    if user.is_admin or site not in settings.SITES:
         return
-    product = product_for_site(db, user.site)
+    product = product_for_site(db, site)
     if product is None:
         return
     grant(db, user=user, product=product, source="admin_granted",

@@ -1,21 +1,26 @@
 import type { PlatformId } from '@/shared/platforms';
 
 /**
- * OS Academy API clients — one per site.
+ * OS Academy API clients — one per course site (programming, turkish, kurdish,
+ * english), each calling its own /api/{site}/… routes.
  *
- * AIGoPath (programming), TurkishPath (turkish) and KurdishPath (kurdish) each
- * have their own learner accounts, so each has its own client: its own access
- * token, its own refresh cookie (set by /api/{site}/auth) and its own sign-in
- * state. One learner signing in to a site never signs them in to another.
+ * An OS Academy account is academy-wide: one account, one password, one
+ * session that every site accepts. That session is shared by the clients
+ * rather than held by each of them, and every refresh is queued behind the
+ * last — two clients rotating the same refresh token at the same moment is
+ * exactly what a stolen token being replayed looks like, and the server would
+ * end the session for both.
  *
- * Administrators are academy-wide: one account, one password, one session that
- * opens all three sites. That session is shared by the three clients rather
- * than held by each of them, and every refresh is queued behind the last —
- * two clients rotating the same refresh token at the same moment is exactly
- * what a stolen token being replayed looks like, and the server would end
- * the session for both.
+ * Signed in is not enrolled. The account says which courses it opens
+ * (`course_access`, decided by its enrollments on the server), and each
+ * client reports its own site's answer as `has_course_access`. The server
+ * checks every course request itself; this is only for showing the right door.
  *
- * Each client keeps AIGoPath's security properties:
+ * A few accounts from before accounts were academy-wide could not be merged
+ * (see migration 0005) and still belong to one site. A client holds such a
+ * session on its own, as every client once did.
+ *
+ * Each client keeps these security properties:
  *
  *   - The access token is held in memory only, never in localStorage. The
  *     durable half of a session is the refresh cookie, which is httpOnly and
@@ -37,13 +42,13 @@ import type { PlatformId } from '@/shared/platforms';
  */
 
 export type SiteId = PlatformId;
-/** An administrator's account belongs to every site rather than to one. */
+/** An academy-wide account belongs to every site rather than to one. */
 export const GLOBAL_SITE = 'all';
 export type AccountScope = SiteId | typeof GLOBAL_SITE;
 
 export interface AccountUser {
   id: number;
-  /** The site this account belongs to, or 'all' for an administrator. */
+  /** 'all' for an academy-wide account; a site only for an unmerged account from before. */
   site: AccountScope;
   email: string;
   full_name: string;
@@ -55,8 +60,10 @@ export interface AccountUser {
   /** 'admin' when an administrator created the account, 'self' for the sign-up page. */
   signup_source?: 'admin' | 'self' | string;
   email_verified_at?: string | null;
-  /** Whether this account opens the site's paid course (an enrollment, or an administrator). */
+  /** Whether this account opens this site's course (an enrollment, or an administrator). */
   has_course_access?: boolean | null;
+  /** The same answer for every site, from the account's enrollments. */
+  course_access?: Partial<Record<SiteId, boolean>>;
 }
 
 export interface RegisterPayload {
@@ -96,6 +103,7 @@ export interface RequestOptions {
 }
 
 const SESSION_HINT_PREFIX = 'os-academy:session:';
+const SITE_IDS: readonly SiteId[] = ['programming', 'turkish', 'kurdish', 'english'];
 const SINGLE_ACCOUNT_HINT = 'os-academy:session';
 
 // The single-account version kept one hint, and its accounts were AIGoPath's.
@@ -108,7 +116,7 @@ try {
   /* storage unavailable */
 }
 
-/** True for an administrator: one account that opens every site. */
+/** True for an academy-wide account: one session that every site accepts. */
 export const isGlobalAccount = (user: AccountUser | null | undefined): boolean => (
   user?.site === GLOBAL_SITE
 );
@@ -130,7 +138,7 @@ const writeHint = (key: string, present: boolean) => {
   }
 };
 
-// ---- the academy-wide session, shared by the three clients ----------------
+// ---- the academy-wide session, shared by every client ----------------------
 const GLOBAL_HINT = `${SESSION_HINT_PREFIX}${GLOBAL_SITE}`;
 let globalToken: string | null = null;
 let globalUser: AccountUser | null = null;
@@ -144,9 +152,9 @@ function setGlobalSession(token: string | null, user: AccountUser | null): void 
 }
 
 /**
- * One refresh at a time across all three clients. Each waits for the one
- * before it and then re-checks, so an administrator's single rotating token
- * is never rotated twice at once (see the note at the top of this file).
+ * One refresh at a time across every client. Each waits for the one before
+ * it and then re-checks, so the academy session's single rotating token is
+ * never rotated twice at once (see the note at the top of this file).
  */
 let queue: Promise<unknown> = Promise.resolve();
 function serialize<T>(work: () => Promise<T>): Promise<T> {
@@ -240,14 +248,28 @@ export interface SiteClient {
 function createSiteClient(site: SiteId): SiteClient {
   const base = `/api/${site}`;
   const hintKey = `${SESSION_HINT_PREFIX}${site}`;
-  // This site's own learner session. An administrator's lives in the shared
-  // globalToken/globalUser above, because it belongs to all three clients.
+  // A session of this site's own (an unmerged account from before accounts
+  // were academy-wide). An academy-wide one lives in the shared
+  // globalToken/globalUser above, because it belongs to every client.
   let accessToken: string | null = null;
   let currentUser: AccountUser | null = null;
   const listeners = new Set<(user: AccountUser | null) => void>();
 
-  /** Who is signed in here: this site's own account, else an administrator. */
-  const sessionUser = () => currentUser ?? globalUser;
+  // The shared account, with this site's answer to "does it open the course?".
+  // Kept while the account is unchanged, so the same account is the same object.
+  let projectedFrom: AccountUser | null = null;
+  let projected: AccountUser | null = null;
+  const forThisSite = (user: AccountUser | null): AccountUser | null => {
+    if (!user?.course_access || !(site in user.course_access)) return user;
+    if (projectedFrom !== user) {
+      projectedFrom = user;
+      projected = { ...user, has_course_access: user.course_access[site] === true };
+    }
+    return projected;
+  };
+
+  /** Who is signed in here: the academy-wide account, or this site's own. */
+  const sessionUser = () => forThisSite(currentUser ?? globalUser);
   const sessionToken = () => accessToken ?? globalToken;
   const announce = () => listeners.forEach((listener) => listener(sessionUser()));
   globalWatchers.push(announce);
@@ -256,10 +278,11 @@ function createSiteClient(site: SiteId): SiteClient {
 
   const adopt = (token: string, user: AccountUser) => {
     if (isGlobalAccount(user)) {
-      // Not this client's session to hold: hand it to all three.
+      // Not this client's session to hold: hand it to every client. The hints
+      // of site sessions from before accounts were academy-wide go with it.
       accessToken = null;
       currentUser = null;
-      writeHint(hintKey, false);
+      SITE_IDS.forEach((each) => writeHint(`${SESSION_HINT_PREFIX}${each}`, false));
       setGlobalSession(token, user);
       return;
     }
@@ -340,7 +363,7 @@ function createSiteClient(site: SiteId): SiteClient {
     if (!response.ok) throw new ApiError(response.status, detailOf(data));
     const session = data as { access_token: string; user: AccountUser };
     adopt(session.access_token, session.user);
-    return session.user;
+    return forThisSite(session.user) ?? session.user;
   };
 
   const register = async (payload: RegisterPayload) => {
@@ -349,7 +372,7 @@ function createSiteClient(site: SiteId): SiteClient {
     if (!response.ok) throw new ApiError(response.status, detailOf(data));
     const session = data as { access_token: string; user: AccountUser; verification_email: VerificationEmailState };
     adopt(session.access_token, session.user);
-    return { user: session.user, verification: session.verification_email };
+    return { user: forThisSite(session.user) ?? session.user, verification: session.verification_email };
   };
 
   const reloadUser = async (): Promise<AccountUser | null> => {
@@ -361,12 +384,12 @@ function createSiteClient(site: SiteId): SiteClient {
       currentUser = me;
       announce();
     }
-    return me;
+    return forThisSite(me);
   };
 
   const logout = async (): Promise<void> => {
-    // An administrator has one session for the academy, so the server ends it
-    // everywhere; a learner's sign-out touches this site alone.
+    // An academy-wide account has one session, so the server ends it
+    // everywhere; an unmerged site account's sign-out touches this site alone.
     const used = sessionToken();
     try {
       await discard(await send(`${base}/auth/logout`, { method: 'POST' }, used));
@@ -441,8 +464,8 @@ export async function publicRequest<T = unknown>(path: string, body?: unknown): 
 let lastHealthCheck: { at: number; result: Promise<boolean> } | null = null;
 
 /**
- * True when the backend answers its public health check. The three sites
- * check at the same moment on page load, so one answer is shared for a few
+ * True when the backend answers its public health check. The sites check
+ * at the same moment on page load, so one answer is shared for a few
  * seconds unless `fresh` is asked for.
  */
 export function serverIsUp({ fresh = false }: { fresh?: boolean } = {}): Promise<boolean> {

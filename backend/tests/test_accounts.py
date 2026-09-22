@@ -65,13 +65,16 @@ def test_a_learner_can_sign_up_and_is_signed_in(client):
     r = register(client, "english", email=email, name="  Amal   Hassan ")
     assert r.status_code == 201, r.text
     body = r.json()
-    assert body["user"]["site"] == "english"
+    # One academy account, whichever course page the learner signed up from --
+    # and it opens no course by itself: an enrollment does.
+    assert body["user"]["site"] == "all"
+    assert not any(body["user"]["course_access"].values())
     assert body["user"]["role"] == "student"
     assert body["user"]["full_name"] == "Amal Hassan"
     assert body["user"]["signup_source"] == "self"
     assert body["user"]["email_verified_at"] is None
     assert body["verification_email"] == "queued"
-    assert "englishpath_refresh" in r.cookies, "signing up signs the learner in"
+    assert "osacademy_refresh" in r.cookies, "signing up signs the learner in"
     assert "password" not in r.text.lower().replace("must_change_password", "")
     me = client.get("/api/english/auth/me", headers=auth(body["access_token"]))
     assert me.status_code == 200 and me.json()["email"] == email
@@ -92,22 +95,24 @@ def test_a_signed_up_learner_can_sign_out_and_in_again(client):
     assert client.post("/api/turkish/auth/refresh").status_code == 401
     r = client.post("/api/turkish/auth/login", json={"email": email, "password": PASSWORD})
     assert r.status_code == 200
-    assert r.json()["user"]["site"] == "turkish"
-    # One site's account opens only that site.
+    assert r.json()["user"]["site"] == "all"
+    # The one account signs in from any course's page: no second sign-up.
     assert client.post("/api/english/auth/login",
-                       json={"email": email, "password": PASSWORD}).status_code == 401
+                       json={"email": email, "password": PASSWORD}).status_code == 200
     client.cookies.clear()
 
 
-def test_the_same_address_cannot_sign_up_twice_on_one_site(client):
+def test_an_address_signs_up_once_for_the_whole_academy(client):
     email = new_email()
     assert register(client, "kurdish", email=email).status_code == 201
     client.cookies.clear()
     again = register(client, "kurdish", email=email.upper())
     assert again.status_code == 409
     assert "already exists" in again.json()["detail"]
-    # A different site is a different account, as for administrator-made ones.
-    assert register(client, "english", email=email).status_code == 201
+    # Not from another course's page either: the learner already has an
+    # account, and takes further courses on it.
+    elsewhere = register(client, "english", email=email)
+    assert elsewhere.status_code == 409
     client.cookies.clear()
 
 

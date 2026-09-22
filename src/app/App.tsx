@@ -16,9 +16,10 @@ import { legacyRedirectRoutes } from './legacyRedirects';
  * first screen is fast; each site — and the account pages — is a separate
  * chunk loaded only when its route is visited.
  *
- * AIGoPath, TurkishPath and KurdishPath each have their own accounts: every
- * site has its own sign-in page (/<site>/login), and its pages open only with
- * that site's session.
+ * One OS Academy account holds every course the learner is enrolled in. It
+ * signs in at /login (or a course's own /<site>/login, which returns there),
+ * and a course's pages open only when the account holds that course — which
+ * the server checks for every page, file and API call.
  */
 const LoginPage = lazy(() => import('@/app/pages/LoginPage'));
 const SiteLoginPage = lazy(() => import('@/app/pages/SiteLoginPage'));
@@ -34,8 +35,13 @@ const LearningPathsPage = lazy(() => import('@/app/pages/AcademyPages').then((m)
 const AboutPage = lazy(() => import('@/app/pages/AcademyPages').then((m) => ({ default: m.AboutPage })));
 const CheckoutPage = lazy(() => import('@/app/pages/CheckoutPages').then((m) => ({ default: m.CheckoutPage })));
 const PurchasePage = lazy(() => import('@/app/pages/CheckoutPages').then((m) => ({ default: m.PurchasePage })));
-const MyCoursesPage = lazy(() => import('@/app/pages/MyCoursesPage'));
 const AdminPaymentsPage = lazy(() => import('@/app/pages/AdminPaymentsPage'));
+const AdminDashboardPage = lazy(() => import('@/app/pages/admin/AdminDashboardPage'));
+const AdminUsersPage = lazy(() => import('@/app/pages/admin/AdminUsersPage'));
+const AdminUserPage = lazy(() => import('@/app/pages/admin/AdminUserPage'));
+const AdminCoursesPage = lazy(() => import('@/app/pages/admin/AdminCoursesPage'));
+const AdminCoursePage = lazy(() => import('@/app/pages/admin/AdminCoursePage'));
+const AdminEnrollmentsPage = lazy(() => import('@/app/pages/admin/AdminEnrollmentsPage'));
 const LearningPage = lazy(() => import('@/app/pages/LearningPage'));
 const ProfilePage = lazy(() => import('@/app/pages/ProfilePage'));
 const SettingsPage = lazy(() => import('@/app/pages/SettingsPage'));
@@ -64,6 +70,7 @@ export default function App() {
               <Route index element={<HomePage />} />
 
               <Route path="login" element={<Page area="login"><LoginPage /></Page>} />
+              <Route path="signup" element={<Page area="signup"><SignUpPage /></Page>} />
               <Route path="learning" element={<Page area="learning"><LearningPage /></Page>} />
               <Route path="dashboard" element={<Navigate to="/learning" replace />} />
               <Route path="profile" element={<Page area="profile"><ProfilePage /></Page>} />
@@ -77,13 +84,23 @@ export default function App() {
               <Route path="languages" element={<Navigate to="/courses?category=languages" replace />} />
               <Route path="checkout/:slug" element={<Page area="checkout"><CheckoutPage /></Page>} />
               <Route path="checkout/:slug/:purchaseId" element={<Page area="checkout"><PurchasePage /></Page>} />
-              <Route path="my-courses" element={<Page area="my-courses"><MyCoursesPage /></Page>} />
+              {/* My courses became My Learning (courses) and Profile (purchases). */}
+              <Route path="my-courses" element={<Navigate to="/learning" replace />} />
+              <Route path="security" element={<Navigate to="/settings#security" replace />} />
+
+              {/* Administration. The server refuses these pages to anyone but an administrator. */}
+              <Route path="admin" element={<Page area="admin"><AdminDashboardPage /></Page>} />
+              <Route path="admin/users" element={<Page area="admin-users"><AdminUsersPage /></Page>} />
+              <Route path="admin/users/:id" element={<Page area="admin-user"><AdminUserPage /></Page>} />
+              <Route path="admin/courses" element={<Page area="admin-courses"><AdminCoursesPage /></Page>} />
+              <Route path="admin/courses/:slug" element={<Page area="admin-course"><AdminCoursePage /></Page>} />
+              <Route path="admin/enrollments" element={<Page area="admin-enrollments"><AdminEnrollmentsPage /></Page>} />
               <Route path="admin/payments" element={<Page area="admin-payments"><AdminPaymentsPage /></Page>} />
               <Route path="terms" element={<Page area="legal"><LegalPage kind="terms" /></Page>} />
               <Route path="privacy" element={<Page area="legal"><LegalPage kind="privacy" /></Page>} />
               <Route path="refunds" element={<Page area="legal"><LegalPage kind="refunds" /></Page>} />
 
-              {/* Each site's own account pages, reachable without a session. */}
+              {/* Each course's account pages, reachable without a session: the same account, in the course's colours. */}
               {PLATFORMS.flatMap((platform) => [
                 <Route
                   key={`${platform.id}-login`}
@@ -129,8 +146,6 @@ export default function App() {
                 element={<RequireSite site="english"><Page area="english"><EnglishApp /></Page></RequireSite>}
               />
 
-              {/* The single-account admin console now manages AIGoPath's accounts. */}
-              <Route path="admin" element={<Navigate to="/programming/accounts" replace />} />
 
               {legacyRedirectRoutes()}
 

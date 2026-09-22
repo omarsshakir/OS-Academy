@@ -29,7 +29,8 @@ from .headers import security_headers
 from .pageguard import PRIVATE_FILES, is_page, page_guard
 from .questions import get_bank
 from .routers import (
-    accounts, admin, auth, commerce, commerceadmin, exam, examadmin, exams, progress,
+    academyadmin, accounts, admin, auth, commerce, commerceadmin, exam, examadmin, exams,
+    progress,
 )
 
 log = logging.getLogger("os_academy")
@@ -141,6 +142,7 @@ app.include_router(accounts.router)
 app.include_router(commerce.public)
 app.include_router(commerce.router)
 app.include_router(commerceadmin.router)
+app.include_router(academyadmin.router)
 app.include_router(progress.router)
 app.include_router(exam.router)
 app.include_router(exams.router)

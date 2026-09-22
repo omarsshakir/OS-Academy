@@ -55,6 +55,10 @@ class UserOut(BaseModel):
     # Whether this account opens the site's paid course: an active enrollment,
     # or an administrator. Filled in by the auth routes, which know the site.
     has_course_access: Optional[bool] = None
+    # The same answer for every site at once. An academy-wide account has one
+    # session that every site's pages share, so the answer for the site that
+    # happened to renew the session must not stand in for the others.
+    course_access: dict[str, bool] = Field(default_factory=dict)
 
 
 class LoginResponse(BaseModel):

@@ -1,24 +1,23 @@
 # -*- coding: utf-8 -*-
 """Manage OS Academy accounts from the command line.
 
-Each learning site has its own learner accounts: programming (AIGoPath),
-turkish (TurkishPath) and kurdish (KurdishPath). Administrators are
-academy-wide: one account and one password that sign in from any site and
-manage every site's accounts. The first administrator has to come from
-somewhere — this is where.
+Every account is academy-wide: one account and one password per person, which
+signs in from any course's page. A learner's courses are enrollments on that
+account; an administrator opens every course. The first administrator has to
+come from somewhere — this is where.
 
     python backend/manage.py list-users [--site turkish]
     python backend/manage.py create-user --role admin --email you@example.com [--name "Your Name"]
     python backend/manage.py create-user --site turkish --email learner@example.com
     python backend/manage.py promote --email someone@example.com
-    python backend/manage.py copy-user --email learner@example.com --from programming --to turkish
+    python backend/manage.py grant-course --email learner@example.com --site english
 
 create-user asks for the password at a hidden prompt; it is never echoed,
-logged or written anywhere in plain text. promote turns an existing account
-into an academy-wide administrator, keeping its password. copy-user gives a
-learner a separate account on another site that starts with the same password
-(it copies the password hash, so nobody has to type the password); changing
-either password later does not affect the other account.
+logged or written anywhere in plain text. A learner is created enrolled in the
+--site course. promote turns an existing account into an administrator,
+keeping its password. grant-course enrolls an existing learner in another
+course, recorded like a grant from the admin dashboard. (copy-user, which made
+a second account on another site, is kept as an alias of grant-course.)
 """
 from __future__ import annotations
 
@@ -39,7 +38,9 @@ from backend.app.database import (                               # noqa: E402
     SessionLocal, create_all, migrate, schema_status,
 )
 from backend.app.deps import record_audit                       # noqa: E402
-from backend.app.enrollment import grant_admin_created          # noqa: E402
+from backend.app.enrollment import (                             # noqa: E402
+    grant, grant_admin_created, product_for_site,
+)
 from backend.app.models import User                              # noqa: E402
 from backend.app.security import hash_password, password_problems  # noqa: E402
 
@@ -66,7 +67,8 @@ def _clash(db: Session, email: str, target_site: str) -> Optional[User]:
 
 
 def _describe(user: User) -> str:
-    return ("an academy-wide administrator" if user.is_global
+    return ("an administrator's account" if user.is_admin
+            else "a learner's account" if user.is_global
             else f"an account on {user.site}")
 
 
@@ -75,15 +77,17 @@ def create_user(db: Session, *, site: Optional[str] = None, email: str, password
                 must_change_password: bool = False) -> User:
     if role not in ("admin", "student"):
         raise AccountError("Role must be admin or student.")
-    # An administrator belongs to every site, so no site is chosen for one.
-    target = settings.ADMIN_SITE if role == "admin" else site
-    if target is None:
-        raise AccountError(f"Choose a site for a learner: {', '.join(settings.SITES)}.")
-    if target not in settings.SITES and target != settings.ADMIN_SITE:
-        raise AccountError(f"Unknown site {target!r}; expected one of {', '.join(settings.SITES)}.")
+    # Every account is academy-wide. A learner's `site` names the course the
+    # account is made for; an administrator opens every course.
+    if role == "student" and site is None:
+        raise AccountError(f"Choose the learner's course: {', '.join(settings.SITES)}.")
+    if role == "student" and site not in settings.SITES:
+        raise AccountError(f"Unknown site {site!r}; expected one of {', '.join(settings.SITES)}.")
+    target = settings.ACADEMY_SITE
     clash = _clash(db, email, target)
     if clash is not None:
-        raise AccountError(f"{email.strip()} is already {_describe(clash)}.")
+        raise AccountError(f"{email.strip()} is already {_describe(clash)}. "
+                           "Give it another course with grant-course instead.")
     problems = password_problems(password)
     if problems:
         raise AccountError("Password " + "; ".join(problems) + ".")
@@ -93,11 +97,11 @@ def create_user(db: Session, *, site: Optional[str] = None, email: str, password
     db.add(user)
     db.flush()
     record_audit(db, actor=None, action="user.created",
-                 site=settings.SITES[0] if user.is_global else target,
+                 site=site if site in settings.SITES else settings.SITES[0],
                  target_email=user.email_display,
-                 detail={"role": role, "site": user.site, "via": "manage.py"})
-    # An account made by an administrator opens its site, as it always has.
-    grant_admin_created(db, user, None, "manage.py create-user")
+                 detail={"role": role, "site": user.site, "course": site, "via": "manage.py"})
+    # An account made by an administrator opens its course, as it always has.
+    grant_admin_created(db, user, None, "manage.py create-user", site=site)
     db.commit()
     return user
 
@@ -116,8 +120,8 @@ def promote(db: Session, *, email: str, site: Optional[str] = None) -> User:
             f"{email.strip()} has accounts on {', '.join(sorted(row.site for row in rows))}; "
             "name one with --site, and rename or delete the others first.")
     user = rows[0]
-    if user.is_global:
-        raise AccountError(f"{user.email_display} already opens every site.")
+    if user.is_admin:
+        raise AccountError(f"{user.email_display} is already an administrator.")
     user.role = "admin"
     user.site = settings.ADMIN_SITE
     record_audit(db, actor=None, action="user.updated", site=settings.SITES[0],
@@ -127,34 +131,32 @@ def promote(db: Session, *, email: str, site: Optional[str] = None) -> User:
     return user
 
 
-def copy_user(db: Session, *, email: str, source_site: str, target_site: str,
-              role: Optional[str] = None) -> User:
-    for site in (source_site, target_site):
-        if site not in settings.SITES:
-            raise AccountError(f"Unknown site {site!r}; expected one of {', '.join(settings.SITES)}.")
-    if source_site == target_site:
-        raise AccountError("Choose two different sites.")
-    source = _find(db, source_site, email)
-    if source is None:
-        raise AccountError(f"{source_site} has no account for {email.strip()}.")
-    clash = _clash(db, email, target_site)
-    if clash is not None:
-        raise AccountError(f"{email.strip()} is already {_describe(clash)}.")
-    if role == "admin":
-        raise AccountError(
-            "Administrators already open every site — use `promote` instead of copying one.")
-    if role is not None and role not in ("admin", "student"):
-        raise AccountError("Role must be admin or student.")
-    user = User(site=target_site, email=source.email, email_display=source.email_display,
-                full_name=source.full_name, role=role or source.role,
-                password_hash=source.password_hash,
-                must_change_password=source.must_change_password)
-    db.add(user)
-    db.flush()
-    record_audit(db, actor=None, action="user.created", site=target_site,
-                 target_email=user.email_display,
-                 detail={"role": user.role, "via": "manage.py", "copied_from": source_site})
-    grant_admin_created(db, user, None, "manage.py copy-user")
+def grant_course(db: Session, *, email: str, site: str) -> User:
+    """Give an existing learner another course: an enrollment on their one account.
+
+    This replaces copy-user, which made a second account with the same password
+    on another site — accounts are academy-wide now, so the course is added
+    to the account the learner already has.
+    """
+    if site not in settings.SITES:
+        raise AccountError(f"Unknown site {site!r}; expected one of {', '.join(settings.SITES)}.")
+    rows = list(db.scalars(select(User).where(User.email == email.strip().lower())))
+    user = next((row for row in rows if row.is_global), rows[0] if rows else None)
+    if user is None:
+        raise AccountError(f"No account for {email.strip()}.")
+    if user.is_admin:
+        raise AccountError(f"{user.email_display} is an administrator and opens every course.")
+    if not user.can_open(site):
+        raise AccountError(f"{user.email_display} belongs to {user.site} alone and cannot "
+                           "open another site. Give it its own email address first.")
+    product = product_for_site(db, site)
+    if product is None:
+        raise AccountError(f"No course is sold for {site}.")
+    _, changed = grant(db, user=user, product=product, source="admin_granted",
+                       reason="Granted with manage.py grant-course.",
+                       actor_label="manage.py grant-course")
+    if not changed:
+        raise AccountError(f"{user.email_display} already has that course.")
     db.commit()
     return user
 
@@ -297,9 +299,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     listing.add_argument("--site", choices=(*settings.SITES, settings.ADMIN_SITE))
 
     create = commands.add_parser(
-        "create-user", help="create a learner on one site, or an academy-wide administrator")
+        "create-user", help="create an academy-wide account: a learner with one course, or an administrator")
     create.add_argument("--site", choices=settings.SITES,
-                        help="the learner's site; not used for an administrator")
+                        help="the course the learner's account is made for; not used for an administrator")
     create.add_argument("--email", required=True)
     create.add_argument("--role", choices=("admin", "student"), default="student")
     create.add_argument("--name", default="")
@@ -312,9 +314,14 @@ def main(argv: Optional[list[str]] = None) -> int:
     promotion.add_argument("--site", choices=settings.SITES,
                            help="which site's account, if the address is used on more than one")
 
-    copy = commands.add_parser("copy-user", help="give a learner a separate account on another site")
+    course = commands.add_parser("grant-course", help="give an existing learner another course")
+    course.add_argument("--email", required=True)
+    course.add_argument("--site", required=True, choices=settings.SITES,
+                        help="the course to open")
+    # The old command made a second account; one account now takes every course.
+    copy = commands.add_parser("copy-user", help="replaced by grant-course")
     copy.add_argument("--email", required=True)
-    copy.add_argument("--from", dest="source", required=True, choices=settings.SITES)
+    copy.add_argument("--from", dest="source", choices=settings.SITES)
     copy.add_argument("--to", dest="target", required=True, choices=settings.SITES)
     copy.add_argument("--role", choices=("admin", "student"))
 
@@ -378,16 +385,20 @@ def main(argv: Optional[list[str]] = None) -> int:
             user = create_user(db, site=args.site, email=args.email, password=_ask_password(),
                                role=args.role, full_name=args.name,
                                must_change_password=args.must_change_password)
-            where = "every site" if user.is_global else user.site
-            print(f"Created {user.role} {user.email_display} for {where}.")
+            opens = "every course" if user.is_admin else f"the {args.site} course"
+            print(f"Created {user.role} {user.email_display}, opening {opens}.")
         elif args.command == "promote":
             user = promote(db, email=args.email, site=args.site)
             print(f"{user.email_display} is now an administrator and opens every site.")
-        elif args.command == "copy-user":
-            user = copy_user(db, email=args.email, source_site=args.source,
-                             target_site=args.target, role=args.role)
-            print(f"Created {user.role} {user.email_display} on {user.site} "
-                  f"with the same starting password as on {args.source}.")
+        elif args.command in ("grant-course", "copy-user"):
+            if args.command == "copy-user":
+                if args.role == "admin":
+                    raise AccountError("Use `promote` to make an administrator.")
+                print("copy-user is now grant-course: the course is added to the learner's "
+                      "one academy-wide account.")
+            site = args.site if args.command == "grant-course" else args.target
+            user = grant_course(db, email=args.email, site=site)
+            print(f"{user.email_display} now has the {site} course.")
     except AccountError as error:
         print(f"Not done: {error}", file=sys.stderr)
         return 1

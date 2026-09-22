@@ -44,8 +44,10 @@ def new_learner(client, site: str) -> tuple[str, str]:
 
 
 def user_by_email(email: str, site: str) -> User:
+    """The account for that address. Accounts are academy-wide, so the site the
+    learner signed up from does not narrow it; it is kept for readability."""
     with SessionLocal() as db:
-        return db.scalar(select(User).where(User.email == email, User.site == site))
+        return db.scalar(select(User).where(User.email == email))
 
 
 # ------------------------------------------------------------- catalogue --
@@ -125,7 +127,7 @@ def test_the_exam_hall_still_works_for_an_enrolled_learner(client):
     client.cookies.clear()
 
 
-def test_an_enrollment_opens_its_own_site_only(client):
+def test_an_enrollment_opens_its_own_course_only(client):
     email, token = new_learner(client, "kurdish")
     user = user_by_email(email, "kurdish")
     with SessionLocal() as db:
@@ -135,8 +137,9 @@ def test_an_enrollment_opens_its_own_site_only(client):
         db.commit()
     assert client.get("/api/kurdish/auth/me", headers=auth(token)).json()["has_course_access"]
     assert client.get("/kurdish", follow_redirects=False).status_code == 200
-    # A KurdishPath token never opens another site, enrolled or not.
-    assert client.get("/api/english/exams", headers=auth(token)).status_code == 401
+    # The same session reaches every site; the English course is what it lacks.
+    assert client.get("/api/english/exams", headers=auth(token)).status_code == 403
+    assert client.get("/english", follow_redirects=False).status_code == 303
     client.cookies.clear()
 
 
@@ -252,7 +255,9 @@ def test_migration_0004_enrolls_every_learner_who_already_had_access(tmp_path):
                 "VALUES (:site, :email, :email, 'Old', :role, 'x', 1, 0, 0, '2026-01-01', 'admin')"),
                 {"site": site, "email": f"old{i}@legacy-qa.com", "role": role})
         conn.commit()
-        command.upgrade(_alembic_config(conn), "head")
+        # 0004 is what this test is about; 0005 then makes the accounts
+        # academy-wide (see test_migration_0005.py).
+        command.upgrade(_alembic_config(conn), "0004")
         conn.commit()
         rows = conn.execute(text(
             "SELECT u.site, e.source, e.status, p.site FROM course_enrollments e "
@@ -269,15 +274,22 @@ def test_migration_0004_enrolls_every_learner_who_already_had_access(tmp_path):
 
 
 # ------------------------------------------------------------------ pages --
-def test_the_payments_console_page_is_for_administrators_only(client):
+ADMIN_PAGES = ["/admin", "/admin/", "/admin/users", "/admin/users/12", "/admin/courses",
+               "/admin/courses/turkishpath", "/admin/enrollments", "/admin/payments"]
+
+
+@pytest.mark.parametrize("page", ADMIN_PAGES)
+def test_the_administration_pages_are_for_administrators_only(client, page):
     client.cookies.clear()
-    anonymous = client.get("/admin/payments", follow_redirects=False)
-    assert anonymous.status_code == 303 and "/programming/login" in anonymous.headers["location"]
+    anonymous = client.get(page, follow_redirects=False)
+    assert anonymous.status_code == 303, page
+    assert anonymous.headers["location"].startswith("/login?next="), page
     signin(client, TURKISH_LEARNER)
-    assert client.get("/admin/payments", follow_redirects=False).status_code == 303
+    learner = client.get(page, follow_redirects=False)
+    assert learner.status_code == 303 and learner.headers["location"] == "/", page
     client.cookies.clear()
     signin(client, ADMIN)
-    assert client.get("/admin/payments", follow_redirects=False).status_code == 200
+    assert client.get(page, follow_redirects=False).status_code == 200, page
     client.cookies.clear()
 
 

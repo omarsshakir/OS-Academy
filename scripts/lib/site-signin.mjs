@@ -1,13 +1,14 @@
 /**
  * Signs a Puppeteer page in to the OS Academy site a URL points at.
  *
- * AIGoPath (/programming), TurkishPath (/turkish) and KurdishPath (/kurdish)
- * each have their own accounts and open only when signed in to that site, so a
- * browser audit has to sign in before it can see any page.
+ * The course sites (/programming, /turkish, /kurdish, /english) open only for
+ * a signed-in account enrolled in that course, so a browser audit has to sign
+ * in before it can see any page.
  *
- * Credentials come from SMOKE_EMAIL and SMOKE_PASSWORD — an account on the
- * site in SMOKE_URL. They are read from the environment only, never from a
- * file, so no password is ever written into the repository.
+ * Credentials come from SMOKE_EMAIL and SMOKE_PASSWORD — an OS Academy account
+ * enrolled in the course SMOKE_URL points at. They are read from the
+ * environment only, never from a file, so no password is ever written into the
+ * repository.
  *
  * @param {import('puppeteer-core').Page} page
  * @param {string} baseUrl  e.g. http://localhost:5173/turkish
@@ -22,7 +23,7 @@ export async function signInToSite(page, baseUrl) {
   const password = process.env.SMOKE_PASSWORD;
   if (!email || !password) {
     console.log(`\n  note: SMOKE_EMAIL and SMOKE_PASSWORD are not set, so /${site} pages will`
-      + ` redirect to its sign-in page. Set them to an account on that site.`);
+      + ` redirect to its sign-in page. Set them to an account enrolled in that course.`);
     return false;
   }
 

@@ -136,34 +136,42 @@ def test_confirming_needs_a_real_payment(client):
 
 
 # ------------------------------------------------------------ enrollments --
-def test_a_manual_enrollment_needs_a_reason_and_is_recorded(client):
+def test_a_manual_enrollment_is_recorded_with_or_without_a_note(client):
     user_id, _ = buyer(client)
     admin = admin_token(client)
+    # The note is optional; who granted it and when are recorded either way.
     r = client.post(BASE + "/enrollments", headers=auth(admin),
-                    json={"user_id": user_id, "product": "englishpath", "reason": "x"})
-    assert r.status_code == 422
-    r = client.post(BASE + "/enrollments", headers=auth(admin),
-                    json={"user_id": user_id, "product": "englishpath",
-                          "reason": "Scholarship approved by the director."})
+                    json={"user_id": user_id, "product": "englishpath"})
     assert r.status_code == 201, r.text
     assert access(user_id)
     enrollment_id = r.json()["id"]
     assert r.json()["source"] == "admin_granted" and r.json()["granted_by"] == ADMIN[1]
 
     again = client.post(BASE + "/enrollments", headers=auth(admin),
-                        json={"user_id": user_id, "product": "englishpath",
-                              "reason": "Scholarship approved by the director."})
+                        json={"user_id": user_id, "product": "englishpath"})
     assert again.status_code == 409
+    assert again.json()["detail"] == "This user already has active access to this course."
 
-    wrong_site = client.post(BASE + "/enrollments", headers=auth(admin),
-                             json={"user_id": user_id, "product": "turkishpath",
-                                   "reason": "Wrong site on purpose."})
-    assert wrong_site.status_code == 422
+    # One account takes any number of courses: a second course is granted to the
+    # same account, not refused as "another site".
+    second = client.post(BASE + "/enrollments", headers=auth(admin),
+                         json={"user_id": user_id, "product": "turkishpath",
+                               "reason": "Scholarship approved by the director."})
+    assert second.status_code == 201, second.text
 
     revoked = client.post(f"{BASE}/enrollments/{enrollment_id}/revoke", headers=auth(admin),
-                          json={"reason": "Scholarship withdrawn."})
+                          json={})
     assert revoked.status_code == 200 and revoked.json()["status"] == "revoked"
     assert not access(user_id)
+
+    # Granted again, the same enrollment comes back: restored, not duplicated.
+    restored = client.post(BASE + "/enrollments", headers=auth(admin),
+                           json={"user_id": user_id, "product": "englishpath"})
+    assert restored.status_code == 201 and restored.json()["id"] == enrollment_id
+    with SessionLocal() as db:
+        kinds = [row.kind for row in db.scalars(select(CommerceEvent).where(
+            CommerceEvent.enrollment_id == enrollment_id).order_by(CommerceEvent.id))]
+    assert kinds == ["enrollment.granted", "enrollment.revoked", "enrollment.restored"]
 
 
 # ---------------------------------------------------------------- refunds --

@@ -5,16 +5,21 @@
  *   npm run test:e2e
  *
  * Starts the real server (backend/run.py) on a throwaway database with QA
- * accounts on each site — AIGoPath, TurkishPath and KurdishPath have separate
- * accounts — whose passwords are generated for this run and never written
- * anywhere. It serves the built app from dist/ and drives Chrome through:
+ * accounts — one academy-wide account per person, each enrolled in its
+ * courses — whose passwords are generated for this run and never written
+ * anywhere. One account is seeded as it was before accounts were
+ * academy-wide (two site accounts, one course paid for) and upgraded by the
+ * real migration. It serves the built app from dist/ and drives Chrome through:
  *
- *   - the home page, the site chooser and each site's own sign-in page;
+ *   - the home page, the one sign-in page and each course's view of it;
  *   - the server gates for every site's pages, code and data files;
- *   - separation: a TurkishPath account opens TurkishPath only, and signing
- *     out of one site leaves the others signed in;
+ *   - enrollment: an account opens the courses it is enrolled in and no
+ *     other, from whichever page it signs in; signing out ends it everywhere;
+ *   - one account collecting courses while an administrator grants, reviews
+ *     and revokes them (scenarios 1-8), and a migrated paid account keeping
+ *     its courses and progress (scenarios 9-10);
  *   - every page in each site's sidebar, lessons, references, real Python,
- *     both account consoles (including creating an account through one),
+ *     the account consoles (including creating an account through one),
  *     My Learning, progress sync between two devices, theme, history,
  *     direct URLs, refresh and phone layouts.
  *
@@ -50,10 +55,6 @@ const PYTHON = process.env.PYTHON ?? (process.platform === 'win32' ? 'python' : 
 const OUT = path.join(ROOT, 'test-results', 'e2e');
 const SITES = ['programming', 'turkish', 'kurdish', 'english'];
 // Learners see public names; the original product names stay internal.
-const BRAND = {
-  programming: 'OS Academy Technology', turkish: 'OS Academy Turkish',
-  kurdish: 'OS Academy Kurdish', english: 'OS Academy English',
-};
 const INTERNAL_NAMES = /AIGoPath|TurkishPath|KurdishPath|EnglishPath/;
 const COURSE_PAGE_SECTIONS = ['Course overview', 'Who this course is for', 'Prerequisites', "What you'll learn",
   'Course structure', 'Enroll now', 'I already have an account'];
@@ -73,14 +74,23 @@ fs.mkdirSync(OUT, { recursive: true });
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'os-academy-e2e-'));
 const secret = () => `E2e-${randomBytes(12).toString('base64url')}-7!`;
 const ACCOUNTS = {
-  // `site` is the sign-in page each account uses. An administrator is
-  // academy-wide (seeded with site 'all'), so any of the three would do.
-  admin: { site: 'programming', email: 'e2e-admin@osacademy-qa.com', password: secret(), role: 'admin' },
-  programmingStudent: { site: 'programming', email: 'e2e-student@aigopath-qa.com', password: secret(), role: 'student' },
-  turkishLearner: { site: 'turkish', email: 'e2e-learner@turkishpath-qa.com', password: secret(), role: 'student' },
-  kurdishLearner: { site: 'kurdish', email: 'e2e-learner@kurdishpath-qa.com', password: secret(), role: 'student' },
-  englishLearner: { site: 'english', email: 'e2e-learner@englishpath-qa.com', password: secret(), role: 'student' },
+  // Every account is academy-wide. `courses` are the courses it is enrolled
+  // in; `site` is the course sign-in page it uses by default (any would do).
+  admin: { site: 'programming', email: 'e2e-admin@osacademy-qa.com', password: secret(), role: 'admin', courses: [] },
+  programmingStudent: { site: 'programming', email: 'e2e-student@aigopath-qa.com', password: secret(), role: 'student', courses: ['programming'] },
+  turkishLearner: { site: 'turkish', email: 'e2e-learner@turkishpath-qa.com', password: secret(), role: 'student', courses: ['turkish'] },
+  kurdishLearner: { site: 'kurdish', email: 'e2e-learner@kurdishpath-qa.com', password: secret(), role: 'student', courses: ['kurdish'] },
+  englishLearner: { site: 'english', email: 'e2e-learner@englishpath-qa.com', password: secret(), role: 'student', courses: ['english'] },
+  // One account holding all three language courses.
+  languageLearner: { site: 'turkish', email: 'e2e-languages@osacademy-qa.com', password: secret(), role: 'student', courses: ['turkish', 'kurdish', 'english'] },
+  // Scenarios 1-8: a new account, given courses one by one by an administrator.
+  multiLearner: { site: 'programming', email: 'e2e-multi@osacademy-qa.com', password: secret(), role: 'student', courses: [] },
 };
+// Scenarios 9-10: a learner from before accounts were academy-wide, with an
+// English account (the course paid for) and a Turkish one (granted) under one
+// address. Seeded at revision 0004 and upgraded by migration 0005, which makes
+// them one account with the English account's password.
+const LEGACY = { site: 'english', email: 'e2e-legacy@osacademy-qa.com', password: secret(), role: 'student' };
 
 const serverEnv = {
   ...process.env,
@@ -109,25 +119,79 @@ const serverEnv = {
 };
 
 const SEED = `
-import json, os, sys
+import datetime as dt, json, os, secrets, sys
 sys.path.insert(0, os.getcwd())
-from backend.app.database import SessionLocal, create_all
+from alembic import command
+from backend.app.database import SessionLocal, _alembic_config, create_all, engine
 from backend.app.enrollment import grant_admin_created
-from backend.app.models import User
+from backend.app.config import settings
+from backend.app.models import CourseEnrollment, Payment, PlatformProgress, Product, Purchase, User
 from backend.app.security import hash_password
+
+# ---- before accounts were academy-wide (revision 0004) -------------------
+with engine.connect() as conn:
+    command.upgrade(_alembic_config(conn), "0004")
+    conn.commit()
+legacy = json.loads(os.environ["E2E_LEGACY"])
+now = dt.datetime.now(dt.timezone.utc)
+db = SessionLocal()
+product = {row.slug: row for row in db.query(Product).all()}
+english = User(site="english", email=legacy["email"], email_display=legacy["email"],
+               full_name="E2E Legacy", role="student", signup_source="admin",
+               password_hash=hash_password(legacy["password"]),
+               created_at=now - dt.timedelta(days=90), last_login_at=now - dt.timedelta(days=1))
+turkish = User(site="turkish", email=legacy["email"], email_display=legacy["email"],
+               full_name="E2E Legacy", role="student", signup_source="admin",
+               password_hash=hash_password(secrets.token_urlsafe(24)),
+               created_at=now - dt.timedelta(days=120), last_login_at=now - dt.timedelta(days=30))
+db.add_all([english, turkish])
+db.flush()
+paid = Purchase(public_id="OSA-E2ELEGACY1", user_id=english.id, buyer_site="english",
+                buyer_email=legacy["email"], product_id=product["englishpath"].id,
+                product_title=product["englishpath"].title, price_cents=30000, currency="USD",
+                token=settings.PAYMENT_TOKEN, network=settings.PAYMENT_NETWORK,
+                receiving_address=settings.PAYMENT_RECEIVING_ADDRESS,
+                amount_due_micros=300_137_000, environment="test", status="confirmed",
+                created_at=now - dt.timedelta(days=60), confirmed_at=now - dt.timedelta(days=60),
+                expires_at=now - dt.timedelta(days=59))
+db.add(paid)
+db.flush()
+# The deposit that paid for it, final long ago, as the payment worker records one.
+db.add(Payment(environment="test", provider="simulated", provider_ref="e2e-legacy-deposit",
+               tx_hash="e2e" + "0" * 61, token=paid.token, network=paid.network,
+               to_address=paid.receiving_address, amount_micros=paid.amount_due_micros,
+               provider_state="2", confirmations=20, provider_ts=now - dt.timedelta(days=60),
+               first_seen_at=now - dt.timedelta(days=60), final_at=now - dt.timedelta(days=60),
+               purchase_id=paid.id, match_status="matched"))
+db.add_all([
+    CourseEnrollment(user_id=english.id, product_id=product["englishpath"].id, source="purchase",
+                     status="active", purchase_id=paid.id, environment="test",
+                     reason="Payment confirmed.", enrolled_at=now - dt.timedelta(days=60)),
+    CourseEnrollment(user_id=turkish.id, product_id=product["turkishpath"].id, source="admin_granted",
+                     status="active", reason="Granted before accounts were academy-wide.",
+                     enrolled_at=now - dt.timedelta(days=120)),
+    PlatformProgress(user_id=english.id, platform="english", revision=7,
+                     data={"englishpath:v1:e2e-legacy": "kept-english"}, size_bytes=64),
+    PlatformProgress(user_id=turkish.id, platform="turkish", revision=4,
+                     data={"turkishpath:v1:e2e-legacy": "kept-turkish"}, size_bytes=64),
+])
+db.commit()
+db.close()
+
+# ---- the upgrade: migration 0005 and anything after it --------------------
 create_all()
 db = SessionLocal()
 for account in json.loads(os.environ["E2E_ACCOUNTS"]):
-    # Administrators belong to every site; learners to the one they sign in to.
-    site = "all" if account["role"] == "admin" else account["site"]
-    user = User(site=site, email=account["email"], email_display=account["email"],
+    # Every account is academy-wide; a learner is enrolled in its courses, as
+    # an administrator's grant would. The buying journey below uses a brand-new
+    # account instead.
+    user = User(site="all", email=account["email"], email_display=account["email"],
                 full_name="E2E " + account["role"].title(), role=account["role"],
                 password_hash=hash_password(account["password"]))
     db.add(user)
     db.flush()
-    # These learners stand for accounts made by an administrator, which open
-    # their site; the buying journey below uses a brand-new account instead.
-    grant_admin_created(db, user, None, "e2e seed")
+    for course in account["courses"]:
+        grant_admin_created(db, user, None, "e2e seed", site=course)
 
 # A small examination bank, so the exam flow can actually be sat. 60 questions
 # per level is enough to draw a 40-question paper; the real banks hold 300.
@@ -150,7 +214,7 @@ db.commit()
 // The passwords reach the seeding process through its environment only.
 const seeded = spawnSync(PYTHON, ['-c', SEED], {
   cwd: ROOT,
-  env: { ...serverEnv, E2E_ACCOUNTS: JSON.stringify(Object.values(ACCOUNTS)) },
+  env: { ...serverEnv, E2E_ACCOUNTS: JSON.stringify(Object.values(ACCOUNTS)), E2E_LEGACY: JSON.stringify(LEGACY) },
   encoding: 'utf8',
 });
 if (seeded.status !== 0) {
@@ -279,12 +343,12 @@ const waitForPath = (page, pathname, timeout = 30000) => page.waitForFunction(
   (target) => location.pathname === target, { timeout }, pathname,
 );
 
-/** Signs in on the account's own site and waits to arrive at `next`. */
+/** Signs in through a course's sign-in page and waits to arrive at `next`. */
 async function signIn(page, key, next, from) {
-  const account = ACCOUNTS[key];
+  const account = key === 'legacy' ? LEGACY : ACCOUNTS[key];
   const target = next ?? `/${account.site}`;
-  // `from` is the sign-in page to use, which for an administrator can be any
-  // of the three — that is the point of an academy-wide account.
+  // `from` is the sign-in page to use. Accounts are academy-wide, so any
+  // course's page signs in to the same account.
   const door = from ?? account.site;
   lastPage = page;
   await page.goto(`${BASE}/${door}/login?next=${encodeURIComponent(target)}`, { waitUntil: 'load', timeout: 60000 });
@@ -296,6 +360,29 @@ async function signIn(page, key, next, from) {
     page.click('form button[type="submit"]'),
   ]);
   await page.waitForSelector('#os-main', { timeout: 30000 });
+}
+
+/** Ends this browser's session, so another account can sign in. */
+async function signOut(page) {
+  await page.evaluate(() => fetch('/api/programming/auth/logout', { method: 'POST', credentials: 'same-origin' }));
+  await page.goto(`${BASE}/`, { waitUntil: 'load', timeout: 60000 });
+  await page.waitForSelector('#os-main', { timeout: 30000 });
+}
+
+/** The courses My Learning shows, by course slug (active and unavailable). */
+const myCourses = (page, selector = '[data-testid^="my-course-"]') => page.$$eval(
+  selector, (cards) => cards.map((card) => card.dataset.testid.replace('my-course-', '')).sort(),
+);
+
+/** Signs an account in through the API, for checks that are not about a page. */
+async function apiToken(key) {
+  const account = ACCOUNTS[key];
+  const response = await fetch(`${BASE}/api/programming/auth/login`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: account.email, password: account.password }),
+  });
+  expect(response.status === 200, `${key} could not sign in through the API (${response.status})`);
+  return (await response.json()).access_token;
 }
 
 const sidebarLinks = (page) => page.evaluate(() => [
@@ -405,7 +492,7 @@ try {
     }
     const enroll = await guest.$eval('.ac-enroll .os-btn--primary', (el) => el.getAttribute('href') ?? el.textContent.trim());
     expect(
-      enroll === `/programming/signup?next=${encodeURIComponent('/checkout/aigopath')}`,
+      enroll === `/signup?next=${encodeURIComponent('/checkout/aigopath')}`,
       `the enroll button leads to ${enroll}`,
     );
 
@@ -444,20 +531,26 @@ try {
     assertClean(guest, 'theme');
   });
 
-  await test('each site has its own sign-in page, and /login chooses between them', async () => {
+  await test('one sign-in for the whole academy, at /login and on every course’s page', async () => {
     for (const site of SITES) {
       await open(guest, `/${site}/login`);
-      const { h1 } = await state(guest);
-      expect(h1 === `Sign in to ${BRAND[site]}`, `/${site}/login heading was "${h1}"`);
+      const { h1, text } = await state(guest);
+      expect(h1 === 'Sign in to OS Academy', `/${site}/login heading was "${h1}"`);
+      const leaked = text.match(INTERNAL_NAMES);
+      expect(!leaked, `/${site}/login shows the internal name "${leaked?.[0]}"`);
     }
     await open(guest, '/login');
-    const choices = await guest.$$eval('#os-main a[href$="/login"]', (links) => links.map((a) => a.getAttribute('href')));
-    expect(SITES.every((site) => choices.includes(`/${site}/login`)), `chooser links: ${choices.join(', ')}`);
+    expect((await state(guest)).h1 === 'Sign in to OS Academy', 'the academy sign-in page has another heading');
+    expect(await guest.$('#os-main a[href="/signup"]'), 'the sign-in page does not offer to create an account');
+    await open(guest, '/signup');
+    expect((await state(guest)).h1 === 'Create your OS Academy account', 'the academy sign-up page has another heading');
 
+    // A destination survives the sign-in page.
     await guest.goto(`${BASE}/login?next=${encodeURIComponent('/turkish/levels/a1')}`, { waitUntil: 'load' });
-    await waitForPath(guest, '/turkish/login');
+    await guest.waitForSelector('#login-email', { timeout: 30000 });
     const { path: arrived } = await state(guest);
-    expect(arrived.includes(encodeURIComponent('/turkish/levels/a1')), `the destination was lost: ${arrived}`);
+    expect(arrived.startsWith('/login?next=') && arrived.includes(encodeURIComponent('/turkish/levels/a1')),
+      `the destination was lost: ${arrived}`);
     assertClean(guest, 'sign-in pages');
   });
 
@@ -494,17 +587,6 @@ try {
     assertClean(guest, 'wrong password');
   });
 
-  await test('an AIGoPath password does not open TurkishPath', async () => {
-    await open(guest, '/turkish/login');
-    await guest.type('#login-email', ACCOUNTS.programmingStudent.email);
-    await guest.type('#login-password', ACCOUNTS.programmingStudent.password);
-    await guest.click('form button[type="submit"]');
-    await guest.waitForSelector('.os-alert--error', { timeout: 20000 });
-    expect((await state(guest)).pathname === '/turkish/login', 'the AIGoPath account was let into TurkishPath');
-    guest.problems = guest.problems.filter((p) => !p.includes('/api/turkish/auth/login'));
-    assertClean(guest, 'cross-site password');
-  });
-
   await test('unknown addresses show the not-found page; guest account pages invite sign-in', async () => {
     await open(guest, '/this-page-does-not-exist');
     expect(/not found/i.test((await state(guest)).h1), 'no not-found heading');
@@ -522,11 +604,28 @@ try {
   const learnerContext = await browser.createBrowserContext();
   const learner = await newPage(learnerContext);
 
-  await test('a TurkishPath account opens TurkishPath only', async () => {
-    await signIn(learner, 'turkishLearner', '/turkish');
+  await test('an account enrolled in one course opens that course only, from any sign-in page', async () => {
+    // Signed in through the English course's page: the account is the same.
+    await signIn(learner, 'turkishLearner', '/turkish', 'english');
     await learner.waitForFunction(() => document.body.innerText.includes('Türkçe'), { timeout: 30000 });
-    expect(await landing(learner, '/kurdish/alphabet') === '/kurdish/login', 'KurdishPath opened with a TurkishPath session');
-    expect(await landing(learner, '/programming') === '/programming/login', 'AIGoPath opened with a TurkishPath session');
+    // Signed in, but not enrolled: the server sends the learner to the course page.
+    expect(await landing(learner, '/kurdish/alphabet') === '/courses', 'the Kurdish course opened without an enrollment');
+    expect(await landing(learner, '/programming') === '/courses', 'the technology courses opened without an enrollment');
+    await learner.waitForFunction(() => document.body.innerText.includes('does not include the technology courses yet'),
+      { timeout: 30000 });
+    const chunk = fs.readdirSync(path.join(ROOT, 'dist', 'assets', 'kurdish')).find((f) => f.endsWith('.js'));
+    const status = await learner.evaluate(async (url) => (await fetch(url)).status, `/assets/kurdish/${chunk}`);
+    expect(status === 403, `the Kurdish course's code answered ${status} to an account without it`);
+
+    await open(learner, '/learning');
+    await learner.waitForSelector('[data-testid^="my-course-"]', { timeout: 30000 });
+    const courses = await myCourses(learner);
+    expect(courses.join() === 'learn-turkish', `My Learning listed: ${courses.join(', ')}`);
+    learner.problems.length = 0;
+
+    // The same browser, another person: sign out, and sign in as a learner of three courses.
+    await signOut(learner);
+    await signIn(learner, 'languageLearner', '/turkish');
     learner.problems.length = 0;
   });
 
@@ -553,8 +652,8 @@ try {
     assertClean(learner, 'turkish journey');
   });
 
-  await test('signing in to KurdishPath as well: every page in its sidebar renders right-to-left', async () => {
-    await signIn(learner, 'kurdishLearner', '/kurdish');
+  await test('the same account opens the Kurdish course: every page in its sidebar renders right-to-left', async () => {
+    await open(learner, '/kurdish');
     const links = await sidebarLinks(learner);
     expect(links.length >= 8, `only ${links.length} Kurdish sidebar links`);
     expect(!links.includes('/kurdish/accounts'), 'a learner sees the accounts link');
@@ -576,8 +675,8 @@ try {
     assertClean(learner, 'kurdish journey');
   });
 
-  await test('signing in to EnglishPath: every page in its sidebar renders', async () => {
-    await signIn(learner, 'englishLearner', '/english');
+  await test('and the English course: every page in its sidebar renders', async () => {
+    await open(learner, '/english');
     const links = await sidebarLinks(learner);
     expect(links.length >= 12, `only ${links.length} English sidebar links`);
     expect(!links.includes('/english/accounts'), 'a learner sees the accounts link');
@@ -646,11 +745,13 @@ try {
     assertClean(learner, 'history');
   });
 
-  await test('My Learning shows only the sites you are signed in to', async () => {
+  await test('My Learning lists every course the account is enrolled in, and no other', async () => {
     await open(learner, '/learning');
     await learner.waitForSelector('.os-progress-row', { timeout: 30000 });
     const rows = await learner.$$eval('.os-progress-row', (items) => items.map((row) => row.dataset.platform));
     expect(rows.join() === 'turkish,english,kurdish', `progress rows were for: ${rows.join(', ')}`);
+    const courses = await myCourses(learner);
+    expect(courses.join() === 'learn-english,learn-kurdish,learn-turkish', `My Learning listed: ${courses.join(', ')}`);
     assertClean(learner, 'my learning');
   });
 
@@ -661,38 +762,37 @@ try {
     await sleep(6500); // the sync uploads a few seconds after changes settle
     const secondContext = await browser.createBrowserContext();
     const second = await newPage(secondContext);
-    await signIn(second, 'kurdishLearner', '/learning');
+    await signIn(second, 'languageLearner', '/learning');
     const arrived = await second.waitForFunction(
       (value) => localStorage.getItem('skk:v1:e2e-sync') === value,
       { timeout: 20000 }, marker,
     ).then(() => true, () => false);
-    const turkishLeaked = await second.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith('turkishpath:v1:progress')));
+    // Each course's progress stays under its own keys: the marker is nowhere else.
+    const copies = await second.evaluate((value) => Object.keys(localStorage)
+      .filter((key) => localStorage.getItem(key) === value), marker);
     const conflict = await learner.evaluate(() => Boolean(document.querySelector('[role="dialog"]')));
     await secondContext.close();
     lastPage = learner;
     expect(arrived, 'the Kurdish progress did not arrive on the second device');
-    expect(!turkishLeaked, 'TurkishPath progress reached a device signed in only to KurdishPath');
+    expect(copies.join() === 'skk:v1:e2e-sync', `the Kurdish progress reached other keys: ${copies.join(', ')}`);
     expect(!conflict, 'the first device asked about a conflict');
     assertClean(learner, 'sync');
   });
 
-  await test('signing out of one site leaves the others signed in', async () => {
-    await open(learner, '/settings');
-    await learner.waitForSelector('#account-turkish button', { timeout: 20000 });
-    const buttons = await learner.$$('#account-turkish button');
-    let clicked = false;
-    for (const button of buttons) {
-      if ((await button.evaluate((b) => b.textContent ?? '')).includes('Sign out')) {
-        await button.click();
-        clicked = true;
-        break;
-      }
+  await test('signing out anywhere signs out of every course', async () => {
+    await open(learner, '/settings#security');
+    await learner.waitForSelector('#security button', { timeout: 20000 });
+    const clicked = await learner.evaluate(() => {
+      const button = [...document.querySelectorAll('#security button')].find((b) => b.textContent?.includes('Sign out'));
+      button?.click();
+      return Boolean(button);
+    });
+    expect(clicked, 'no sign-out button in Settings');
+    await waitForPath(learner, '/', 20000);
+    for (const site of ['turkish', 'kurdish', 'english']) {
+      expect(await landing(learner, `/${site}`) === `/${site}/login`, `the ${site} course still opened after signing out`);
     }
-    expect(clicked, 'no TurkishPath sign-out button in Settings');
-    await learner.waitForFunction(() => document.querySelector('#account-turkish')?.textContent?.includes('Not signed in'), { timeout: 20000 });
-    expect(await landing(learner, '/turkish') === '/turkish/login', 'TurkishPath still opened after signing out of it');
-    expect(await landing(learner, '/kurdish') === '/kurdish', 'signing out of TurkishPath signed you out of KurdishPath');
-    assertClean(learner, 'sign out of one site');
+    assertClean(learner, 'sign out');
   });
   await learnerContext.close();
 
@@ -700,10 +800,10 @@ try {
   const studentContext = await browser.createBrowserContext();
   const student = await newPage(studentContext);
 
-  await test('an AIGoPath student signs in and lands where they were going', async () => {
+  await test('a technology student signs in and lands where they were going', async () => {
     await signIn(student, 'programmingStudent', '/programming');
     await student.waitForFunction(() => document.body.innerText.includes('Master Python'), { timeout: 30000 });
-    expect(await landing(student, '/turkish') === '/turkish/login', 'TurkishPath opened with an AIGoPath session');
+    expect(await landing(student, '/turkish') === '/courses', 'the Turkish course opened without an enrollment');
     student.problems.length = 0;
   });
 
@@ -826,9 +926,26 @@ try {
     });
   }
 
-  await test('students are turned away from AIGoPath’s accounts page', async () => {
+  await test('students are turned away from every administration page and API', async () => {
     expect(await landing(student, '/programming/accounts') === '/programming', 'a student reached the accounts page');
-    expect(await landing(student, '/admin') === '/programming', 'the old /admin address let a student through');
+    for (const url of ['/admin', '/admin/users', '/admin/users/1', '/admin/courses', '/admin/enrollments', '/admin/payments']) {
+      expect(await landing(student, url) === '/', `a student reached ${url}`);
+    }
+    // The API refuses too, and a learner's own enrollments are the only ones they see.
+    const token = await apiToken('programmingStudent');
+    const headers = { Authorization: `Bearer ${token}` };
+    for (const url of ['/api/programming/admin/academy/users', '/api/programming/admin/academy/users/1',
+      '/api/programming/admin/academy/summary']) {
+      const answer = await fetch(`${BASE}${url}`, { headers });
+      expect(answer.status === 403, `${url} answered ${answer.status} to a student`);
+    }
+    const grant = await fetch(`${BASE}/api/programming/admin/commerce/enrollments`, {
+      method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: 1, product: 'turkishpath' }),
+    });
+    expect(grant.status === 403, `a student's grant answered ${grant.status}`);
+    const own = await (await fetch(`${BASE}/api/programming/commerce/enrollments?user_id=1`, { headers })).json();
+    expect(own.map((row) => row.product.slug).join() === 'aigopath', `a student saw enrollments ${JSON.stringify(own)}`);
     student.problems.length = 0;
   });
   await studentContext.close();
@@ -840,7 +957,7 @@ try {
     await signIn(admin, 'admin', '/programming/accounts');
     await admin.waitForFunction(() => document.querySelectorAll('#ad-stats > *').length >= 4, { timeout: 30000 });
     // Signed in once, signed in everywhere: no other sign-in page appears.
-    for (const target of ['/turkish/accounts', '/kurdish/accounts', '/turkish', '/kurdish', '/learning']) {
+    for (const target of ['/turkish/accounts', '/kurdish/accounts', '/turkish', '/kurdish', '/learning', '/admin']) {
       expect(await landing(admin, target) === target, `an administrator was turned away from ${target}`);
     }
     assertClean(admin, 'administrator session');
@@ -876,7 +993,7 @@ try {
       (value) => document.querySelector('table')?.innerText.includes(value), { timeout: 20000 }, email);
     assertClean(otherDoor, 'accounts console');
 
-    // What was created is a KurdishPath learner: that site only.
+    // What was created is one academy account, enrolled in the Kurdish course only.
     const newcomerContext = await browser.createBrowserContext();
     const newcomer = await newPage(newcomerContext);
     await newcomer.goto(`${BASE}/kurdish/login`, { waitUntil: 'load' });
@@ -884,7 +1001,7 @@ try {
     await newcomer.type('#login-email', email);
     await newcomer.type('#login-password', password);
     await Promise.all([waitForPath(newcomer, '/kurdish'), newcomer.click('form button[type="submit"]')]);
-    expect(await landing(newcomer, '/turkish') === '/turkish/login', 'a KurdishPath account opened TurkishPath');
+    expect(await landing(newcomer, '/turkish') === '/courses', 'an account enrolled in Kurdish opened the Turkish course');
     newcomer.problems.length = 0;
     await newcomerContext.close();
     lastPage = otherDoor;
@@ -1019,6 +1136,12 @@ try {
       const afterSignUp = await page.$eval('#os-main a.os-btn--platform', (a) => a.getAttribute('href'));
       expect(afterSignUp === '/courses/learn-english', `after sign-up, Continue went to ${afterSignUp}`);
 
+      // A new account holds no course yet, and My Learning says so.
+      step = 'A new account holds no course yet, and My Learning says so.';
+      await open(page, '/learning');
+      await page.waitForFunction(() => document.body.innerText.includes("You haven't enrolled in any courses yet."),
+        { timeout: 30000 });
+
       // Signed in, but the course is locked: the server sends the learner to buy it.
       step = 'Signed in, but the course is locked: the server sends the learner to buy it.';
       await page.goto(`${BASE}/english/lessons`, { waitUntil: 'load' });
@@ -1100,11 +1223,14 @@ try {
       await sleep(500);
       expect((await state(page)).pathname.startsWith('/english'), 'the course closed again after a reload');
 
-      // My courses shows the course as paid, and the purchase.
-      step = 'My courses shows the course as paid, and the purchase.';
-      await open(page, '/my-courses');
+      // My Learning shows the course as purchased, and Profile the purchase.
+      step = 'My Learning shows the course as purchased, and Profile the purchase.';
+      await open(page, '/learning');
+      await page.waitForSelector('[data-testid="my-course-learn-english"]', { timeout: 30000 });
+      const card = await page.$eval('[data-testid="my-course-learn-english"]', (el) => el.innerText);
+      expect(card.includes('Purchased'), `My Learning does not show the course as purchased: ${card}`);
+      await open(page, '/profile');
       await page.waitForFunction(() => document.body.innerText.includes('Payment confirmed'), { timeout: 30000 });
-      expect((await state(page)).text.includes('Paid'), 'My courses does not show the course as paid');
       assertClean(page, 'buying a course');
     } catch (error) {
       throw new Error(`at step "${step}": ${error.message}`, { cause: error });
@@ -1122,7 +1248,8 @@ try {
       await page.waitForFunction(() => document.body.innerText.toLowerCase().includes('gross confirmed sales'),
         { timeout: 30000 });
       const overview = await state(page);
-      expect(overview.text.includes('$300.00'), 'the confirmed sale is not in the overview');
+      // This run's sale, and the migrated learner's from before accounts were academy-wide.
+      expect(overview.text.includes('$600.00'), 'the confirmed sales are not in the overview');
       expect(overview.text.includes('TEST ENVIRONMENT'), 'the test environment is not announced');
       await page.evaluate(() => [...document.querySelectorAll('[role="tab"]')]
         .find((t) => t.textContent === 'Purchases').click());
@@ -1136,6 +1263,163 @@ try {
       problems: ${page.problems.join(' | ')}`, { cause: error });
     } finally {
       await context.close();
+    }
+  });
+
+  /* ------------------------------------------- one account, many courses */
+  await test('scenarios 1-8: one account collects courses; an administrator grants, sees and revokes them', async () => {
+    const learnerContext = await browser.createBrowserContext();
+    const learner = await newPage(learnerContext);
+    const adminContext = await browser.createBrowserContext();
+    const admin = await newPage(adminContext);
+    const email = ACCOUNTS.multiLearner.email;
+    let step = 'start';
+    const refreshLearning = async () => {
+      await open(learner, '/learning');
+      await learner.waitForSelector('[data-testid^="my-course-"]', { timeout: 30000 });
+    };
+    const grantCourse = async (slug) => {
+      await admin.evaluate(() => [...document.querySelectorAll('button')]
+        .find((b) => b.textContent.includes('Grant a course')).click());
+      await admin.waitForSelector(`#grant-course option[value="${slug}"]`, { timeout: 20000 });
+      await admin.select('#grant-course', slug);
+      await admin.evaluate(() => [...document.querySelectorAll('.os-modal button')]
+        .find((b) => b.textContent.includes('Grant access')).click());
+      await admin.waitForFunction(() => [...document.querySelectorAll('.os-alert--success')]
+        .some((el) => el.textContent.includes('granted')), { timeout: 20000 });
+    };
+    try {
+      step = '1. A new account: My Learning has no courses';
+      await signIn(learner, 'multiLearner', '/learning');
+      await learner.waitForFunction(() => document.body.innerText.includes("You haven't enrolled in any courses yet."),
+        { timeout: 30000 });
+      expect(await learner.$('#os-main a[href="/courses"]'), 'an empty My Learning offers no way to explore courses');
+
+      step = 'The administrator finds the account';
+      await signIn(admin, 'admin', '/admin');
+      await admin.waitForFunction(() => document.body.innerText.toLowerCase().includes('learners with a course'),
+        { timeout: 30000 });
+      await open(admin, `/admin/users?q=${encodeURIComponent(email)}`);
+      await admin.waitForFunction((value) => document.querySelector('table')?.innerText.includes(value),
+        { timeout: 30000 }, email);
+      const userPage = await admin.$eval('table a[href^="/admin/users/"]', (a) => a.getAttribute('href'));
+      await open(admin, userPage);
+      await admin.waitForFunction(() => document.body.innerText.includes('No enrollments.'), { timeout: 30000 });
+
+      step = '2. Python: the technology enrollment, which opens every technology course';
+      await grantCourse('aigopath');
+      await refreshLearning();
+      let courses = await myCourses(learner);
+      expect(courses.includes('python-programming'), `after the Python grant My Learning listed: ${courses.join(', ')}`);
+
+      step = '3. Turkish: Python and Turkish on the same account';
+      await grantCourse('turkishpath');
+      await refreshLearning();
+      courses = await myCourses(learner);
+      expect(courses.includes('python-programming') && courses.includes('learn-turkish'),
+        `after the Turkish grant My Learning listed: ${courses.join(', ')}`);
+
+      step = '4. Cybersecurity: already part of the technology enrollment';
+      // It is not a product of its own: the grant dialog does not offer the
+      // technology enrollment again, the server refuses a duplicate, and the
+      // learner already has Cybersecurity alongside Python and Turkish.
+      await admin.evaluate(() => [...document.querySelectorAll('button')]
+        .find((b) => b.textContent.includes('Grant a course')).click());
+      await admin.waitForSelector('#grant-course option[value="englishpath"]', { timeout: 20000 });
+      expect(!(await admin.$('#grant-course option[value="aigopath"]')), 'the grant dialog offers a course the account holds');
+      await admin.evaluate(() => [...document.querySelectorAll('.os-modal button')]
+        .find((b) => b.textContent.trim() === 'Cancel').click());
+      const adminToken = await apiToken('admin');
+      const userId = Number(userPage.split('/').pop());
+      const duplicate = await fetch(`${BASE}/api/programming/admin/commerce/enrollments`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: userId, product: 'aigopath' }),
+      });
+      expect(duplicate.status === 409, `a second technology grant answered ${duplicate.status}`);
+      expect(['python-programming', 'cybersecurity', 'learn-turkish'].every((slug) => courses.includes(slug)),
+        `My Learning listed: ${courses.join(', ')}`);
+
+      step = '5. The administrator sees every enrollment on the account';
+      await open(admin, userPage);
+      await admin.waitForFunction(() => document.querySelectorAll('table[class] tbody tr, .os-table tbody tr').length > 0,
+        { timeout: 30000 });
+      const detail = (await state(admin)).text;
+      for (const text of ['Technology courses — full access', 'Learn Turkish — full course', 'Cybersecurity', 'Admin grant']) {
+        expect(detail.includes(text), `the user's page does not show "${text}"`);
+      }
+
+      step = "6. The course's page lists the learner";
+      await open(admin, '/admin/courses/turkishpath');
+      await admin.waitForFunction((value) => document.querySelector('table')?.innerText.includes(value),
+        { timeout: 30000 }, email);
+
+      step = '7. Revoking Turkish';
+      await open(admin, userPage);
+      await admin.waitForFunction(() => document.body.innerText.includes('Learn Turkish'), { timeout: 30000 });
+      await admin.evaluate(() => {
+        const row = [...document.querySelectorAll('table tr')].find((r) => r.innerText.includes('Learn Turkish'));
+        [...row.querySelectorAll('button')].find((b) => b.textContent.includes('Revoke')).click();
+      });
+      await admin.waitForSelector('.os-modal', { timeout: 10000 });
+      await admin.evaluate(() => [...document.querySelectorAll('.os-modal button')]
+        .find((b) => b.textContent.includes('Revoke access')).click());
+      await admin.waitForFunction(() => [...document.querySelectorAll('.os-alert--success')]
+        .some((el) => el.textContent.includes('revoked')), { timeout: 20000 });
+      await refreshLearning();
+      const unavailable = await myCourses(learner, '.ac-learn__card--unavailable[data-testid^="my-course-"]');
+      expect(unavailable.join() === 'learn-turkish', `unavailable courses were: ${unavailable.join(', ')}`);
+      expect(await landing(learner, '/turkish') === '/courses', 'the Turkish course still opened after it was revoked');
+      await learner.waitForFunction(() => document.body.innerText.includes('Access to the Turkish course is unavailable'),
+        { timeout: 30000 });
+      await open(learner, '/courses/learn-turkish');
+      await learner.waitForFunction(() => document.body.innerText.includes('Access unavailable'), { timeout: 30000 });
+
+      step = '8. Python and Cybersecurity stay';
+      await refreshLearning();
+      const active = await myCourses(learner, '.ac-learn__card:not(.ac-learn__card--unavailable)[data-testid^="my-course-"]');
+      expect(active.includes('python-programming') && active.includes('cybersecurity') && !active.includes('learn-turkish'),
+        `active courses were: ${active.join(', ')}`);
+      expect(await landing(learner, '/programming/cyber-security') === '/programming/cyber-security',
+        'Cybersecurity closed when Turkish was revoked');
+      assertClean(admin, 'administrator');
+      learner.problems.length = 0;
+    } catch (error) {
+      throw new Error(`at step "${step}": ${error.message}`, { cause: error });
+    } finally {
+      await learnerContext.close();
+      await adminContext.close();
+      lastPage = null;
+    }
+  });
+
+  await test('scenarios 9-10: a paid account from before accounts were academy-wide keeps its courses and progress', async () => {
+    const context = await browser.createBrowserContext();
+    const page = await newPage(context);
+    try {
+      // Its English and Turkish accounts are now one, signed in with the English password.
+      await signIn(page, 'legacy', '/learning');
+      await page.waitForSelector('[data-testid="my-course-learn-english"]', { timeout: 30000 });
+      const courses = await myCourses(page);
+      expect(courses.join() === 'learn-english,learn-turkish', `after migration My Learning listed: ${courses.join(', ')}`);
+      const english = await page.$eval('[data-testid="my-course-learn-english"]', (el) => el.innerText);
+      expect(english.includes('Purchased'), `the paid course no longer shows its payment: ${english}`);
+
+      // 10. The progress saved to both old accounts arrives on this device unchanged.
+      const kept = await page.waitForFunction(() => (
+        localStorage.getItem('englishpath:v1:e2e-legacy') === 'kept-english'
+        && localStorage.getItem('turkishpath:v1:e2e-legacy') === 'kept-turkish'
+      ), { timeout: 30000 }).then(() => true, () => false);
+      expect(kept, 'the progress saved before the migration did not arrive unchanged');
+
+      expect(await landing(page, '/english') === '/english', 'the paid English course did not open');
+      expect(await landing(page, '/turkish') === '/turkish', 'the granted Turkish course did not open');
+      await open(page, '/profile');
+      await page.waitForFunction(() => document.body.innerText.includes('OSA-E2ELEGACY1'), { timeout: 30000 });
+      assertClean(page, 'migrated account');
+    } finally {
+      await context.close();
+      lastPage = null;
     }
   });
 
@@ -1164,16 +1448,27 @@ try {
       const { overflow } = await state(phone);
       if (overflow > 1) wide.push(`${url} is ${overflow}px too wide`);
     };
+    // The sign-in pages, as a visitor sees them.
+    await signOut(phone);
+    for (const url of ['/login', '/signup', '/programming/login', '/kurdish/login']) await measure(url);
+    await signIn(phone, 'turkishLearner', '/turkish');
     for (const url of ['/', '/courses', '/courses/artificial-intelligence', '/courses/learn-kurdish', '/how-it-works',
-      '/learning-paths', '/about', '/login', '/programming/login', '/kurdish/login', '/learning', '/settings',
+      '/learning-paths', '/about', '/learning', '/profile', '/settings',
       '/turkish', '/turkish/levels/a1', '/turkish/vocabulary']) {
       await measure(url);
     }
+    await signOut(phone);
     await signIn(phone, 'kurdishLearner', '/kurdish');
     for (const url of ['/kurdish', '/kurdish/vocabulary']) await measure(url);
+    await signOut(phone);
     await signIn(phone, 'programmingStudent', '/programming');
     for (const url of ['/programming', '/programming/python-basics', '/programming/fundamentals',
       '/programming/exam', '/programming/ai-clarity', '/programming/ui-clarity']) {
+      await measure(url);
+    }
+    await signOut(phone);
+    await signIn(phone, 'admin', '/admin');
+    for (const url of ['/admin', '/admin/users', '/admin/courses', '/admin/courses/aigopath', '/admin/enrollments']) {
       await measure(url);
     }
     expect(wide.length === 0, wide.join('\n'));
