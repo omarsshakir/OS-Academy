@@ -245,6 +245,8 @@ class AdminUserCreate(BaseModel):
     full_name: str = Field(default="", max_length=120)
     role: Literal["admin", "student"] = "student"
     must_change_password: bool = True
+    # An internal note for administrators; never shown to the learner.
+    admin_note: str = Field(default="", max_length=2000)
     # Which site the learner belongs to; defaults to the console's own site.
     # Administrators are academy-wide, so this is ignored for them.
     site: Optional[str] = None
@@ -261,9 +263,16 @@ class AdminUserCreate(BaseModel):
 
 class AdminUserUpdate(BaseModel):
     full_name: Optional[str] = Field(default=None, max_length=120)
+    # Changing the address moves the sign-in with it, so the account has to
+    # verify the new one again (the server clears the verification).
+    email: Optional[EmailStr] = None
     role: Optional[Literal["admin", "student"]] = None
     is_active: Optional[bool] = None
     must_change_password: Optional[bool] = None
+    # True records the address as verified by an administrator; False takes
+    # that back. The password is never part of this.
+    email_verified: Optional[bool] = None
+    admin_note: Optional[str] = Field(default=None, max_length=2000)
     # Only used when an administrator becomes a learner: an administrator
     # belongs to every site, a learner to one, so this says which.
     site: Optional[str] = None

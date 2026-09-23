@@ -198,36 +198,6 @@
     margin-top: 2rem;
   }
 
-  .ac-hero__highlights {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1rem;
-    max-width: 38rem;
-    margin: 2.6rem 0 0;
-    padding-top: 1.6rem;
-    border-top: 1px solid rgba(var(--os-tint-rgb), 0.08);
-  }
-
-  .ac-hero__highlight dd {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-    margin: 0;
-  }
-
-  .ac-hero__value {
-    font-size: 1.55rem;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    color: var(--os-text);
-  }
-
-  .ac-hero__label {
-    font-size: 0.82rem;
-    line-height: 1.35;
-    color: var(--os-text-muted);
-  }
-
   /* the hero illustration */
   .ac-scene {
     position: relative;
@@ -489,72 +459,6 @@
   }
 
   /* ---- interests ------------------------------------------------------------------ */
-  .ac-interests {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
-    gap: 0.9rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .ac-interest {
-    display: flex;
-    align-items: center;
-    gap: 0.9rem;
-    padding: 0.7rem 1rem 0.7rem 0.7rem;
-    border-radius: 18px;
-    border: 1px solid rgba(var(--os-tint-rgb), 0.08);
-    background: var(--os-surface);
-    transition: transform 0.25s var(--os-ease), border-color 0.25s ease, box-shadow 0.25s ease;
-  }
-
-  .ac-interest:hover {
-    transform: translateY(-2px);
-    border-color: color-mix(in srgb, var(--c1) 45%, transparent);
-    box-shadow: var(--os-shadow-sm);
-  }
-
-  .ac-interest__art {
-    flex-shrink: 0;
-    width: 76px;
-    overflow: hidden;
-    border-radius: 12px;
-  }
-
-  .ac-interest__art svg {
-    display: block;
-    width: 100%;
-    height: auto;
-  }
-
-  .ac-interest__text {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-
-  .ac-interest__label {
-    font-weight: 750;
-    color: var(--os-text);
-  }
-
-  .ac-interest__hint {
-    font-size: 0.85rem;
-    color: var(--os-text-muted);
-  }
-
-  .ac-interest__arrow {
-    margin-left: auto;
-    flex-shrink: 0;
-    color: var(--os-text-muted);
-    transition: transform 0.25s ease, color 0.25s ease;
-  }
-
-  .ac-interest:hover .ac-interest__arrow {
-    color: var(--c1);
-    transform: translateX(3px);
-  }
 
   /* ---- course grid and card --------------------------------------------------------- */
   .ac-grid {
@@ -1942,9 +1846,6 @@
 }
 
 @media (max-width: 767px) {
-  .ac-hero__highlights {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 
   .ac-featured,
   .ac-steps,
@@ -2054,7 +1955,6 @@
 
   .ac-card,
   .ac-feature,
-  .ac-interest,
   .ac-path__course,
   .ac-module {
     transition: none;
@@ -2062,8 +1962,50 @@
 
   .ac-card:hover,
   .ac-feature:hover,
-  .ac-interest:hover,
   .ac-path__course:hover {
     transform: none;
+  }
+}
+
+@layer components {
+  /* ---- My Learning: whose account this is -------------------------------- */
+  .ac-account {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--os-border);
+    border-radius: var(--os-radius);
+    background: var(--os-surface);
+  }
+
+  .ac-account__name {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--os-text);
+  }
+
+  .ac-account__meta {
+    margin: 0.15rem 0 0;
+    font-size: 0.88rem;
+    color: var(--os-text-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  .ac-account__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+
+  @media (max-width: 640px) {
+    .ac-account__actions {
+      margin-left: 0;
+      width: 100%;
+    }
   }
 }

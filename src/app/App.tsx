@@ -42,6 +42,7 @@ const AdminUserPage = lazy(() => import('@/app/pages/admin/AdminUserPage'));
 const AdminCoursesPage = lazy(() => import('@/app/pages/admin/AdminCoursesPage'));
 const AdminCoursePage = lazy(() => import('@/app/pages/admin/AdminCoursePage'));
 const AdminEnrollmentsPage = lazy(() => import('@/app/pages/admin/AdminEnrollmentsPage'));
+const AdminAuditPage = lazy(() => import('@/app/pages/admin/AdminAuditPage'));
 const LearningPage = lazy(() => import('@/app/pages/LearningPage'));
 const ProfilePage = lazy(() => import('@/app/pages/ProfilePage'));
 const SettingsPage = lazy(() => import('@/app/pages/SettingsPage'));
@@ -95,6 +96,7 @@ export default function App() {
               <Route path="admin/courses" element={<Page area="admin-courses"><AdminCoursesPage /></Page>} />
               <Route path="admin/courses/:slug" element={<Page area="admin-course"><AdminCoursePage /></Page>} />
               <Route path="admin/enrollments" element={<Page area="admin-enrollments"><AdminEnrollmentsPage /></Page>} />
+              <Route path="admin/audit" element={<Page area="admin-audit"><AdminAuditPage /></Page>} />
               <Route path="admin/payments" element={<Page area="admin-payments"><AdminPaymentsPage /></Page>} />
               <Route path="terms" element={<Page area="legal"><LegalPage kind="terms" /></Page>} />
               <Route path="privacy" element={<Page area="legal"><LegalPage kind="privacy" /></Page>} />

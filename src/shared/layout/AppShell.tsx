@@ -7,7 +7,8 @@ import {
 import { LogoMark, PlatformGlyph } from '@/shared/icons/Logo';
 import { ThemeToggle } from '@/shared/components/ThemeToggle';
 import { useAccount, useSignedInSites } from '@/shared/auth/AuthProvider';
-import { PLATFORMS, PLATFORM_BY_ID, areaFromPath, type PlatformId } from '@/shared/platforms';
+import { AREA_LABEL } from '@/shared/courses/catalog';
+import { PLATFORMS, PLATFORM_BY_ID, areaFromPath, type PlatformId, type PlatformInfo } from '@/shared/platforms';
 import { useNotifications } from '@/shared/progress/notifications';
 import { cx, initials } from '@/shared/utilities/format';
 import { readRaw, writeRaw } from '@/shared/utilities/storage';
@@ -52,6 +53,41 @@ function AcademyNav() {
             </li>
           );
         })}
+      </ul>
+    </nav>
+  );
+}
+
+/** The courses this account may open, in academy order (all four for an administrator). */
+function useMyCourses(): PlatformInfo[] {
+  const { courseAccess } = useAccount();
+  return PLATFORMS.filter((platform) => courseAccess[platform.id]);
+}
+
+/**
+ * Inside a course: the way back to My Learning, and the learner's own other
+ * courses — never the whole catalogue. A course the account does not hold is
+ * not a place it can go, so it is not in the navigation.
+ */
+function CourseNav() {
+  const mine = useMyCourses();
+  return (
+    <nav className="os-platform-nav" aria-label="Your courses">
+      <ul className="os-platform-nav__list">
+        <li>
+          <NavLink to="/learning" className="os-platform-link" data-platform="account">
+            <Sparkles size={15} aria-hidden />
+            My Learning
+          </NavLink>
+        </li>
+        {mine.map((platform) => (
+          <li key={platform.id}>
+            <NavLink to={platform.path} className="os-platform-link" data-platform={platform.id}>
+              <span className="os-platform-dot" aria-hidden />
+              {platform.name}
+            </NavLink>
+          </li>
+        ))}
       </ul>
     </nav>
   );
@@ -157,28 +193,7 @@ export function AppShell() {
               </span>
             </Link>
 
-            {inCourse ? (
-              <nav className="os-platform-nav" aria-label="Your courses">
-                <ul className="os-platform-nav__list">
-                  <li>
-                    <NavLink to="/" end className="os-platform-link" data-platform="home">
-                      <Home size={15} aria-hidden />
-                      Home
-                    </NavLink>
-                  </li>
-                  {PLATFORMS.map((platform) => (
-                    <li key={platform.id}>
-                      <NavLink to={platform.path} className="os-platform-link" data-platform={platform.id}>
-                        <span className="os-platform-dot" aria-hidden />
-                        {platform.name}
-                      </NavLink>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            ) : (
-              <AcademyNav />
-            )}
+            {inCourse ? <CourseNav /> : <AcademyNav />}
 
             <div className="os-header__actions">
               {signedIn.length > 0 ? (
@@ -226,6 +241,7 @@ function Drawer({ area, onClose, slotRef }: {
 }) {
   const closeButton = useRef<HTMLButtonElement>(null);
   const account = useAccount();
+  const mine = useMyCourses();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -256,22 +272,26 @@ function Drawer({ area, onClose, slotRef }: {
         </NavGroup>
 
         <NavGroup title="Your courses">
-        <div className="os-drawer__platforms">
-          {PLATFORMS.map((platform) => (
-            <NavLink
-              key={platform.id}
-              to={platform.path}
-              className="os-drawer__platform"
-              data-platform={platform.id}
-              onClick={onClose}
-            >
-              <span style={{ color: 'var(--platform-accent)' }}>
-                <PlatformGlyph platform={platform.id} size={18} />
-              </span>
-              {platform.name}
-            </NavLink>
-          ))}
-        </div>
+          {mine.length > 0 ? (
+            <div className="os-drawer__platforms">
+              {mine.map((platform) => (
+                <NavLink
+                  key={platform.id}
+                  to={platform.path}
+                  className="os-drawer__platform"
+                  data-platform={platform.id}
+                  onClick={onClose}
+                >
+                  <span style={{ color: 'var(--platform-accent)' }}>
+                    <PlatformGlyph platform={platform.id} size={18} />
+                  </span>
+                  {AREA_LABEL[platform.id]}
+                </NavLink>
+              ))}
+            </div>
+          ) : (
+            <NavItem to="/courses" label="Find a course" icon={<Compass size={17} />} onNavigate={onClose} />
+          )}
         </NavGroup>
 
         {/* The current platform portals its navigation here. */}

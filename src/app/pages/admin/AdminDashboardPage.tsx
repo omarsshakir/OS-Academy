@@ -18,6 +18,30 @@ export default function AdminDashboardPage() {
   );
 }
 
+/** The last few administrative actions, from the same record as /admin/audit. */
+function AdminActivity() {
+  const { data, error } = useAdminData(() => adminApi.audit({ per_page: 6 }), 'audit:recent');
+  if (error && !data) return <p className="os-hint">{error}</p>;
+  if (!data) return <LoadingState label="Loading the record…" />;
+  if (data.items.length === 0) return <p className="os-hint">Nothing recorded yet.</p>;
+  return (
+    <Table head={['When', 'Who', 'Did what', 'To whom']} caption="Recent administration">
+      {data.items.map((entry) => (
+        <tr key={entry.id}>
+          <td>{formatWhen(entry.at)}</td>
+          <td>{entry.actor}</td>
+          <td>{entry.action.replace(/[._]/g, ' ')}</td>
+          <td>
+            {entry.target
+              ? <Link className="os-link" to={`/admin/users?q=${encodeURIComponent(entry.target)}`}>{entry.target}</Link>
+              : '—'}
+          </td>
+        </tr>
+      ))}
+    </Table>
+  );
+}
+
 function Dashboard() {
   const { data, error, loading, reload } = useAdminData(() => adminApi.summary(), 'summary');
   if (error && !data) return <ErrorState message={error} onRetry={reload} />;
@@ -79,6 +103,19 @@ function Dashboard() {
             ))}
           </Table>
         )}
+      </section>
+
+      <section className="os-card os-card--pad" aria-labelledby="activity-title">
+        <div className="os-card__head">
+          <div>
+            <h2 id="activity-title" className="os-card__title">Recent administration</h2>
+            <p className="os-card__subtitle">What administrators have done, newest first.</p>
+          </div>
+          <Link to="/admin/audit" className="os-btn os-btn--ghost os-btn--sm">
+            Audit trail <ArrowRight size={15} aria-hidden />
+          </Link>
+        </div>
+        <AdminActivity />
       </section>
 
       <p className="os-hint flex flex-wrap items-center gap-3">

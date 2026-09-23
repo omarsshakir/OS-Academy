@@ -14,6 +14,7 @@ import {
 import { PLATFORMS, type PlatformId } from '@/shared/platforms';
 import { PlatformGlyph } from '@/shared/icons/Logo';
 import { AREA_LABEL, COURSES, coursesOfProduct, type Course } from '@/shared/courses/catalog';
+import { levelRange } from '@/shared/courses/components';
 import type { PlatformSummary } from '@/shared/progress/summaries';
 import { overallProgress, technologyCourseProgress, usePlatformSummaries } from '@/shared/progress/summaries';
 import { academyStreak, computeAchievements } from '@/shared/progress/achievements';
@@ -21,7 +22,7 @@ import { readVisits } from '@/shared/progress/activity';
 import { useProgressSync } from '@/shared/progress/sync';
 import { useStorageVersion } from '@/shared/progress/useStorageVersion';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
-import { timeAgo } from '@/shared/utilities/format';
+import { initials, timeAgo } from '@/shared/utilities/format';
 
 /**
  * My Learning: the courses this account is enrolled in, with real progress,
@@ -178,9 +179,13 @@ export default function LearningPage() {
         </div>,
       )}
 
-      {account.isAdmin && (
-        <p className="os-hint mb-4">You are signed in as an administrator, so every course is open to you.</p>
-      )}
+      <AccountStrip
+        name={account.user?.full_name || account.user?.email || ''}
+        email={account.user?.email ?? ''}
+        isAdmin={account.isAdmin}
+        active={account.user?.is_active !== false}
+        courses={open.length}
+      />
 
       {open.length > 0 && (
         <section className="mb-6" aria-labelledby="your-courses">
@@ -294,6 +299,34 @@ export default function LearningPage() {
   );
 }
 
+/** Who is learning: the account, plainly, at the top of their own page. */
+function AccountStrip({ name, email, isAdmin, active, courses }: {
+  name: string; email: string; isAdmin: boolean; active: boolean; courses: number;
+}) {
+  return (
+    <section className="ac-account" aria-label="Your account">
+      <span className="os-avatar os-avatar--lg" aria-hidden>{initials(name || email)}</span>
+      <div className="min-w-0">
+        <p className="ac-account__name">{name || email}</p>
+        <p className="ac-account__meta">
+          {email}
+          {isAdmin && <> · <span className="os-badge">Administrator</span></>}
+          {!active && <> · <span className="os-badge os-badge--error">Deactivated</span></>}
+        </p>
+        <p className="ac-account__meta">
+          {isAdmin
+            ? 'Every course is open to you.'
+            : `${courses} course${courses === 1 ? '' : 's'} on your account.`}
+        </p>
+      </div>
+      <div className="ac-account__actions">
+        <Link to="/profile" className="os-btn os-btn--outline os-btn--sm">Profile</Link>
+        <Link to="/settings" className="os-btn os-btn--ghost os-btn--sm">Settings</Link>
+      </div>
+    </section>
+  );
+}
+
 /**
  * One enrolled course: its own progress, where to continue, and its exams. A
  * technology course counts the levels of its own track; a language course is
@@ -339,9 +372,8 @@ function CourseCard({ course, enrollment, summary, version }: {
         <div className="min-w-0">
           <h3 className="ac-learn__name">{course.title}</h3>
           <p className="ac-learn__meta">
-            {enrollment
-              ? `${enrollmentOrigin(enrollment)} · enrolled ${new Date(enrollment.enrolled_at).toLocaleDateString()}`
-              : 'Administrator access'}
+            {course.category === 'technology' ? course.topic : 'Language'}
+            {levelRange(course) && ` · ${levelRange(course)}`}
           </p>
         </div>
       </div>
@@ -351,6 +383,11 @@ function CourseCard({ course, enrollment, summary, version }: {
       </div>
       <ProgressBar value={percentValue ?? 0} size="sm" label={`${course.title} progress`} />
       {current && <p className="ac-learn__current">Current: {current}</p>}
+      <p className="ac-learn__meta">
+        {enrollment
+          ? `${enrollmentOrigin(enrollment)} · enrolled ${new Date(enrollment.enrolled_at).toLocaleDateString()}`
+          : 'Administrator access'}
+      </p>
       <div className="ac-learn__actions">
         <Link to={continueTo} className="os-btn os-btn--primary os-btn--sm">
           <PlayCircle size={15} aria-hidden /> {started ? 'Continue Learning' : 'Start learning'}

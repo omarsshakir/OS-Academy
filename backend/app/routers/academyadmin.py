@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..database import get_db
 from ..deps import check_site, require_admin
-from ..models import CourseEnrollment, PlatformProgress, Product, Purchase, User, utcnow
+from ..models import AuditLog, CourseEnrollment, PlatformProgress, Product, Purchase, User, utcnow
 from ..schemas import as_utc
 from .commerce import price_text
 
@@ -42,6 +42,16 @@ PER_PAGE = 25
 MAX_PER_PAGE = 100
 SOURCES = ("purchase", "admin_granted")
 ENROLLMENT_STATES = ("active", "revoked")
+# How a list of accounts may be ordered. Sorting happens in the database, so
+# it orders the whole result, not the page that happens to be on screen.
+USER_ORDERS = {
+    "newest": (User.created_at.desc(), User.id.desc()),
+    "oldest": (User.created_at.asc(), User.id.asc()),
+    "name": (func.lower(User.full_name).asc(), User.id.asc()),
+    "email": (func.lower(User.email).asc(), User.id.asc()),
+    "recent": (User.last_login_at.desc().nulls_last(), User.id.desc()),
+    "quiet": (User.last_login_at.asc().nulls_first(), User.id.asc()),
+}
 
 
 def _iso(value):
@@ -175,6 +185,8 @@ def list_users(site: str, q: Optional[str] = Query(default=None, max_length=120)
                                     pattern="^(all|active|inactive|locked)$"),
                role: str = Query(default="all", pattern="^(all|student|admin)$"),
                course: Optional[str] = Query(default=None, max_length=64),
+               sort: str = Query(default="newest",
+                                 pattern="^(newest|oldest|name|email|recent|quiet)$"),
                page: int = Query(default=1, ge=1), per_page: int = Query(default=PER_PAGE, ge=1),
                db: Session = Depends(get_db)) -> dict:
     check_site(site)
@@ -198,7 +210,7 @@ def list_users(site: str, q: Optional[str] = Query(default=None, max_length=120)
             .where(Product.slug == course, _active())))
 
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-    users = list(db.scalars(stmt.order_by(User.created_at.desc(), User.id.desc())
+    users = list(db.scalars(stmt.order_by(*USER_ORDERS[sort])
                             .offset((page - 1) * per_page).limit(per_page)))
     ids = [u.id for u in users]
     held: dict[int, list[str]] = {uid: [] for uid in ids}
@@ -215,9 +227,10 @@ def list_users(site: str, q: Optional[str] = Query(default=None, max_length=120)
             "is_active": u.is_active, "is_locked": u.is_locked,
             "email_verified": u.email_verified_at is not None,
             "created_at": _iso(u.created_at), "last_login_at": _iso(u.last_login_at),
-            "courses": held[u.id],
+            "courses": held[u.id], "course_count": len(held[u.id]),
+            "has_note": bool(u.admin_note),
         } for u in users],
-        "total": total, "page": page, "per_page": per_page,
+        "total": total, "page": page, "per_page": per_page, "sort": sort,
     }
 
 
@@ -239,6 +252,7 @@ def user_detail(site: str, user_id: int, db: Session = Depends(get_db)) -> dict:
             "role": user.role, "is_active": user.is_active, "is_locked": user.is_locked,
             "email_verified_at": _iso(user.email_verified_at),
             "signup_source": user.signup_source, "must_change_password": user.must_change_password,
+            "admin_note": user.admin_note,
             "created_at": _iso(user.created_at), "last_login_at": _iso(user.last_login_at),
             # A site name here means migration 0005 left the account on one site.
             "academy_wide": user.is_global,
@@ -251,7 +265,45 @@ def user_detail(site: str, user_id: int, db: Session = Depends(get_db)) -> dict:
                        "price_usd": price_text(row.price_cents), "environment": row.environment,
                        "created_at": _iso(row.created_at), "confirmed_at": _iso(row.confirmed_at)}
                       for row in purchases],
+        "history": _audit_rows(db, select(AuditLog).where(or_(
+            AuditLog.target_email == user.email_display, AuditLog.actor_id == user.id))
+            .order_by(AuditLog.created_at.desc(), AuditLog.id.desc()).limit(25)),
     }
+
+
+# --------------------------------------------------------------------------
+# the audit trail
+# --------------------------------------------------------------------------
+def _audit_rows(db: Session, stmt) -> list[dict]:
+    """Audit entries as the console shows them. `detail` is what the action
+    recorded — never a password, a hash or a token: nothing writes one."""
+    return [{"id": row.id, "site": row.site, "action": row.action,
+             "actor": row.actor_email or "system", "target": row.target_email,
+             "detail": row.detail or {}, "ip": row.ip, "at": _iso(row.created_at)}
+            for row in db.scalars(stmt)]
+
+
+@router.get("/audit")
+def audit_trail(site: str, q: Optional[str] = Query(default=None, max_length=120),
+                action: Optional[str] = Query(default=None, max_length=64),
+                page: int = Query(default=1, ge=1), per_page: int = Query(default=PER_PAGE, ge=1),
+                db: Session = Depends(get_db)) -> dict:
+    """Who did what, newest first: account changes, grants and revocations."""
+    check_site(site)
+    page, per_page = _page(page, per_page)
+    stmt = select(AuditLog)
+    if q and q.strip():
+        pattern = _like(q)
+        stmt = stmt.where(or_(func.lower(AuditLog.actor_email).like(pattern, escape="\\"),
+                              func.lower(AuditLog.target_email).like(pattern, escape="\\")))
+    if action:
+        stmt = stmt.where(AuditLog.action == action)
+    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    rows = _audit_rows(db, stmt.order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+                       .offset((page - 1) * per_page).limit(per_page))
+    actions = sorted(db.scalars(select(AuditLog.action).distinct()))
+    return {"items": rows, "total": total, "page": page, "per_page": per_page,
+            "actions": actions}
 
 
 # --------------------------------------------------------------------------

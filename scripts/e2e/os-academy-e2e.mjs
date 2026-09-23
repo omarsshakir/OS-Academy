@@ -124,6 +124,7 @@ sys.path.insert(0, os.getcwd())
 from alembic import command
 from backend.app.database import SessionLocal, _alembic_config, create_all, engine
 from backend.app.enrollment import grant_admin_created
+from sqlalchemy import text
 from backend.app.config import settings
 from backend.app.models import CourseEnrollment, Payment, PlatformProgress, Product, Purchase, User
 from backend.app.security import hash_password
@@ -136,17 +137,25 @@ legacy = json.loads(os.environ["E2E_LEGACY"])
 now = dt.datetime.now(dt.timezone.utc)
 db = SessionLocal()
 product = {row.slug: row for row in db.query(Product).all()}
-english = User(site="english", email=legacy["email"], email_display=legacy["email"],
-               full_name="E2E Legacy", role="student", signup_source="admin",
-               password_hash=hash_password(legacy["password"]),
-               created_at=now - dt.timedelta(days=90), last_login_at=now - dt.timedelta(days=1))
-turkish = User(site="turkish", email=legacy["email"], email_display=legacy["email"],
-               full_name="E2E Legacy", role="student", signup_source="admin",
-               password_hash=hash_password(secrets.token_urlsafe(24)),
-               created_at=now - dt.timedelta(days=120), last_login_at=now - dt.timedelta(days=30))
-db.add_all([english, turkish])
-db.flush()
-paid = Purchase(public_id="OSA-E2ELEGACY1", user_id=english.id, buyer_site="english",
+
+# These two accounts are written as revision 0004 knew them — column by column,
+# not through the models, which describe the newest schema.
+def old_account(site, password, created, last_login):
+    db.execute(text(
+        "INSERT INTO users (site, email, email_display, full_name, role, password_hash, "
+        "is_active, must_change_password, failed_attempts, created_at, last_login_at, "
+        "signup_source) VALUES (:site, :email, :email, 'E2E Legacy', 'student', :hash, 1, 0, 0, "
+        ":created, :login, 'admin')"),
+        {"site": site, "email": legacy["email"], "hash": hash_password(password),
+         "created": created, "login": last_login})
+    return db.execute(text("SELECT id FROM users WHERE site = :site AND email = :email"),
+                      {"site": site, "email": legacy["email"]}).scalar()
+
+english_id = old_account("english", legacy["password"], now - dt.timedelta(days=90),
+                         now - dt.timedelta(days=1))
+turkish_id = old_account("turkish", secrets.token_urlsafe(24), now - dt.timedelta(days=120),
+                         now - dt.timedelta(days=30))
+paid = Purchase(public_id="OSA-E2ELEGACY1", user_id=english_id, buyer_site="english",
                 buyer_email=legacy["email"], product_id=product["englishpath"].id,
                 product_title=product["englishpath"].title, price_cents=30000, currency="USD",
                 token=settings.PAYMENT_TOKEN, network=settings.PAYMENT_NETWORK,
@@ -164,15 +173,15 @@ db.add(Payment(environment="test", provider="simulated", provider_ref="e2e-legac
                first_seen_at=now - dt.timedelta(days=60), final_at=now - dt.timedelta(days=60),
                purchase_id=paid.id, match_status="matched"))
 db.add_all([
-    CourseEnrollment(user_id=english.id, product_id=product["englishpath"].id, source="purchase",
+    CourseEnrollment(user_id=english_id, product_id=product["englishpath"].id, source="purchase",
                      status="active", purchase_id=paid.id, environment="test",
                      reason="Payment confirmed.", enrolled_at=now - dt.timedelta(days=60)),
-    CourseEnrollment(user_id=turkish.id, product_id=product["turkishpath"].id, source="admin_granted",
+    CourseEnrollment(user_id=turkish_id, product_id=product["turkishpath"].id, source="admin_granted",
                      status="active", reason="Granted before accounts were academy-wide.",
                      enrolled_at=now - dt.timedelta(days=120)),
-    PlatformProgress(user_id=english.id, platform="english", revision=7,
+    PlatformProgress(user_id=english_id, platform="english", revision=7,
                      data={"englishpath:v1:e2e-legacy": "kept-english"}, size_bytes=64),
-    PlatformProgress(user_id=turkish.id, platform="turkish", revision=4,
+    PlatformProgress(user_id=turkish_id, platform="turkish", revision=4,
                      data={"turkishpath:v1:e2e-legacy": "kept-turkish"}, size_bytes=64),
 ])
 db.commit()
@@ -335,7 +344,9 @@ const state = (page) => page.evaluate(() => ({
   pathname: location.pathname,
   h1: (document.querySelector('#os-main h1, h1')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
   errorState: Boolean(document.querySelector('.os-state--error')),
-  overflow: document.documentElement.scrollWidth - window.innerWidth,
+  // The layout viewport, not window.innerWidth: on a phone Chrome widens
+  // innerWidth to whatever the page demands, which hides the overflow.
+  overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
   text: document.body.innerText,
 }));
 
@@ -455,6 +466,13 @@ try {
     }
     const leaked = now.text.match(INTERNAL_NAMES);
     expect(!leaked, `the home page shows the internal name "${leaked?.[0]}"`);
+    // The catalogue's own counts and the interest grid are gone from the home page.
+    for (const gone of ['Explore by interest', 'What do you want to learn?', 'courses available',
+      'hands-on coding levels', 'words across three languages', 'CEFR levels, A1 to C1+']) {
+      expect(!now.text.includes(gone), `the home page still shows "${gone}"`);
+    }
+    expect(!(await guest.$('.ac-interests')), 'the interest grid is still in the page');
+    expect(!(await guest.$('.ac-hero__highlights')), 'the hero statistics are still in the page');
     const links = await guest.$$eval('#os-main a[href^="/courses/"]', (items) => items.map((a) => a.getAttribute('href')));
     for (const href of ['/courses/python-programming', '/courses/artificial-intelligence', '/courses/learn-turkish']) {
       expect(links.includes(href), `the home page has no link to ${href}`);
@@ -621,6 +639,19 @@ try {
     await learner.waitForSelector('[data-testid^="my-course-"]', { timeout: 30000 });
     const courses = await myCourses(learner);
     expect(courses.join() === 'learn-turkish', `My Learning listed: ${courses.join(', ')}`);
+    // The account is named on their own page.
+    expect((await state(learner)).text.includes(ACCOUNTS.turkishLearner.email),
+      'My Learning does not show whose account it is');
+
+    // Inside the course, the header offers My Learning and this learner's own
+    // courses — not every course the academy sells.
+    await open(learner, '/turkish');
+    const switcher = await learner.$$eval('a.os-platform-link', (links) => links.map((a) => a.getAttribute('href')));
+    expect(switcher.includes('/learning'), `the course header has no way back to My Learning: ${switcher.join(', ')}`);
+    expect(switcher.includes('/turkish'), 'the course header does not name this course');
+    for (const other of ['/programming', '/kurdish', '/english']) {
+      expect(!switcher.includes(other), `the header offers ${other}, which this account does not hold`);
+    }
     learner.problems.length = 0;
 
     // The same browser, another person: sign out, and sign in as a learner of three courses.
@@ -746,7 +777,11 @@ try {
   });
 
   await test('My Learning lists every course the account is enrolled in, and no other', async () => {
+    // A dashboard of courses is not a reason to download the courses.
+    learner.fetched.length = 0;
     await open(learner, '/learning');
+    const curriculum = learner.fetched.filter((url) => /\/assets\/(programming|turkish|kurdish|english)\//.test(url));
+    expect(curriculum.length === 0, `My Learning downloaded course content: ${curriculum.join(', ')}`);
     await learner.waitForSelector('.os-progress-row', { timeout: 30000 });
     const rows = await learner.$$eval('.os-progress-row', (items) => items.map((row) => row.dataset.platform));
     expect(rows.join() === 'turkish,english,kurdish', `progress rows were for: ${rows.join(', ')}`);
@@ -810,7 +845,7 @@ try {
   await test('AIGoPath: every page in the sidebar renders', async () => {
     await open(student, '/programming');
     const links = await sidebarLinks(student);
-    expect(links.length >= 15, `only ${links.length} Programming sidebar links`);
+    expect(links.length >= 12, `only ${links.length} Programming sidebar links`);
     expect(!links.includes('/programming/accounts'), 'a student sees the accounts link');
     await visitAll(student, links);
   });
@@ -834,6 +869,54 @@ try {
     expect(/Step\s+1\b/.test(step), `stepping through the code shows "${step}"`);
     expect(await student.$('.ct-fab'), 'the AI Tutor button is missing');
     assertClean(student, 'lesson');
+  });
+
+  await test('each technology course has its own navigation, not the whole curriculum', async () => {
+    await open(student, '/programming/python-basics');
+    await student.waitForSelector('aside.os-sidebar .os-identity__name', { timeout: 30000 });
+    const scoped = await student.evaluate(() => ({
+      identity: document.querySelector('aside.os-sidebar .os-identity__name')?.textContent?.trim(),
+      groups: [...document.querySelectorAll('aside.os-sidebar .os-nav-group__title')]
+        .map((el) => el.textContent?.trim()),
+      links: [...document.querySelectorAll('aside.os-sidebar a[href]')].map((a) => a.getAttribute('href')),
+    }));
+    expect(scoped.identity === 'Python Basics', `the sidebar is titled "${scoped.identity}"`);
+    expect(scoped.groups.includes('This course'), `sidebar groups: ${scoped.groups.join(', ')}`);
+    expect(scoped.links.includes('/programming/concept-clarity'),
+      "this course's own Concept Clarity is missing");
+    // The other courses' concept libraries belong to those courses, not this one.
+    for (const other of ['/programming/ai-clarity', '/programming/security-clarity',
+      '/programming/data-clarity', '/programming/apps-clarity', '/programming/ui-clarity']) {
+      expect(!scoped.links.includes(other), `Python's sidebar lists ${other}`);
+    }
+
+    // Every technology course, each with its own concept library and no other's.
+    const COURSE_CLARITY = {
+      'python-basics': 'concept-clarity',
+      'artificial-intelligence': 'ai-clarity',
+      'cyber-security': 'security-clarity',
+      'data-analysis': 'data-clarity',
+      applications: 'apps-clarity',
+      'user-interface': 'ui-clarity',
+    };
+    const wrong = [];
+    for (const [course, own] of Object.entries(COURSE_CLARITY)) {
+      await open(student, `/programming/${course}`);
+      const seen = await student.evaluate(() => ({
+        identity: document.querySelector('aside.os-sidebar .os-identity__name')?.textContent?.trim(),
+        links: [...document.querySelectorAll('aside.os-sidebar a[href]')].map((a) => a.getAttribute('href')),
+      }));
+      if (!seen.links.includes(`/programming/${own}`)) wrong.push(`${course}: its own ${own} is missing`);
+      for (const other of Object.values(COURSE_CLARITY)) {
+        if (other !== own && seen.links.includes(`/programming/${other}`)) {
+          wrong.push(`${course}: shows ${other}, which belongs to another course`);
+        }
+      }
+      if (!seen.links.includes(`/programming/${course}`)) wrong.push(`${course}: no link to its own curriculum`);
+      if (!seen.identity) wrong.push(`${course}: the sidebar has no course name`);
+    }
+    expect(wrong.length === 0, wrong.join('\n'));
+    assertClean(student, 'course-scoped navigation');
   });
 
   await test('AIGoPath: a course page does not download the concept libraries', async () => {
@@ -1266,6 +1349,111 @@ try {
     }
   });
 
+  await test('an administrator creates an account, hands over its password, and ends it', async () => {
+    const adminContext = await browser.createBrowserContext();
+    const admin = await newPage(adminContext);
+    const learnerContext = await browser.createBrowserContext();
+    const learner = await newPage(learnerContext);
+    const email = `e2e-made-${randomBytes(4).toString('hex')}@osacademy-qa.com`;
+    let step = 'start';
+    try {
+      step = 'the console creates the account';
+      await signIn(admin, 'admin', '/admin/users');
+      await admin.waitForSelector('table', { timeout: 30000 });
+      await admin.evaluate(() => [...document.querySelectorAll('button')]
+        .find((b) => b.textContent.includes('Create user')).click());
+      await admin.waitForSelector('#new-email', { timeout: 20000 });
+      await admin.type('#new-name', 'E2E Made Learner');
+      await admin.type('#new-email', email);
+      await admin.select('#new-course', 'kurdishpath');
+      // The password is generated in the browser from a cryptographic source.
+      await admin.evaluate(() => [...document.querySelectorAll('.os-modal button')]
+        .find((b) => b.textContent.includes('Generate')).click());
+      await admin.evaluate(() => [...document.querySelectorAll('.os-modal button')]
+        .find((b) => b.textContent.includes('Create account')).click());
+      // Report what the dialog says if it refuses, rather than only timing out.
+      const made = await admin.waitForFunction(
+        () => Boolean(document.querySelector('[data-testid="new-password"]'))
+          || document.querySelector('.os-modal [role="alert"]')?.textContent
+          || false,
+        { timeout: 30000 },
+      ).then((handle) => handle.jsonValue());
+      expect(made === true, `the dialog refused the account: ${made}`);
+      const password = await admin.$eval('[data-testid="new-password"]', (el) => el.textContent.trim());
+      expect(password.length >= 16, `the generated password was "${password}"`);
+      await admin.evaluate(() => [...document.querySelectorAll('.os-modal button')]
+        .find((b) => b.textContent.trim() === 'Done').click());
+
+      step = 'the dialog behaves like a dialog';
+      // Reopen it to check focus and Escape, then close it again.
+      await admin.evaluate(() => [...document.querySelectorAll('button')]
+        .find((b) => b.textContent.includes('Create user')).click());
+      await admin.waitForSelector('#new-email', { timeout: 20000 });
+      const focus = await admin.evaluate(() => document.activeElement?.id ?? '');
+      expect(focus.length > 0, 'the dialog did not take focus when it opened');
+      await admin.type('#new-email', 'focus.check@osacademy-qa.com');
+      const stayed = await admin.evaluate(() => ({
+        email: document.querySelector('#new-email')?.value,
+        focused: document.activeElement?.id,
+      }));
+      expect(stayed.email === 'focus.check@osacademy-qa.com' && stayed.focused === 'new-email',
+        `typing moved focus: ${JSON.stringify(stayed)}`);
+      await admin.keyboard.press('Escape');
+      await admin.waitForFunction(() => !document.querySelector('.os-modal'), { timeout: 10000 });
+
+      step = 'the learner signs in with it, and holds the course it was made for';
+      await learner.goto(`${BASE}/kurdish/login`, { waitUntil: 'load' });
+      await learner.waitForSelector('#login-email', { timeout: 30000 });
+      await learner.type('#login-email', email);
+      await learner.type('#login-password', password);
+      await Promise.all([waitForPath(learner, '/kurdish'), learner.click('form button[type="submit"]')]);
+      await open(learner, '/learning');
+      const held = await myCourses(learner);
+      expect(held.join() === 'learn-kurdish', `the new account holds: ${held.join(', ')}`);
+      learner.problems.length = 0;
+
+      step = 'the password is never readable afterwards';
+      await open(admin, `/admin/users?q=${encodeURIComponent(email)}`);
+      await admin.waitForFunction((value) => document.querySelector('table')?.innerText.includes(value),
+        { timeout: 30000 }, email);
+      const userPage = await admin.$eval('table a[href^="/admin/users/"]', (a) => a.getAttribute('href'));
+      await open(admin, userPage);
+      const shown = (await state(admin)).text;
+      expect(!shown.includes(password), 'the account page shows the password');
+      expect(!/\$argon2|password_hash/i.test(shown), 'the account page shows the stored hash');
+
+      step = 'deactivating it closes the door';
+      await admin.evaluate(() => [...document.querySelectorAll('button')]
+        .find((b) => b.textContent.includes('Deactivate')).click());
+      await admin.waitForFunction(() => document.body.innerText.includes('deactivated'), { timeout: 20000 });
+      const refused = await learner.evaluate(async (payload) => {
+        const answer = await fetch('/api/kurdish/auth/login', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        return answer.status;
+      }, { email, password });
+      expect(refused === 403, `a deactivated account answered ${refused} at sign-in`);
+      learner.problems.length = 0;
+
+      step = 'and the record says who did what';
+      await open(admin, `/admin/audit?q=${encodeURIComponent(email)}`);
+      await admin.waitForFunction(() => document.querySelector('table'), { timeout: 30000 });
+      const trail = (await state(admin)).text;
+      for (const entry of ['created an account', 'changed an account', ACCOUNTS.admin.email]) {
+        expect(trail.includes(entry), `the audit trail is missing "${entry}"`);
+      }
+      expect(!trail.includes(password), 'the audit trail shows the password');
+      assertClean(admin, 'the accounts console');
+    } catch (error) {
+      throw new Error(`at step "${step}": ${error.message}`, { cause: error });
+    } finally {
+      await adminContext.close();
+      await learnerContext.close();
+      lastPage = null;
+    }
+  });
+
   /* ------------------------------------------- one account, many courses */
   await test('scenarios 1-8: one account collects courses; an administrator grants, sees and revokes them', async () => {
     const learnerContext = await browser.createBrowserContext();
@@ -1295,6 +1483,23 @@ try {
         { timeout: 30000 });
       expect(await learner.$('#os-main a[href="/courses"]'), 'an empty My Learning offers no way to explore courses');
 
+      step = '1b. with no courses, the navigation offers to find one';
+      // The drawer is the phone's navigation, so ask a phone.
+      await learner.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+      await open(learner, '/learning');
+      await learner.click('.os-header__menu');
+      await learner.waitForSelector('#os-drawer', { timeout: 10000 });
+      const drawer = await learner.evaluate(() => ({
+        text: document.querySelector('#os-drawer')?.innerText ?? '',
+        courses: [...document.querySelectorAll('#os-drawer a[href]')]
+          .map((a) => a.getAttribute('href'))
+          .filter((href) => ['/programming', '/turkish', '/kurdish', '/english'].includes(href)),
+      }));
+      expect(drawer.courses.length === 0, `an account with no courses is offered: ${drawer.courses.join(', ')}`);
+      expect(drawer.text.includes('Find a course'), 'an account with no courses is not shown where to find one');
+      await learner.keyboard.press('Escape');
+      await learner.setViewport({ width: 1440, height: 900 });
+
       step = 'The administrator finds the account';
       await signIn(admin, 'admin', '/admin');
       await admin.waitForFunction(() => document.body.innerText.toLowerCase().includes('learners with a course'),
@@ -1304,7 +1509,13 @@ try {
         { timeout: 30000 }, email);
       const userPage = await admin.$eval('table a[href^="/admin/users/"]', (a) => a.getAttribute('href'));
       await open(admin, userPage);
-      await admin.waitForFunction(() => document.body.innerText.includes('No enrollments.'), { timeout: 30000 });
+      // The account page lists every course the academy sells, and what this
+      // account has of each: nothing at all, to begin with.
+      await admin.waitForFunction(() => {
+        const rows = [...document.querySelectorAll('table tr')].map((r) => r.innerText);
+        return rows.length > 1 && rows.every((row) => !row.includes('Active'));
+      }, { timeout: 30000 });
+      expect((await state(admin)).text.includes('Not enrolled'), 'the account page does not say what it lacks');
 
       step = '2. Python: the technology enrollment, which opens every technology course';
       await grantCourse('aigopath');
@@ -1468,9 +1679,25 @@ try {
     }
     await signOut(phone);
     await signIn(phone, 'admin', '/admin');
-    for (const url of ['/admin', '/admin/users', '/admin/courses', '/admin/courses/aigopath', '/admin/enrollments']) {
+    for (const url of ['/admin', '/admin/users', '/admin/courses', '/admin/courses/aigopath',
+      '/admin/enrollments', '/admin/audit']) {
       await measure(url);
     }
+    // A dialog has to fit on the phone as well as the page behind it.
+    await open(phone, '/admin/users');
+    await phone.evaluate(() => [...document.querySelectorAll('button')]
+      .find((b) => b.textContent.includes('Create user')).click());
+    await phone.waitForSelector('#new-email', { timeout: 20000 });
+    const dialog = await phone.evaluate(() => {
+      const panel = document.querySelector('.os-modal');
+      return {
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        wider: panel ? Math.round(panel.getBoundingClientRect().width) - document.documentElement.clientWidth : 0,
+      };
+    });
+    if (dialog.overflow > 1) wide.push(`the create-user dialog makes the page ${dialog.overflow}px too wide`);
+    if (dialog.wider > 0) wide.push(`the create-user dialog is ${dialog.wider}px wider than the phone`);
+    await phone.keyboard.press('Escape');
     expect(wide.length === 0, wide.join('\n'));
     assertClean(phone, 'phone layouts');
   });

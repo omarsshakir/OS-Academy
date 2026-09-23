@@ -179,3 +179,152 @@
     color: var(--os-text);
   }
 }
+
+@layer components {
+  /* ---- the console's own controls ---------------------------------------- */
+  .adm-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .adm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--os-border);
+  }
+
+  .adm-two {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    gap: 0.75rem;
+  }
+
+  .adm-fieldset {
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--os-border);
+    border-radius: var(--os-radius-sm);
+  }
+
+  .adm-fieldset legend {
+    padding-inline: 0.4rem;
+  }
+
+  .adm-radio {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.2rem 0;
+    font-size: 0.92rem;
+    color: var(--os-text-secondary);
+    cursor: pointer;
+  }
+
+  .adm-radio input {
+    accent-color: var(--os-primary);
+  }
+
+  /* An administrator's note: plainly set apart from what the learner wrote. */
+  .adm-note-box {
+    margin: 1rem 0 0;
+    padding: 0.7rem 0.9rem;
+    border-left: 3px solid var(--os-secondary);
+    border-radius: 0 var(--os-radius-sm) var(--os-radius-sm) 0;
+    background: var(--os-surface-sunken);
+    font-size: 0.9rem;
+    color: var(--os-text-secondary);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .adm-list {
+    margin: 0;
+    padding-left: 1.1rem;
+    font-size: 0.92rem;
+    line-height: 1.7;
+    color: var(--os-text-secondary);
+  }
+
+  .adm-list li::marker {
+    color: var(--os-text-muted);
+  }
+
+  .adm-timeline {
+    display: grid;
+    gap: 0.55rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .adm-timeline li {
+    display: grid;
+    grid-template-columns: minmax(9.5rem, auto) 1fr;
+    gap: 0.75rem;
+    padding-bottom: 0.55rem;
+    border-bottom: 1px solid var(--os-border);
+    font-size: 0.9rem;
+  }
+
+  .adm-timeline li:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .adm-timeline__when {
+    color: var(--os-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .adm-timeline__what strong {
+    color: var(--os-text);
+    font-weight: 700;
+    text-transform: capitalize;
+  }
+
+  /* A table is as wide as its content, and a grid track is as wide as its
+     widest item — so without this a table stretches the whole page, and the
+     filters and buttons beside it go with it. The tracks may shrink; the
+     table scrolls inside its own box instead. */
+  .adm > *,
+  .adm .grid > *,
+  .adm .os-two-col > *,
+  .adm .os-table-wrap {
+    min-width: 0;
+  }
+
+  /* ---- narrow screens ----------------------------------------------------- */
+  @media (max-width: 720px) {
+    .adm-nav {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .adm-nav::-webkit-scrollbar {
+      display: none;
+    }
+
+    .adm-nav__link {
+      flex: 0 0 auto;
+    }
+
+    .adm-timeline li {
+      grid-template-columns: 1fr;
+      gap: 0.15rem;
+    }
+
+    .adm-pager {
+      justify-content: center;
+    }
+
+    .adm-note {
+      max-width: none;
+    }
+  }
+}

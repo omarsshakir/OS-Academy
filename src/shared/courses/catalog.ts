@@ -755,22 +755,3 @@ export const AREA_LABEL: Record<PlatformId, string> = {
   english: 'English course',
   kurdish: 'Kurdish course',
 };
-
-/** Interests shown on the home page, each a filtered catalogue. */
-export interface Interest {
-  id: string;
-  label: string;
-  hint: string;
-  visual: CourseVisual;
-  to: string;
-}
-
-export const INTERESTS: Interest[] = [
-  { id: 'programming', label: 'Programming', hint: 'Python from zero', visual: 'python', to: '/courses/python-programming' },
-  { id: 'ai', label: 'Artificial Intelligence', hint: 'ML to generative AI', visual: 'ai', to: '/courses/artificial-intelligence' },
-  { id: 'security', label: 'Cybersecurity', hint: 'Defensive security', visual: 'security', to: '/courses/cybersecurity' },
-  { id: 'data', label: 'Data Analysis', hint: 'pandas and statistics', visual: 'data', to: '/courses/data-analysis' },
-  { id: 'apps', label: 'Application Development', hint: 'Real applications', visual: 'applications', to: '/courses/application-development' },
-  { id: 'ui', label: 'UI Development', hint: 'Desktop, web, dashboards', visual: 'interface', to: '/courses/user-interface-development' },
-  { id: 'languages', label: 'Languages', hint: 'Turkish, English, Kurdish', visual: 'turkish', to: '/courses?category=languages' },
-];

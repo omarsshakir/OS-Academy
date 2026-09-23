@@ -264,11 +264,13 @@ def test_running_the_migration_again_changes_nothing(tmp_path):
     assert (shared_admin, "kurdish", "boss@qa.test", "hash-K") in after_first["users"], \
         "an address shared with an administrator stays where it was"
 
-    # Run the revision again over its own result, as a retried deployment would.
+    # Run this revision again over its own result, as a retried deployment would.
     with engine.connect() as conn:
         command.stamp(_alembic_config(conn), "0004", purge=True)
         conn.commit()
-    _upgrade(engine)
+    with engine.connect() as conn:
+        command.upgrade(_alembic_config(conn), "0005")
+        conn.commit()
 
     assert state() == after_first, "a second run changed something"
     assert _rows(engine, "SELECT COUNT(*) FROM commerce_events WHERE kind = 'account.merged'") == \

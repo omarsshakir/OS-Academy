@@ -86,7 +86,7 @@ function KurdishSidebar({ onNavigate }: { onNavigate?: () => void }) {
     <>
       <PlatformIdentity
         platform="kurdish"
-        name="KurdishPath"
+        name="Kurdish"
         subtitle="تعلّم الكردية السورانية"
         to="/kurdish"
         onNavigate={onNavigate}

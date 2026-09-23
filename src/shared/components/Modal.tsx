@@ -22,6 +22,12 @@ export function Modal({
 }) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
+  // The latest close handler, without making it a dependency: focus moves into
+  // the dialog when it OPENS. Re-running this effect on every render of the
+  // page behind it would pull focus back to the first field mid-sentence — as
+  // it did while typing an email address into a form in a dialog.
+  const latest = useRef({ onClose, dismissible });
+  latest.current = { onClose, dismissible };
 
   useEffect(() => {
     if (!open) return undefined;
@@ -34,9 +40,9 @@ export function Modal({
     (focusables()[0] ?? panel.current)?.focus();
 
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && dismissible) {
+      if (event.key === 'Escape' && latest.current.dismissible) {
         event.preventDefault();
-        onClose();
+        latest.current.onClose();
       }
       if (event.key === 'Tab') {
         const items = focusables();
@@ -57,7 +63,7 @@ export function Modal({
       document.removeEventListener('keydown', onKey);
       previous?.focus?.();
     };
-  }, [open, dismissible, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

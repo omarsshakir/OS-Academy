@@ -326,9 +326,11 @@ def create_user(site: str, payload: AdminUserCreate, request: Request,
                             detail="Password " + "; ".join(problems) + ".")
 
     user = User(
-        site=target, email=email, email_display=payload.email.strip(), full_name=payload.full_name,
-        role=payload.role, password_hash=hash_password(payload.password),
+        site=target, email=email, email_display=payload.email.strip(),
+        full_name=payload.full_name, role=payload.role,
+        password_hash=hash_password(payload.password),
         must_change_password=payload.must_change_password,
+        admin_note=payload.admin_note.strip(),
     )
     db.add(user)
     db.flush()
@@ -415,6 +417,31 @@ def update_user(site: str, user_id: int, payload: AdminUserUpdate, request: Requ
     if payload.full_name is not None and payload.full_name.strip() != user.full_name:
         user.full_name = payload.full_name.strip()
         changes["full_name"] = user.full_name
+
+    if payload.email is not None:
+        email = str(payload.email).strip().lower()
+        if email != user.email:
+            clash = _clashing_account(db, email, settings.ACADEMY_SITE, exclude_id=user.id)
+            if clash is not None:
+                raise _clash_error(clash)
+            # The address they sign in with changes, so the old verification no
+            # longer says anything about the new one.
+            changes["email"] = email
+            changes["email_was"] = user.email_display
+            user.email = email
+            user.email_display = str(payload.email).strip()
+            user.email_verified_at = None
+
+    if payload.email_verified is not None:
+        verified = user.email_verified_at is not None
+        if payload.email_verified != verified:
+            user.email_verified_at = utcnow() if payload.email_verified else None
+            changes["email_verified"] = payload.email_verified
+
+    if payload.admin_note is not None and payload.admin_note.strip() != user.admin_note:
+        user.admin_note = payload.admin_note.strip()
+        # The note itself is not copied into the log; that it changed is enough.
+        changes["admin_note"] = "set" if user.admin_note else "cleared"
 
     if payload.role is not None and payload.role != user.role:
         if user.id == admin.id:

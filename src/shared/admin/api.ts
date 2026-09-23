@@ -14,6 +14,10 @@ import { SITE_CLIENTS, type SiteId } from '@/shared/auth/api';
 
 const ACADEMY = '/api/programming/admin/academy';
 const COMMERCE = '/api/programming/admin/commerce';
+// The accounts console: the routes that create, change and end accounts.
+// They have always existed (the per-course consoles use them); the dashboard
+// calls the same ones rather than keeping a second set of its own.
+const ACCOUNTS = '/api/programming/admin';
 
 const call = <T>(path: string, options?: { method?: string; body?: unknown }) =>
   SITE_CLIENTS.programming.request<T>(path, options);
@@ -94,6 +98,47 @@ export interface AdminUserRow {
   last_login_at: string | null;
   /** Slugs of the products the account holds now. */
   courses: string[];
+  course_count: number;
+  /** Whether an administrator has left a note on the account (never the note). */
+  has_note: boolean;
+}
+
+/** One entry in the record of what administrators did. Never a password. */
+export interface AuditEntry {
+  id: number;
+  site: string;
+  action: string;
+  actor: string;
+  target: string;
+  detail: Record<string, unknown>;
+  ip: string;
+  at: string | null;
+}
+
+export type UserSort = 'newest' | 'oldest' | 'name' | 'email' | 'recent' | 'quiet';
+
+/** What an administrator may set when creating an account. */
+export interface NewAccount {
+  email: string;
+  password: string;
+  full_name: string;
+  role: 'student' | 'admin';
+  /** The course a learner is enrolled in as the account is made. */
+  site?: string;
+  grant_access: boolean;
+  must_change_password: boolean;
+  admin_note: string;
+}
+
+/** What an administrator may change afterwards. The password is never here. */
+export interface AccountChanges {
+  full_name?: string;
+  email?: string;
+  role?: 'student' | 'admin';
+  is_active?: boolean;
+  must_change_password?: boolean;
+  email_verified?: boolean;
+  admin_note?: string;
 }
 
 export interface AdminUserDetail {
@@ -107,10 +152,13 @@ export interface AdminUserDetail {
     email_verified_at: string | null;
     signup_source: string;
     must_change_password: boolean;
+    admin_note: string;
     created_at: string | null;
     last_login_at: string | null;
     academy_wide: boolean;
   };
+  /** What administrators have done to this account, newest first. */
+  history: AuditEntry[];
   enrollments: AdminEnrollment[];
   progress: Array<{ platform: SiteId; revision: number; updated_at: string | null; size_bytes: number }>;
   purchases: Array<{
@@ -138,6 +186,14 @@ export interface UserFilters {
   status?: string;
   role?: string;
   course?: string;
+  sort?: UserSort;
+  page?: number;
+  per_page?: number;
+}
+
+export interface AuditFilters {
+  q?: string;
+  action?: string;
   page?: number;
   per_page?: number;
 }
@@ -172,4 +228,26 @@ export const adminApi = {
     call<{ id: number }>(`${COMMERCE}/enrollments/${enrollmentId}/revoke`, {
       method: 'POST', body: { reason },
     }),
+  audit: (filters: AuditFilters) =>
+    call<Page<AuditEntry> & { actions: string[] }>(`${ACADEMY}/audit${query({ ...filters })}`),
+
+  // ---- accounts ----------------------------------------------------------
+  /**
+   * Creates an account. The password is sent once, hashed by the server and
+   * never returned by anything afterwards; the administrator's copy is the
+   * one on their screen.
+   */
+  createUser: (account: NewAccount) =>
+    call<{ id: number; email: string }>(`${ACCOUNTS}/users`, { method: 'POST', body: account }),
+  updateUser: (id: number, changes: AccountChanges) =>
+    call<{ id: number }>(`${ACCOUNTS}/users/${id}`, { method: 'PATCH', body: changes }),
+  /** Replaces the password. Nothing can read the old one — not even this. */
+  setPassword: (id: number, password: string, mustChange: boolean) =>
+    call<{ id: number }>(`${ACCOUNTS}/users/${id}/password`, {
+      method: 'POST', body: { new_password: password, must_change_password: mustChange },
+    }),
+  unlockUser: (id: number) =>
+    call<{ id: number }>(`${ACCOUNTS}/users/${id}/unlock`, { method: 'POST' }),
+  deleteUser: (id: number) =>
+    call<null>(`${ACCOUNTS}/users/${id}`, { method: 'DELETE' }),
 };

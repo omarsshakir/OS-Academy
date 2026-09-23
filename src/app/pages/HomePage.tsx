@@ -2,26 +2,22 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, PlayCircle, Sparkles } from 'lucide-react';
 import { useSignedInSites } from '@/shared/auth/AuthProvider';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
-import { formatNumber } from '@/shared/utilities/format';
 import {
-  AVAILABLE, COURSE_BY_SLUG, LANGUAGE_COURSES, TECHNOLOGY_COURSES, type Course,
+  COURSE_BY_SLUG, LANGUAGE_COURSES, TECHNOLOGY_COURSES, type Course,
 } from '@/shared/courses/catalog';
 import { CourseCard, CourseVisual, accentStyle, levelRange } from '@/shared/courses/components';
 import { useCatalogue } from '@/shared/courses/useCatalogue';
 import {
-  FinalCta, HowItWorks, InterestGrid, LearningLevels, SectionHead, WhyAcademy,
+  FinalCta, HowItWorks, LearningLevels, SectionHead, WhyAcademy,
 } from '@/app/academy/sections';
-import programmingCatalog from '@/generated/programming-catalog.json';
-import turkishCatalog from '@/generated/turkish-catalog.json';
-import kurdishCatalog from '@/generated/kurdish-catalog.json';
-import englishCatalog from '@/generated/english-catalog.json';
 
 /**
  * The OS Academy home page: an academy of courses, not a list of sites.
  *
  * Course-first: what you can learn, what each course contains, what it costs
  * (from the server), and how to start. The four learning environments behind
- * the courses are never named here. Every number is read from the content.
+ * the courses are never named here, and neither are the catalogue's own
+ * counts: what a course contains belongs on the course, not in a scoreboard.
  */
 
 const FEATURED = ['python-programming', 'artificial-intelligence', 'learn-turkish'];
@@ -35,14 +31,6 @@ export default function HomePage() {
   const languages = LANGUAGE_COURSES.filter((course) => course.status === 'available');
   const upcomingLanguages = LANGUAGE_COURSES.filter((course) => course.status !== 'available');
   const techAvailable = technology.filter((course) => course.status === 'available').length;
-
-  const words = turkishCatalog.counts.words + englishCatalog.counts.words + kurdishCatalog.counts.words;
-  const highlights = [
-    { value: String(AVAILABLE.length), label: 'courses available' },
-    { value: formatNumber(programmingCatalog.levels), label: 'hands-on coding levels' },
-    { value: formatNumber(words), label: 'words across three languages' },
-    { value: String(turkishCatalog.levels.length), label: 'CEFR levels, A1 to C1+' },
-  ];
 
   return (
     <main id="os-main" tabIndex={-1} className="outline-none ac-home">
@@ -73,17 +61,6 @@ export default function HomePage() {
                 </Link>
               )}
             </div>
-            <dl className="ac-hero__highlights">
-              {highlights.map((item) => (
-                <div key={item.label} className="ac-hero__highlight">
-                  <dt className="sr-only">{item.label}</dt>
-                  <dd>
-                    <span className="ac-hero__value">{item.value}</span>
-                    <span className="ac-hero__label" aria-hidden>{item.label}</span>
-                  </dd>
-                </div>
-              ))}
-            </dl>
           </div>
           <HeroScene />
         </div>
@@ -101,16 +78,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ------------------------------------------------------------ interests */}
-      <section className="ac-section ac-section--tint" aria-labelledby="interests-title">
-        <div className="os-container">
-          <SectionHead id="interests-title" eyebrow="Explore by interest" title="What do you want to learn?" />
-          <InterestGrid />
-        </div>
-      </section>
-
       {/* ----------------------------------------------------------- technology */}
-      <section id="technology" className="ac-section" aria-labelledby="technology-title">
+      <section id="technology" className="ac-section ac-section--tint" aria-labelledby="technology-title">
         <div className="os-container">
           <div className="ac-head-row">
             <SectionHead id="technology-title" eyebrow="Technology" title="Technology courses">

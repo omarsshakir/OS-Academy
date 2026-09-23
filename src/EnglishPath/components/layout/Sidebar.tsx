@@ -25,7 +25,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     <>
       <PlatformIdentity
         platform="english"
-        name="EnglishPath"
+        name="English"
         subtitle="Learn English · A1 → C1+"
         to="/english"
         onNavigate={onNavigate}

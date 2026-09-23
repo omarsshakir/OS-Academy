@@ -15,8 +15,9 @@ import { readProgrammingProgress } from '@/shared/progress/summaries';
 import { useStorageVersion } from '@/shared/progress/useStorageVersion';
 import { readJson } from '@/shared/utilities/storage';
 import {
-  CLARITY_CATEGORIES, CURRICULUM_CATEGORIES, PROGRAMMING_CATALOG, PROGRAMMING_CATEGORIES,
-  programmingAsset, type ProgrammingCategoryId,
+  CURRICULUM_CATEGORIES, PROGRAMMING_CATALOG, PROGRAMMING_CATEGORIES, PROGRAMMING_CATEGORY_BY_ID,
+  clarityCompanion, programmingAsset,
+  type ProgrammingCategory, type ProgrammingCategoryId,
 } from './catalog';
 import {
   mountBugBounty, mountChatTutor, mountExamHall, mountLessonEngine, mountProgrammingHome,
@@ -206,9 +207,28 @@ function ProgrammingPage({
   return <LegacyPage key={location.pathname} html={html} render={render} params={params} />;
 }
 
+/**
+ * The technology courses share one learning environment, so the sidebar is
+ * scoped to the course the learner is actually in: its lessons, its concept
+ * library, its practice — not all six curricula at once. Outside a course
+ * (the home page, progress, the reference libraries) it lists the courses to
+ * choose from.
+ */
+function courseOf(pathname: string): ProgrammingCategory | undefined {
+  const segment = pathname.replace(/^\/programming\/?/, '').split('/')[0] ?? '';
+  const category = PROGRAMMING_CATEGORY_BY_ID[segment as ProgrammingCategoryId];
+  if (!category) return undefined;
+  // Inside a concept library, the course is the one it explains.
+  return category.mode === 'clarity'
+    ? PROGRAMMING_CATEGORY_BY_ID[category.explains as ProgrammingCategoryId] ?? category
+    : category;
+}
+
 function ProgrammingSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { isAdmin } = useSiteAuth('programming');
+  const location = useLocation();
   const version = useStorageVersion((key) => key?.startsWith('algopath-') ?? false);
+  const course = courseOf(location.pathname);
 
   const progress = useMemo(() => {
     void version;
@@ -221,12 +241,87 @@ function ProgrammingSidebar({ onNavigate }: { onNavigate?: () => void }) {
     return { byTrack, solved };
   }, [version]);
 
+  const reference = (
+    <NavGroup title="Reference">
+      <NavItem to="/programming/fundamentals" icon={<BookOpen size={17} />} label="Python Fundamentals" onNavigate={onNavigate} />
+      <NavItem to="/programming/objects" icon={<Boxes size={17} />} label="Objects & Data Model" onNavigate={onNavigate} />
+      <NavItem to="/programming/libraries" icon={<Library size={17} />} label="Python Libraries" onNavigate={onNavigate} />
+    </NavGroup>
+  );
+  const practice = (
+    <NavGroup title="Practice">
+      <NavItem
+        to="/programming/bug-bounty"
+        icon={<Bug size={17} />}
+        label="Bug Bounty"
+        meta={`${progress.solved}/${PROGRAMMING_CATALOG.bugBounty.length}`}
+        onNavigate={onNavigate}
+      />
+      <NavItem to="/programming/exam" icon={<ClipboardCheck size={17} />} label="Exam Hall" onNavigate={onNavigate} />
+    </NavGroup>
+  );
+  const administration = isAdmin && (
+    <NavGroup title="Administration">
+      <NavItem to="/programming/accounts" icon={<ShieldCheck size={17} />} label="Accounts & results" onNavigate={onNavigate} />
+    </NavGroup>
+  );
+
+  if (course) {
+    const clarity = clarityCompanion(course.id);
+    const others = CURRICULUM_CATEGORIES.filter((category) => category.id !== course.id);
+    return (
+      <>
+        <PlatformIdentity
+          platform="programming"
+          name={course.title}
+          subtitle="Technology · OS Academy"
+          to={`/programming/${course.id}`}
+          onNavigate={onNavigate}
+        />
+        <NavGroup title="This course">
+          <NavItem
+            to={`/programming/${course.id}`}
+            icon={<img src={programmingAsset(course.image)} alt="" loading="lazy" />}
+            label="Curriculum"
+            meta={progress.byTrack[course.id]}
+            onNavigate={onNavigate}
+          />
+          {clarity && (
+            <NavItem
+              to={`/programming/${clarity.id}`}
+              icon={<img src={programmingAsset(clarity.image)} alt="" loading="lazy" />}
+              label="Concept Clarity"
+              meta={progress.byTrack[clarity.id]}
+              onNavigate={onNavigate}
+            />
+          )}
+          <NavItem to="/programming/dashboard" icon={<LayoutDashboard size={17} />} label="My progress" onNavigate={onNavigate} />
+        </NavGroup>
+        {practice}
+        {reference}
+        <NavGroup title="Your other technology courses">
+          {others.map((category) => (
+            <NavItem
+              key={category.id}
+              to={`/programming/${category.id}`}
+              icon={<img src={programmingAsset(category.image)} alt="" loading="lazy" />}
+              label={category.title}
+              meta={progress.byTrack[category.id]}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </NavGroup>
+        {administration}
+      </>
+    );
+  }
+
   return (
     <>
       <PlatformIdentity
         platform="programming"
-        name="AIGoPath"
-        subtitle="Programming · Python & AI"
+        name="Technology courses"
+        subtitle="Python · AI · Security · Data"
         to="/programming"
         onNavigate={onNavigate}
       />
@@ -246,39 +341,9 @@ function ProgrammingSidebar({ onNavigate }: { onNavigate?: () => void }) {
           />
         ))}
       </NavGroup>
-      {/* A second mode, not more tracks: concept libraries, open end to end. */}
-      <NavGroup title="Concept Clarity">
-        {CLARITY_CATEGORIES.map((category) => (
-          <NavItem
-            key={category.id}
-            to={`/programming/${category.id}`}
-            icon={<img src={programmingAsset(category.image)} alt="" loading="lazy" />}
-            label={category.title.replace('Concept Clarity — ', '')}
-            meta={progress.byTrack[category.id]}
-            onNavigate={onNavigate}
-          />
-        ))}
-      </NavGroup>
-      <NavGroup title="Reference">
-        <NavItem to="/programming/fundamentals" icon={<BookOpen size={17} />} label="Python Fundamentals" onNavigate={onNavigate} />
-        <NavItem to="/programming/objects" icon={<Boxes size={17} />} label="Objects & Data Model" onNavigate={onNavigate} />
-        <NavItem to="/programming/libraries" icon={<Library size={17} />} label="Python Libraries" onNavigate={onNavigate} />
-      </NavGroup>
-      <NavGroup title="Practice">
-        <NavItem
-          to="/programming/bug-bounty"
-          icon={<Bug size={17} />}
-          label="Bug Bounty"
-          meta={`${progress.solved}/${PROGRAMMING_CATALOG.bugBounty.length}`}
-          onNavigate={onNavigate}
-        />
-        <NavItem to="/programming/exam" icon={<ClipboardCheck size={17} />} label="Exam Hall" onNavigate={onNavigate} />
-      </NavGroup>
-      {isAdmin && (
-        <NavGroup title="Administration">
-          <NavItem to="/programming/accounts" icon={<ShieldCheck size={17} />} label="Accounts & results" onNavigate={onNavigate} />
-        </NavGroup>
-      )}
+      {practice}
+      {reference}
+      {administration}
     </>
   );
 }
@@ -289,7 +354,7 @@ function ProgrammingLayout() {
   return (
     <PlatformLayout
       platform="programming"
-      label="AIGoPath"
+      label="Technology courses"
       lang="en"
       visitTitle="AIGoPath"
       contentClassName="ap-scope"

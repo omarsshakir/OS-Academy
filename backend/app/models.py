@@ -87,6 +87,9 @@ class User(Base):
     # When a self-registered learner accepted the terms on the sign-up page.
     terms_accepted_at: Mapped[Optional[dt.datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True)
+    # An administrator's note about the account: why it exists, who asked for
+    # it. Never shown to the learner and never part of a learner response.
+    admin_note: Mapped[str] = mapped_column(String(2000), default="", server_default="")
 
     papers: Mapped[list["Paper"]] = relationship(
         back_populates="user", cascade="all, delete-orphan")

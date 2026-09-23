@@ -90,7 +90,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     <>
       <PlatformIdentity
         platform="turkish"
-        name="TurkishPath"
+        name="Turkish"
         subtitle="Türkçe Öğren · A1 → C1+"
         to="/turkish"
         onNavigate={onNavigate}

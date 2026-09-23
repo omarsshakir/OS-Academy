@@ -995,15 +995,25 @@ end-to-end suite.
 | `/login`, `/signup` (and `/{site}/login`, `/{site}/signup` in a course's colours) | everyone: one account |
 | `/learning`, `/profile`, `/settings` (`#security`) | learners: their courses, account, purchases, password |
 | `/courses`, `/courses/{slug}`, `/checkout/{product}` | browsing and enrolling |
-| `/admin`, `/admin/users`, `/admin/users/{id}`, `/admin/courses`, `/admin/courses/{product}`, `/admin/enrollments` | administrators: people, courses and enrollments; grant and revoke |
-| `/programming/accounts`, `/turkish/accounts`, `/english/accounts`, `/kurdish/accounts` | administrators: passwords, roles, deactivation |
+| `/admin`, `/admin/users`, `/admin/users/{id}`, `/admin/courses`, `/admin/courses/{product}`, `/admin/enrollments`, `/admin/audit` | administrators: people, courses, enrollments and the record of every change |
+| `/programming/accounts`, `/turkish/accounts`, `/english/accounts`, `/kurdish/accounts` | the older per-course consoles (Exam Hall results live in the technology one) |
 | `/{site}/exam-bank` | administrators: the examination banks (TurkishPath, EnglishPath, KurdishPath) |
 | `/admin/payments` | administrators: health, purchases, review queue, enrollments, products, ledger |
 
-The admin pages read `/api/{site}/admin/academy/*` (read-only, paginated, one query per table per
-page) and grant or revoke through `/api/{site}/admin/commerce/enrollments`, which records the ledger
-and the audit log. A learner's own enrollments are `/api/{site}/commerce/enrollments`, which takes
-the account from the session and no id.
+The admin pages read `/api/{site}/admin/academy/*` (read-only, paginated, sorted and filtered in the
+database, one query per table per page), grant or revoke through
+`/api/{site}/admin/commerce/enrollments`, and create, edit, deactivate and delete accounts through
+`/api/{site}/admin/users` — the same routes the older consoles have always used. A learner's own
+enrollments are `/api/{site}/commerce/enrollments`, which takes the account from the session and no id.
+
+**Passwords.** An administrator can give an account a new password, generated in the browser from
+`crypto.getRandomValues` (20 characters) or typed, and it is shown once, on that screen. Nothing can
+read an existing password: the server stores an argon2id hash, no route returns it, and no audit
+entry records one. Setting a password ends every session that account had.
+
+**The record.** `/admin/audit` is the audit log: who did what, to whom, when — accounts created,
+changed, deactivated and deleted, passwords set, roles changed, courses granted, revoked and
+restored. Each account's page shows its own slice of it.
 
 ```bash
 python backend/manage.py list-users [--site turkish]
@@ -1012,6 +1022,10 @@ python backend/manage.py create-user --site turkish --email learner@example.com
 python backend/manage.py promote --email someone@example.com
 python backend/manage.py grant-course --email learner@example.com --site english
 ```
+
+**Migration 0006** adds `users.admin_note`, one nullable column holding an administrator's note about
+an account (why it exists, who asked for it). It is additive — every existing row keeps working — and
+the note is read and written only through the administrator's routes, never a learner's.
 
 **Upgrading to academy-wide accounts (migration 0005).** Run `manage.py migrate` as for any
 release; it takes a verified backup first. The migration keeps every account, enrollment, purchase,

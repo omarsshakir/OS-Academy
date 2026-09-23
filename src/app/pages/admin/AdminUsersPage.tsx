@@ -1,19 +1,33 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { adminApi, type AdminProduct } from '@/shared/admin/api';
+import { Check, Copy, KeyRound, Plus, StickyNote, UserPlus } from 'lucide-react';
+import { adminApi, type AdminProduct, type NewAccount, type UserSort } from '@/shared/admin/api';
+import { ApiError } from '@/shared/auth/api';
+import { Modal } from '@/shared/components/Modal';
 import { ErrorState, LoadingState } from '@/shared/components/States';
+import { generatePassword } from '@/shared/utilities/password';
 import {
-  AccountState, AdminPage, Pagination, SearchField, Table, courseName, formatDay, formatWhen, useAdminData,
-  useFilters,
+  AccountState, AdminPage, Pagination, SearchField, Table, courseName, coursesOpenedBy, formatDay,
+  formatWhen, useAdminData, useFilters,
 } from './AdminShell';
 
 const PER_PAGE = 25;
+
+const SORTS: Array<{ value: UserSort; label: string }> = [
+  { value: 'newest', label: 'Newest first' },
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'name', label: 'Name (A–Z)' },
+  { value: 'email', label: 'Email (A–Z)' },
+  { value: 'recent', label: 'Recently active' },
+  { value: 'quiet', label: 'Least recently active' },
+];
 
 function labelOf(bySlug: Map<string, AdminProduct>, slug: string): string {
   const product = bySlug.get(slug);
   return product ? courseName(product) : slug;
 }
 
-/** /admin/users — every account, searched and filtered on the server, a page at a time. */
+/** /admin/users — every account, searched, filtered and sorted on the server. */
 export default function AdminUsersPage() {
   return (
     <AdminPage title="Users" description="Every OS Academy account: one per person, holding any number of courses.">
@@ -23,18 +37,31 @@ export default function AdminUsersPage() {
 }
 
 function Users() {
-  const { values, page, set } = useFilters(['q', 'status', 'role', 'course'] as const);
+  const { values, page, set } = useFilters(['q', 'status', 'role', 'course', 'sort'] as const);
   const courses = useAdminData(() => adminApi.courses(), 'courses');
-  const key = JSON.stringify({ ...values, page });
+  const sort = (values.sort || 'newest') as UserSort;
+  const key = JSON.stringify({ ...values, sort, page });
   const { data, error, loading, reload } = useAdminData(
-    () => adminApi.users({ ...values, page, per_page: PER_PAGE }),
+    () => adminApi.users({ ...values, sort, page, per_page: PER_PAGE }),
     key,
   );
+  const [creating, setCreating] = useState(false);
   const products = courses.data ?? [];
   const bySlug = new Map<string, AdminProduct>(products.map((p) => [p.slug, p]));
 
   return (
     <div className="grid gap-4">
+      <div className="adm-bar">
+        <p className="os-hint" role="status">
+          {!data ? 'Loading accounts…'
+            : data.total === 0 ? 'No accounts match.'
+              : `${data.total.toLocaleString('en-US')} account${data.total === 1 ? '' : 's'}`}
+        </p>
+        <button type="button" className="os-btn os-btn--primary os-btn--sm" onClick={() => setCreating(true)}>
+          <Plus size={15} aria-hidden /> Create user
+        </button>
+      </div>
+
       <div className="os-filters adm-filters" role="search">
         <SearchField id="users-q" label="Search" value={values.q} onChange={(v) => set('q', v)} placeholder="Name or email address" />
         <div className="os-field">
@@ -61,27 +88,37 @@ function Users() {
             {products.map((p) => <option key={p.slug} value={p.slug}>{courseName(p)}</option>)}
           </select>
         </div>
+        <div className="os-field">
+          <label className="os-label" htmlFor="users-sort">Sort by</label>
+          <select id="users-sort" className="os-input" value={sort} onChange={(e) => set('sort', e.target.value)}>
+            {SORTS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </div>
       </div>
 
       {error && !data ? <ErrorState message={error} onRetry={reload} /> : !data ? <LoadingState label="Loading accounts…" /> : (
         <div className={loading ? 'adm-stale' : undefined} aria-busy={loading}>
-          <p className="os-hint mb-2" role="status">
-            {data.total === 0 ? 'No accounts match.' : `${data.total.toLocaleString('en-US')} account${data.total === 1 ? '' : 's'}`}
-          </p>
           {data.items.length > 0 && (
             <Table head={['Name', 'Role', 'Account', 'Email', 'Courses', 'Joined', 'Last sign-in']} caption="Accounts">
               {data.items.map((user) => (
                 <tr key={user.id}>
                   <td>
                     <Link className="os-link font-semibold" to={`/admin/users/${user.id}`}>{user.name || user.email}</Link>
-                    <div className="os-hint">{user.email}</div>
+                    <div className="os-hint">
+                      {user.email}
+                      {user.has_note && (
+                        <span title="An administrator left a note on this account">
+                          {' '}<StickyNote size={12} aria-label="has a note" style={{ display: 'inline', verticalAlign: '-1px' }} />
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td>{user.role === 'admin' ? <span className="os-badge adm-badge--admin">Administrator</span> : 'Learner'}</td>
                   <td><AccountState active={user.is_active} locked={user.is_locked} /></td>
                   <td>{user.email_verified ? 'Verified' : <span className="os-hint">Not verified</span>}</td>
                   <td>
                     {user.role === 'admin' ? <span className="os-hint">Every course</span>
-                      : user.courses.length === 0 ? <span className="os-hint">None</span> : (
+                      : user.course_count === 0 ? <span className="os-hint">None</span> : (
                         <ul className="adm-chips">
                           {user.courses.map((slug) => (
                             <li key={slug} className="adm-chip">{labelOf(bySlug, slug)}</li>
@@ -98,6 +135,228 @@ function Users() {
           <Pagination page={data.page} perPage={data.per_page} total={data.total} onPage={(n) => set('page', String(n))} />
         </div>
       )}
+
+      <CreateUserDialog
+        open={creating}
+        courses={products}
+        onClose={() => setCreating(false)}
+        onCreated={reload}
+      />
     </div>
+  );
+}
+
+/**
+ * Creating an account. The password is chosen here — generated or typed — and
+ * shown once: the server stores only its hash, so this screen is the only
+ * place it will ever exist in plain text.
+ */
+function CreateUserDialog({ open, courses, onClose, onCreated }: {
+  open: boolean;
+  courses: AdminProduct[];
+  onClose: () => void;
+  onCreated: () => void;
+}) {
+  const blank = {
+    name: '', email: '', role: 'student' as 'student' | 'admin', course: '',
+    mode: 'generate' as 'generate' | 'manual', password: '', mustChange: true, note: '',
+  };
+  const [form, setForm] = useState(blank);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [made, setMade] = useState<{ id: number; email: string; password: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const change = <K extends keyof typeof blank>(key: K, value: (typeof blank)[K]) =>
+    setForm((current) => ({ ...current, [key]: value }));
+
+  const close = () => {
+    setForm(blank);
+    setError(null);
+    setMade(null);
+    setCopied(false);
+    onClose();
+  };
+
+  const submit = async () => {
+    const password = form.mode === 'generate' && !form.password ? generatePassword() : form.password;
+    if (!form.email.trim() || !password) {
+      setError('An email address and a password are needed.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const account: NewAccount = {
+      email: form.email.trim(),
+      password,
+      full_name: form.name.trim(),
+      role: form.role,
+      grant_access: form.role === 'student' && Boolean(form.course),
+      must_change_password: form.mustChange,
+      admin_note: form.note.trim(),
+      ...(form.role === 'student' && form.course ? { site: courses.find((c) => c.slug === form.course)?.site } : {}),
+    };
+    try {
+      const created = await adminApi.createUser(account);
+      setMade({ id: created.id, email: created.email, password });
+      onCreated();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.detail : 'The account could not be created.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copy = async () => {
+    if (!made) return;
+    try {
+      await navigator.clipboard.writeText(made.password);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  if (made) {
+    return (
+      <Modal
+        open={open}
+        title="Account created"
+        onClose={close}
+        actions={<button type="button" className="os-btn os-btn--primary" onClick={close}>Done</button>}
+      >
+        <p className="mb-3">
+          <strong>{made.email}</strong> can sign in now. Give them this password — it is shown here and
+          nowhere else, and nobody, including you, can read it again afterwards.
+        </p>
+        <div className="os-field">
+          <span className="os-label" id="made-password-label">Password</span>
+          <div className="os-copyfield">
+            <output className="os-copyfield__value os-mono" aria-labelledby="made-password-label" data-testid="new-password">
+              {made.password}
+            </output>
+            <button type="button" className="os-btn os-btn--outline os-btn--sm" onClick={() => void copy()}>
+              {copied ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+        </div>
+        <p className="os-hint mt-3">
+          Send it the way you would send any secret — not in a message you cannot take back. They are
+          asked to choose their own password at first sign-in.
+        </p>
+        <p className="mt-3">
+          <Link className="os-link" to={`/admin/users/${made.id}`} onClick={close}>Open the account →</Link>
+        </p>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal
+      open={open}
+      title="Create user"
+      onClose={close}
+      actions={(
+        <>
+          <button type="button" className="os-btn os-btn--outline" onClick={close}>Cancel</button>
+          <button type="button" className="os-btn os-btn--primary" onClick={() => void submit()} disabled={busy}>
+            <UserPlus size={15} aria-hidden /> {busy ? 'Creating…' : 'Create account'}
+          </button>
+        </>
+      )}
+    >
+      <div className="grid gap-3">
+        <div className="os-field">
+          <label className="os-label" htmlFor="new-name">Full name</label>
+          <input id="new-name" className="os-input" value={form.name} maxLength={120} autoComplete="off"
+            onChange={(e) => change('name', e.target.value)} />
+        </div>
+        <div className="os-field">
+          <label className="os-label" htmlFor="new-email">Email address</label>
+          <input id="new-email" className="os-input" type="email" required value={form.email} autoComplete="off"
+            onChange={(e) => change('email', e.target.value)} />
+          <span className="os-hint">One account per address, for the whole academy.</span>
+        </div>
+        <div className="adm-two">
+          <div className="os-field">
+            <label className="os-label" htmlFor="new-role">Role</label>
+            <select id="new-role" className="os-input" value={form.role}
+              onChange={(e) => change('role', e.target.value as 'student' | 'admin')}>
+              <option value="student">Learner</option>
+              <option value="admin">Administrator</option>
+            </select>
+          </div>
+          <div className="os-field">
+            <label className="os-label" htmlFor="new-course">Course</label>
+            <select id="new-course" className="os-input" value={form.course} disabled={form.role === 'admin'}
+              onChange={(e) => change('course', e.target.value)}>
+              <option value="">No course yet</option>
+              {courses.filter((c) => c.available).map((c) => (
+                <option key={c.slug} value={c.slug}>{courseName(c)}</option>
+              ))}
+            </select>
+            <span className="os-hint">
+              {form.role === 'admin' ? 'Administrators open every course.'
+                : form.course && coursesOpenedBy(form.course).length > 1
+                  ? `Opens all ${coursesOpenedBy(form.course).length} technology courses.`
+                  : 'More courses can be granted from the account afterwards.'}
+            </span>
+          </div>
+        </div>
+
+        <fieldset className="adm-fieldset">
+          <legend className="os-label">Password</legend>
+          <label className="adm-radio">
+            <input type="radio" name="password-mode" checked={form.mode === 'generate'}
+              onChange={() => { change('mode', 'generate'); change('password', ''); }} />
+            <span>Generate a secure password</span>
+          </label>
+          <label className="adm-radio">
+            <input type="radio" name="password-mode" checked={form.mode === 'manual'}
+              onChange={() => { change('mode', 'manual'); change('password', ''); }} />
+            <span>Set one myself</span>
+          </label>
+
+          {form.mode === 'generate' ? (
+            <div className="os-field mt-2">
+              <div className="os-copyfield">
+                <output className="os-copyfield__value os-mono" aria-label="Generated password">
+                  {form.password || '— generated when you create the account —'}
+                </output>
+                <button type="button" className="os-btn os-btn--outline os-btn--sm"
+                  onClick={() => change('password', generatePassword())}>
+                  <KeyRound size={15} aria-hidden /> Generate
+                </button>
+              </div>
+              <span className="os-hint">20 characters from a cryptographic source. Shown once, after the account is created.</span>
+            </div>
+          ) : (
+            <div className="os-field mt-2">
+              <label className="os-label" htmlFor="new-password">Temporary password</label>
+              <input id="new-password" className="os-input" type="text" value={form.password} autoComplete="off"
+                onChange={(e) => change('password', e.target.value)} />
+              <span className="os-hint">
+                At least 12 characters, with three of: lower case, upper case, digits, symbols — or simply 20+.
+              </span>
+            </div>
+          )}
+
+          <label className="adm-radio mt-2">
+            <input type="checkbox" checked={form.mustChange} onChange={(e) => change('mustChange', e.target.checked)} />
+            <span>Ask for a new password at first sign-in</span>
+          </label>
+        </fieldset>
+
+        <div className="os-field">
+          <label className="os-label" htmlFor="new-note">Internal note (optional)</label>
+          <textarea id="new-note" className="os-input" rows={2} maxLength={2000} value={form.note}
+            onChange={(e) => change('note', e.target.value)}
+            placeholder="e.g. Scholarship agreed by the director" />
+          <span className="os-hint">For administrators only. The learner never sees it.</span>
+        </div>
+      </div>
+      {error && <p className="os-hint mt-3" role="alert" style={{ color: 'var(--os-error)' }}>{error}</p>}
+    </Modal>
   );
 }

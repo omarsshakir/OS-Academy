@@ -5,8 +5,7 @@ import {
   Languages, Layers3, PlayCircle, Sparkles, UserPlus,
 } from 'lucide-react';
 import turkishCatalog from '@/generated/turkish-catalog.json';
-import { AVAILABLE, INTERESTS } from '@/shared/courses/catalog';
-import { CourseVisual, accentStyle } from '@/shared/courses/components';
+import { accentStyle } from '@/shared/courses/components';
 
 /**
  * The sections the public academy pages share: the home page uses all of
@@ -27,25 +26,6 @@ export function SectionHead({ id, eyebrow, title, children, align = 'left' }: {
 }
 
 /* ------------------------------------------------------------------------ */
-
-export function InterestGrid() {
-  return (
-    <ul className="ac-interests">
-      {INTERESTS.map((interest) => (
-        <li key={interest.id} style={accentStyle(interest.visual)}>
-          <Link to={interest.to} className="ac-interest">
-            <span className="ac-interest__art"><CourseVisual visual={interest.visual} /></span>
-            <span className="ac-interest__text">
-              <span className="ac-interest__label">{interest.label}</span>
-              <span className="ac-interest__hint">{interest.hint}</span>
-            </span>
-            <ArrowRight size={18} aria-hidden className="ac-interest__arrow" />
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /* ------------------------------------------------------------------------ */
 
@@ -165,7 +145,7 @@ export function FinalCta() {
       <div className="os-container ac-final__inner">
         <h2 id="final-cta-title" className="ac-final__title">Ready to start learning?</h2>
         <p className="ac-final__text">
-          Choose from {AVAILABLE.length} courses in technology and languages, and begin your journey today.
+          Find the course that fits what you want to learn, and begin today.
         </p>
         <div className="ac-final__actions">
           <Link to="/courses" className="os-btn os-btn--primary os-btn--lg">

@@ -10,6 +10,7 @@ import { AREA_LABEL } from '@/shared/courses/catalog';
 import { PlatformGlyph } from '@/shared/icons/Logo';
 import { PLATFORMS, PLATFORM_BY_ID } from '@/shared/platforms';
 import { timeAgo } from '@/shared/utilities/format';
+import { generatePassword } from '@/shared/utilities/password';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
 
 /**
@@ -75,19 +76,6 @@ const ACTION_LABELS: Record<string, string> = {
   'user.unlocked': 'unlocked an account',
   'user.deleted': 'deleted an account',
 };
-
-/** A random password that meets the server's policy (16 characters, all four kinds). */
-function generatePassword(): string {
-  const sets = ['abcdefghijkmnpqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '!#$%&*+-?@'];
-  const random = (limit: number) => crypto.getRandomValues(new Uint32Array(1))[0] % limit;
-  const pick = (chars: string) => chars[random(chars.length)];
-  const chars = [...sets.map(pick), ...Array.from({ length: 12 }, () => pick(sets.join('')))];
-  for (let i = chars.length - 1; i > 0; i -= 1) {
-    const j = random(i + 1);
-    [chars[i], chars[j]] = [chars[j], chars[i]];
-  }
-  return chars.join('');
-}
 
 const message = (err: unknown, fallback: string) => (err instanceof ApiError ? err.detail : fallback);
 
