@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Clock, Compass, Flame } from 'lucide-react';
-import { PLATFORMS, PLATFORM_BY_ID, type AreaId, type PlatformId } from '@/shared/platforms';
-import type { AcademySummaries, PlatformSummary } from '@/shared/progress/summaries';
+import { PLATFORMS, PLATFORM_BY_ID, type PlatformId } from '@/shared/platforms';
+import { courseNameOfPath, type AcademySummaries, type PlatformSummary } from '@/shared/progress/summaries';
 import type { Achievement } from '@/shared/progress/achievements';
 import type { Visit } from '@/shared/progress/activity';
 import { PlatformGlyph } from '@/shared/icons/Logo';
@@ -26,31 +26,44 @@ interface SummaryProps {
   platforms?: PlatformId[];
 }
 
-export function PlatformProgressRows({ summaries, platforms }: SummaryProps) {
+/** One course's line in a progress list: its own name, its own figures. */
+export interface CourseProgress {
+  key: string;
+  title: string;
+  site: PlatformId;
+  href: string;
+  percent: number | null;
+  label: string;
+}
+
+/**
+ * Progress course by course.
+ *
+ * Not by learning area: a learner holding the technology courses has six of
+ * them, each with its own curriculum and its own percentage, and one merged
+ * "Programming" bar would say nothing about any of them.
+ */
+export function CourseProgressRows({ courses }: { courses: CourseProgress[] }) {
+  if (courses.length === 0) return <p className="os-hint">No courses yet.</p>;
   return (
     <div>
-      {summaryList(summaries, platforms).map((summary) => {
-        const platform = PLATFORM_BY_ID[summary.platform];
-        return (
-          <div key={summary.platform} className="os-progress-row" data-platform={summary.platform}>
-            <div className="os-progress-row__head">
-              <Link to={platform.path} className="os-progress-row__name">
-                <span style={{ color: 'var(--platform-accent)' }}>
-                  <PlatformGlyph platform={summary.platform} size={20} />
-                </span>
-                {platform.name}
-              </Link>
-              <span className="os-progress-row__value">
-                {summary.percent === null ? '…' : `${summary.percent}%`}
+      {courses.map((course) => (
+        <div key={course.key} className="os-progress-row" data-platform={course.site}>
+          <div className="os-progress-row__head">
+            <Link to={course.href} className="os-progress-row__name">
+              <span style={{ color: 'var(--platform-accent)' }}>
+                <PlatformGlyph platform={course.site} size={20} />
               </span>
-            </div>
-            <ProgressBar value={summary.percent ?? 0} label={`${platform.name} progress`} />
-            <span className="os-progress-row__meta">
-              {summary.started ? summary.percentLabel : 'Not started yet'}
+              {course.title}
+            </Link>
+            <span className="os-progress-row__value">
+              {course.percent === null ? '…' : `${course.percent}%`}
             </span>
           </div>
-        );
-      })}
+          <ProgressBar value={course.percent ?? 0} label={`${course.title} progress`} />
+          <span className="os-progress-row__meta">{course.label}</span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -65,14 +78,14 @@ export function ContinueList({ summaries, platforms }: SummaryProps) {
           platform: summary.platform,
           title: summary.continueTo.title,
           href: summary.continueTo.href,
-          meta: `${platform.name} · ${timeAgo(summary.continueTo.at)}`,
+          meta: `${courseNameOfPath(summary.continueTo.href, summary.platform)} · ${timeAgo(summary.continueTo.at)}`,
           at: summary.continueTo.at,
         };
       }
       return {
         key: summary.platform,
         platform: summary.platform,
-        title: `Start ${platform.brand}`,
+        title: `Start ${courseNameOfPath(summary.next?.href ?? platform.path, summary.platform)}`,
         href: summary.next?.href ?? platform.path,
         meta: platform.tagline,
         at: 0,
@@ -113,7 +126,7 @@ export function RecommendedList({ summaries, platforms }: SummaryProps) {
           <span className="os-list-item__body">
             <span className="os-list-item__title block" dir="auto">{summary.next!.title}</span>
             <span className="os-list-item__meta">
-              {PLATFORM_BY_ID[summary.platform].name} · {summary.next!.hint}
+              {courseNameOfPath(summary.next!.href, summary.platform)} · {summary.next!.hint}
             </span>
           </span>
           <ArrowRight size={16} aria-hidden style={{ color: 'var(--os-text-muted)' }} />
@@ -122,15 +135,6 @@ export function RecommendedList({ summaries, platforms }: SummaryProps) {
     </div>
   );
 }
-
-const AREA_LABEL: Record<AreaId, string> = {
-  programming: 'Programming',
-  turkish: 'Turkish',
-  kurdish: 'Kurdish',
-  english: 'English',
-  home: 'OS Academy',
-  account: 'OS Academy',
-};
 
 export function ActivityFeed({ visits, limit = 8, platforms }: {
   visits: Visit[];
@@ -160,7 +164,7 @@ export function ActivityFeed({ visits, limit = 8, platforms }: {
             <span className="os-list-item__title block" dir="auto">{visit.title}</span>
             <span className="os-list-item__meta">
               <Clock size={11} className="mr-1 inline" aria-hidden />
-              {AREA_LABEL[visit.area]} · {timeAgo(visit.at)}
+              {courseNameOfPath(visit.path, visit.area as PlatformId)} · {timeAgo(visit.at)}
             </span>
           </span>
         </Link>

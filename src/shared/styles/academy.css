@@ -1672,15 +1672,17 @@
 
   .ac-learn {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
-    gap: 1rem;
+    /* 340px is what "Application Development" needs beside its icon without
+       wrapping. min(100%, …) keeps one column on a phone. */
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+    gap: 1.1rem;
   }
 
   .ac-learn__card {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
-    padding: 1.2rem;
+    padding: 1.35rem;
     border-radius: 20px;
     border: 1px solid color-mix(in srgb, var(--platform-accent) 28%, rgba(var(--os-tint-rgb), 0.08));
     background: var(--os-surface);
@@ -1705,9 +1707,12 @@
 
   .ac-learn__name {
     margin: 0;
-    font-size: 1.05rem;
+    font-size: 1.08rem;
     font-weight: 800;
+    line-height: 1.25;
     color: var(--os-text);
+    /* A long course name wraps; it is never cut off mid-word. */
+    overflow-wrap: break-word;
   }
 
   .ac-learn__progress {

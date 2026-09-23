@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  AlertTriangle, ArrowLeft, Check, CheckCircle2, Copy, KeyRound, Lock, Pencil, ShieldCheck, Trash2,
-  Unlock, UserMinus, UserPlus,
+  AlertTriangle, ArrowLeft, Check, CheckCircle2, ClipboardX, Copy, KeyRound, Lock, Pencil,
+  ShieldCheck, Trash2, Unlock, UserMinus, UserPlus,
 } from 'lucide-react';
 import {
   adminApi, type AccountChanges, type AdminEnrollment, type AdminProduct, type AdminUserDetail,
@@ -42,7 +42,7 @@ export default function AdminUserPage() {
   );
 }
 
-type Dialog = 'edit' | 'password' | 'delete' | 'grant' | null;
+type Dialog = 'edit' | 'password' | 'delete' | 'grant' | 'exams' | null;
 
 function UserDetail({ userId }: { userId: number }) {
   const { data, error, reload } = useAdminData(() => adminApi.user(userId), `user:${userId}`);
@@ -190,6 +190,12 @@ function UserDetail({ userId }: { userId: number }) {
             </Table>
           )}
           <p className="os-hint mt-2">Progress is kept when a course is revoked, and returns if it is granted again.</p>
+          <div className="adm-actions">
+            <button type="button" className="os-btn os-btn--ghost os-btn--sm"
+              onClick={() => { setNotice(null); setDialog('exams'); }}>
+              <ClipboardX size={15} aria-hidden /> Reset Exam Hall results
+            </button>
+          </div>
         </section>
 
         <section className="os-card os-card--pad" aria-labelledby="purchases-title">
@@ -259,6 +265,12 @@ function UserDetail({ userId }: { userId: number }) {
         enrollments={data.enrollments.length}
         purchases={data.purchases.length}
         onClose={() => setDialog(null)}
+      />
+      <ExamResetDialog
+        open={dialog === 'exams'}
+        account={account}
+        onClose={() => setDialog(null)}
+        onDone={(message) => { setDialog(null); done(message); }}
       />
       <GrantDialog
         open={dialog === 'grant'}
@@ -836,6 +848,58 @@ function RevokeDialog({ enrollment, account, onClose, onDone }: {
       <Field label="Internal note (optional)" htmlFor="revoke-note">
         <textarea id="revoke-note" className="os-input" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
+      {error && <p className="os-hint mt-3" role="alert" style={{ color: 'var(--os-error)' }}>{error}</p>}
+    </Modal>
+  );
+}
+
+/**
+ * Clearing a learner's Exam Hall papers.
+ *
+ * The papers and their answers go; the account, its courses and its lesson
+ * progress stay. There is no undo, so the administrator says so first.
+ */
+function ExamResetDialog({ open, account, onClose, onDone }: {
+  open: boolean;
+  account: AdminUserDetail['account'];
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await adminApi.resetExamResults(account.id);
+      onDone(`Every Exam Hall paper of ${account.email} has been cleared.`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.detail : 'That did not work.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      title="Reset Exam Hall results?"
+      onClose={onClose}
+      actions={(
+        <>
+          <button type="button" className="os-btn os-btn--outline" onClick={onClose}>Cancel</button>
+          <button type="button" className="os-btn os-btn--danger" onClick={() => void submit()} disabled={busy}>
+            {busy ? 'Clearing…' : 'Clear the results'}
+          </button>
+        </>
+      )}
+    >
+      <p className="os-hint">
+        Every paper {account.email} has sat, and every answer on it, is deleted. The account, its
+        courses and its lesson progress are untouched, and the change is recorded in the audit log.
+        This cannot be undone.
+      </p>
       {error && <p className="os-hint mt-3" role="alert" style={{ color: 'var(--os-error)' }}>{error}</p>}
     </Modal>
   );

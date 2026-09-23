@@ -15,8 +15,8 @@ import { readProgrammingProgress } from '@/shared/progress/summaries';
 import { useStorageVersion } from '@/shared/progress/useStorageVersion';
 import { readJson } from '@/shared/utilities/storage';
 import {
-  CURRICULUM_CATEGORIES, PROGRAMMING_CATALOG, PROGRAMMING_CATEGORIES, PROGRAMMING_CATEGORY_BY_ID,
-  clarityCompanion, programmingAsset,
+  COURSE_CATEGORIES, PROGRAMMING_CATALOG, PROGRAMMING_CATEGORIES,
+  clarityCompanion, courseOfCategory, courseParts, programmingAsset,
   type ProgrammingCategory, type ProgrammingCategoryId,
 } from './catalog';
 import {
@@ -208,20 +208,19 @@ function ProgrammingPage({
 }
 
 /**
- * The technology courses share one learning environment, so the sidebar is
- * scoped to the course the learner is actually in: its lessons, its concept
- * library, its practice — not all six curricula at once. Outside a course
- * (the home page, progress, the reference libraries) it lists the courses to
- * choose from.
+ * Which standalone course a page belongs to.
+ *
+ * Python, Artificial Intelligence, Cybersecurity, Data Analysis, Application
+ * Development and User Interface Development are six separate courses that
+ * happen to share one learning environment, so every page is read as part of
+ * exactly one of them: a concept library belongs to the course it explains,
+ * and Concept Fusion belongs to Python. Outside a course — the reference
+ * libraries, practice, the home page — there is no course, and the sidebar
+ * lists the learner's own courses instead.
  */
 function courseOf(pathname: string): ProgrammingCategory | undefined {
   const segment = pathname.replace(/^\/programming\/?/, '').split('/')[0] ?? '';
-  const category = PROGRAMMING_CATEGORY_BY_ID[segment as ProgrammingCategoryId];
-  if (!category) return undefined;
-  // Inside a concept library, the course is the one it explains.
-  return category.mode === 'clarity'
-    ? PROGRAMMING_CATEGORY_BY_ID[category.explains as ProgrammingCategoryId] ?? category
-    : category;
+  return courseOfCategory(segment as ProgrammingCategoryId);
 }
 
 function ProgrammingSidebar({ onNavigate }: { onNavigate?: () => void }) {
@@ -268,17 +267,17 @@ function ProgrammingSidebar({ onNavigate }: { onNavigate?: () => void }) {
 
   if (course) {
     const clarity = clarityCompanion(course.id);
-    const others = CURRICULUM_CATEGORIES.filter((category) => category.id !== course.id);
+    const others = COURSE_CATEGORIES.filter((category) => category.id !== course.id);
     return (
       <>
         <PlatformIdentity
           platform="programming"
           name={course.title}
-          subtitle="Technology · OS Academy"
+          subtitle="OS Academy course"
           to={`/programming/${course.id}`}
           onNavigate={onNavigate}
         />
-        <NavGroup title="This course">
+        <NavGroup title={course.title}>
           <NavItem
             to={`/programming/${course.id}`}
             icon={<img src={programmingAsset(course.image)} alt="" loading="lazy" />}
@@ -286,6 +285,16 @@ function ProgrammingSidebar({ onNavigate }: { onNavigate?: () => void }) {
             meta={progress.byTrack[course.id]}
             onNavigate={onNavigate}
           />
+          {courseParts(course.id).map((part) => (
+            <NavItem
+              key={part.id}
+              to={`/programming/${part.id}`}
+              icon={<img src={programmingAsset(part.image)} alt="" loading="lazy" />}
+              label={part.title}
+              meta={progress.byTrack[part.id]}
+              onNavigate={onNavigate}
+            />
+          ))}
           {clarity && (
             <NavItem
               to={`/programming/${clarity.id}`}
@@ -295,11 +304,16 @@ function ProgrammingSidebar({ onNavigate }: { onNavigate?: () => void }) {
               onNavigate={onNavigate}
             />
           )}
-          <NavItem to="/programming/dashboard" icon={<LayoutDashboard size={17} />} label="My progress" onNavigate={onNavigate} />
+          <NavItem
+            to={`/programming/${course.id}/progress`}
+            icon={<LayoutDashboard size={17} />}
+            label="My progress"
+            onNavigate={onNavigate}
+          />
         </NavGroup>
         {practice}
         {reference}
-        <NavGroup title="Your other technology courses">
+        <NavGroup title="Your courses">
           {others.map((category) => (
             <NavItem
               key={category.id}
@@ -320,17 +334,17 @@ function ProgrammingSidebar({ onNavigate }: { onNavigate?: () => void }) {
     <>
       <PlatformIdentity
         platform="programming"
-        name="Technology courses"
-        subtitle="Python · AI · Security · Data"
+        name="Your courses"
+        subtitle="OS Academy"
         to="/programming"
         onNavigate={onNavigate}
       />
       <NavGroup title="Overview">
         <NavItem to="/programming" end icon={<Home size={17} />} label="Home" onNavigate={onNavigate} />
-        <NavItem to="/programming/dashboard" icon={<LayoutDashboard size={17} />} label="My progress" onNavigate={onNavigate} />
+        <NavItem to="/programming/dashboard" icon={<LayoutDashboard size={17} />} label="All my progress" onNavigate={onNavigate} />
       </NavGroup>
-      <NavGroup title="Courses">
-        {CURRICULUM_CATEGORIES.map((category) => (
+      <NavGroup title="Your courses">
+        {COURSE_CATEGORIES.map((category) => (
           <NavItem
             key={category.id}
             to={`/programming/${category.id}`}
@@ -351,12 +365,13 @@ function ProgrammingSidebar({ onNavigate }: { onNavigate?: () => void }) {
 function ProgrammingLayout() {
   const location = useLocation();
   const segment = location.pathname.replace(/^\/programming\/?/, '').split('/')[0] ?? '';
+  const course = courseOf(location.pathname);
   return (
     <PlatformLayout
       platform="programming"
-      label="Technology courses"
+      label={course ? `${course.title} navigation` : 'Your courses'}
       lang="en"
-      visitTitle="AIGoPath"
+      visitTitle={course?.title ?? 'OS Academy'}
       contentClassName="ap-scope"
       contentAttributes={{ 'data-ap-theme': themeFor(segment) }}
       sidebar={(close) => <ProgrammingSidebar onNavigate={close} />}
@@ -367,14 +382,14 @@ function ProgrammingLayout() {
 }
 
 function ProgrammingNotFound() {
-  useDocumentTitle('Not found · Programming');
+  useDocumentTitle('Not found');
   return (
     <div className="container">
       <EmptyState
         headingLevel={1}
-        title="This Programming page does not exist"
-        message="Pick a learning track from the sidebar, or head back to the Programming home."
-        action={<Link className="os-btn os-btn--platform" to="/programming">Programming home</Link>}
+        title="This page does not exist"
+        message="Pick one of your courses from the sidebar, or go back to your courses."
+        action={<Link className="os-btn os-btn--platform" to="/programming">Your courses</Link>}
       />
     </div>
   );
@@ -405,7 +420,7 @@ export default function ProgrammingApp() {
       <Route element={<ProgrammingLayout />}>
         <Route
           index
-          element={<ProgrammingPage html={HOME_HTML} title="AIGoPath · Programming" mount={mountProgrammingHome} needs={HOME_NEEDS} category="home" />}
+          element={<ProgrammingPage html={HOME_HTML} title="Your courses" mount={mountProgrammingHome} needs={HOME_NEEDS} category="home" />}
         />
         <Route path="dashboard" element={<ProgrammingDashboard />} />
 
@@ -416,12 +431,21 @@ export default function ProgrammingApp() {
             element={(
               <ProgrammingPage
                 html={trackHtml(category.id)}
-                title={`${category.title} · Programming`}
+                title={category.title}
                 category={category.id}
                 mount={mountLessonEngine}
                 needs={TRACK_NEEDS}
               />
             )}
+          />
+        ))}
+
+        {/* Each course keeps its own progress page, under its own address. */}
+        {COURSE_CATEGORIES.map((category) => (
+          <Route
+            key={`${category.id}-progress`}
+            path={`${category.id}/progress`}
+            element={<ProgrammingDashboard course={category.id} />}
           />
         ))}
 
@@ -432,7 +456,7 @@ export default function ProgrammingApp() {
             element={(
               <ProgrammingPage
                 html={reference.listHtml}
-                title={`${reference.section} · Programming`}
+                title={reference.section}
                 category={reference.category}
                 mount={mountReferenceList}
                 needs={referenceNeeds[reference.id]}
@@ -445,7 +469,7 @@ export default function ProgrammingApp() {
             element={(
               <ProgrammingPage
                 html={DETAIL_HTML}
-                title={`${reference.section} · Programming`}
+                title={reference.section}
                 category={reference.category}
                 mount={mountReferenceDetail}
                 needs={referenceNeeds[reference.id]}
@@ -456,11 +480,11 @@ export default function ProgrammingApp() {
 
         <Route
           path="bug-bounty"
-          element={<ProgrammingPage html={BUG_BOUNTY_HTML} title="Bug Bounty · Programming" category="bug-bounty" mount={mountBugBounty} needs={BUG_BOUNTY_NEEDS} />}
+          element={<ProgrammingPage html={BUG_BOUNTY_HTML} title="Bug Bounty" category="bug-bounty" mount={mountBugBounty} needs={BUG_BOUNTY_NEEDS} />}
         />
         <Route
           path="exam"
-          element={<ProgrammingPage html={EXAM_HTML} title="Exam Hall · Programming" category="python-exam" mount={mountExamHall} needs={EXAM_NEEDS} />}
+          element={<ProgrammingPage html={EXAM_HTML} title="Exam Hall" category="python-exam" mount={mountExamHall} needs={EXAM_NEEDS} />}
         />
         <Route
           path="accounts"

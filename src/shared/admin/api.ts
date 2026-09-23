@@ -248,6 +248,13 @@ export const adminApi = {
     }),
   unlockUser: (id: number) =>
     call<{ id: number }>(`${ACCOUNTS}/users/${id}/unlock`, { method: 'POST' }),
+  /**
+   * Clears every Exam Hall paper and answer this account has, keeping the
+   * account, its courses and its lesson progress. The server refuses it to
+   * anyone but an administrator and records it in the audit log.
+   */
+  resetExamResults: (id: number) =>
+    call<{ id: number }>(`${ACCOUNTS}/users/${id}/reset-progress`, { method: 'POST' }),
   deleteUser: (id: number) =>
     call<null>(`${ACCOUNTS}/users/${id}`, { method: 'DELETE' }),
 };

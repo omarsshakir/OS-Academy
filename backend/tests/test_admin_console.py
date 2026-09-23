@@ -18,11 +18,11 @@ from .test_api import (  # noqa: F401  (fixtures first: they point the app at th
 )
 
 import pytest  # noqa: E402
-from sqlalchemy import select  # noqa: E402
+from sqlalchemy import func, select  # noqa: E402
 
 from backend.app.database import SessionLocal  # noqa: E402
 from backend.app.models import (  # noqa: E402
-    AuditLog, CourseEnrollment, PlatformProgress, Product, Purchase, User, utcnow,
+    Answer, AuditLog, CourseEnrollment, Paper, PlatformProgress, Product, Purchase, User, utcnow,
 )
 from backend.app.ratelimit import per_account  # noqa: E402
 
@@ -291,6 +291,52 @@ def test_deleting_an_account_keeps_the_money_and_the_record(client):
 
 
 # ------------------------------------------------------- the audit trail ----
+def test_an_administrator_clears_exam_results_and_keeps_everything_else(client):
+    """The one administrative route that had no interface, end to end.
+
+    The papers and their answers go; the account, its courses and its saved
+    lesson progress stay, and the audit log says who did it.
+    """
+    token = admin(client)
+    made = create(client, token, site="programming", must_change_password=False)
+    assert made.status_code == 201, made.text
+    learner = made.json()
+    learner_token = signin(client, ("programming", learner["email"], STRONG))
+
+    # The learner sits a paper, and answers a question on it.
+    paper = client.get("/api/programming/exam/paper", headers=auth(learner_token))
+    assert paper.status_code == 200, paper.text
+    question = paper.json()["questions"][0]
+    client.post("/api/programming/exam/answer", headers=auth(learner_token),
+                json={"question_id": question["id"], "choice_index": 0})
+    with SessionLocal() as db:
+        before = db.scalar(select(func.count(Paper.id)).where(Paper.user_id == learner["id"]))
+    assert before == 1, "the learner has no paper to clear"
+
+    cleared = client.post(f"{CONSOLE}/users/{learner['id']}/reset-progress", headers=auth(token))
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["papers_sat"] == 0 and cleared.json()["answered"] == 0
+
+    with SessionLocal() as db:
+        assert db.scalar(select(func.count(Paper.id)).where(Paper.user_id == learner["id"])) == 0
+        assert db.scalar(select(func.count(Answer.id)).where(Answer.user_id == learner["id"])) == 0
+    after = account(client, token, learner["id"])
+    assert after["account"]["is_active"] is True
+    assert [row["course"]["slug"] for row in after["enrollments"]] == ["aigopath"], \
+        "clearing results took the course away"
+    assert "user.progress_reset" in audit_actions(learner["email"])
+    # And the account still signs in: nothing about it was changed.
+    assert login(client, ("programming", learner["email"], STRONG)).status_code == 200
+
+
+def test_a_learner_cannot_clear_anyones_exam_results(client):
+    token = admin(client)
+    victim = create(client, token, site="programming", must_change_password=False).json()
+    learner_token = signin(client, STUDENT)
+    refused = client.post(f"{CONSOLE}/users/{victim['id']}/reset-progress", headers=auth(learner_token))
+    assert refused.status_code == 403
+
+
 def test_the_audit_trail_lists_what_administrators_did_and_never_a_secret(client):
     token = admin(client)
     address = new_address("trail.")

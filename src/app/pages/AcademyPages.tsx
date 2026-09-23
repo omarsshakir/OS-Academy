@@ -180,9 +180,9 @@ export function AboutPage() {
               next.
             </p>
             <p>
-              We believe people learn by doing. Technology courses are made of complete, working programs, each
-              with a challenge; language courses combine lessons, vocabulary, pronunciation, exercises and
-              practice. Assessments let you check your understanding as you go.
+              We believe people learn by doing. Each course in technology is made of complete, working programs,
+              each with a challenge; each language course combines lessons, vocabulary, pronunciation, exercises
+              and practice. Assessments let you check your understanding as you go.
             </p>
           </div>
         </div>

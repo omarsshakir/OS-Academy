@@ -1,12 +1,13 @@
 import { useEffect, useMemo } from 'react';
 import { useSiteAuth } from '@/shared/auth/AuthProvider';
-import type { PlatformId } from '@/shared/platforms';
+import { PLATFORM_BY_ID, type PlatformId } from '@/shared/platforms';
 import { formatNumber, percent, streakFromDays } from '@/shared/utilities/format';
 import { readJson } from '@/shared/utilities/storage';
 import {
   PROGRAMMING_CATALOG, PROGRAMMING_CATEGORIES, PROGRAMMING_CATEGORY_BY_ID, categoryLevelIds,
-  categoryOfLevel,
+  categoryOfLevel, courseOfCategory, type ProgrammingCategoryId,
 } from '@/AIGoPath/catalog';
+import { AVAILABLE } from '@/shared/courses/catalog';
 import kurdishCatalog from '@/generated/kurdish-catalog.json';
 import turkishCatalog from '@/generated/turkish-catalog.json';
 import englishCatalog from '@/generated/english-catalog.json';
@@ -88,6 +89,27 @@ export function technologyCourseProgress(entryPath: string | undefined): {
   const done = new Set(readProgrammingProgress().completedLessons ?? []);
   const completed = ids.filter((id) => done.has(id)).length;
   return { completed, total: ids.length, percent: percent(completed, ids.length) };
+}
+
+/**
+ * The course a learner-facing path belongs to, named.
+ *
+ * Six separate courses live under /programming, so "Programming" is not an
+ * answer a learner can use: a lesson they left off in belongs to
+ * Cybersecurity or to Data Analysis. Outside a course — the reference
+ * libraries, Bug Bounty, the Exam Hall — the learning area is the answer.
+ */
+export function courseNameOfPath(href: string, platform: PlatformId): string {
+  if (platform === 'programming') {
+    const segment = href.replace(/^\/programming\/?/, '').split('/')[0] ?? '';
+    const course = courseOfCategory(segment as ProgrammingCategoryId);
+    if (course) return course.title;
+    return PLATFORM_BY_ID[platform].name;
+  }
+  // A language area holds one course, and the catalogue's name for it is the
+  // one My Learning shows on its card ("Learn Turkish", not "Turkish").
+  const course = AVAILABLE.find((row) => row.site === platform);
+  return course?.title ?? PLATFORM_BY_ID[platform].name;
 }
 
 export function programmingSummary(): PlatformSummary {

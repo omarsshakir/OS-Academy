@@ -55,8 +55,37 @@ def email_available() -> bool:
     return settings.email_configured or not settings.is_production
 
 
-def link(path: str) -> str:
-    return f"{settings.public_url}{path}"
+def delivery() -> str:
+    """Where a message queued now would actually go: 'smtp', 'outbox' or 'none'."""
+    if settings.email_configured:
+        return "smtp"
+    return "none" if settings.is_production else "outbox"
+
+
+def link(path: str, base: str = "") -> str:
+    return f"{base or settings.public_url}{path}"
+
+
+def page_base(request) -> str:                       # fastapi.Request, kept untyped here
+    """The address a link in an email should open — the page the learner is on.
+
+    Production answers with ALGOPATH_PUBLIC_URL and nothing else. A host taken
+    from a request's own headers is a host the caller chooses, and a password
+    reset link is precisely what an attacker would point at themselves.
+
+    Development has no public address, and the developer is on whichever
+    server they started: the Vite dev server on 5173, or the built site on
+    8000. Guessing one of them (the old behaviour) wrote links into the
+    outbox that opened nothing. The request knows the answer, so the link
+    follows the page that asked for it.
+    """
+    if settings.is_production or settings.PUBLIC_URL:
+        return ""
+    origin = (request.headers.get("origin") or "").strip().rstrip("/")
+    if origin and origin != "null" and origin.split("://")[0] in ("http", "https"):
+        return origin
+    host = (request.headers.get("host") or "").strip()
+    return f"http://{host}" if host else ""
 
 
 # --------------------------------------------------------------------------
@@ -107,9 +136,9 @@ def _e(value: str) -> str:
 # --------------------------------------------------------------------------
 # the messages
 # --------------------------------------------------------------------------
-def send_welcome_and_verify(*, to: str, name: str, site: str, token: str) -> bool:
+def send_welcome_and_verify(*, to: str, name: str, site: str, token: str, base: str = "") -> bool:
     brand = BRAND.get(site, "OS Academy")
-    url = link(f"/{site}/verify-email?token={token}")
+    url = link(f"/{site}/verify-email?token={token}", base)
     hours = settings.VERIFY_TOKEN_HOURS
     text = (f"Hello {name},\n\nWelcome to OS Academy — your {brand} account has been created.\n\n"
             f"Please verify your email address by opening this link (it works for {hours} hours):\n"
@@ -123,8 +152,8 @@ def send_welcome_and_verify(*, to: str, name: str, site: str, token: str) -> boo
                  text=text, html_body=body, sensitive=True)
 
 
-def send_verify(*, to: str, name: str, site: str, token: str) -> bool:
-    url = link(f"/{site}/verify-email?token={token}")
+def send_verify(*, to: str, name: str, site: str, token: str, base: str = "") -> bool:
+    url = link(f"/{site}/verify-email?token={token}", base)
     hours = settings.VERIFY_TOKEN_HOURS
     text = (f"Hello {name},\n\nPlease verify your email address by opening this link "
             f"(it works for {hours} hours):\n{url}\n\nOS Academy\n")
@@ -135,8 +164,8 @@ def send_verify(*, to: str, name: str, site: str, token: str) -> bool:
                  text=text, html_body=body, sensitive=True)
 
 
-def send_password_reset(*, to: str, name: str, site: str, token: str) -> bool:
-    url = link(f"/{site}/reset-password?token={token}")
+def send_password_reset(*, to: str, name: str, site: str, token: str, base: str = "") -> bool:
+    url = link(f"/{site}/reset-password?token={token}", base)
     minutes = settings.RESET_TOKEN_MINUTES
     text = (f"Hello {name},\n\nSomeone asked to reset the password of your OS Academy account.\n"
             f"To choose a new password, open this link within {minutes} minutes:\n{url}\n\n"
@@ -221,8 +250,8 @@ def send_payment_review(*, to: str, name: str, product: str, product_slug: str,
 
 
 def send_enrollment_granted(*, to: str, name: str, product: str, site: str,
-                            dedupe_key: str) -> bool:
-    url = link(f"/{site}")
+                            dedupe_key: str, base: str = "") -> bool:
+    url = link(f"/{site}", base)
     text = (f"Hello {name},\n\n{product} has been added to your OS Academy account:\n{url}\n\nOS Academy\n")
     body = _page("Your course is now available", [
         f"Hello {_e(name)},", f"{_e(product)} has been added to your OS Academy account."],
@@ -250,7 +279,7 @@ def _message(row: EmailOutbox) -> EmailMessage:
     return msg
 
 
-def _deliver(msg: EmailMessage) -> str:
+def _deliver(msg: EmailMessage, kind: str = "email") -> str:
     """Send one message. Returns where it went; raises on failure."""
     if settings.email_configured:
         context = ssl.create_default_context()
@@ -274,10 +303,11 @@ def _deliver(msg: EmailMessage) -> str:
         return "smtp"
     if settings.is_production:
         raise RuntimeError("email is not configured (ALGOPATH_SMTP_HOST / ALGOPATH_EMAIL_FROM)")
-    # Development: keep the message where a developer can open it.
+    # Development: keep the message where a developer can open it. The kind is
+    # in the name so "did the reset email go out?" is answered by looking.
     settings.EMAIL_OUTBOX_DIR.mkdir(parents=True, exist_ok=True)
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    path = settings.EMAIL_OUTBOX_DIR / f"{stamp}.eml"
+    path = settings.EMAIL_OUTBOX_DIR / f"{stamp}-{kind}.eml"
     path.write_bytes(bytes(msg))
     return str(path)
 
@@ -307,7 +337,7 @@ def send_due(limit: int = 20) -> int:
                 continue
             row = db.get(EmailOutbox, row_id)
             try:
-                where = _deliver(_message(row))
+                where = _deliver(_message(row), row.kind)
             except Exception as exc:  # noqa: BLE001 — any failure is retried or recorded
                 row.attempts += 1
                 row.last_error = f"{type(exc).__name__}: {exc}"[:255]
@@ -332,5 +362,5 @@ def send_due(limit: int = 20) -> int:
             db.commit()
             sent += 1
             log.info("email %s (%s) delivered via %s", row.id, row.kind,
-                     "smtp" if where == "smtp" else "the development outbox")
+                     "smtp" if where == "smtp" else f"the development outbox: {where}")
     return sent

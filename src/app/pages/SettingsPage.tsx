@@ -280,8 +280,8 @@ function PlatformSection() {
         </div>
         <div className="os-list-item" data-platform="programming">
           <span className="os-list-item__body">
-            <span className="os-list-item__title block">Technology courses</span>
-            <span className="os-list-item__meta">The lesson code panel remembers the width you drag it to.</span>
+            <span className="os-list-item__title block">Technology</span>
+            <span className="os-list-item__meta">Applies to every technology course: the lesson code panel remembers the width you drag it to.</span>
           </span>
           <button
             type="button"

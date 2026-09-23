@@ -390,9 +390,47 @@
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--os-primary) 24%, transparent);
   }
 
+  /* Native dropdowns.
+   *
+   * The browser draws the open list from the control's own colours. A
+   * translucent background composites against whatever is behind the menu —
+   * usually white — so the themed, near-white text ends up on a near-white
+   * row and the choices cannot be read. Both the closed control and its
+   * options therefore carry solid, themed colours.
+   *
+   * A <select class="os-input"> is included deliberately: the admin console's
+   * filters and its Create user form are written that way, and an unreadable
+   * menu is the same bug whichever class it wears.
+   */
+  select.os-input,
+  .os-select {
+    background-color: var(--os-surface-solid);
+    cursor: pointer;
+  }
+
+  select.os-input:hover:not(:disabled),
+  .os-select:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--os-primary) 45%, var(--os-border));
+  }
+
+  select.os-input:disabled,
+  .os-select:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  select.os-input option,
   .os-select option {
-    background: var(--os-surface-solid);
+    background-color: var(--os-surface-solid);
     color: var(--os-text);
+  }
+
+  /* The row the control is showing, and the one the keyboard is on. */
+  select.os-input option:checked,
+  .os-select option:checked {
+    background-color: color-mix(in srgb, var(--os-primary) 24%, var(--os-surface-solid));
+    color: var(--os-text);
+    font-weight: 700;
   }
 
   .os-hint {

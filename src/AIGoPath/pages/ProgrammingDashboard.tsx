@@ -7,18 +7,23 @@ import { readJson } from '@/shared/utilities/storage';
 import { formatNumber, percent } from '@/shared/utilities/format';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
 import {
-  PROGRAMMING_CATALOG, PROGRAMMING_CATEGORIES, categoryLevelIds, categoryOfLevel, programmingAsset,
+  PROGRAMMING_CATALOG, PROGRAMMING_CATEGORIES, PROGRAMMING_CATEGORY_BY_ID, categoryLevelIds,
+  categoryOfLevel, courseTrackIds, programmingAsset,
   type ProgrammingCategoryId,
 } from '../catalog';
 import levelTitles from '../generated/level-titles.json';
 
 /**
- * AIGoPath progress in one place.
+ * A course's own progress — or, with no course named, every course at once.
  *
- * AIGoPath showed XP, badges and level counts at the bottom of every track
- * page, and kept Bug Bounty and Exam Hall results separately. This page reads
- * the same saved progress and lays it out together, in AIGoPath's own
- * components.
+ * Each technology course has its own progress page at
+ * /programming/<course>/progress: its curriculum, the parts that belong to it
+ * and its own Concept Clarity, and nothing from the other five. The figures
+ * come from the same saved progress the lesson engine writes; scoping them is
+ * a matter of which track ids are counted.
+ *
+ * /programming/dashboard keeps the view across every course, for a learner
+ * who wants to compare them.
  */
 
 const CARD_CLASS: Record<ProgrammingCategoryId, string> = {
@@ -48,8 +53,9 @@ interface ExamSummary {
 
 const titles = levelTitles as Record<string, string>;
 
-export default function ProgrammingDashboard() {
-  useDocumentTitle('My progress · Programming');
+export default function ProgrammingDashboard({ course }: { course?: ProgrammingCategoryId } = {}) {
+  const meta = course ? PROGRAMMING_CATEGORY_BY_ID[course] : undefined;
+  useDocumentTitle(meta ? `My progress · ${meta.title}` : 'My progress');
   const { status, client } = useSiteAuth('programming');
   const version = useStorageVersion((key) => key?.startsWith('algopath-') ?? true);
   const [exam, setExam] = useState<ExamSummary | 'unavailable' | null>(null);
@@ -70,15 +76,19 @@ export default function ProgrammingDashboard() {
     const progress = readProgrammingProgress();
     const completed = new Set(progress.completedLessons ?? []);
     const explored = progress.exploredChallenges?.length ?? 0;
-    const total = PROGRAMMING_CATALOG.levels;
-    const done = Object.values(PROGRAMMING_CATALOG.categories).flat().filter((id) => completed.has(id)).length;
+    // A course counts its own tracks; without one, every track there is.
+    const scope = course ? courseTrackIds(course) : PROGRAMMING_CATEGORIES.map((c) => c.id);
+    const scoped = PROGRAMMING_CATEGORIES.filter((category) => scope.includes(category.id));
+    const levelIds = scope.flatMap((id) => categoryLevelIds(id));
+    const total = levelIds.length;
+    const done = levelIds.filter((id) => completed.has(id)).length;
     const xp = done * 180 + explored * 35;
     // The lesson engine opens level 1 of every track before anything is saved.
-    const unlocked = PROGRAMMING_CATEGORIES.reduce(
+    const unlocked = scoped.reduce(
       (sum, category) => sum + Math.max(1, Number(progress.unlockedByCategory?.[category.id] ?? 1)),
       0,
     );
-    const tracks = PROGRAMMING_CATEGORIES.map((category) => {
+    const tracks = scoped.map((category) => {
       const ids = categoryLevelIds(category.id);
       const finished = ids.filter((id) => completed.has(id)).length;
       return { ...category, total: ids.length, finished, value: percent(finished, ids.length) };
@@ -87,7 +97,8 @@ export default function ProgrammingDashboard() {
       ...badge,
       earned: 'lessons' in badge ? done >= badge.lessons : explored >= badge.challenges,
     }));
-    const currentCategory = progress.currentLevelId ? categoryOfLevel(progress.currentLevelId) : undefined;
+    const found = progress.currentLevelId ? categoryOfLevel(progress.currentLevelId) : undefined;
+    const currentCategory = found && scope.includes(found) ? found : undefined;
     const current = currentCategory && progress.currentLevelId
       ? {
         category: PROGRAMMING_CATEGORIES.find((c) => c.id === currentCategory)!,
@@ -98,7 +109,7 @@ export default function ProgrammingDashboard() {
     const solved = readJson<{ solved?: number[] }>('algopath-bugbounty-v1', {}).solved?.length ?? 0;
     const predictions = { attempts: progress.predictionAttempts ?? 0, correct: progress.correctPredictions ?? 0 };
     return { total, done, xp, unlocked, explored, tracks, badges, current, solved, predictions };
-  }, [version]);
+  }, [course, version]);
 
   const maxXp = data.total * 180;
 
@@ -106,10 +117,13 @@ export default function ProgrammingDashboard() {
     <>
       <section className="cat-hero-section">
         <div className="container cat-hero-inner">
-          <h1 className="cat-hero-title">My Programming Progress</h1>
+          <h1 className="cat-hero-title">{meta ? `My ${meta.title} Progress` : 'My Progress'}</h1>
           <p className="cat-hero-desc">
-            Every level you have completed, the XP and badges you have earned, and your practice results —
-            across every course and every concept library.
+            {meta
+              ? `Every level of ${meta.title} you have completed, the XP and badges you have `
+                + 'earned, and your practice results.'
+              : 'Every level you have completed, the XP and badges you have earned, and your '
+                + 'practice results, across all of your courses.'}
           </p>
           <div className="cat-hero-meta">
             <span className="cat-hero-count">{formatNumber(data.xp)} XP</span>
@@ -158,7 +172,17 @@ export default function ProgrammingDashboard() {
                 </p>
               ) : (
                 <p className="unlock-text">
-                  Pick a track to start. <Link className="nav-link is-active" to="/programming/python-basics">Python Basics →</Link>
+                  {meta ? (
+                    <>
+                      Nothing saved in this course yet.{' '}
+                      <Link className="nav-link is-active" to={`/programming/${meta.id}`}>Start {meta.title} →</Link>
+                    </>
+                  ) : (
+                    <>
+                      Pick a course to start.{' '}
+                      <Link className="nav-link is-active" to="/programming/python-basics">Python Programming →</Link>
+                    </>
+                  )}
                 </p>
               )}
               {data.predictions.attempts > 0 && (
@@ -185,32 +209,44 @@ export default function ProgrammingDashboard() {
       <section className="categories-section" aria-labelledby="dash-tracks">
         <div className="container">
           <div className="section-heading">
-            <p className="section-label">Courses</p>
-            <h2 id="dash-tracks" className="section-title">Progress by Course</h2>
+            <p className="section-label">{meta ? meta.title : 'Your courses'}</p>
+            <h2 id="dash-tracks" className="section-title">
+              {meta ? 'Progress in This Course' : 'Progress by Course'}
+            </h2>
           </div>
           <div className="categories-grid">
-            {data.tracks.filter((track) => track.mode !== 'clarity').map((track) => (
-              <Link key={track.id} to={`/programming/${track.id}`} className={`cat-card ${CARD_CLASS[track.id]}`}>
-                <span className="cat-card-icon"><img src={programmingAsset(track.image)} alt="" /></span>
-                <h3 className="cat-card-title">{track.title}</h3>
-                <div className="xp-bar" role="progressbar" aria-label={`${track.title} progress`} aria-valuenow={track.value} aria-valuemin={0} aria-valuemax={100}>
-                  <div className="xp-fill" style={{ width: `${track.value}%` }} />
-                </div>
-                <div className="cat-card-meta">
-                  <span className="cat-card-count">{track.finished} / {track.total} levels · {track.value}%</span>
-                </div>
-                <span className="cat-card-link">{track.finished > 0 ? 'Continue →' : `${track.cta} →`}</span>
-              </Link>
-            ))}
+            {/*
+              Across every course this lists the six courses; inside one it
+              also lists that course's own parts, which is where Concept
+              Fusion belongs — never as a seventh course beside Python.
+            */}
+            {data.tracks
+              .filter((track) => track.mode !== 'clarity' && (Boolean(meta) || !track.partOf))
+              .map((track) => (
+                <Link key={track.id} to={`/programming/${track.id}`} className={`cat-card ${CARD_CLASS[track.id]}`}>
+                  <span className="cat-card-icon"><img src={programmingAsset(track.image)} alt="" /></span>
+                  <h3 className="cat-card-title">{track.title}</h3>
+                  <div className="xp-bar" role="progressbar" aria-label={`${track.title} progress`} aria-valuenow={track.value} aria-valuemin={0} aria-valuemax={100}>
+                    <div className="xp-fill" style={{ width: `${track.value}%` }} />
+                  </div>
+                  <div className="cat-card-meta">
+                    <span className="cat-card-count">{track.finished} / {track.total} levels · {track.value}%</span>
+                  </div>
+                  <span className="cat-card-link">{track.finished > 0 ? 'Continue →' : `${track.cta} →`}</span>
+                </Link>
+              ))}
           </div>
         </div>
       </section>
 
+      {data.tracks.some((track) => track.mode === 'clarity') && (
       <section className="categories-section" aria-labelledby="dash-clarity">
         <div className="container">
           <div className="section-heading">
             <p className="section-label">Concept Clarity</p>
-            <h2 id="dash-clarity" className="section-title">Progress by Concept Library</h2>
+            <h2 id="dash-clarity" className="section-title">
+              {meta ? `${meta.title} — Concept Clarity` : 'Progress by Concept Library'}
+            </h2>
             <p className="section-description">
               Concept libraries are not sequences — every concept is open from the start, so
               these figures are how many you have read, not how far you have unlocked.
@@ -233,6 +269,7 @@ export default function ProgrammingDashboard() {
           </div>
         </div>
       </section>
+      )}
 
       <section className="challenges-section" aria-labelledby="dash-practice">
         <div className="container">

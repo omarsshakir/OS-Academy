@@ -36,6 +36,8 @@ export function ForgotPasswordPage({ site }: { site: SiteId }) {
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
+  /** Development only: the server says it wrote the message instead of sending it. */
+  const [delivery, setDelivery] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const onSubmit = async (event: FormEvent) => {
@@ -47,10 +49,11 @@ export function ForgotPasswordPage({ site }: { site: SiteId }) {
     }
     setBusy(true);
     try {
-      const result = await publicRequest<{ detail: string }>(`/api/${site}/auth/password-reset`, {
+      const result = await publicRequest<{ detail: string; delivery?: string }>(`/api/${site}/auth/password-reset`, {
         email: email.trim(),
       });
       setSent(result.detail);
+      setDelivery(result.delivery ?? null);
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : 'Could not send the request. Try again.');
     } finally {
@@ -62,10 +65,13 @@ export function ForgotPasswordPage({ site }: { site: SiteId }) {
     <AuthCard site={site}>
       <h1 className="os-auth__title">Reset your password</h1>
       {sent ? (
-        <div className="os-alert os-alert--success mt-4" role="status">
-          <MailCheck size={18} aria-hidden />
-          <p>{sent}</p>
-        </div>
+        <>
+          <div className="os-alert os-alert--success mt-4" role="status">
+            <MailCheck size={18} aria-hidden />
+            <p>{sent}</p>
+          </div>
+          {delivery && <p className="os-hint mt-3" data-testid="reset-delivery">{delivery}</p>}
+        </>
       ) : (
         <>
           <p className="os-auth__sub">

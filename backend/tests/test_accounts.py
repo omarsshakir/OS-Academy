@@ -347,7 +347,62 @@ def test_reset_requests_are_rate_limited(client, monkeypatch):
     assert codes == [202, 202, 429]
 
 
+def test_the_reset_link_opens_the_server_the_learner_asked_from(client):
+    """Development has no public address, so the link follows the page.
+
+    The old fallback wrote http://localhost:5173 into every development link,
+    whatever port the server was on, so the message arrived with a link that
+    opened nothing.
+    """
+    email = new_email()
+    register(client, "english", email=email)
+    client.cookies.clear()
+    r = client.post("/api/english/auth/password-reset", json={"email": email},
+                    headers={"Origin": "http://testserver"})
+    assert r.status_code == 202
+    assert "http://testserver/english/reset-password?token=" in outbox(email, "password_reset")[-1].body_text
+
+
+def test_a_production_reset_link_ignores_the_address_the_caller_claims(client, monkeypatch):
+    """A link built from the caller's own headers is a link they choose."""
+    email = new_email()
+    register(client, "english", email=email)
+    client.cookies.clear()
+    monkeypatch.setattr(settings, "ENV", "production")
+    monkeypatch.setattr(settings, "SMTP_HOST", "smtp.example.com")
+    monkeypatch.setattr(settings, "EMAIL_FROM", "OS Academy <no-reply@example.com>")
+    monkeypatch.setattr(settings, "PUBLIC_URL", "https://osacademy.example")
+    r = client.post("/api/english/auth/password-reset", json={"email": email},
+                    headers={"Origin": "http://testserver"})
+    assert r.status_code == 202
+    body = outbox(email, "password_reset")[-1].body_text
+    assert "https://osacademy.example/english/reset-password?token=" in body
+    assert "testserver" not in body
+
+
+def test_development_says_the_message_was_written_not_sent(client):
+    """And says it identically for an address with no account."""
+    known = new_email()
+    register(client, "english", email=known)
+    client.cookies.clear()
+    mine = client.post("/api/english/auth/password-reset", json={"email": known}).json()
+    theirs = client.post("/api/english/auth/password-reset", json={"email": new_email()}).json()
+    assert emailer.delivery() == "outbox"
+    assert "outbox" in mine["delivery"] and mine == theirs
+
+
 # ------------------------------------------------------------------ email --
+def test_a_written_message_is_named_after_what_it_is(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "EMAIL_OUTBOX_DIR", tmp_path)
+    email = new_email()
+    register(client, "english", email=email)
+    client.cookies.clear()
+    client.post("/api/english/auth/password-reset", json={"email": email})
+    emailer.send_due(limit=500)
+    assert [path.name for path in tmp_path.glob("*-password_reset.eml")], \
+        f"no password_reset message in {[p.name for p in tmp_path.glob('*')]}"
+
+
 def test_the_worker_delivers_queued_email_and_forgets_one_time_links(client, tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "EMAIL_OUTBOX_DIR", tmp_path)
     email = new_email()

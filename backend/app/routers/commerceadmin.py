@@ -690,7 +690,8 @@ def grant_enrollment(payload: ManualGrant, request: Request, admin: User = Depen
     emailer.send_enrollment_granted(to=user.email_display, name=user.full_name or "there",
                                     product=emailer.BRAND.get(product.site, product.title),
                                     site=product.site,
-                                    dedupe_key=f"enrollment-granted:{row.id}:{row.enrolled_at.isoformat()}")
+                                    dedupe_key=f"enrollment-granted:{row.id}:{row.enrolled_at.isoformat()}",
+                                    base=emailer.page_base(request))
     return _enrollment_row(db, row)
 
 

@@ -250,10 +250,51 @@ def _health(probe: bool) -> int:
     return {"HEALTHY": 0, "NOT_CONFIGURED": 0, "DEGRADED": 1}.get(result["overall"], 2)
 
 
+def _outbox_check(send_to: Optional[str]) -> int:
+    """Development: no SMTP, so show that the queue drains and where it lands.
+
+    Without this, "I asked for a password reset and no email arrived" has no
+    answer on a development machine: the message is a file, and nothing says
+    which file or whether it was ever written.
+    """
+    from sqlalchemy import func, select
+
+    from backend.app import emailer
+    from backend.app.database import SessionLocal, create_all
+    from backend.app.models import EmailOutbox
+
+    create_all()          # development only; a fresh database has no queue yet
+    directory = settings.EMAIL_OUTBOX_DIR
+    print(f"  Development: no SMTP configured, so messages are written to {directory}")
+    if send_to:
+        emailer.queue(kind="test", to=send_to, subject="OS Academy test message",
+                      text="A test message from `python backend/manage.py email-check`.\n")
+    drained = emailer.send_due(limit=200)
+    print(f"  Delivered {drained} queued message(s) now.")
+    with SessionLocal() as db:
+        rows = db.execute(select(EmailOutbox.status, func.count(EmailOutbox.id))
+                          .group_by(EmailOutbox.status)).all()
+    print("  Queue: " + (", ".join(f"{count} {state}" for state, count in rows) or "empty"))
+    stuck = [(state, count) for state, count in rows if state in ("pending", "failed")]
+    files = sorted(directory.glob("*.eml"))[-6:] if directory.exists() else []
+    for path in files:
+        print(f"    {path.name}")
+    if not files:
+        print("    (nothing written yet)")
+    if stuck:
+        print("  FAILED - messages are waiting: is the server or "
+              "`python backend/worker.py` running?")
+        return 1
+    print("  PASSED - the development outbox is working.")
+    return 0
+
+
 def _email_check(send_to: Optional[str]) -> int:
     from backend.app.golive import smtp_probe
 
     if not settings.email_configured:
+        if not settings.is_production:
+            return _outbox_check(send_to)
         print("  FAILED - ALGOPATH_SMTP_HOST / ALGOPATH_EMAIL_FROM are not configured.")
         return 1
     try:
@@ -341,7 +382,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     health.add_argument("--probe", action="store_true",
                         help="also ask the Cloudflare Workers now whether they accept the domain")
     email = commands.add_parser(
-        "email-check", help="connect and sign in to the SMTP server; --send-to also sends a test")
+        "email-check",
+        help="check email delivery: the SMTP server, or in development the outbox the "
+             "messages are written to; --send-to also sends a test")
     email.add_argument("--send-to", default=None, help="an address to send one test message to")
     commands.add_parser(
         "go-live-check",

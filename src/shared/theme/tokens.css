@@ -74,8 +74,8 @@
   --os-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --os-duration: 0.3s;
   --os-header-h: 68px;
-  --os-sidebar-w: 284px;
-  --os-content-max: 1240px;
+  --os-sidebar-w: 320px;
+  --os-content-max: 1400px;
 
   /* ---- platform identities -------------------------------------------- */
   /* Programming: AIGoPath cyan -> violet. */

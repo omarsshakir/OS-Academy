@@ -783,8 +783,16 @@ try {
     const curriculum = learner.fetched.filter((url) => /\/assets\/(programming|turkish|kurdish|english)\//.test(url));
     expect(curriculum.length === 0, `My Learning downloaded course content: ${curriculum.join(', ')}`);
     await learner.waitForSelector('.os-progress-row', { timeout: 30000 });
-    const rows = await learner.$$eval('.os-progress-row', (items) => items.map((row) => row.dataset.platform));
-    expect(rows.join() === 'turkish,english,kurdish', `progress rows were for: ${rows.join(', ')}`);
+    // One row per course, named after the course. The order follows the
+    // account's enrollments, so it is compared as a set.
+    const rows = await learner.$$eval('.os-progress-row', (items) => items.map((row) => ({
+      site: row.dataset.platform,
+      name: row.querySelector('.os-progress-row__name')?.textContent?.trim(),
+    })));
+    expect([...rows.map((row) => row.site)].sort().join() === 'english,kurdish,turkish',
+      `progress rows were for: ${rows.map((row) => row.site).join(', ')}`);
+    expect([...rows.map((row) => row.name)].sort().join() === 'Learn English,Learn Kurdish,Learn Turkish',
+      `progress rows were named: ${rows.map((row) => row.name).join(', ')}`);
     const courses = await myCourses(learner);
     expect(courses.join() === 'learn-english,learn-kurdish,learn-turkish', `My Learning listed: ${courses.join(', ')}`);
     assertClean(learner, 'my learning');
@@ -837,9 +845,58 @@ try {
 
   await test('a technology student signs in and lands where they were going', async () => {
     await signIn(student, 'programmingStudent', '/programming');
-    await student.waitForFunction(() => document.body.innerText.includes('Master Python'), { timeout: 30000 });
+    await student.waitForFunction(() => document.body.innerText.includes('Your Courses'), { timeout: 30000 });
     expect(await landing(student, '/turkish') === '/courses', 'the Turkish course opened without an enrollment');
     student.problems.length = 0;
+  });
+
+  await test('the course-selection page offers six courses, and Concept Fusion is part of one', async () => {
+    const COURSES = ['Python Programming', 'Artificial Intelligence', 'Cybersecurity',
+      'Data Analysis', 'Application Development', 'User Interface Development'];
+    await open(student, '/programming');
+    const grid = await student.evaluate(() => {
+      const section = document.getElementById('categories');
+      const cards = [...(section?.querySelectorAll('.cat-card') ?? [])];
+      return {
+        titles: cards.map((card) => card.querySelector('.cat-card-title')?.textContent?.trim()),
+        links: cards.map((card) => card.getAttribute('href')),
+      };
+    });
+    expect(grid.titles.length === 6,
+      `the course-selection page offers ${grid.titles.length} cards: ${grid.titles.join(', ')}`);
+    // The page keeps its own order; what matters is that it is these six.
+    expect([...grid.titles].sort().join() === [...COURSES].sort().join(),
+      `it offers: ${grid.titles.join(', ')}`);
+    // Concept Fusion is a second way through the Python syllabus, not a course.
+    expect(!grid.links.some((href) => href?.includes('concept-fusion')),
+      'Concept Fusion is still offered as a course of its own');
+    expect(!grid.links.some((href) => href?.includes('clarity')),
+      'a concept library is offered as a course');
+
+    // It is still reachable, inside Python Programming, with its levels.
+    await open(student, '/programming/python-basics', { heading: false });
+    const inPython = await student.evaluate(() => {
+      const section = [...document.querySelectorAll('aside.os-sidebar .os-nav-group')]
+        .find((group) => group.getAttribute('aria-label') === 'Python Programming');
+      return [...(section?.querySelectorAll('a[href]') ?? [])].map((a) => ({
+        href: a.getAttribute('href'), label: a.querySelector('.os-nav-link__label')?.textContent?.trim(),
+      }));
+    });
+    const fusion = inPython.find((item) => item.href === '/programming/concept-fusion');
+    expect(fusion && fusion.label === 'Concept Fusion',
+      `Python Programming's navigation offers: ${inPython.map((i) => i.label).join(', ')}`);
+
+    await open(student, '/programming/concept-fusion', { heading: false });
+    await student.waitForSelector('.level-card', { timeout: 45000 });
+    const levels = await student.$$eval('.level-card', (list) => list.length);
+    const catalogue = JSON.parse(
+      fs.readFileSync(path.join(ROOT, 'src', 'generated', 'programming-catalog.json'), 'utf8'),
+    ).categories['concept-fusion'].length;
+    expect(levels === catalogue, `Concept Fusion shows ${levels} levels, catalogue says ${catalogue}`);
+    // And it is read as part of Python Programming, not as a course of its own.
+    const belongs = await student.evaluate(() => document.querySelector('aside.os-sidebar .os-identity__name')?.textContent?.trim());
+    expect(belongs === 'Python Programming', `Concept Fusion's sidebar is titled "${belongs}"`);
+    assertClean(student, 'course selection');
   });
 
   await test('AIGoPath: every page in the sidebar renders', async () => {
@@ -859,7 +916,7 @@ try {
     const pythonLevels = JSON.parse(
       fs.readFileSync(path.join(ROOT, 'src', 'generated', 'programming-catalog.json'), 'utf8'),
     ).categories['python-basics'].length;
-    expect(cards === pythonLevels, `Python Basics shows ${cards} levels, catalogue says ${pythonLevels}`);
+    expect(cards === pythonLevels, `Python Programming shows ${cards} levels, catalogue says ${pythonLevels}`);
     expect(pythonLevels > 200, `catalogue only lists ${pythonLevels} Python levels`);
     await student.click('.open-lesson-btn');
     await student.waitForFunction(() => (document.querySelector('.panel-title')?.textContent ?? '').trim().length > 0, { timeout: 20000 });
@@ -880,8 +937,16 @@ try {
         .map((el) => el.textContent?.trim()),
       links: [...document.querySelectorAll('aside.os-sidebar a[href]')].map((a) => a.getAttribute('href')),
     }));
-    expect(scoped.identity === 'Python Basics', `the sidebar is titled "${scoped.identity}"`);
-    expect(scoped.groups.includes('This course'), `sidebar groups: ${scoped.groups.join(', ')}`);
+    // One name per course: the catalogue calls it Python Programming, so the
+    // course's own pages do too.
+    expect(scoped.identity === 'Python Programming', `the sidebar is titled "${scoped.identity}"`);
+    // The course's own section is headed with the course's own name, and the
+    // rest of the learner's courses are "Your courses" — never "your other
+    // technology courses", which made six courses read as one.
+    expect(scoped.groups.includes('Python Programming'), `sidebar groups: ${scoped.groups.join(', ')}`);
+    expect(scoped.groups.includes('Your courses'), `sidebar groups: ${scoped.groups.join(', ')}`);
+    expect(!scoped.groups.some((title) => /technology/i.test(title ?? '')),
+      `a sidebar group still groups the courses: ${scoped.groups.join(', ')}`);
     expect(scoped.links.includes('/programming/concept-clarity'),
       "this course's own Concept Clarity is missing");
     // The other courses' concept libraries belong to those courses, not this one.
@@ -917,6 +982,91 @@ try {
     }
     expect(wrong.length === 0, wrong.join('\n'));
     assertClean(student, 'course-scoped navigation');
+  });
+
+  await test('every technology course carries one name, the catalogue name', async () => {
+    // The catalogue sells these six names; the learning environment used to
+    // head three of them differently ("Python Basics", "Cyber Security",
+    // "User Interface"), so one course wore two names on one screen.
+    const OFFICIAL = {
+      'python-basics': 'Python Programming',
+      'artificial-intelligence': 'Artificial Intelligence',
+      'cyber-security': 'Cybersecurity',
+      'data-analysis': 'Data Analysis',
+      applications: 'Application Development',
+      'user-interface': 'User Interface Development',
+    };
+    const wrong = [];
+    for (const [track, name] of Object.entries(OFFICIAL)) {
+      await open(student, `/programming/${track}`, { heading: false });
+      await student.waitForSelector('.cat-hero-title', { timeout: 30000 });
+      const seen = await student.evaluate(() => ({
+        'course page heading': document.querySelector('.cat-hero-title')?.textContent?.trim(),
+        'sidebar identity': document.querySelector('aside.os-sidebar .os-identity__name')?.textContent?.trim(),
+        'sidebar section': document.querySelector('aside.os-sidebar .os-nav-group__title')?.textContent?.trim(),
+        'course switcher': document.querySelector('.cat-switch a.is-active')?.getAttribute('title'),
+        'header switcher': document.querySelector('.os-platform-nav a[aria-current="page"]')?.textContent?.trim(),
+      }));
+      for (const [where, value] of Object.entries(seen)) {
+        if (value !== name) wrong.push(`${track}: the ${where} says "${value}", not "${name}"`);
+      }
+      // And its progress page, and the concept library that belongs to it.
+      await open(student, `/programming/${track}/progress`, { heading: false });
+      const heading = await student.$eval('.cat-hero-title', (el) => el.textContent.trim());
+      if (heading !== `My ${name} Progress`) wrong.push(`${track}: its progress page is headed "${heading}"`);
+    }
+
+    // My Learning names the same courses the same way.
+    await open(student, '/learning');
+    const listed = await student.$$eval('[data-testid^="my-course-"] .ac-learn__name',
+      (names) => names.map((el) => el.textContent.trim()).sort());
+    const expected = Object.values(OFFICIAL).sort();
+    if (listed.join() !== expected.join()) {
+      wrong.push(`My Learning lists: ${listed.join(', ')}`);
+    }
+    expect(wrong.length === 0, wrong.join('\n'));
+    assertClean(student, 'course names');
+  });
+
+  await test('each technology course has its own progress page', async () => {
+    const seen = [];
+    for (const [course, title] of [['python-basics', 'Python Programming'],
+      ['cyber-security', 'Cybersecurity'], ['data-analysis', 'Data Analysis']]) {
+      await open(student, `/programming/${course}/progress`, { heading: false });
+      const page = await student.evaluate(() => ({
+        heading: document.querySelector('.cat-hero-title')?.textContent?.trim(),
+        sections: [...document.querySelectorAll('.section-title')].map((el) => el.textContent.trim()),
+        tracks: [...document.querySelectorAll('.cat-card')].map((a) => a.getAttribute('href')),
+      }));
+      if (page.heading !== `My ${title} Progress`) seen.push(`${course}: headed "${page.heading}"`);
+      // Only this course's own tracks, never the other five.
+      const foreign = page.tracks.filter((href) => !href.includes(course)
+        && !href.includes('clarity') && !href.includes('fusion'));
+      if (foreign.length) seen.push(`${course}: shows ${foreign.join(', ')}`);
+    }
+    expect(seen.length === 0, seen.join('\n'));
+    assertClean(student, 'course progress pages');
+  });
+
+  await test('the header and the in-page switcher name courses, not one technology area', async () => {
+    await open(student, '/programming/cyber-security');
+    const nav = await student.evaluate(() => ({
+      header: [...document.querySelectorAll('.os-platform-nav a')].map((a) => a.textContent.trim()),
+      pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      switcher: [...document.querySelectorAll('.cat-switch a')].map((a) => a.getAttribute('href')),
+      switcherLabel: document.querySelector('.cat-switch-label')?.textContent?.trim(),
+    }));
+    expect(nav.header.includes('Cybersecurity') && nav.header.includes('Data Analysis'),
+      `the header lists: ${nav.header.join(', ')}`);
+    expect(!nav.header.some((label) => /technology/i.test(label)),
+      `the header still groups the courses: ${nav.header.join(', ')}`);
+    // Seven courses are wider than the header; the row scrolls, the page does not.
+    expect(nav.pageOverflow <= 1, `the header makes the page ${nav.pageOverflow}px too wide`);
+    expect(nav.switcher.length === 6, `the in-page switcher offers ${nav.switcher.length} courses`);
+    expect(!nav.switcher.some((href) => href.includes('clarity')),
+      "the in-page switcher offers another course's concept library");
+    expect(nav.switcherLabel === 'Your courses', `the switcher is labelled "${nav.switcherLabel}"`);
+    assertClean(student, 'course switcher');
   });
 
   await test('AIGoPath: a course page does not download the concept libraries', async () => {
@@ -1197,6 +1347,114 @@ try {
     }
   });
 
+  await test('a forgotten password is reset by email, once', async () => {
+    const context = await browser.createBrowserContext();
+    const page = await newPage(context);
+    const email = `e2e-forgot-${randomBytes(4).toString('hex')}@osacademy-qa.com`;
+    const first = secret();
+    const second = secret();
+    let step = 'start';
+    try {
+      // An account to forget the password of.
+      step = 'sign up';
+      await open(page, '/english/signup');
+      await page.type('#signup-name', 'E2E Forgetful');
+      await page.type('#signup-email', email);
+      await page.type('#signup-password', first);
+      await page.type('#signup-confirm', first);
+      await page.click('#signup-terms');
+      await page.click('form button[type="submit"]');
+      await page.waitForFunction(() => document.body.innerText.includes('Your account is ready'), { timeout: 30000 });
+
+      step = 'ask for a reset from the sign-in page';
+      await signOut(page);
+      await open(page, '/english/login');
+      await page.click('a[href="/english/forgot-password"]');
+      await page.waitForSelector('#reset-email', { timeout: 20000 });
+      await page.type('#reset-email', email);
+      await page.click('form button[type="submit"]');
+      await page.waitForFunction(() => document.body.innerText.includes("we've sent it a link"), { timeout: 30000 });
+      // Development sends nothing: the page says where the message went,
+      // rather than leaving the learner waiting for an email.
+      const note = await page.$eval('[data-testid="reset-delivery"]', (el) => el.textContent.trim())
+        .catch(() => '');
+      expect(note.includes('outbox'), `the page did not say where the message went: "${note}"`);
+
+      step = 'the message is written, and its link opens this server';
+      let link = null;
+      for (let i = 0; i < 40 && !link; i += 1) {
+        const dir = path.join(TMP, 'outbox');
+        const files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+        for (const file of files) {
+          if (!file.includes('password_reset')) continue;
+          const text = fs.readFileSync(path.join(dir, file), 'utf8')
+            .replace(/=\r?\n/g, '')
+            .replace(/=([0-9A-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+          if (!text.includes(email)) continue;
+          const match = text.match(/(https?:\/\/[^\s"<]*\/english\/reset-password\?token=[A-Za-z0-9_-]+)/);
+          if (match) link = match[1];
+        }
+        if (!link) await sleep(500);
+      }
+      expect(link, 'no password reset message was written to the outbox');
+      // The link has to open the server the learner is actually using: the
+      // development fallback used to hard-code the Vite port, so every link
+      // in the outbox opened nothing.
+      expect(link.startsWith(`${BASE}/english/reset-password?token=`),
+        `the reset link points at ${link.split('/english')[0]}, not ${BASE}`);
+
+      step = 'the link opens the form and sets a new password';
+      await page.goto(link, { waitUntil: 'load' });
+      await page.waitForSelector('#reset-new', { timeout: 30000 });
+      // The one-time token is taken out of the address bar.
+      expect(!page.url().includes('token='), 'the reset token stayed in the address bar');
+      await page.type('#reset-new', second);
+      await page.type('#reset-confirm', second);
+      await page.click('form button[type="submit"]');
+      await page.waitForFunction(() => document.body.innerText.includes('Your password has been changed'),
+        { timeout: 30000 });
+
+      step = 'the session that asked for the reset is over';
+      await open(page, '/learning', { heading: false });
+      await page.waitForFunction(() => document.body.innerText.includes('Sign in to see your courses'),
+        { timeout: 30000 });
+      page.problems.length = 0;
+
+      step = 'the old password is refused and the new one works';
+      await open(page, '/english/login');
+      await page.type('#login-email', email);
+      await page.type('#login-password', first);
+      await page.click('form button[type="submit"]');
+      await page.waitForFunction(() => /incorrect|not match|invalid/i.test(document.body.innerText),
+        { timeout: 30000 });
+      page.problems.length = 0;
+      await open(page, '/english/login');
+      await page.type('#login-email', email);
+      await page.type('#login-password', second);
+      await Promise.all([
+        page.waitForFunction(() => location.pathname !== '/english/login', { timeout: 30000 }),
+        page.click('form button[type="submit"]'),
+      ]);
+
+      step = 'the link cannot be used a second time';
+      await page.goto(link, { waitUntil: 'load' });
+      await page.waitForSelector('#reset-new', { timeout: 30000 });
+      const third = secret();
+      await page.type('#reset-new', third);
+      await page.type('#reset-confirm', third);
+      await page.click('form button[type="submit"]');
+      await page.waitForFunction(() => document.body.innerText.includes('invalid or has expired'),
+        { timeout: 30000 });
+      page.problems.length = 0;
+    } catch (error) {
+      error.message = `${step}: ${error.message}`;
+      throw error;
+    } finally {
+      await context.close();
+      lastPage = null;
+    }
+  });
+
   /* --------------------------------------------------------------- phones */
   await test('a new learner signs up, pays, and the course opens after verification', async () => {
     const context = await browser.createBrowserContext();
@@ -1346,6 +1604,121 @@ try {
       problems: ${page.problems.join(' | ')}`, { cause: error });
     } finally {
       await context.close();
+    }
+  });
+
+  await test("the console's dropdowns are readable, and the keyboard can use them", async () => {
+    const context = await browser.createBrowserContext();
+    const page = await newPage(context);
+    try {
+      await signIn(page, 'admin', '/admin/users');
+      await page.evaluate(() => [...document.querySelectorAll('button')]
+        .find((b) => b.textContent.includes('Create user')).click());
+      await page.waitForSelector('#new-role', { timeout: 20000 });
+      const readable = await page.evaluate(() => {
+        // Relative luminance, so "light text on light" is measured, not guessed.
+        const rgb = (value) => {
+          const found = value.match(/[\d.]+/g)?.map(Number) ?? [];
+          if (found.length < 3) return null;
+          // A colour given in another space (color(srgb …)) arrives as 0-1.
+          return found.slice(0, 3).map((n) => (n <= 1 && !/^rgb/.test(value) ? n * 255 : n));
+        };
+        const luminance = (channels) => channels
+          .map((c) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; })
+          .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+        const contrast = (a, b) => {
+          const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+          return (x + 0.05) / (y + 0.05);
+        };
+        const problems = [];
+        for (const id of ['new-role', 'new-course', 'users-status', 'users-role', 'users-course', 'users-sort']) {
+          const el = document.getElementById(id);
+          if (!el) continue;
+          const style = getComputedStyle(el);
+          const control = rgb(style.backgroundColor);
+          const text = rgb(style.color);
+          if (!control || style.backgroundColor.includes('rgba(0, 0, 0, 0)')) {
+            problems.push(`${id}: the control has no background of its own, so the open menu takes the page's`);
+            continue;
+          }
+          if (contrast(control, text) < 4.5) {
+            problems.push(`${id}: ${style.color} on ${style.backgroundColor} is ${contrast(control, text).toFixed(2)}:1`);
+          }
+          for (const option of el.querySelectorAll('option')) {
+            const os_ = getComputedStyle(option);
+            const bg = rgb(os_.backgroundColor);
+            const fg = rgb(os_.color);
+            if (!bg || !fg) { problems.push(`${id}: an option has no colours of its own`); break; }
+            if (contrast(bg, fg) < 4.5) {
+              problems.push(`${id} option "${option.textContent.trim()}": ${os_.color} on ${os_.backgroundColor}`);
+              break;
+            }
+          }
+        }
+        return problems;
+      });
+      expect(readable.length === 0, readable.join('\n'));
+
+      // Both roles can be chosen, and the course control follows the role.
+      await page.select('#new-role', 'admin');
+      const asAdmin = await page.evaluate(() => ({
+        role: document.getElementById('new-role').value,
+        courseDisabled: document.getElementById('new-course').disabled,
+      }));
+      expect(asAdmin.role === 'admin' && asAdmin.courseDisabled,
+        `administrator selected: ${JSON.stringify(asAdmin)}`);
+      await page.select('#new-role', 'student');
+      const asLearner = await page.evaluate(() => ({
+        role: document.getElementById('new-role').value,
+        courseDisabled: document.getElementById('new-course').disabled,
+      }));
+      expect(asLearner.role === 'student' && !asLearner.courseDisabled,
+        `learner selected: ${JSON.stringify(asLearner)}`);
+
+      // The keyboard reaches the control and its focus is visible.
+      await page.focus('#new-role');
+      const focus = await page.evaluate(() => {
+        const el = document.activeElement;
+        const style = getComputedStyle(el);
+        return { id: el.id, ring: style.boxShadow, border: style.borderTopColor };
+      });
+      expect(focus.id === 'new-role', `focus went to ${focus.id}`);
+      expect(focus.ring !== 'none' && focus.ring.length > 0, 'the focused dropdown shows no focus ring');
+      await page.keyboard.press('Escape');
+    } finally {
+      await context.close();
+      lastPage = null;
+    }
+  });
+
+  await test('an administrator clears a learner\'s Exam Hall results from the console', async () => {
+    const context = await browser.createBrowserContext();
+    const page = await newPage(context);
+    try {
+      await signIn(page, 'admin', '/admin/users');
+      // The technology student's page, found the way an administrator finds it.
+      await page.type('#users-q', ACCOUNTS.programmingStudent.email);
+      await page.waitForFunction((email) => [...document.querySelectorAll('tbody a')]
+        .some((a) => a.closest('tr')?.innerText.includes(email)),
+      { timeout: 20000 }, ACCOUNTS.programmingStudent.email);
+      await page.evaluate((email) => [...document.querySelectorAll('tbody tr')]
+        .find((row) => row.innerText.includes(email))?.querySelector('a')?.click(),
+      ACCOUNTS.programmingStudent.email);
+      await page.waitForFunction(() => /\/admin\/users\/\d+$/.test(location.pathname), { timeout: 20000 });
+      await page.waitForSelector('.adm-actions', { timeout: 20000 });
+
+      await page.evaluate(() => [...document.querySelectorAll('button')]
+        .find((b) => b.textContent.includes('Reset Exam Hall results')).click());
+      await page.waitForFunction(() => document.body.innerText.includes('Reset Exam Hall results?'),
+        { timeout: 20000 });
+      await page.evaluate(() => [...document.querySelectorAll('.os-modal button')]
+        .find((b) => b.textContent.includes('Clear the results')).click());
+      await page.waitForFunction(() => document.body.innerText.includes('has been cleared'),
+        { timeout: 30000 });
+      assertClean(page, 'exam results reset');
+    } finally {
+      await context.close();
+      lastPage = null;
     }
   });
 
@@ -1556,7 +1929,7 @@ try {
       await admin.waitForFunction(() => document.querySelectorAll('table[class] tbody tr, .os-table tbody tr').length > 0,
         { timeout: 30000 });
       const detail = (await state(admin)).text;
-      for (const text of ['Technology courses — full access', 'Learn Turkish — full course', 'Cybersecurity', 'Admin grant']) {
+      for (const text of ['Technology — full access', 'Learn Turkish — full course', 'Cybersecurity', 'Admin grant']) {
         expect(detail.includes(text), `the user's page does not show "${text}"`);
       }
 

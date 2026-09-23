@@ -40,12 +40,18 @@ export interface ProgrammingCategory {
   mode?: ProgrammingMode;
   /** For a clarity track, the curriculum track whose subject it explains. */
   explains?: ProgrammingCategoryId;
+  /**
+   * A track that is part of another course rather than a course of its own.
+   * Concept Fusion is a second way through the Python syllabus, so it belongs
+   * inside Python Programming and is never offered as a seventh course.
+   */
+  partOf?: ProgrammingCategoryId;
 }
 
 export const PROGRAMMING_CATEGORIES: ProgrammingCategory[] = [
   {
     id: 'python-basics',
-    title: 'Python Basics',
+    title: 'Python Programming',
     image: 'python.png',
     emoji: '🐍',
     description:
@@ -63,7 +69,7 @@ export const PROGRAMMING_CATEGORIES: ProgrammingCategory[] = [
   },
   {
     id: 'user-interface',
-    title: 'User Interface',
+    title: 'User Interface Development',
     image: 'ui.png',
     emoji: '🎨',
     description:
@@ -81,7 +87,7 @@ export const PROGRAMMING_CATEGORIES: ProgrammingCategory[] = [
   },
   {
     id: 'cyber-security',
-    title: 'Cyber Security',
+    title: 'Cybersecurity',
     image: 'cyber-security.png',
     emoji: '🔐',
     description:
@@ -105,10 +111,11 @@ export const PROGRAMMING_CATEGORIES: ProgrammingCategory[] = [
     description:
       'Restore ECHO Station, dark for eleven years: every level fuses one new Python concept into the same continuously evolving program.',
     cta: 'Start Fusing',
+    partOf: 'python-basics',
   },
   {
     id: 'concept-clarity',
-    title: 'Concept Clarity — Python',
+    title: 'Concept Clarity — Python Programming',
     image: 'clean-code.png',
     emoji: '💠',
     description:
@@ -119,7 +126,7 @@ export const PROGRAMMING_CATEGORIES: ProgrammingCategory[] = [
   },
   {
     id: 'ai-clarity',
-    title: 'Concept Clarity — AI',
+    title: 'Concept Clarity — Artificial Intelligence',
     image: 'ai.png',
     emoji: '💠',
     description:
@@ -130,7 +137,7 @@ export const PROGRAMMING_CATEGORIES: ProgrammingCategory[] = [
   },
   {
     id: 'security-clarity',
-    title: 'Concept Clarity — Security',
+    title: 'Concept Clarity — Cybersecurity',
     image: 'cyber-security.png',
     emoji: '💠',
     description:
@@ -141,7 +148,7 @@ export const PROGRAMMING_CATEGORIES: ProgrammingCategory[] = [
   },
   {
     id: 'data-clarity',
-    title: 'Concept Clarity — Data',
+    title: 'Concept Clarity — Data Analysis',
     image: 'data-analysis.png',
     emoji: '💠',
     description:
@@ -152,7 +159,7 @@ export const PROGRAMMING_CATEGORIES: ProgrammingCategory[] = [
   },
   {
     id: 'apps-clarity',
-    title: 'Concept Clarity — Apps',
+    title: 'Concept Clarity — Application Development',
     image: 'application.png',
     emoji: '💠',
     description:
@@ -163,7 +170,7 @@ export const PROGRAMMING_CATEGORIES: ProgrammingCategory[] = [
   },
   {
     id: 'ui-clarity',
-    title: 'Concept Clarity — UI',
+    title: 'Concept Clarity — User Interface Development',
     image: 'ui.png',
     emoji: '💠',
     description:
@@ -178,16 +185,50 @@ export const PROGRAMMING_CATEGORIES: ProgrammingCategory[] = [
 export const isClarityCategory = (id: ProgrammingCategoryId): boolean =>
   PROGRAMMING_CATEGORY_BY_ID[id]?.mode === 'clarity';
 
-/** The progressive courses, in the order the platform presents them. */
+/** The progressive tracks, in the order the platform presents them. */
 export const CURRICULUM_CATEGORIES = PROGRAMMING_CATEGORIES.filter((c) => c.mode !== 'clarity');
 
 /** The concept libraries, in the same order. */
 export const CLARITY_CATEGORIES = PROGRAMMING_CATEGORIES.filter((c) => c.mode === 'clarity');
 
-/** The concept library that explains a curriculum track's subject, if there is one. */
+/**
+ * The standalone courses a learner enrols in and works through — Python,
+ * Artificial Intelligence, Cybersecurity, Data Analysis, Application
+ * Development, User Interface Development.
+ *
+ * One enrolment opens all of them, but that is an entitlement, not a course:
+ * each one has its own curriculum, its own Concept Clarity, its own progress
+ * and its own navigation, and none of them is a section of the others.
+ */
+export const COURSE_CATEGORIES = CURRICULUM_CATEGORIES.filter((c) => !c.partOf);
+
+/** The concept library that explains a course's subject, if there is one. */
 export const clarityCompanion = (
   id: ProgrammingCategoryId,
 ): ProgrammingCategory | undefined => CLARITY_CATEGORIES.find((c) => c.explains === id);
+
+/** The extra curriculum tracks that belong to a course (Python has Concept Fusion). */
+export const courseParts = (id: ProgrammingCategoryId): ProgrammingCategory[] =>
+  CURRICULUM_CATEGORIES.filter((c) => c.partOf === id);
+
+/**
+ * The standalone course a track belongs to: itself, the course its concept
+ * library explains, or the course it is a part of.
+ */
+export function courseOfCategory(
+  id: ProgrammingCategoryId | undefined,
+): ProgrammingCategory | undefined {
+  const category = id ? PROGRAMMING_CATEGORY_BY_ID[id] : undefined;
+  if (!category) return undefined;
+  const parent = category.explains ?? category.partOf;
+  return parent ? PROGRAMMING_CATEGORY_BY_ID[parent] ?? category : category;
+}
+
+/** Every track a course is made of: its curriculum, its parts, its concept library. */
+export function courseTrackIds(id: ProgrammingCategoryId): ProgrammingCategoryId[] {
+  const clarity = clarityCompanion(id);
+  return [id, ...courseParts(id).map((part) => part.id), ...(clarity ? [clarity.id] : [])];
+}
 
 export const PROGRAMMING_CATEGORY_BY_ID = Object.fromEntries(
   PROGRAMMING_CATEGORIES.map((category) => [category.id, category]),

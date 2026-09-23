@@ -82,7 +82,7 @@ export default function HomePage() {
       <section id="technology" className="ac-section ac-section--tint" aria-labelledby="technology-title">
         <div className="os-container">
           <div className="ac-head-row">
-            <SectionHead id="technology-title" eyebrow="Technology" title="Technology courses">
+            <SectionHead id="technology-title" eyebrow="Technology" title="Courses in technology">
               Programming, AI, cybersecurity, data and application development — {techAvailable} courses,
               opened together by one enrollment.
             </SectionHead>

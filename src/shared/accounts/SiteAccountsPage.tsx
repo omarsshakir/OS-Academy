@@ -189,7 +189,7 @@ export default function SiteAccountsPage({ site }: { site: SiteId }) {
           () => client.request(`${base}/users`, { method: 'POST', body }),
           body.role === 'admin'
             ? `Created ${body.email} as an administrator.`
-            : `Created ${body.email} and enrolled them in the ${AREA_LABEL[body.site as SiteId]?.toLowerCase() ?? body.site}.`,
+            : `Created ${body.email} and enrolled them in ${AREA_LABEL[body.site as SiteId] ?? body.site}.`,
         )}
       />
 

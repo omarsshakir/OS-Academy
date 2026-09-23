@@ -366,7 +366,17 @@ For delivery, publish the DNS records your provider gives you for the sending do
 `manage.py email-check --send-to you@YOUR_DOMAIN`, and check that the message arrives, not in spam.
 
 Without SMTP, production says "email is not configured" where email is needed. Development never
-sends: it writes each message to `backend/outbox/` (open the `.eml` file to follow a link).
+sends: it writes each message to `backend/outbox/`, named after what it is
+(`20260923-085055-891724-password_reset.eml`); open the file to follow the link. The page that asked
+for it says so too, rather than leaving you waiting for an email that was never going to arrive, and
+`manage.py email-check` reports the outbox, drains the queue and says whether anything is stuck —
+messages are sent by the worker, which development runs inside the server process.
+
+Links in those messages point at `ALGOPATH_PUBLIC_URL`. Development has no public address, so the
+link follows the page that asked for it: ask for a password reset on `http://127.0.0.1:8000` and the
+link opens `http://127.0.0.1:8000`, on the Vite dev server it opens the Vite dev server. Production
+uses `ALGOPATH_PUBLIC_URL` and nothing else — a link built from a request's own headers is a link
+the caller chooses.
 
 ---
 
@@ -984,9 +994,15 @@ end-to-end suite.
   one enrollment per account and product; a payment and a grant for the same product leave one row.
   Revoking keeps the row and the learner's progress; granting again restores the same row.
 - **Products, not pages, are sold.** The Technology product (`aigopath`, $300) opens all six technology
-  courses — Python, AI, Cybersecurity, Data Analysis, Application Development, UI Development; Turkish,
-  English and Kurdish are one product each. Every course page, file and API call is checked on the
-  server (`enrollment.has_course_access`); the web app only chooses which door to show.
+  courses — Python Programming, Artificial Intelligence, Cybersecurity, Data Analysis, Application
+  Development and User Interface Development; Turkish, English and Kurdish are one product each.
+  Every course page, file and API call is checked on the server
+  (`enrollment.has_course_access`); the web app only chooses which door to show.
+- **An entitlement is not a course.** That one product opens six courses, and a learner never meets
+  it: they see six standalone courses, each with its own landing page, curriculum, Concept Clarity
+  library, progress page (`/programming/{course}/progress`) and navigation. Nothing learner-facing
+  presents them as one “Technology course”; “Technology” names the learning area, and the product's
+  own name stays in the administrator's pages and at checkout, where it is what is being bought.
 - Self-registered learners verify their email and open nothing until they enroll. Administrators open
   every course and are never enrolled.
 
@@ -1010,6 +1026,10 @@ enrollments are `/api/{site}/commerce/enrollments`, which takes the account from
 `crypto.getRandomValues` (20 characters) or typed, and it is shown once, on that screen. Nothing can
 read an existing password: the server stores an argon2id hash, no route returns it, and no audit
 entry records one. Setting a password ends every session that account had.
+
+**Exam Hall results.** An account's page can clear every Exam Hall paper and answer the learner has
+(`POST /api/programming/admin/users/{id}/reset-progress`, behind a typed confirmation). The account,
+its courses and its lesson progress stay; the audit log records `user.progress_reset`.
 
 **The record.** `/admin/audit` is the audit log: who did what, to whom, when — accounts created,
 changed, deactivated and deleted, passwords set, roles changed, courses granted, revoked and

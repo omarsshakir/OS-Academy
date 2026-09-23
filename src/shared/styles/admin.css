@@ -202,7 +202,15 @@
   .adm-two {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    /* Each field keeps its own height: a select beside a field that carries a
+       hint must not be stretched to match it. */
+    align-items: start;
     gap: 0.75rem;
+  }
+
+  .adm-two .os-input,
+  .adm-two .os-select {
+    align-self: start;
   }
 
   .adm-fieldset {

@@ -9,7 +9,7 @@ import { enrollmentFor, enrollmentOrigin, useMyEnrollments } from '@/shared/comm
 import { ProgressBar, ProgressRing } from '@/shared/components/Progress';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/components/States';
 import {
-  AchievementGrid, ActivityFeed, ContinueList, PlatformProgressRows, RecommendedList, StreakCard,
+  AchievementGrid, ActivityFeed, ContinueList, CourseProgressRows, RecommendedList, StreakCard,
 } from '@/shared/components/LearningWidgets';
 import { PLATFORMS, type PlatformId } from '@/shared/platforms';
 import { PlatformGlyph } from '@/shared/icons/Logo';
@@ -37,6 +37,36 @@ import { initials, timeAgo } from '@/shared/utilities/format';
 interface CourseEntry {
   course: Course;
   enrollment: Enrollment | null;
+}
+
+/**
+ * One course's own progress.
+ *
+ * A technology course counts the levels of its own curriculum — six courses
+ * share a learning environment but not a syllabus, and not a percentage. A
+ * language course is its whole environment, so it uses that summary.
+ */
+function progressOf(course: Course, summary: PlatformSummary | null) {
+  const entry = course.entryPath ?? `/${course.site}`;
+  const track = course.category === 'technology' ? technologyCourseProgress(course.entryPath) : null;
+  if (track) {
+    // Continue where the learner last was, when that was inside this course.
+    const inside = summary?.continueTo && summary.continueTo.href.startsWith(entry);
+    return {
+      percent: track.percent,
+      label: `${track.completed} of ${track.total} levels completed`,
+      started: track.completed > 0,
+      continueTo: inside ? summary!.continueTo!.href : entry,
+      current: inside ? summary!.continueTo!.title : null,
+    };
+  }
+  return {
+    percent: summary?.percent ?? null,
+    label: summary?.started ? summary.percentLabel : 'Not started yet',
+    started: Boolean(summary?.started),
+    continueTo: summary?.continueTo?.href ?? summary?.next?.href ?? entry,
+    current: summary?.continueTo?.title ?? null,
+  };
 }
 
 /** The learner-facing courses an enrollment's product opens (the technology product opens six). */
@@ -81,6 +111,23 @@ export default function LearningPage() {
   const activeSites = PLATFORMS.map((p) => p.id).filter((site) => (
     account.isAdmin || open.some((entry) => entry.course.site === site)
   ));
+
+  // Progress course by course, in the order the courses are listed above.
+  const courseRows = useMemo(() => {
+    void version;
+    return open.map(({ course }) => {
+      const site = course.site as PlatformId;
+      const info = progressOf(course, site ? summaries[site] : null);
+      return {
+        key: course.slug,
+        title: course.title,
+        site,
+        href: info.continueTo,
+        percent: info.percent,
+        label: info.started ? info.label : 'Not started yet',
+      };
+    });
+  }, [open, summaries, version]);
   const shownAchievements = achievements.filter((a) => a.platform === 'academy' || activeSites.includes(a.platform));
   const earned = shownAchievements.filter((a) => a.earned);
   const firstName = account.user?.full_name?.split(' ')[0];
@@ -248,9 +295,9 @@ export default function LearningPage() {
           <div className="os-learning-grid">
             <section className="os-card os-card--pad" aria-labelledby="learning-progress">
               <div className="os-card__head">
-                <h2 id="learning-progress" className="os-card__title">Progress by learning area</h2>
+                <h2 id="learning-progress" className="os-card__title">Progress by course</h2>
               </div>
-              <PlatformProgressRows summaries={summaries} platforms={activeSites} />
+              <CourseProgressRows courses={courseRows} />
             </section>
             <section className="os-card os-card--pad" aria-labelledby="learning-continue">
               <div className="os-card__head">
@@ -327,42 +374,15 @@ function AccountStrip({ name, email, isAdmin, active, courses }: {
   );
 }
 
-/**
- * One enrolled course: its own progress, where to continue, and its exams. A
- * technology course counts the levels of its own track; a language course is
- * its whole learning environment.
- */
+/** One enrolled course: its own progress, where to continue, and its exams. */
 function CourseCard({ course, enrollment, summary, version }: {
   course: Course; enrollment: Enrollment | null; summary: PlatformSummary | null; version: number;
 }) {
   const site = course.site as PlatformId;
-  const track = useMemo(() => {
+  const { percent: percentValue, label, started, continueTo, current } = useMemo(() => {
     void version;
-    return course.category === 'technology' ? technologyCourseProgress(course.entryPath) : null;
-  }, [course, version]);
-  const entry = course.entryPath ?? `/${site}`;
-
-  let percentValue: number | null;
-  let label: string;
-  let started: boolean;
-  let continueTo = entry;
-  let current: string | null = null;
-  if (track) {
-    percentValue = track.percent;
-    label = `${track.completed} of ${track.total} levels completed`;
-    started = track.completed > 0;
-    // Continue where the learner last was, when that was inside this course.
-    if (summary?.continueTo && summary.continueTo.href.startsWith(entry)) {
-      continueTo = summary.continueTo.href;
-      current = summary.continueTo.title;
-    }
-  } else {
-    percentValue = summary?.percent ?? null;
-    label = summary?.started ? summary.percentLabel : 'Not started yet';
-    started = Boolean(summary?.started);
-    continueTo = summary?.continueTo?.href ?? summary?.next?.href ?? entry;
-    current = summary?.continueTo?.title ?? null;
-  }
+    return progressOf(course, summary);
+  }, [course, summary, version]);
   const hasExams = site !== 'programming';
 
   return (

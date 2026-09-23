@@ -153,14 +153,32 @@
     min-width: 0;
   }
 
+  /* One pill per course, so a learner with six technology courses has six
+     entries. More than fits is scrolled inside the pill row — never by the
+     page, which must not gain a horizontal scrollbar because of a header. */
   .os-platform-nav__list {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
+    max-width: 100%;
     padding: 0.3rem;
     border-radius: 999px;
     border: 1px solid rgba(var(--os-tint-rgb), 0.06);
     background: rgba(var(--os-tint-rgb), 0.025);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    /* Fade the ends, so a row with more courses than fit looks scrollable. */
+    mask-image: linear-gradient(to right, transparent 0, #000 18px,
+      #000 calc(100% - 18px), transparent 100%);
+  }
+
+  .os-platform-nav__list::-webkit-scrollbar {
+    display: none;
+  }
+
+  .os-platform-nav__list > li {
+    flex: 0 0 auto;
   }
 
   .os-platform-link {
@@ -470,6 +488,7 @@
 
   .os-nav-group {
     margin-top: 0.85rem;
+    min-width: 0;
   }
 
   .os-nav-group__title {
@@ -496,6 +515,10 @@
 
   .os-nav-list {
     display: grid;
+    /* minmax(0, 1fr), not the implicit auto: a course with a long name
+       ("User Interface Development") would otherwise widen the column past
+       the sidebar and push its progress counter off the edge. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 2px;
   }
 

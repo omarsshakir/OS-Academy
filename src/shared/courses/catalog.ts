@@ -750,7 +750,7 @@ export const SITE_COURSE_PAGE: Record<PlatformId, string> = {
 
 /** How a learning environment is named to learners (menus, sign-in, My Learning). */
 export const AREA_LABEL: Record<PlatformId, string> = {
-  programming: 'Technology courses',
+  programming: 'Technology',
   turkish: 'Turkish course',
   english: 'English course',
   kurdish: 'Kurdish course',

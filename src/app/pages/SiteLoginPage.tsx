@@ -154,7 +154,7 @@ export default function SiteLoginPage({ site }: { site?: SiteId }) {
         <h1 className="os-auth__title">Sign in to OS Academy</h1>
         <p className="os-auth__sub">
           One account for every course you take at OS Academy.
-          {site && <> After signing in you return to the {AREA_LABEL[site].toLowerCase()}.</>}
+          {site && <> After signing in you return to where you were.</>}
           {greeting && <span className="mt-2 block" lang={greeting.lang} dir={greeting.dir}>{greeting.text}</span>}
         </p>
 

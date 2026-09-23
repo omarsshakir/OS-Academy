@@ -7,8 +7,8 @@ import {
 import { LogoMark, PlatformGlyph } from '@/shared/icons/Logo';
 import { ThemeToggle } from '@/shared/components/ThemeToggle';
 import { useAccount, useSignedInSites } from '@/shared/auth/AuthProvider';
-import { AREA_LABEL } from '@/shared/courses/catalog';
-import { PLATFORMS, PLATFORM_BY_ID, areaFromPath, type PlatformId, type PlatformInfo } from '@/shared/platforms';
+import { AVAILABLE } from '@/shared/courses/catalog';
+import { PLATFORM_BY_ID, areaFromPath, type PlatformId } from '@/shared/platforms';
 import { useNotifications } from '@/shared/progress/notifications';
 import { cx, initials } from '@/shared/utilities/format';
 import { readRaw, writeRaw } from '@/shared/utilities/storage';
@@ -58,33 +58,67 @@ function AcademyNav() {
   );
 }
 
-/** The courses this account may open, in academy order (all four for an administrator). */
-function useMyCourses(): PlatformInfo[] {
+interface MyCourse {
+  slug: string;
+  title: string;
+  to: string;
+  site: PlatformId;
+}
+
+/**
+ * The courses this account may open, one entry per course.
+ *
+ * Access is an entitlement over a learning area — one technology enrolment
+ * opens six technology courses — but a learner navigates to a course, not to
+ * an entitlement, so this expands the areas the account holds into the
+ * individual courses inside them. Python and Cybersecurity are two courses
+ * here, and the learner never meets the thing that opened both.
+ */
+function useMyCourses(): MyCourse[] {
   const { courseAccess } = useAccount();
-  return PLATFORMS.filter((platform) => courseAccess[platform.id]);
+  return useMemo(() => AVAILABLE
+    .filter((course) => course.site && courseAccess[course.site])
+    .map((course) => ({
+      slug: course.slug,
+      title: course.title,
+      to: course.entryPath ?? `/${course.site}`,
+      site: course.site as PlatformId,
+    })), [courseAccess]);
 }
 
 /**
  * Inside a course: the way back to My Learning, and the learner's own other
- * courses — never the whole catalogue. A course the account does not hold is
- * not a place it can go, so it is not in the navigation.
+ * courses by name — never the whole catalogue, and never one entry standing
+ * for six. A course the account does not hold is not a place it can go, so it
+ * is not in the navigation.
  */
 function CourseNav() {
   const mine = useMyCourses();
+  const list = useRef<HTMLUListElement>(null);
+  const { pathname } = useLocation();
+
+  // With seven courses the row is wider than the header and scrolls inside
+  // itself. Bring the course the learner is in into view, so the row always
+  // shows where they are rather than starting at the first course every time.
+  useEffect(() => {
+    const here = list.current?.querySelector('[aria-current="page"]');
+    here?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [pathname, mine.length]);
+
   return (
     <nav className="os-platform-nav" aria-label="Your courses">
-      <ul className="os-platform-nav__list">
+      <ul className="os-platform-nav__list" ref={list}>
         <li>
           <NavLink to="/learning" className="os-platform-link" data-platform="account">
             <Sparkles size={15} aria-hidden />
             My Learning
           </NavLink>
         </li>
-        {mine.map((platform) => (
-          <li key={platform.id}>
-            <NavLink to={platform.path} className="os-platform-link" data-platform={platform.id}>
+        {mine.map((course) => (
+          <li key={course.slug}>
+            <NavLink to={course.to} className="os-platform-link" data-platform={course.site}>
               <span className="os-platform-dot" aria-hidden />
-              {platform.name}
+              {course.title}
             </NavLink>
           </li>
         ))}
@@ -274,18 +308,18 @@ function Drawer({ area, onClose, slotRef }: {
         <NavGroup title="Your courses">
           {mine.length > 0 ? (
             <div className="os-drawer__platforms">
-              {mine.map((platform) => (
+              {mine.map((course) => (
                 <NavLink
-                  key={platform.id}
-                  to={platform.path}
+                  key={course.slug}
+                  to={course.to}
                   className="os-drawer__platform"
-                  data-platform={platform.id}
+                  data-platform={course.site}
                   onClick={onClose}
                 >
                   <span style={{ color: 'var(--platform-accent)' }}>
-                    <PlatformGlyph platform={platform.id} size={18} />
+                    <PlatformGlyph platform={course.site} size={18} />
                   </span>
-                  {AREA_LABEL[platform.id]}
+                  {course.title}
                 </NavLink>
               ))}
             </div>

@@ -37,14 +37,14 @@ export interface PlatformInfo {
 export const PLATFORMS: PlatformInfo[] = [
   {
     id: 'programming',
-    name: 'Programming',
+    name: 'Technology',
     brand: 'OS Academy Technology',
     path: '/programming',
     kicker: 'Programming',
     tagline: 'Python, AI, security and software engineering',
     description:
       'Learn Python programming, artificial intelligence, cybersecurity, data analysis, application and user-interface development — step through real code line by line, and run real Python in your browser in the debugging exercises and the Exam Hall.',
-    features: ['Python', 'AI Tutor', 'Cyber Security', 'Data Analysis', 'Bug Bounty', 'Exam Hall'],
+    features: ['Python', 'AI Tutor', 'Cybersecurity', 'Data Analysis', 'Bug Bounty', 'Exam Hall'],
     cta: 'Explore Programming',
     requiresAccount: true,
     loginPath: '/programming/login',

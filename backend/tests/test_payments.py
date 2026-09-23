@@ -32,6 +32,7 @@ from backend.app.models import (  # noqa: E402
 )
 from backend.app.payments import jobs  # noqa: E402
 from backend.app.payments.okx import OkxError  # noqa: E402
+from backend.app.payments.processor import ONE_TOKEN  # noqa: E402
 from backend.app.ratelimit import per_account  # noqa: E402
 
 ADDRESS = "TEST-ONLY-RECEIVING-ADDRESS-NOT-A-WALLET"
@@ -383,14 +384,27 @@ def test_a_wrong_amount_goes_to_review(client, amount, kind):
 
 
 def test_an_amount_matching_no_checkout_goes_to_review_with_a_hint(client):
+    """A near miss — the amount an exchange that deducted its fee would send.
+
+    The amount is chosen so it cannot be any checkout's: a checkout's amount
+    is the price plus an identifier in thousandths (amounts.amount_for), so
+    every reserved amount is a whole thousandth above the price, and half a
+    thousandth above it belongs to none of them — not this run's, and not one
+    an earlier test left open. Deriving it from this purchase's own amount
+    instead (price + i, minus a fixed offset) lands back on that grid, where
+    it can collide with another open checkout and be matched to it; that made
+    this test fail about once in seven full runs.
+    """
     user_id, token = buyer(client)
     p = checkout(client, token)
-    # What an exchange that deducts its fee from the amount would deliver.
-    micros = purchase_row(p["id"]).amount_due_micros - 300_000
+    due = purchase_row(p["id"]).amount_due_micros
+    micros = 300 * 1_000_000 + 500          # 300.000500 — below every identifier
+    assert micros < due < micros + ONE_TOKEN, "the near miss must stay within a token of the checkout"
     whole, frac = divmod(micros, 1_000_000)
     dep = deposit(f"{whole}.{frac:06d}")
     poll()
     assert not access(user_id)
+    assert purchase_row(p["id"]).status == "pending", "the near miss was matched to the checkout"
     review = next(r for r in reviews_for() if r.payment_id == payment_for_dep(dep).id)
     assert review.kind in ("unknown_amount", "underpayment")
     assert any(p["id"] in hint for hint in review.detail.get("near_misses", []))

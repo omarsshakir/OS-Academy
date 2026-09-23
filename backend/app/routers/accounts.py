@@ -107,7 +107,8 @@ def register(site: str, payload: RegisterRequest, request: Request, response: Re
         state = "not_required"
     elif emailer.email_available():
         emailer.send_welcome_and_verify(to=user.email_display, name=user.full_name,
-                                        site=site, token=token)
+                                        site=site, token=token,
+                                        base=emailer.page_base(request))
         state = "queued"
     else:
         state = "unavailable"
@@ -145,7 +146,7 @@ def verify_email(site: str, payload: TokenRequest, db: Session = Depends(get_db)
 
 
 @router.post("/verify-email/resend", status_code=status.HTTP_202_ACCEPTED)
-def resend_verification(site: str, user: User = Depends(get_current_user),
+def resend_verification(site: str, request: Request, user: User = Depends(get_current_user),
                         db: Session = Depends(get_db)) -> dict:
     check_site(site)
     if user.email_verified_at is not None:
@@ -160,7 +161,8 @@ def resend_verification(site: str, user: User = Depends(get_current_user),
     token = issue_token(db, user, "verify_email", dt.timedelta(hours=settings.VERIFY_TOKEN_HOURS))
     db.commit()
     emailer.send_verify(to=user.email_display, name=user.full_name,
-                        site=user.site if user.site in settings.SITES else site, token=token)
+                        site=user.site if user.site in settings.SITES else site, token=token,
+                        base=emailer.page_base(request))
     return {"detail": f"We've sent a new verification link to {user.email_display}."}
 
 
@@ -195,9 +197,19 @@ def request_password_reset(site: str, payload: PasswordResetRequest, request: Re
                      target_email=user.email_display, ip=ip)
         db.commit()
         emailer.send_password_reset(to=user.email_display, name=user.full_name or "there",
-                                    site=site, token=token)
+                                    site=site, token=token, base=emailer.page_base(request))
         log.info("password reset requested: user=%s site=%s", user.id, site)
-    return {"detail": GENERIC_RESET.format(minutes=settings.RESET_TOKEN_MINUTES)}
+    answer = {"detail": GENERIC_RESET.format(minutes=settings.RESET_TOKEN_MINUTES)}
+    if emailer.delivery() == "outbox":
+        # Development sends nothing: the message is written to a file. Saying
+        # so is the difference between "it works" and a developer waiting for
+        # an email that was never going to arrive. This sentence depends on
+        # the server's configuration alone — never on whether the address has
+        # an account — so it tells an enumerating caller nothing.
+        answer["delivery"] = (
+            "This server is in development and has no SMTP configured, so the message was "
+            f"written to its outbox ({settings.EMAIL_OUTBOX_DIR}) instead of being sent.")
+    return answer
 
 
 @router.post("/password-reset/confirm", dependencies=[Depends(same_origin)])
