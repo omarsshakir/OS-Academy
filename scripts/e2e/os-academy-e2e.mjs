@@ -533,6 +533,111 @@ try {
     assertClean(guest, 'course discovery');
   });
 
+  await test('the Legal Center publishes every policy, and the pages that ask for consent link to them', async () => {
+    const POLICIES = [
+      ['/legal/terms', 'Terms of Service'],
+      ['/legal/privacy', 'Privacy Policy'],
+      ['/legal/courses', 'Course & Enrollment Policy'],
+      ['/legal/payments', 'Payments & Refund Policy'],
+      ['/legal/exams', 'Examination Policy'],
+      ['/legal/accounts', 'Account & Security Policy'],
+      ['/legal/cookies', 'Cookie & Technology Policy'],
+    ];
+
+    // The landing page offers every policy, and nothing else.
+    await open(guest, '/legal');
+    const centre = await state(guest);
+    expect(centre.h1 === 'Legal Center', `the Legal Center's heading was "${centre.h1}"`);
+    const cards = await guest.$$eval('.os-doc-card', (list) => list.map((a) => ({
+      href: a.getAttribute('href'), title: a.querySelector('.os-doc-card__title')?.textContent.trim(),
+    })));
+    expect(cards.length === POLICIES.length,
+      `the Legal Center offers ${cards.length} policies: ${cards.map((c) => c.title).join(', ')}`);
+    for (const [href, title] of POLICIES) {
+      expect(cards.some((card) => card.href === href && card.title === title),
+        `the Legal Center has no card for ${title} (${href})`);
+    }
+    assertClean(guest, 'legal centre');
+
+    // Each policy renders, names itself, and carries its version and dates.
+    for (const [href, title] of POLICIES) {
+      await open(guest, href);
+      const now = await state(guest);
+      expect(now.h1 === title, `${href} is headed "${now.h1}", not "${title}"`);
+      expect(!now.errorState, `${href} rendered an error state`);
+      expect(now.text.includes('Version 1.0'), `${href} does not carry its version`);
+      expect(/Effective \d+ \w+ \d{4}/.test(now.text), `${href} does not carry an effective date`);
+      expect(/Last updated \d+ \w+ \d{4}/.test(now.text), `${href} does not carry a last-updated date`);
+      // Its contents list must lead somewhere: every entry is a real section.
+      const contents = await guest.evaluate(() => {
+        const links = [...document.querySelectorAll('.os-doc-toc a[href^="#"]')];
+        return {
+          count: links.length,
+          broken: links.map((a) => a.getAttribute('href'))
+            .filter((id) => !document.getElementById(id.slice(1))),
+        };
+      });
+      expect(contents.count > 0, `${href} has no table of contents`);
+      expect(contents.broken.length === 0,
+        `${href} has contents entries pointing at nothing: ${contents.broken.join(', ')}`);
+      assertClean(guest, href);
+    }
+
+    // No policy may claim something the academy does not do. These are the
+    // inventions a generated policy reaches for first.
+    await open(guest, '/legal/cookies');
+    const cookies = await state(guest);
+    for (const invented of ['Google Analytics', 'Meta Pixel', 'Facebook', 'advertising partners']) {
+      expect(!cookies.text.includes(invented),
+        `the cookie policy claims "${invented}", which the academy does not use`);
+    }
+    // ...and it must disclose the ones it does. The audit found the policy
+    // claiming the academy served its own fonts and code while the browser was
+    // fetching typefaces and the Python engine from two other services.
+    for (const disclosed of ['Typefaces', 'Python runtime', 'AI tutor', 'Kurdish speech']) {
+      expect(cookies.text.includes(disclosed),
+        `the cookie policy does not disclose "${disclosed}", which the browser really contacts`);
+    }
+
+    // The three addresses the Legal Center replaced still lead to it.
+    for (const [from, to] of [['/terms', '/legal/terms'], ['/privacy', '/legal/privacy'],
+      ['/refunds', '/legal/payments']]) {
+      await open(guest, from);
+      const landed = await guest.evaluate(() => location.pathname);
+      expect(landed === to, `${from} went to ${landed}, not ${to}`);
+    }
+
+    // The footer reaches every policy, from any page.
+    await open(guest, '/');
+    const footer = await guest.evaluate(() => {
+      const heading = [...document.querySelectorAll('.os-footer__heading')]
+        .find((h) => h.textContent.trim() === 'Legal');
+      return [...(heading?.parentElement?.querySelectorAll('a[href]') ?? [])]
+        .map((a) => a.getAttribute('href'));
+    });
+    expect(footer.includes('/legal'), 'the footer does not link to the Legal Center');
+    for (const [href] of POLICIES) {
+      expect(footer.includes(href), `the footer does not link to ${href}`);
+    }
+
+    // Sign-up asks for consent, and the policies it names can be read first.
+    await signOut(guest);
+    await open(guest, '/signup');
+    const consent = await guest.evaluate(() => {
+      const label = document.querySelector('label[for="signup-terms"]');
+      const box = document.getElementById('signup-terms');
+      return {
+        checked: box?.checked ?? null,
+        text: (label?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        links: [...(label?.querySelectorAll('a[href]') ?? [])].map((a) => a.getAttribute('href')),
+      };
+    });
+    expect(consent.checked === false, 'the sign-up consent box is ticked before the learner ticks it');
+    expect(consent.links.includes('/legal/terms') && consent.links.includes('/legal/privacy'),
+      `sign-up links to ${consent.links.join(', ')}`);
+    assertClean(guest, 'signup consent');
+  });
+
   await test('theme toggle switches and survives a reload', async () => {
     await open(guest, '/');
     const before = await guest.evaluate(() => document.documentElement.dataset.theme);
@@ -1520,6 +1625,12 @@ try {
       const summary = await state(page);
       expect(summary.text.includes('$300.00'), 'the checkout does not show the $300 price');
       expect(summary.text.includes('TEST MODE'), 'test mode is not announced');
+      // What a buyer is agreeing to must be readable before they agree to it.
+      const beforePaying = await page.$$eval('#os-main a[href^="/legal"]',
+        (list) => list.map((a) => a.getAttribute('href')));
+      for (const policy of ['/legal/terms', '/legal/payments', '/legal/privacy']) {
+        expect(beforePaying.includes(policy), `checkout does not link to ${policy} before payment`);
+      }
       await page.evaluate(() => [...document.querySelectorAll('button')]
         .find((b) => b.textContent.includes('Continue to payment')).click());
       await page.waitForSelector('[data-testid="pay-amount"]', { timeout: 30000 });
@@ -2034,7 +2145,9 @@ try {
     };
     // The sign-in pages, as a visitor sees them.
     await signOut(phone);
-    for (const url of ['/login', '/signup', '/programming/login', '/kurdish/login']) await measure(url);
+    for (const url of ['/login', '/signup', '/programming/login', '/kurdish/login',
+      '/legal', '/legal/terms', '/legal/privacy', '/legal/courses', '/legal/payments',
+      '/legal/exams', '/legal/accounts', '/legal/cookies']) await measure(url);
     await signIn(phone, 'turkishLearner', '/turkish');
     for (const url of ['/', '/courses', '/courses/artificial-intelligence', '/courses/learn-kurdish', '/how-it-works',
       '/learning-paths', '/about', '/learning', '/profile', '/settings',

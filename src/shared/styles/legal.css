@@ -1,0 +1,407 @@
+/* ==========================================================================
+   OS Academy — the Legal Center
+   --------------------------------------------------------------------------
+   A reading layout, not a marketing one. Policies are long and are read when
+   somebody needs an answer, so the work here goes into measure, rhythm and
+   navigation rather than into decoration: one accent line, one card style,
+   and a column of text at a comfortable width.
+
+   It uses the academy's own tokens throughout — --os-primary (#3dd9ff),
+   --os-secondary (#7c5cff), --os-on-primary (#06111e) and the light theme's
+   #f7f9fc ground — so the pages follow the theme like every other page and
+   have no colours of their own to keep in step.
+   ========================================================================== */
+@layer components {
+  /* ---- shared page frame ------------------------------------------------ */
+  /* Narrower than a dashboard: a policy is read, and 1400px of text is not
+     read comfortably at any font size. */
+  .os-doc-page {
+    width: min(100% - 2rem, 1180px);
+  }
+
+  /* The shared page header spreads its children apart; a document's stacks. */
+  .os-doc-page .os-page-header {
+    display: block;
+  }
+
+  .os-doc__eyebrow {
+    margin-bottom: 0.4rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--os-primary);
+  }
+
+  .os-doc__lede {
+    max-width: 68ch;
+    margin-top: 0.75rem;
+    font-size: 1.02rem;
+    line-height: 1.65;
+    color: var(--os-text-secondary);
+    overflow-wrap: break-word;
+  }
+
+  /* Version, effective date, last updated — one row, wrapping on a phone. */
+  .os-doc__stamp {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    margin-top: 1.1rem;
+    font-size: 0.82rem;
+    color: var(--os-text-muted);
+  }
+
+  .os-doc__stamp > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .os-doc__stamp > span + span::before {
+    content: "";
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.6;
+  }
+
+  /* ---- the Legal Center landing ----------------------------------------- */
+  .os-doc__pending {
+    margin-bottom: 1.75rem;
+  }
+
+  .os-doc__pending-list {
+    margin: 0.5rem 0 0.75rem 1.1rem;
+    list-style: disc;
+  }
+
+  .os-doc-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  }
+
+  .os-doc-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.9rem;
+    padding: 1.15rem 1.2rem;
+    border: 1px solid var(--os-border);
+    border-radius: var(--os-radius);
+    background: var(--os-surface);
+    color: inherit;
+    text-decoration: none;
+    transition: border-color var(--os-duration) var(--os-ease),
+                transform var(--os-duration) var(--os-ease);
+  }
+
+  .os-doc-card:hover {
+    border-color: var(--os-border-strong);
+    transform: translateY(-2px);
+  }
+
+  .os-doc-card__icon {
+    display: grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: var(--os-radius-sm);
+    background: var(--os-gradient-soft);
+    color: var(--os-primary);
+  }
+
+  .os-doc-card__body {
+    display: block;
+    min-width: 0;
+  }
+
+  .os-doc-card__title {
+    display: block;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--os-text);
+    overflow-wrap: break-word;
+  }
+
+  .os-doc-card__desc {
+    display: block;
+    margin-top: 0.3rem;
+    font-size: 0.88rem;
+    line-height: 1.55;
+    color: var(--os-text-secondary);
+    overflow-wrap: break-word;
+  }
+
+  .os-doc-card__go {
+    margin-top: 0.3rem;
+    color: var(--os-text-muted);
+    flex-shrink: 0;
+  }
+
+  .os-doc-card:hover .os-doc-card__go {
+    color: var(--os-primary);
+  }
+
+  .os-doc__aside {
+    margin-top: 1.75rem;
+  }
+
+  .os-doc__aside-list {
+    margin-top: 0.75rem;
+    display: grid;
+    gap: 0.6rem;
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--os-text-secondary);
+  }
+
+  .os-doc__aside-list strong {
+    color: var(--os-text);
+    font-weight: 600;
+  }
+
+  /* ---- one policy: sidebar + document ----------------------------------- */
+  .os-doc__back {
+    margin-bottom: 1rem;
+  }
+
+  .os-doc__back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    text-decoration: none;
+    font-size: 0.88rem;
+  }
+
+  .os-doc__back-link:hover {
+    text-decoration: underline;
+  }
+
+  .os-doc-layout {
+    display: grid;
+    /* minmax(0, 1fr) rather than the implicit auto: a long heading in the
+       contents must never widen the column and push the document sideways. */
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+
+  .os-doc-side {
+    min-width: 0;
+    display: grid;
+    gap: 0.9rem;
+    align-content: start;
+  }
+
+  .os-doc-side__block {
+    padding: 0.95rem 1rem;
+    border: 1px solid var(--os-border);
+    border-radius: var(--os-radius-sm);
+    background: var(--os-surface-sunken);
+  }
+
+  .os-doc-side__title {
+    margin-bottom: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--os-text-muted);
+  }
+
+  /* Each sidebar list is a <details>: its summary is the control on a phone,
+     and is hidden once the sidebar has room to stand on its own. */
+  .os-doc-fold > summary {
+    cursor: pointer;
+    list-style-position: inside;
+  }
+
+  .os-doc-fold[open] > summary {
+    margin-bottom: 0.5rem;
+  }
+
+  .os-doc-side__list {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .os-doc-side__link {
+    display: block;
+    padding: 0.4rem 0.55rem;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    color: var(--os-text-secondary);
+    text-decoration: none;
+    overflow-wrap: break-word;
+  }
+
+  .os-doc-side__link:hover {
+    background: var(--os-surface-hover);
+    color: var(--os-text);
+  }
+
+  .os-doc-side__link[aria-current="page"] {
+    background: color-mix(in srgb, var(--os-primary) 16%, transparent);
+    color: var(--os-text);
+    font-weight: 600;
+  }
+
+  /* ---- the document ------------------------------------------------------ */
+  .os-doc {
+    min-width: 0;
+    /* The measure. Long policy text is unreadable across a full-width page. */
+    max-width: 74ch;
+  }
+
+  .os-doc__header {
+    padding-bottom: 1.4rem;
+    margin-bottom: 0.5rem;
+    border-bottom: 1px solid var(--os-border);
+  }
+
+  .os-doc__section {
+    padding-top: 1.9rem;
+    /* A heading jumped to from the contents must not sit under the header. */
+    scroll-margin-top: calc(var(--os-header-h) + 1rem);
+  }
+
+  .os-doc__heading {
+    margin-bottom: 0.75rem;
+    font-size: 1.16rem;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    color: var(--os-text);
+    overflow-wrap: break-word;
+  }
+
+  .os-doc__p {
+    margin-bottom: 0.9rem;
+    line-height: 1.72;
+    color: var(--os-text-secondary);
+    overflow-wrap: break-word;
+  }
+
+  .os-doc__list {
+    margin: 0 0 1rem 1.15rem;
+    list-style: disc;
+    display: grid;
+    gap: 0.45rem;
+    line-height: 1.68;
+    color: var(--os-text-secondary);
+  }
+
+  .os-doc__list li {
+    overflow-wrap: break-word;
+  }
+
+  .os-doc__facts-lead {
+    margin-bottom: 0.6rem;
+  }
+
+  .os-doc__facts {
+    margin-bottom: 1.1rem;
+    border: 1px solid var(--os-border);
+    border-radius: var(--os-radius-sm);
+    overflow: hidden;
+  }
+
+  .os-doc__fact {
+    display: grid;
+    /* Stacked by default; two columns once there is room for them. */
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.2rem;
+    padding: 0.7rem 0.9rem;
+  }
+
+  .os-doc__fact + .os-doc__fact {
+    border-top: 1px solid var(--os-border);
+  }
+
+  .os-doc__fact dt {
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--os-text);
+    overflow-wrap: break-word;
+  }
+
+  .os-doc__fact dd {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    color: var(--os-text-secondary);
+    overflow-wrap: break-word;
+  }
+
+  .os-doc__note {
+    margin: 0 0 1.1rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--os-border);
+    border-left: 3px solid var(--os-secondary);
+    border-radius: var(--os-radius-sm);
+    background: var(--os-gradient-soft);
+    font-size: 0.92rem;
+    line-height: 1.65;
+    color: var(--os-text-secondary);
+  }
+
+  .os-doc__note-title {
+    margin-bottom: 0.3rem;
+    font-weight: 700;
+    color: var(--os-text);
+  }
+
+  /* A fact the academy's owner has still to supply. The words say so; the
+     marking is only there to make it easy to find. */
+  .os-doc__gap {
+    padding: 0.05rem 0.35rem;
+    border: 1px dashed var(--os-warning);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--os-warning) 12%, transparent);
+    color: var(--os-text);
+    font-style: italic;
+    overflow-wrap: break-word;
+  }
+
+  .os-doc__footer {
+    margin-top: 2.25rem;
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--os-border);
+    font-size: 0.86rem;
+    line-height: 1.65;
+    color: var(--os-text-muted);
+  }
+
+  /* ---- wide screens ------------------------------------------------------ */
+  @media (min-width: 720px) {
+    .os-doc__fact {
+      grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+      gap: 0.2rem 1rem;
+      align-items: baseline;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .os-doc-layout {
+      grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+      gap: 2.5rem;
+    }
+
+    .os-doc-side {
+      position: sticky;
+      top: calc(var(--os-header-h) + 1.25rem);
+      /* Its own scrollbar, so a long contents list never scrolls the page. */
+      max-height: calc(100vh - var(--os-header-h) - 2.5rem);
+      overflow-y: auto;
+    }
+
+    /* There is room for both lists to simply be there: no control needed. */
+    .os-doc-fold > summary {
+      display: none;
+    }
+  }
+}

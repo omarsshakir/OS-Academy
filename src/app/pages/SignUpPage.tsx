@@ -8,6 +8,7 @@ import { useDocumentTitle } from '@/shared/utilities/hooks';
 import { safeSiteNext, siteOfPath } from './SiteLoginPage';
 import { PasswordField, PASSWORD_RULE } from './authFields';
 import { AREA_LABEL, SITE_COURSE_PAGE } from '@/shared/courses/catalog';
+import { legalPath } from '@/shared/legal/registry';
 
 /**
  * Creating an OS Academy account: /signup, and /programming/signup,
@@ -219,8 +220,9 @@ export default function SignUpPage({ site: given }: { site?: SiteId }) {
               onChange={(event) => setTerms(event.target.checked)}
             />
             <span>
-              I agree to the <Link to="/terms" target="_blank" rel="noreferrer">Terms of Service</Link> and
-              the <Link to="/privacy" target="_blank" rel="noreferrer">Privacy Policy</Link>.
+              I have read and agree to the{' '}
+              <Link to={legalPath('terms')} target="_blank" rel="noreferrer">Terms of Service</Link> and the{' '}
+              <Link to={legalPath('privacy')} target="_blank" rel="noreferrer">Privacy Policy</Link>.
             </span>
           </label>
 

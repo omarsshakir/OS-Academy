@@ -7,6 +7,7 @@ import { AppShell } from '@/shared/layout/AppShell';
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary';
 import { LoadingState } from '@/shared/components/States';
 import { PLATFORMS } from '@/shared/platforms';
+import { LEGACY_LEGAL_PATHS } from '@/shared/legal/registry';
 import { ProgressSyncProvider } from '@/shared/progress/sync';
 import HomePage from '@/app/pages/HomePage';
 import { legacyRedirectRoutes } from './legacyRedirects';
@@ -27,7 +28,8 @@ const SignUpPage = lazy(() => import('@/app/pages/SignUpPage'));
 const ForgotPasswordPage = lazy(() => import('@/app/pages/PasswordResetPages').then((m) => ({ default: m.ForgotPasswordPage })));
 const ResetPasswordPage = lazy(() => import('@/app/pages/PasswordResetPages').then((m) => ({ default: m.ResetPasswordPage })));
 const VerifyEmailPage = lazy(() => import('@/app/pages/VerifyEmailPage'));
-const LegalPage = lazy(() => import('@/app/pages/LegalPage'));
+const LegalCenterPage = lazy(() => import('@/app/pages/legal/LegalCenterPage'));
+const LegalDocumentPage = lazy(() => import('@/app/pages/legal/LegalDocumentPage'));
 const CoursesPage = lazy(() => import('@/app/pages/CoursesPage'));
 const CourseDetailPage = lazy(() => import('@/app/pages/CourseDetailPage'));
 const HowItWorksPage = lazy(() => import('@/app/pages/AcademyPages').then((m) => ({ default: m.HowItWorksPage })));
@@ -98,9 +100,14 @@ export default function App() {
               <Route path="admin/enrollments" element={<Page area="admin-enrollments"><AdminEnrollmentsPage /></Page>} />
               <Route path="admin/audit" element={<Page area="admin-audit"><AdminAuditPage /></Page>} />
               <Route path="admin/payments" element={<Page area="admin-payments"><AdminPaymentsPage /></Page>} />
-              <Route path="terms" element={<Page area="legal"><LegalPage kind="terms" /></Page>} />
-              <Route path="privacy" element={<Page area="legal"><LegalPage kind="privacy" /></Page>} />
-              <Route path="refunds" element={<Page area="legal"><LegalPage kind="refunds" /></Page>} />
+              {/* The Legal Center. One document per policy, all of them under /legal;
+                  the three paths it replaced redirect, because they are linked
+                  from outside the application. */}
+              <Route path="legal" element={<Page area="legal"><LegalCenterPage /></Page>} />
+              <Route path="legal/:slug" element={<Page area="legal"><LegalDocumentPage /></Page>} />
+              {LEGACY_LEGAL_PATHS.map(([from, to]) => (
+                <Route key={from} path={from.slice(1)} element={<Navigate to={to} replace />} />
+              ))}
 
               {/* Each course's account pages, reachable without a session: the same account, in the course's colours. */}
               {PLATFORMS.flatMap((platform) => [

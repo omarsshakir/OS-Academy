@@ -15,6 +15,7 @@ import {
   startCheckout, submitTxHash, type Catalogue, type Product, type Purchase,
 } from '@/shared/commerce/api';
 import { CopyField, QrCode } from '@/shared/commerce/components';
+import { legalPath } from '@/shared/legal/registry';
 
 /**
  * /checkout/:slug             the order summary, and "Continue to payment"
@@ -181,8 +182,11 @@ export function CheckoutPage() {
             <CreditCard size={18} aria-hidden /> {busy ? 'Preparing…' : 'Continue to payment'}
           </button>
           <p className="os-hint">
-            By continuing you accept the <Link className="os-link" to="/terms">Terms of Service</Link> and
-            the <Link className="os-link" to="/refunds">Refund Policy</Link>.
+            By continuing you accept the{' '}
+            <Link className="os-link" to={legalPath('terms')}>Terms of Service</Link> and the{' '}
+            <Link className="os-link" to={legalPath('payments')}>Payments &amp; Refund Policy</Link>. Your
+            information is handled as described in the{' '}
+            <Link className="os-link" to={legalPath('privacy')}>Privacy Policy</Link>.
           </p>
         </>
       )}

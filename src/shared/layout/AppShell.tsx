@@ -9,6 +9,7 @@ import { ThemeToggle } from '@/shared/components/ThemeToggle';
 import { useAccount, useSignedInSites } from '@/shared/auth/AuthProvider';
 import { AVAILABLE } from '@/shared/courses/catalog';
 import { PLATFORM_BY_ID, areaFromPath, type PlatformId } from '@/shared/platforms';
+import { LEGAL_DOCUMENTS, LEGAL_ROOT, legalPath } from '@/shared/legal/registry';
 import { useNotifications } from '@/shared/progress/notifications';
 import { cx, initials } from '@/shared/utilities/format';
 import { readRaw, writeRaw } from '@/shared/utilities/storage';
@@ -656,7 +657,13 @@ function Footer({ compact }: { compact: boolean }) {
       links: [['English', '/courses/learn-english'], ['Turkish', '/courses/learn-turkish'], ['Kurdish', '/courses/learn-kurdish'], ['Coming soon', '/courses?category=languages']],
     },
     { title: 'Account', links: [['Sign in', '/login'], ['My Learning', '/learning'], ['Profile', '/profile'], ['Settings', '/settings']] },
-    { title: 'Legal', links: [['Terms of Service', '/terms'], ['Privacy Policy', '/privacy'], ['Refund Policy', '/refunds']] },
+    {
+      title: 'Legal',
+      links: [
+        ['Legal Center', LEGAL_ROOT],
+        ...LEGAL_DOCUMENTS.map((doc) => [doc.shortTitle, legalPath(doc.slug)] as [string, string]),
+      ],
+    },
   ];
 
   return (

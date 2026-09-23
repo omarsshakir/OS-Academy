@@ -22,6 +22,53 @@ export function useDocumentTitle(title: string | undefined) {
   }, [title]);
 }
 
+/** The description index.html ships with, restored when a page that set its own leaves. */
+const BASE_DESCRIPTION = document.querySelector('meta[name="description"]')?.getAttribute('content') ?? '';
+
+/**
+ * Gives one page its own meta description and canonical address.
+ *
+ * For the pages people arrive at from a search rather than from inside the
+ * application — the policies, above all — where the shared description of the
+ * whole academy says nothing useful about the page in front of them. The
+ * elements are restored on the way out, so a page that sets nothing keeps the
+ * document's own.
+ *
+ * `canonicalPath` is a path, not a URL: the origin is whatever the page is
+ * being served from, which is what makes the same build correct in
+ * development, on a staging host and in production.
+ */
+export function useDocumentMeta({ description, canonicalPath }:
+{ description?: string; canonicalPath?: string }) {
+  useEffect(() => {
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    if (description) {
+      if (!meta) {
+        meta = document.createElement('meta');
+        meta.name = 'description';
+        document.head.appendChild(meta);
+      }
+      meta.setAttribute('content', description);
+    }
+
+    let link: HTMLLinkElement | null = null;
+    if (canonicalPath) {
+      link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+      if (!link) {
+        link = document.createElement('link');
+        link.rel = 'canonical';
+        document.head.appendChild(link);
+      }
+      link.href = new URL(canonicalPath, window.location.origin).toString();
+    }
+
+    return () => {
+      if (description && meta && BASE_DESCRIPTION) meta.setAttribute('content', BASE_DESCRIPTION);
+      link?.remove();
+    };
+  }, [description, canonicalPath]);
+}
+
 /** Closes a popover when the pointer goes down outside it, or on Escape. */
 export function useDismiss(ref: RefObject<HTMLElement>, open: boolean, onDismiss: () => void) {
   useEffect(() => {

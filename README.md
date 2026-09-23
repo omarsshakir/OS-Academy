@@ -918,17 +918,45 @@ Run it on the real server, top to bottom.
 - [ ] `PAYMENT_TOKEN=USDT`, `PAYMENT_NETWORK=TRC20`
 - [ ] `payments-check` prints PASSED
 - [ ] `go-live-check` passes everything except the controlled purchase (exit code 3)
-- [ ] final Terms, Privacy and Refund text replaces the drafts in `src/app/pages/LegalPage.tsx`;
-      legal, tax and OKX-terms review done
 - [ ] health alerts reach a person
 - [ ] controlled real staff purchase confirmed; OKX deposit, enrollment and ledger verified
       (steps 23–26); payment verification stayed server-side throughout
 
+**Legal — owner decisions, not server checks**
+
+Everything above is verified by running something. Nothing in this section is: each item is a
+decision only the academy's owner can make, and no command will tell you it is done. The software
+is complete without them — the Legal Center is built, tested and consistent with the application —
+but the policies it publishes are not, and they say so in plain sight until these are settled.
+
+- [ ] `OWNER` in `src/shared/legal/types.ts` is filled in: the operating entity, a contact address
+      for legal and privacy enquiries, a postal address if one is published, the governing law and
+      the place disputes are heard, and the commercial refund terms. Each gap is printed in the
+      policy text as `[… — to be provided]`, and `/legal` lists what is outstanding, until it is
+- [ ] the refund terms in `OWNER.refundTerms` are the terms the academy will actually honour — not
+      a figure copied from another site. The Payments & Refund Policy describes the mechanics
+      (a refund is recorded by an administrator and paid by hand; the application holds no key that
+      can move funds) and takes its commercial terms from this one value
+- [ ] the retention period for financial records is established from the tax and accounting law of
+      the place the academy operates in, and stated in the Privacy Policy, which currently says the
+      period is outstanding rather than inventing one
+- [ ] liability and warranty wording reviewed. The Terms disclaim warranties and preserve liability
+      that cannot be excluded; they deliberately contain no liability cap, because none has been
+      approved
+- [ ] the whole Legal Center reviewed by a qualified legal adviser, and the tax position and the
+      exchange's own terms reviewed, before payments are taken from the public
+
+These documents were written and audited against the source code, so they describe this application
+accurately. That is not the same as legal review, and being accurate about the software does not
+make them correct for any jurisdiction. Do not treat an audit — by a person or by a tool — as a
+substitute for advice from someone qualified to give it, and do not claim compliance with any law,
+standard or certification that has not actually been assessed.
+
 **Final GO criteria.** Production is **not** GO until the real VPS, the production PostgreSQL, the
 domain, HTTPS, nginx, the systemd services, SMTP, the redeployed Cloudflare Workers and the
 production environment are all verified; the OKX configuration is validated (`payments-check`
-PASSED); `go-live-check` exits 0 after the controlled purchase; and a backup has been restored in a
-drill. Until then: **NO-GO — infrastructure prerequisites not yet validated.** Only then set
+PASSED); `go-live-check` exits 0 after the controlled purchase; a backup has been restored in a
+drill; and every item under **Legal** above is settled. Until then: **NO-GO — infrastructure prerequisites not yet validated.** Only then set
 `PAYMENTS_ENABLED=true` for the public and announce the courses.
 
 ---
@@ -1066,6 +1094,26 @@ questions per level, 40 drawn at random per attempt, 45 minutes, pass mark 60%, 
 the answer key never reaches the browser before the paper is handed in, and a handed-in paper is kept
 as a record. AIGoPath's Exam Hall draws 30 questions from `backend/questions.json`.
 
+### The Legal Center
+
+`/legal` holds every policy: Terms of Service, Privacy, Course & Enrollment, Payments & Refunds,
+Examination, Account & Security, and Cookies & Technology. `/terms`, `/privacy` and `/refunds`
+redirect into it.
+
+| To change | Edit |
+|---|---|
+| the wording of one policy | `src/shared/legal/documents/<slug>.ts` |
+| the version and the two dates (all pages share them) | `LEGAL_VERSION`, `LEGAL_EFFECTIVE_DATE`, `LEGAL_LAST_UPDATED` in `src/shared/legal/types.ts` |
+| the operating entity, contact address, governing law, refund terms | `OWNER` in `src/shared/legal/types.ts` |
+| a number a policy quotes (paper size, pass mark, payment window …) | `FACTS` in `src/shared/legal/types.ts`, beside the setting it mirrors |
+| which policies exist, and their order | `LEGAL_DOCUMENTS` in `src/shared/legal/registry.ts` |
+
+Every field of `OWNER` is `null` until the owner supplies it. A policy that needs one writes
+`{{token}}`, and the page prints a visible `[… — to be provided]` in its place rather than
+inventing a company name, an address or a refund window; the Legal Center lists what is outstanding
+until the last one is filled in. `FACTS` mirrors the defaults in `backend/app/config.py` — change a
+setting on your server and change it there too, or the policy quotes a number that is no longer true.
+
 ### Security model, in short
 
 argon2id password hashes; short-lived access tokens in memory and a rotating httpOnly, `SameSite`
@@ -1078,8 +1126,8 @@ does not stop direct, non-browser calls.
 ### Where things are
 
 ```
-src/app/          routes, home, sign-in and sign-up, courses and checkout, legal pages, admin payments
-src/shared/       the shell, design system, auth clients, accounts console, progress sync
+src/app/          routes, home, sign-in and sign-up, courses and checkout, Legal Center, admin payments
+src/shared/       the shell, design system, auth clients, accounts console, progress sync, legal/
 src/AIGoPath/  src/TurkishPath/  src/EnglishPath/  src/KurdishPath/   the four courses
 public/           static files per course and the brand logos
 backend/          FastAPI server (app/), migrations (alembic/), manage.py, worker.py, backup.py,

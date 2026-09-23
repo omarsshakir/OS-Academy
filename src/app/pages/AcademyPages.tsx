@@ -4,6 +4,7 @@ import { useDocumentTitle } from '@/shared/utilities/hooks';
 import { COURSE_BY_SLUG, TECHNOLOGY_COURSES, type Course } from '@/shared/courses/catalog';
 import { CourseVisual, accentStyle, levelRange } from '@/shared/courses/components';
 import { useCatalogue } from '@/shared/courses/useCatalogue';
+import { LEGAL_ROOT, legalPath } from '@/shared/legal/registry';
 import {
   EnrollmentJourney, FinalCta, HowItWorks, LearningLevels, SectionHead, WhyAcademy,
 } from '@/app/academy/sections';
@@ -60,9 +61,10 @@ export function HowItWorksPage() {
               <li>One technology enrollment opens every technology course.</li>
             </ul>
             <p className="os-hint mt-4">
-              <Link className="os-link" to="/terms">Terms of Service</Link> ·{' '}
-              <Link className="os-link" to="/refunds">Refund Policy</Link> ·{' '}
-              <Link className="os-link" to="/privacy">Privacy Policy</Link>
+              <Link className="os-link" to={legalPath('terms')}>Terms of Service</Link> ·{' '}
+              <Link className="os-link" to={legalPath('payments')}>Payments &amp; Refunds</Link> ·{' '}
+              <Link className="os-link" to={legalPath('courses')}>Course &amp; Enrollment</Link> ·{' '}
+              <Link className="os-link" to={LEGAL_ROOT}>Legal Center</Link>
             </p>
           </div>
         </div>

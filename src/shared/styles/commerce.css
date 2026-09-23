@@ -29,26 +29,6 @@
     text-underline-offset: 2px;
   }
 
-  .os-legal__section {
-    margin-bottom: 1.8rem;
-  }
-
-  .os-legal__placeholder {
-    margin-top: 0.5rem;
-    padding: 0.75rem 1rem;
-    border: 1px dashed var(--os-border-strong);
-    border-radius: var(--os-radius-sm);
-    color: var(--os-text-muted);
-    font-style: italic;
-  }
-
-  .os-legal__facts {
-    margin: 0.75rem 0 0 1.2rem;
-    list-style: disc;
-    color: var(--os-text-secondary);
-    line-height: 1.6;
-  }
-
   /* ---- course catalogue --------------------------------------------------------- */
   .os-course-grid {
     display: grid;
