@@ -28,7 +28,7 @@ export const courses: LegalDocument = {
           'Each course is its own course. It has its own curriculum, its own dashboard, its own progress and '
           + 'its own place in the navigation, and it is named the same way everywhere in the academy.' },
         { kind: 'facts', lead: 'Technology', rows: [
-          ['Python Programming', 'The Python curriculum, its Concept Clarity library, and the Concept Fusion '
+          ['Python Programming Basics', 'The Python curriculum, its Concept Clarity library, and the Concept Fusion '
             + 'practice track, which is part of this course rather than a course of its own.'],
           ['Artificial Intelligence', 'Its own curriculum and Concept Clarity library.'],
           ['Cybersecurity', 'Its own curriculum and Concept Clarity library.'],
@@ -55,7 +55,7 @@ export const courses: LegalDocument = {
           'You buy an enrolment; an enrolment opens one or more courses. On the technology side one enrolment '
           + 'opens all six technology courses together. Each language course is sold on its own.' },
         { kind: 'facts', rows: [
-          ['Technology', 'One enrolment opens Python Programming, Artificial Intelligence, Cybersecurity, '
+          ['Technology', 'One enrolment opens Python Programming Basics, Artificial Intelligence, Cybersecurity, '
             + 'Data Analysis, Application Development and User Interface Development.'],
           ['English', 'One enrolment opens the English course.'],
           ['Turkish', 'One enrolment opens the Turkish course.'],

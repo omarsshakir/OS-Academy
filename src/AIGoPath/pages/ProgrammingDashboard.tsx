@@ -180,7 +180,7 @@ export default function ProgrammingDashboard({ course }: { course?: ProgrammingC
                   ) : (
                     <>
                       Pick a course to start.{' '}
-                      <Link className="nav-link is-active" to="/programming/python-basics">Python Programming →</Link>
+                      <Link className="nav-link is-active" to="/programming/python-basics">Python Programming Basics →</Link>
                     </>
                   )}
                 </p>

@@ -108,7 +108,7 @@ export function LearningPathsPage() {
       <section className="ac-section" aria-labelledby="tech-path-title">
         <div className="os-container">
           <SectionHead id="tech-path-title" eyebrow="Technology" title="Start with Python, then specialise">
-            Python Programming starts from zero. Every specialist course builds on it — choose the one that
+            Python Programming Basics starts from zero. Every specialist course builds on it — choose the one that
             matches your goal, or take them all: one enrollment opens every technology course.
           </SectionHead>
           <div className="ac-path">

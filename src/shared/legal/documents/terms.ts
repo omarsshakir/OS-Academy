@@ -47,7 +47,7 @@ export const terms: LegalDocument = {
           'OS Academy is an online learning platform. It provides structured educational courses, the '
           + 'practice environments that go with them, assessments, and a record of your progress.' },
         { kind: 'list', lead: 'The technology courses are:', items: [
-          'Python Programming — including its Concept Clarity library and its Concept Fusion practice track.',
+          'Python Programming Basics — including its Concept Clarity library and its Concept Fusion practice track.',
           'Artificial Intelligence.',
           'Cybersecurity.',
           'Data Analysis.',

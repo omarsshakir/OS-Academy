@@ -133,9 +133,9 @@ def test_an_unknown_course_is_not_a_waitlist(client):  # noqa: F811
 # the announced roadmap
 # --------------------------------------------------------------------------
 #
-# Forty-three subjects the academy has announced and does not teach. What makes
-# every one of them safe is structural rather than cosmetic: no product reaches
-# them, so no enrollment can, so no learner can open one however they ask.
+# Seven subjects the academy has announced and does not teach. What makes every
+# one of them safe is structural rather than cosmetic: no product reaches them,
+# so no enrollment can, so no learner can open one however they ask.
 AVAILABLE_TODAY = {
     "python-programming", "artificial-intelligence", "cybersecurity", "data-analysis",
     "application-development", "user-interface-development",
@@ -143,12 +143,16 @@ AVAILABLE_TODAY = {
 }
 
 ROADMAP_FAMILIES = {
-    "technology": 11,     # 9 announced here + web-development and automation from 0007
-    "engineering": 10,
-    "design": 5,
-    "business": 6,
-    "languages": 11,      # 8 announced here + arabic, german and spanish from 0007
+    "technology": 4,      # web-development, automation, mobile-app-development, robotics
+    "languages": 3,       # arabic, spanish, persian
 }
+
+# The thirty-six subjects revision 0009 withdrew. None of them is a course any
+# more, which has to mean gone rather than hidden.
+WITHDRAWN = (
+    "ux-ui-design", "project-management", "cloud-computing", "learn-japanese",
+    "learn-german", "electrical-engineering", "business-analytics", "game-development",
+)
 
 
 def catalogue(client):  # noqa: F811
@@ -175,6 +179,56 @@ def test_the_roadmap_is_grouped_into_families(client):  # noqa: F811
         if course["status"] == "coming_soon":
             counts[course["category"]] = counts.get(course["category"], 0) + 1
     assert counts == ROADMAP_FAMILIES, counts
+
+
+def test_the_catalogue_is_the_approved_sixteen(client):  # noqa: F811
+    """Ten technology courses and six languages, in two families and no others.
+
+    An empty family is worse than a missing one: it offers a learner a filter
+    that finds nothing.
+    """
+    rows = catalogue(client)
+    assert len(rows) == 16, sorted(rows)
+    families = {}
+    for course in rows.values():
+        families[course["category"]] = families.get(course["category"], 0) + 1
+    assert families == {"technology": 10, "languages": 6}, families
+
+
+def test_a_withdrawn_course_is_gone_rather_than_hidden(client):  # noqa: F811
+    """Not listed, not addressable, not on a waitlist, not buyable."""
+    _id, token = learner(client)
+    rows = catalogue(client)
+    for slug in WITHDRAWN:
+        assert slug not in rows, f"{slug} is still in the catalogue"
+        assert client.get(f"/api/commerce/products/{slug}").status_code == 404, slug
+        # Asking to be told about a course that no longer exists is a 404, not
+        # a row quietly written against nothing.
+        asked = client.post("/api/programming/commerce/waitlist", headers=auth(token),
+                            json={"course": slug})
+        assert asked.status_code == 404, f"{slug} accepted a waitlist request"
+        refused = client.post("/api/programming/commerce/checkout", headers=auth(token),
+                              json={"product": slug})
+        assert refused.status_code in (404, 422), f"{slug} reached checkout"
+    client.cookies.clear()
+
+
+def test_python_keeps_its_slug_and_wears_its_new_name(client):  # noqa: F811
+    """The rename is a display change; the slug is what an entitlement resolves
+    through, and moving it would move every enrollment with it."""
+    python = catalogue(client)["python-programming"]
+    assert python["title"] == "Python Programming Basics", python["title"]
+    assert python["status"] == "available"
+    assert python["products"] == ["aigopath", "python-programming"], python["products"]
+
+
+def test_robotics_is_browsed_under_technology(client):  # noqa: F811
+    """It was announced as an engineering course; Engineering is withdrawn, so
+    the family it is filed under has to be one the catalogue still offers."""
+    robotics = catalogue(client)["robotics"]
+    assert robotics["category"] == "technology", robotics["category"]
+    assert robotics["status"] == "coming_soon"
+    assert robotics["products"] == []
 
 
 def test_every_course_has_a_unique_slug_and_a_description(client):  # noqa: F811
@@ -216,7 +270,7 @@ def test_no_announced_course_carries_route_segments(client):  # noqa: F811
 def test_a_newly_announced_course_takes_a_waitlist_and_grants_nothing(client):  # noqa: F811
     from backend.app.enrollment import courses_for_user
     user_id, token = learner(client)
-    for slug in ("robotics", "learn-japanese", "ux-ui-design", "project-management"):
+    for slug in ("robotics", "mobile-app-development", "learn-persian", "learn-arabic"):
         joined = client.post("/api/programming/commerce/waitlist", headers=auth(token),
                              json={"course": slug})
         assert joined.status_code == 201, f"{slug}: {joined.text}"

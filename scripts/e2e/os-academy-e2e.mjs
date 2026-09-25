@@ -477,7 +477,7 @@ try {
     const now = await state(guest);
     expect(now.h1 === 'Learn skills that build your future', `hero heading was "${now.h1}"`);
     for (const text of ['Learn. Practice. Build. Master.', 'Explore courses', 'How OS Academy works',
-      'Python Programming', 'Artificial Intelligence', 'Cybersecurity', 'Data Analysis',
+      'Python Programming Basics', 'Artificial Intelligence', 'Cybersecurity', 'Data Analysis',
       'Learn Turkish', 'Learn English', 'Learn Kurdish', 'Coming soon']) {
       expect(now.text.toUpperCase().includes(text.toUpperCase()), `home page is missing "${text}"`);
     }
@@ -511,7 +511,7 @@ try {
     await open(guest, '/courses?q=python');
     // An individual technology course costs $100; $300 is the bundle.
     await guest.waitForFunction(() => document.body.innerText.includes('$100'), { timeout: 30000 });
-    expect(await guest.$('#os-main a[href="/courses/python-programming"]'), 'searching for python does not list Python Programming');
+    expect(await guest.$('#os-main a[href="/courses/python-programming"]'), 'searching for python does not list Python Programming Basics');
     expect(!(await guest.$('#os-main a[href="/courses/learn-turkish"]')), 'searching for python lists Learn Turkish');
 
     await open(guest, '/courses?category=languages');
@@ -710,9 +710,9 @@ try {
       const body = await answer.json();
       return { price: body.price_usd, courses: (body.courses ?? []).map((c) => c.slug) };
     });
-    expect(single.price === '100.00', `Python Programming costs ${single.price}`);
+    expect(single.price === '100.00', `Python Programming Basics costs ${single.price}`);
     expect(single.courses.join() === 'python-programming',
-      `Python Programming opens ${single.courses.join(', ')}`);
+      `Python Programming Basics opens ${single.courses.join(', ')}`);
 
     // The saving is stated on the course page, and must be the arithmetic the
     // catalogue actually supports: six at $100 against $300 together.
@@ -758,8 +758,14 @@ try {
     // The roadmap is browsed by family, not as one undifferentiated list.
     const families = await guest.evaluate(() => [...document.querySelectorAll('.ac-segmented__item')]
       .map((b) => b.textContent.trim()));
-    for (const family of ['Technology', 'Engineering', 'Design', 'Business', 'Languages']) {
+    for (const family of ['Technology', 'Languages']) {
       expect(families.includes(family), `the catalogue offers no ${family} filter: ${families.join(', ')}`);
+    }
+    // And offers no filter that finds nothing: a family the academy withdrew
+    // must not survive as an empty tab.
+    for (const withdrawn of ['Engineering', 'Design', 'Business']) {
+      expect(!families.includes(withdrawn),
+        `the catalogue still offers a ${withdrawn} filter: ${families.join(', ')}`);
     }
 
     // A course from each new family is announced, and every one of them is
@@ -770,20 +776,33 @@ try {
       return body.courses.filter((c) => c.status === 'coming_soon')
         .map((c) => ({ slug: c.slug, category: c.category, products: c.products }));
     });
-    for (const slug of ['robotics', 'ux-ui-design', 'project-management', 'cloud-computing',
-      'learn-japanese']) {
+    for (const slug of ['robotics', 'mobile-app-development', 'web-development',
+      'automation', 'learn-persian']) {
       const found = announced.find((c) => c.slug === slug);
       expect(found, `${slug} is not announced in the catalogue`);
       expect(found.products.length === 0, `${slug} is sold by ${found.products.join(', ')}`);
     }
     const byFamily = {};
     for (const course of announced) byFamily[course.category] = (byFamily[course.category] ?? 0) + 1;
-    for (const family of ['technology', 'engineering', 'design', 'business', 'languages']) {
+    for (const family of ['technology', 'languages']) {
       expect((byFamily[family] ?? 0) > 0, `nothing is announced under ${family}`);
     }
+    expect(Object.keys(byFamily).every((family) => ['technology', 'languages'].includes(family)),
+      `something is announced outside the two families: ${Object.keys(byFamily).join(', ')}`);
 
-    // An engineering course must not be labelled a language, which is what the
-    // old two-family assumption would have done.
+    // The withdrawn courses are gone from the catalogue, not merely unlisted:
+    // the API does not serve them and their pages are not there to be found.
+    const withdrawn = ['ux-ui-design', 'project-management', 'cloud-computing',
+      'learn-japanese', 'learn-german', 'electrical-engineering'];
+    const stillThere = await guest.evaluate(async (slugs) => {
+      const answer = await fetch('/api/commerce/courses');
+      const known = new Set((await answer.json()).courses.map((c) => c.slug));
+      return slugs.filter((slug) => known.has(slug));
+    }, withdrawn);
+    expect(stillThere.length === 0, `withdrawn courses are still in the catalogue: ${stillThere.join(', ')}`);
+
+    // A technology course must not be labelled a language, which is what a
+    // `category === 'languages' ? … : …` read backwards would do.
     await open(guest, '/courses/robotics');
     const kicker = await guest.evaluate(() =>
       document.querySelector('#os-main .ac-eyebrow')?.textContent?.trim() ?? '');
@@ -1156,7 +1175,7 @@ try {
   });
 
   await test('the course-selection page offers six courses, and Concept Fusion is part of one', async () => {
-    const COURSES = ['Python Programming', 'Artificial Intelligence', 'Cybersecurity',
+    const COURSES = ['Python Programming Basics', 'Artificial Intelligence', 'Cybersecurity',
       'Data Analysis', 'Application Development', 'User Interface Development'];
     await open(student, '/programming');
     const grid = await student.evaluate(() => {
@@ -1178,18 +1197,18 @@ try {
     expect(!grid.links.some((href) => href?.includes('clarity')),
       'a concept library is offered as a course');
 
-    // It is still reachable, inside Python Programming, with its levels.
+    // It is still reachable, inside Python Programming Basics, with its levels.
     await open(student, '/programming/python-basics', { heading: false });
     const inPython = await student.evaluate(() => {
       const section = [...document.querySelectorAll('aside.os-sidebar .os-nav-group')]
-        .find((group) => group.getAttribute('aria-label') === 'Python Programming');
+        .find((group) => group.getAttribute('aria-label') === 'Python Programming Basics');
       return [...(section?.querySelectorAll('a[href]') ?? [])].map((a) => ({
         href: a.getAttribute('href'), label: a.querySelector('.os-nav-link__label')?.textContent?.trim(),
       }));
     });
     const fusion = inPython.find((item) => item.href === '/programming/concept-fusion');
     expect(fusion && fusion.label === 'Concept Fusion',
-      `Python Programming's navigation offers: ${inPython.map((i) => i.label).join(', ')}`);
+      `Python Programming Basics's navigation offers: ${inPython.map((i) => i.label).join(', ')}`);
 
     await open(student, '/programming/concept-fusion', { heading: false });
     await student.waitForSelector('.level-card', { timeout: 45000 });
@@ -1198,9 +1217,9 @@ try {
       fs.readFileSync(path.join(ROOT, 'src', 'generated', 'programming-catalog.json'), 'utf8'),
     ).categories['concept-fusion'].length;
     expect(levels === catalogue, `Concept Fusion shows ${levels} levels, catalogue says ${catalogue}`);
-    // And it is read as part of Python Programming, not as a course of its own.
+    // And it is read as part of Python Programming Basics, not as a course of its own.
     const belongs = await student.evaluate(() => document.querySelector('aside.os-sidebar .os-identity__name')?.textContent?.trim());
-    expect(belongs === 'Python Programming', `Concept Fusion's sidebar is titled "${belongs}"`);
+    expect(belongs === 'Python Programming Basics', `Concept Fusion's sidebar is titled "${belongs}"`);
     assertClean(student, 'course selection');
   });
 
@@ -1221,7 +1240,7 @@ try {
     const pythonLevels = JSON.parse(
       fs.readFileSync(path.join(ROOT, 'src', 'generated', 'programming-catalog.json'), 'utf8'),
     ).categories['python-basics'].length;
-    expect(cards === pythonLevels, `Python Programming shows ${cards} levels, catalogue says ${pythonLevels}`);
+    expect(cards === pythonLevels, `Python Programming Basics shows ${cards} levels, catalogue says ${pythonLevels}`);
     expect(pythonLevels > 200, `catalogue only lists ${pythonLevels} Python levels`);
     await student.click('.open-lesson-btn');
     await student.waitForFunction(() => (document.querySelector('.panel-title')?.textContent ?? '').trim().length > 0, { timeout: 20000 });
@@ -1242,13 +1261,13 @@ try {
         .map((el) => el.textContent?.trim()),
       links: [...document.querySelectorAll('aside.os-sidebar a[href]')].map((a) => a.getAttribute('href')),
     }));
-    // One name per course: the catalogue calls it Python Programming, so the
+    // One name per course: the catalogue calls it Python Programming Basics, so the
     // course's own pages do too.
-    expect(scoped.identity === 'Python Programming', `the sidebar is titled "${scoped.identity}"`);
+    expect(scoped.identity === 'Python Programming Basics', `the sidebar is titled "${scoped.identity}"`);
     // The course's own section is headed with the course's own name, and the
     // rest of the learner's courses are "Your courses" — never "your other
     // technology courses", which made six courses read as one.
-    expect(scoped.groups.includes('Python Programming'), `sidebar groups: ${scoped.groups.join(', ')}`);
+    expect(scoped.groups.includes('Python Programming Basics'), `sidebar groups: ${scoped.groups.join(', ')}`);
     expect(scoped.groups.includes('Your courses'), `sidebar groups: ${scoped.groups.join(', ')}`);
     expect(!scoped.groups.some((title) => /technology/i.test(title ?? '')),
       `a sidebar group still groups the courses: ${scoped.groups.join(', ')}`);
@@ -1294,7 +1313,7 @@ try {
     // head three of them differently ("Python Basics", "Cyber Security",
     // "User Interface"), so one course wore two names on one screen.
     const OFFICIAL = {
-      'python-basics': 'Python Programming',
+      'python-basics': 'Python Programming Basics',
       'artificial-intelligence': 'Artificial Intelligence',
       'cyber-security': 'Cybersecurity',
       'data-analysis': 'Data Analysis',
@@ -1335,7 +1354,7 @@ try {
 
   await test('each technology course has its own progress page', async () => {
     const seen = [];
-    for (const [course, title] of [['python-basics', 'Python Programming'],
+    for (const [course, title] of [['python-basics', 'Python Programming Basics'],
       ['cyber-security', 'Cybersecurity'], ['data-analysis', 'Data Analysis']]) {
       await open(student, `/programming/${course}/progress`, { heading: false });
       const page = await student.evaluate(() => ({
@@ -2422,7 +2441,7 @@ try {
     const context = await browser.createBrowserContext();
     const page = await newPage(context);
     try {
-      // This account bought Python Programming and Cybersecurity. The other
+      // This account bought Python Programming Basics and Cybersecurity. The other
       // four technology courses are not theirs and must not be listed: an
       // enrollment names its courses, and the browser must not fall back to
       // "everything this site teaches".

@@ -668,7 +668,7 @@ function Footer({ compact }: { compact: boolean }) {
     {
       title: 'Technology',
       links: [
-        ['Python Programming', '/courses/python-programming'], ['Artificial Intelligence', '/courses/artificial-intelligence'],
+        ['Python Programming Basics', '/courses/python-programming'], ['Artificial Intelligence', '/courses/artificial-intelligence'],
         ['Cybersecurity', '/courses/cybersecurity'], ['Data Analysis', '/courses/data-analysis'],
         ['Application Development', '/courses/application-development'], ['UI Development', '/courses/user-interface-development'],
       ],

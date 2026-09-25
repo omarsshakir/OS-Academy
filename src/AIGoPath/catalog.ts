@@ -43,7 +43,7 @@ export interface ProgrammingCategory {
   /**
    * A track that is part of another course rather than a course of its own.
    * Concept Fusion is a second way through the Python syllabus, so it belongs
-   * inside Python Programming and is never offered as a seventh course.
+   * inside Python Programming Basics and is never offered as a seventh course.
    */
   partOf?: ProgrammingCategoryId;
 }
@@ -51,7 +51,7 @@ export interface ProgrammingCategory {
 export const PROGRAMMING_CATEGORIES: ProgrammingCategory[] = [
   {
     id: 'python-basics',
-    title: 'Python Programming',
+    title: 'Python Programming Basics',
     image: 'python.png',
     emoji: '🐍',
     description:
@@ -115,7 +115,7 @@ export const PROGRAMMING_CATEGORIES: ProgrammingCategory[] = [
   },
   {
     id: 'concept-clarity',
-    title: 'Concept Clarity — Python Programming',
+    title: 'Concept Clarity — Python Programming Basics',
     image: 'clean-code.png',
     emoji: '💠',
     description:

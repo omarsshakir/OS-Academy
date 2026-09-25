@@ -28,7 +28,6 @@ const ACCENTS: Record<VisualKind, [string, string]> = {
   english: ['#fb7185', '#60a5fa'],
   kurdish: ['#fbbf24', '#34d399'],
   arabic: ['#34d399', '#fbbf24'],
-  german: ['#facc15', '#f87171'],
   spanish: ['#fb923c', '#facc15'],
   // An announced course, in the academy's own colours rather than a
   // subject's: it has no identity of its own yet.
@@ -49,7 +48,6 @@ const WORD: Partial<Record<VisualKind, { text: string; sub: string; rtl?: boolea
   english: { text: 'Hello', sub: '/həˈləʊ/' },
   kurdish: { text: 'سڵاو', sub: 'ڕ · ڵ · ێ · ۆ', rtl: true },
   arabic: { text: 'مرحبا', sub: 'أ · ب · ت · ث', rtl: true },
-  german: { text: 'Hallo', sub: 'ä · ö · ü · ß' },
   spanish: { text: 'Hola', sub: 'á · é · ñ · ¿' },
 };
 

@@ -1047,7 +1047,7 @@ end-to-end suite.
   one enrollment per account and product; a payment and a grant for the same product leave one row.
   Revoking keeps the row and the learner's progress; granting again restores the same row.
 - **Products, not pages, are sold.** The Technology product (`aigopath`, $300) opens all six technology
-  courses — Python Programming, Artificial Intelligence, Cybersecurity, Data Analysis, Application
+  courses — Python Programming Basics, Artificial Intelligence, Cybersecurity, Data Analysis, Application
   Development and User Interface Development; Turkish, English and Kurdish are one product each.
   Every course page, file and API call is checked on the server
   (`enrollment.has_course_access`); the web app only chooses which door to show.

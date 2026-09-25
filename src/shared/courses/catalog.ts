@@ -16,26 +16,23 @@ import type { PlatformId } from '@/shared/platforms';
  * the server at run time (/api/commerce/products), never from here.
  *
  * A future course is added here with `status: 'coming-soon'` and no product;
- * nothing else in the site needs to change.
+ * nothing else in the site needs to change. A course that is withdrawn is
+ * removed from here and from the `courses` table together — a card the
+ * catalogue cannot reach is worse than no card at all.
  */
 
 /**
  * The families the catalogue is browsed by.
  *
- * Technology and Languages are what the academy teaches today. Engineering,
- * Design and Business exist because the roadmap does: announcing twenty
- * subjects under "Technology" would tell a learner nothing about where the
- * academy is going.
+ * Two, because the academy teaches two: what it builds with, and what it
+ * speaks. Everything announced belongs to one of them, so the catalogue never
+ * offers a filter that finds nothing.
  */
-export type CourseCategory =
-  | 'technology' | 'engineering' | 'design' | 'business' | 'languages';
+export type CourseCategory = 'technology' | 'languages';
 
 /** How each family is named to learners, in the catalogue and on a course. */
 export const CATEGORY_LABEL: Record<CourseCategory, string> = {
   technology: 'Technology',
-  engineering: 'Engineering',
-  design: 'Design',
-  business: 'Business',
   languages: 'Languages',
 };
 
@@ -44,15 +41,15 @@ export const CATEGORY_LABEL: Record<CourseCategory, string> = {
  *
  * A language course says "Language"; everything else says what it is about.
  * Written once because it used to be a `category === 'technology' ? … : …`
- * ternary repeated in six places, which would have labelled every engineering
- * course a language the moment the catalogue grew past two families.
+ * ternary repeated in six places, which read the family as a two-way switch
+ * rather than asking it what it is.
  */
 export const courseKicker = (course: Course): string =>
   (course.category === 'languages' ? 'Language' : course.topic);
 export type CourseStatus = 'available' | 'coming-soon';
 export type CourseVisual =
   | 'python' | 'applications' | 'interface' | 'ai' | 'security' | 'data' | 'web' | 'automation'
-  | 'turkish' | 'english' | 'kurdish' | 'arabic' | 'german' | 'spanish'
+  | 'turkish' | 'english' | 'kurdish' | 'arabic' | 'spanish'
   /**
    * An announced course that has no artwork yet: the card draws its gradient
    * and nothing else. Deliberately plain — a roadmap item should not look as
@@ -178,7 +175,7 @@ const MODULES = '#modules';
 const technology: Course[] = [
   {
     slug: 'python-programming',
-    title: 'Python Programming',
+    title: 'Python Programming Basics',
     tagline: 'From your first line of code to confident, idiomatic Python.',
     summary: 'Learn Python step by step — predict what code does, step through it line by line, then learn the professional practice around it.',
     overview: [
@@ -281,7 +278,7 @@ const technology: Course[] = [
       'Data analysts moving into machine learning',
       'Developers adding AI features to their applications',
     ],
-    prerequisites: ['Comfortable Python (the Python Programming course covers it)', 'Basic maths: averages, percentages, simple algebra'],
+    prerequisites: ['Comfortable Python (the Python Programming Basics course covers it)', 'Basic maths: averages, percentages, simple algebra'],
     modules: [
       ...modulesOf('artificial-intelligence', [
       ['AI Foundations', ['Foundations'], 'What AI can and cannot do, data and features, a first model built by hand, baselines, overfitting and honest evaluation.'],
@@ -337,7 +334,7 @@ const technology: Course[] = [
       'Learners starting a path towards a security career',
       'IT staff who want to understand security from the inside',
     ],
-    prerequisites: ['Comfortable Python (the Python Programming course covers it)'],
+    prerequisites: ['Comfortable Python (the Python Programming Basics course covers it)'],
     modules: [
       ...modulesOf('cyber-security', [
       ['Security Foundations', ['Security Foundations'], 'Confidentiality, integrity and availability, risk, threat modelling, defence in depth, least privilege and the attacker mindset.'],
@@ -392,7 +389,7 @@ const technology: Course[] = [
       'Programmers moving into data roles',
       'Students who need analysis for research or projects',
     ],
-    prerequisites: ['Comfortable Python (the Python Programming course covers it)'],
+    prerequisites: ['Comfortable Python (the Python Programming Basics course covers it)'],
     modules: [
       ...modulesOf('data-analysis', [
       ['Data Analysis Foundations', ['Data Foundations'], 'Asking a precise question, measurement scales, reading CSV files, tidy data, averages, spread, distributions, outliers and grouping.'],
@@ -445,7 +442,7 @@ const technology: Course[] = [
       'Developers who want practical application patterns',
       'Anyone automating work with their own tools',
     ],
-    prerequisites: ['Comfortable Python (the Python Programming course covers it)'],
+    prerequisites: ['Comfortable Python (the Python Programming Basics course covers it)'],
     modules: [
       ...modulesOf('applications', [
       ['Application Architecture', ['Architecture'], 'Layers, separating logic from input and output, domain models, dependencies as parameters, configuration, error design, logging and a walking skeleton.'],
@@ -498,7 +495,7 @@ const technology: Course[] = [
       'Developers building internal tools and dashboards',
       'Learners interested in interaction and interface design',
     ],
-    prerequisites: ['Comfortable Python (the Python Programming course covers it)'],
+    prerequisites: ['Comfortable Python (the Python Programming Basics course covers it)'],
     modules: [
       ...modulesOf('user-interface', [
       ['Interface Foundations', ['UI Foundations'], 'Model-view-update, the box model, distributing space, spacing scales, visual hierarchy, colour contrast, type scale, design tokens and dark themes.'],
@@ -724,7 +721,6 @@ const languages: Course[] = [
   ...(
     [
       ['learn-arabic', 'Learn Arabic', 'arabic', 'Arabic'],
-      ['learn-german', 'Learn German', 'german', 'German'],
       ['learn-spanish', 'Learn Spanish', 'spanish', 'Spanish'],
     ] as const
   ).map(([slug, title, visual, language]): Course => ({
@@ -763,86 +759,15 @@ const languages: Course[] = [
  * be describing a course nobody has written.
  */
 const ROADMAP: Array<[CourseCategory, string, string, string, string, string[]]> = [
-  // ---- technology ----------------------------------------------------------
   ['technology', 'mobile-app-development', 'Mobile App Development', 'Mobile Development',
     'Building applications for phones and tablets.', ['mobile', 'android', 'ios', 'apps']],
-  ['technology', 'cloud-computing', 'Cloud Computing', 'Cloud',
-    'Running and scaling software on cloud infrastructure.', ['cloud', 'aws', 'azure', 'infrastructure']],
-  ['technology', 'devops', 'DevOps', 'DevOps',
-    'Automating the path from code to running service.', ['devops', 'ci', 'cd', 'deployment']],
-  ['technology', 'software-engineering', 'Software Engineering', 'Software Engineering',
-    'Designing, building and maintaining software as a discipline.', ['software engineering', 'architecture', 'craft']],
-  ['technology', 'database-engineering', 'Database Engineering', 'Databases',
-    'Designing, querying and operating databases.', ['database', 'sql', 'data modelling']],
-  ['technology', 'network-engineering', 'Network Engineering', 'Networking',
-    'Designing and operating the networks systems run on.', ['network', 'routing', 'infrastructure']],
-  ['technology', 'operating-systems', 'Operating Systems', 'Operating Systems',
-    'How an operating system manages memory, processes and files.', ['operating systems', 'linux', 'kernel']],
-  ['technology', 'algorithms-and-data-structures', 'Algorithms & Data Structures', 'Algorithms',
-    'The structures and methods behind efficient programs.', ['algorithms', 'data structures', 'complexity']],
-  ['technology', 'computer-networks', 'Computer Networks', 'Networking',
-    'How machines talk to each other, protocol by protocol.', ['computer networks', 'tcp', 'protocols']],
-
-  // ---- engineering ---------------------------------------------------------
-  ['engineering', 'engineering', 'Engineering', 'Engineering',
-    'Engineering thinking: systems, mathematics, design and technical problem solving.',
-    ['engineering', 'systems', 'design', 'mathematics']],
-  ['engineering', 'electrical-engineering', 'Electrical Engineering', 'Electrical Engineering',
-    'Circuits, power and electrical systems.', ['electrical', 'circuits', 'power']],
-  ['engineering', 'electronics', 'Electronics', 'Electronics',
-    'Components, circuits and the boards built from them.', ['electronics', 'circuits', 'components']],
-  ['engineering', 'mechanical-engineering', 'Mechanical Engineering', 'Mechanical Engineering',
-    'Mechanics, materials and machines.', ['mechanical', 'mechanics', 'materials']],
-  ['engineering', 'robotics', 'Robotics', 'Robotics',
+  ['technology', 'robotics', 'Robotics', 'Robotics',
     'Machines that sense, decide and move.', ['robotics', 'control', 'automation']],
-  ['engineering', 'embedded-systems', 'Embedded Systems', 'Embedded Systems',
-    'Software written for the hardware it runs on.', ['embedded', 'firmware', 'microcontroller']],
-  ['engineering', 'internet-of-things', 'Internet of Things', 'Internet of Things',
-    'Connected devices, and the systems that collect from them.', ['iot', 'devices', 'sensors']],
-  ['engineering', 'computer-engineering', 'Computer Engineering', 'Computer Engineering',
-    'Where computer hardware and software meet.', ['computer engineering', 'hardware', 'architecture']],
-  ['engineering', 'systems-engineering', 'Systems Engineering', 'Systems Engineering',
-    'Designing whole systems, and the parts that must fit together.', ['systems engineering', 'requirements']],
-  ['engineering', 'industrial-engineering', 'Industrial Engineering', 'Industrial Engineering',
-    'Processes, operations and making work more efficient.', ['industrial', 'operations', 'process']],
-
-  // ---- design --------------------------------------------------------------
-  ['design', 'ux-ui-design', 'UX/UI Design', 'UX & UI Design',
-    'Designing interfaces around what people are trying to do.', ['ux', 'ui', 'design', 'usability']],
-  ['design', 'product-design', 'Product Design', 'Product Design',
-    'Taking a product from a problem to something people use.', ['product design', 'product', 'prototyping']],
-  ['design', 'graphic-design', 'Graphic Design', 'Graphic Design',
-    'Composition, type and colour in visual communication.', ['graphic design', 'typography', 'layout']],
-  ['design', '3d-design', '3D Design', '3D Design',
-    'Modelling, texturing and rendering in three dimensions.', ['3d', 'modelling', 'rendering']],
-  ['design', 'game-development', 'Game Development', 'Game Development',
-    'Building games: mechanics, engines and interaction.', ['game development', 'games', 'engine']],
-
-  // ---- business ------------------------------------------------------------
-  ['business', 'business-analytics', 'Business Analytics', 'Business Analytics',
-    'Reading business data and deciding what it means.', ['business analytics', 'analytics', 'reporting']],
-  ['business', 'project-management', 'Project Management', 'Project Management',
-    'Planning work, tracking it and delivering it.', ['project management', 'planning', 'delivery']],
-  ['business', 'entrepreneurship', 'Entrepreneurship', 'Entrepreneurship',
-    'Starting something, and the work of keeping it running.', ['entrepreneurship', 'startup', 'business']],
-  ['business', 'digital-marketing', 'Digital Marketing', 'Digital Marketing',
-    'Reaching an audience online and measuring whether it worked.', ['digital marketing', 'marketing', 'seo']],
-  ['business', 'technical-writing', 'Technical Writing', 'Technical Writing',
-    'Explaining technical work so that somebody else can act on it.', ['technical writing', 'documentation']],
-  ['business', 'research-skills', 'Research Skills', 'Research Skills',
-    'Finding sources, judging them and building an argument.', ['research', 'sources', 'method']],
 ];
 
 /** The languages the academy has announced but does not teach yet. */
 const ROADMAP_LANGUAGES: Array<[string, string]> = [
   ['learn-persian', 'Persian'],
-  ['learn-french', 'French'],
-  ['learn-italian', 'Italian'],
-  ['learn-russian', 'Russian'],
-  ['learn-japanese', 'Japanese'],
-  ['learn-korean', 'Korean'],
-  ['learn-chinese', 'Chinese'],
-  ['learn-portuguese', 'Portuguese'],
 ];
 
 /** One announced course, with nothing in it that has not been written yet. */
