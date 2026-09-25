@@ -135,7 +135,7 @@ export const accounts: LegalDocument = {
           'If you think someone has access to your account, change your password first — that ends their '
           + 'sessions — and then write to us so we can check what was done under it.' },
         { kind: 'text', text:
-          'If you find a security weakness in OS Academy, please report it to {{contactEmail}} rather than '
+          'If you find a security weakness in OS Academy, please report it to {{contactEmail|us}} rather than '
           + 'demonstrating it. Tell us what you found and how to reproduce it, and give us a reasonable time '
           + 'to fix it before telling anyone else.' },
         { kind: 'list', lead: 'When you report in good faith, we ask that you:', items: [
@@ -183,7 +183,8 @@ export const accounts: LegalDocument = {
       heading: '9. Contact',
       blocks: [
         { kind: 'text', text:
-          'Write to {{contactEmail}} from the address your account is registered to. Never send your password, '
+          'Write to {{contactEmail|us}} from the address your account is registered to. Never send your '
+          + 'password, '
           + 'a wallet private key or a seed phrase to anyone, including to us: we will never ask for them, and '
           + 'we never need them.' },
       ],

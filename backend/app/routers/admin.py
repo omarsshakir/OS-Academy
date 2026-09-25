@@ -39,7 +39,7 @@ from ..schemas import (
     AdminOverview, AdminPasswordReset, AdminUserCreate, AdminUserDetail,
     AdminUserRow, AdminUserUpdate, AuditRow, SiteCount, TopicStat, as_utc,
 )
-from ..enrollment import grant_admin_created
+from ..enrollment import grant, grant_admin_created
 from ..security import hash_password, password_problems
 
 router = APIRouter(prefix="/api/{site}/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -337,7 +337,26 @@ def create_user(site: str, payload: AdminUserCreate, request: Request,
     record_audit(db, actor=admin, action="user.created", target_email=user.email_display,
                  detail={"role": user.role, "site": user.site, "course": course_site},
                  ip=client_ip(request), site=course_site or site)
-    if payload.grant_access and course_site:
+    if payload.courses:
+        # Named courses win: each one becomes its own enrollment, so revoking
+        # any of them later leaves the others exactly as they were.
+        wanted = list(dict.fromkeys(payload.courses))
+        products = {p.slug: p for p in db.scalars(
+            select(Product).where(Product.slug.in_(wanted)))}
+        missing = [slug for slug in wanted if slug not in products]
+        if missing:
+            raise HTTPException(status_code=422,
+                                detail=f"No such course: {', '.join(missing)}.")
+        closed = [slug for slug, p in products.items()
+                  if p.status != "active" or not p.published]
+        if closed:
+            raise HTTPException(status_code=422,
+                                detail=f"Not available to grant: {', '.join(sorted(closed))}.")
+        for slug in wanted:
+            grant(db, user=user, product=products[slug], source="admin_granted",
+                  reason="Granted when the account was created.", actor=admin,
+                  ip=client_ip(request))
+    elif payload.grant_access and course_site:
         grant_admin_created(db, user, admin, "accounts console", ip=client_ip(request),
                             site=course_site)
     db.commit()

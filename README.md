@@ -931,8 +931,13 @@ but the policies it publishes are not, and they say so in plain sight until thes
 
 - [ ] `OWNER` in `src/shared/legal/types.ts` is filled in: the operating entity, a contact address
       for legal and privacy enquiries, a postal address if one is published, the governing law and
-      the place disputes are heard, and the commercial refund terms. Each gap is printed in the
-      policy text as `[… — to be provided]`, and `/legal` lists what is outstanding, until it is
+      the place disputes are heard, and the commercial refund terms. The published pages do **not**
+      advertise these gaps — each token carries a neutral fallback (`{{contactEmail|us}}`), so an
+      unset value reads as ordinary prose rather than a placeholder. Run
+      `pendingOwnerDetails()` from `src/shared/legal/types.ts` to list what is still unset
+- [ ] a governing-law and jurisdiction clause is added to the Terms once the jurisdiction is
+      settled. There is none today: the Terms deliberately carry no such clause rather than a
+      placeholder standing in for one
 - [ ] the refund terms in `OWNER.refundTerms` are the terms the academy will actually honour — not
       a figure copied from another site. The Payments & Refund Policy describes the mechanics
       (a refund is recorded by an administrator and paid by hand; the application holds no key that
@@ -995,6 +1000,26 @@ drill; and every item under **Legal** above is settled. Until then: **NO-GO — 
 | `npm run test:load` | concurrent load on the examination API |
 | `npm run test:payments-load` | concurrent checkouts and racing payment workers |
 | `npm run check:portability` | case-exact imports and other Windows → Linux pitfalls |
+
+### A known intermittent in the end-to-end suite
+
+`npm run test:e2e` occasionally fails one test with `Navigation timeout of 30000 ms exceeded`, and a
+different test each time. It is **pre-existing and environmental, not a regression**: three
+consecutive runs at a clean checkout produced one such failure, in a test unrelated to any change.
+
+What has been ruled out, so the next person does not repeat it:
+
+- **Leaked browser contexts.** Every context the harness opens is closed, including those inside
+  `finally` blocks.
+- **Server errors.** The server log for a failing run carries no 500, no `OperationalError` and no
+  `database is locked`. The only traceback is a Windows `ConnectionResetError` from
+  `_ProactorBasePipeTransport._call_connection_lost` — asyncio noise when a browser context tears
+  down mid-request, a symptom rather than a cause.
+
+The remaining suspicion is socket handling under many short-lived Chrome contexts on Windows'
+proactor event loop. It has not been chased further because the fix is not obvious and the
+alternatives — longer timeouts, added waits, retries — would hide it rather than solve it. Re-run
+the suite; if the same test fails twice in a row, that is a real failure and not this.
 
 On PostgreSQL (a new, empty database whose name contains `os_academy_test`):
 

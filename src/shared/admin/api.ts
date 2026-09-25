@@ -126,6 +126,8 @@ export interface NewAccount {
   /** The course a learner is enrolled in as the account is made. */
   site?: string;
   grant_access: boolean;
+  /** Products to enroll the new account in: individual courses, or a bundle. */
+  courses?: string[];
   must_change_password: boolean;
   admin_note: string;
 }

@@ -10,6 +10,16 @@ import { ApiError, SITE_CLIENTS, type SiteId } from '@/shared/auth/api';
  * this file that could report a payment as made.
  */
 
+/** A course as the server describes it: what it is, and whether it is open. */
+export interface ProductCourse {
+  slug: string;
+  site: SiteId;
+  title: string;
+  description: string;
+  category: string;
+  status: 'available' | 'coming_soon' | string;
+}
+
 export interface Product {
   slug: string;
   site: SiteId;
@@ -21,6 +31,12 @@ export interface Product {
   price_usd: string;
   currency: string;
   on_sale: boolean;
+  /**
+   * The courses this product opens — one for an individual course, six for
+   * the Technology Complete Bundle. The server decides it; nothing in the
+   * browser works it out from a slug.
+   */
+  courses?: ProductCourse[];
 }
 
 export interface PaymentsInfo {
@@ -126,6 +142,26 @@ export const submitTxHash = (site: SiteId, id: string, txHash: string) =>
 
 export const resendVerification = (site: SiteId) =>
   client(site).request<{ detail: string }>(`/api/${site}/auth/verify-email/resend`, { method: 'POST' });
+
+/**
+ * The waitlist for a course that is announced but not open.
+ *
+ * Interest, never a transaction: joining takes no money, grants no access and
+ * promises no date. Any site's door will do — the list belongs to the account,
+ * not to the environment the learner happened to be in when they asked.
+ */
+export const getWaitlist = (site: SiteId) =>
+  client(site).request<{ courses: string[] }>(`/api/${site}/commerce/waitlist`);
+
+export const joinWaitlist = (site: SiteId, course: string) =>
+  client(site).request<{ course: string; waiting: boolean }>(`/api/${site}/commerce/waitlist`, {
+    method: 'POST', body: { course },
+  });
+
+export const leaveWaitlist = (site: SiteId, course: string) =>
+  client(site).request<void>(`/api/${site}/commerce/waitlist/${encodeURIComponent(course)}`, {
+    method: 'DELETE',
+  });
 
 /** Open for payment: the learner may still pay into this checkout. */
 export const isOpen = (p: Purchase) => ['pending', 'detected', 'confirming'].includes(p.status);

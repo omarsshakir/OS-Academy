@@ -335,6 +335,28 @@
     color: var(--os-text);
   }
 
+  /* An unread notification carries a dot. The state is also in the text the
+     menu announces, so the dot is emphasis rather than the only signal. */
+  .os-menu__item[data-read="false"] {
+    position: relative;
+    color: var(--os-text);
+  }
+
+  .os-menu__item[data-read="false"]::after {
+    content: "";
+    position: absolute;
+    top: 0.85rem;
+    right: 0.6rem;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--os-primary);
+  }
+
+  .os-menu__item[data-read="false"] .os-list-item__icon {
+    color: var(--os-primary);
+  }
+
   .os-menu__sep {
     height: 1px;
     margin: 0.3rem 0.2rem;

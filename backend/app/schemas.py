@@ -254,6 +254,14 @@ class AdminUserCreate(BaseModel):
     # an administrator always have (recorded as an admin-granted enrollment).
     # False creates the account without access: it can then buy the course.
     grant_access: bool = True
+    # The courses to open, named by the product that sells each one: any of
+    # the individual courses, the Technology Complete Bundle, a language. An
+    # administrator picks as many as the learner should have, and each becomes
+    # its own recorded enrollment.
+    #
+    # Left empty, `site` and grant_access decide as they always did, so every
+    # existing caller keeps working.
+    courses: list[str] = Field(default_factory=list, max_length=24)
 
     @field_validator("full_name")
     @classmethod
@@ -535,6 +543,20 @@ class AdminExamAttemptRow(BaseModel):
 
 
 # ------------------------------------------------------------- commerce ---
+class WaitlistRequest(BaseModel):
+    """Asking to be told when a course opens. A slug, and nothing else."""
+    course: str = Field(min_length=1, max_length=64)
+
+
+class CourseOut(BaseModel):
+    slug: str
+    site: str
+    title: str
+    description: str
+    category: str
+    status: str
+
+
 class ProductOut(BaseModel):
     slug: str
     site: str
@@ -546,6 +568,9 @@ class ProductOut(BaseModel):
     price_usd: str
     currency: str
     on_sale: bool
+    # The courses this product opens: one for an individual course, six for the
+    # Technology Complete Bundle. The server decides; the browser displays.
+    courses: list[CourseOut] = []
 
 
 class EnrollmentOut(BaseModel):

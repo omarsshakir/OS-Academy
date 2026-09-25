@@ -158,7 +158,7 @@ function CreateUserDialog({ open, courses, onClose, onCreated }: {
   onCreated: () => void;
 }) {
   const blank = {
-    name: '', email: '', role: 'student' as 'student' | 'admin', course: '',
+    name: '', email: '', role: 'student' as 'student' | 'admin', courses: [] as string[],
     mode: 'generate' as 'generate' | 'manual', password: '', mustChange: true, note: '',
   };
   const [form, setForm] = useState(blank);
@@ -190,10 +190,12 @@ function CreateUserDialog({ open, courses, onClose, onCreated }: {
       password,
       full_name: form.name.trim(),
       role: form.role,
-      grant_access: form.role === 'student' && Boolean(form.course),
+      grant_access: false,
       must_change_password: form.mustChange,
       admin_note: form.note.trim(),
-      ...(form.role === 'student' && form.course ? { site: courses.find((c) => c.slug === form.course)?.site } : {}),
+      // Each chosen course becomes its own enrollment, so any one of them can
+      // be revoked later without touching the rest.
+      ...(form.role === 'student' && form.courses.length > 0 ? { courses: form.courses } : {}),
     };
     try {
       const created = await adminApi.createUser(account);
@@ -278,32 +280,60 @@ function CreateUserDialog({ open, courses, onClose, onCreated }: {
             onChange={(e) => change('email', e.target.value)} />
           <span className="os-hint">One account per address, for the whole academy.</span>
         </div>
-        <div className="adm-two">
-          <div className="os-field">
-            <label className="os-label" htmlFor="new-role">Role</label>
-            <select id="new-role" className="os-input" value={form.role}
-              onChange={(e) => change('role', e.target.value as 'student' | 'admin')}>
-              <option value="student">Learner</option>
-              <option value="admin">Administrator</option>
-            </select>
-          </div>
-          <div className="os-field">
-            <label className="os-label" htmlFor="new-course">Course</label>
-            <select id="new-course" className="os-input" value={form.course} disabled={form.role === 'admin'}
-              onChange={(e) => change('course', e.target.value)}>
-              <option value="">No course yet</option>
-              {courses.filter((c) => c.available).map((c) => (
-                <option key={c.slug} value={c.slug}>{courseName(c)}</option>
-              ))}
-            </select>
-            <span className="os-hint">
-              {form.role === 'admin' ? 'Administrators open every course.'
-                : form.course && coursesOpenedBy(form.course).length > 1
-                  ? `Opens all ${coursesOpenedBy(form.course).length} technology courses.`
-                  : 'More courses can be granted from the account afterwards.'}
-            </span>
-          </div>
+        <div className="os-field">
+          <label className="os-label" htmlFor="new-role">Role</label>
+          <select id="new-role" className="os-input" value={form.role}
+            onChange={(e) => change('role', e.target.value as 'student' | 'admin')}>
+            <option value="student">Learner</option>
+            <option value="admin">Administrator</option>
+          </select>
         </div>
+
+        {/*
+          Courses, one tick each. The old control was a single dropdown whose
+          only technology entry opened all six at once, so an administrator
+          could not give somebody Python without also giving them the other
+          five. Every course an administrator can grant is listed here, the
+          bundle among them, and any combination is a valid answer.
+        */}
+        {form.role === 'admin' ? (
+          <p className="os-hint">Administrators open every course; there is nothing to choose.</p>
+        ) : (
+          <fieldset className="adm-fieldset" id="new-courses">
+            <legend className="os-label">Courses</legend>
+            <div className="adm-checklist">
+              {courses.filter((c) => c.available).map((c) => {
+                const opens = coursesOpenedBy(c.slug);
+                const bundle = opens.length > 1;
+                return (
+                  <label key={c.slug} className="adm-check" data-bundle={bundle ? 'true' : 'false'}>
+                    <input
+                      type="checkbox"
+                      value={c.slug}
+                      checked={form.courses.includes(c.slug)}
+                      onChange={(e) => change('courses', e.target.checked
+                        ? [...form.courses, c.slug]
+                        : form.courses.filter((slug) => slug !== c.slug))}
+                    />
+                    <span className="min-w-0">
+                      <span className="adm-check__name">{courseName(c)}</span>
+                      {bundle && (
+                        <span className="adm-check__meta">
+                          A bundle: opens {opens.length} courses — {opens.join(', ')}
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            <span className="os-hint">
+              {form.courses.length === 0
+                ? 'No course yet — the account can be given one at any time, or buy one.'
+                : `${form.courses.length} selected. More can be granted or revoked afterwards.`}
+            </span>
+          </fieldset>
+        )}
 
         <fieldset className="adm-fieldset">
           <legend className="os-label">Password</legend>

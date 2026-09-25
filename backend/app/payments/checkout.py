@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..config import settings
-from ..enrollment import has_course_access, record_event
+from ..enrollment import courses_for_user, courses_of_product, record_event
 from ..models import PAYABLE_STATES, Product, Purchase, User, utcnow
 from . import amounts
 
@@ -51,8 +51,24 @@ def open_checkout(db: Session, *, user: User, site: str, product: Product, ip: s
     if product.site != site or not user.can_open(site):
         raise _refuse(status.HTTP_400_BAD_REQUEST,
                       f"{brand} is bought from its own course page.")
-    if has_course_access(db, user, site):
-        raise _refuse(status.HTTP_409_CONFLICT, "Your account already includes this course.")
+    # Whether this purchase would grant anything.
+    #
+    # Site access is the wrong question now that six technology courses share
+    # /programming and are sold separately: owning Python Programming gives
+    # site access, which would have refused a Cybersecurity checkout as a
+    # duplicate. The right question is about the COURSES this product opens —
+    # refuse only when the account already holds every one of them.
+    granted = courses_of_product(db, product)
+    if not granted:
+        # A product that opens nothing cannot be sold; taking money for it
+        # would buy the learner no course at all.
+        raise _refuse(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                      "This course cannot be bought yet.")
+    held = courses_for_user(db, user)
+    if all(slug in held for slug in granted):
+        raise _refuse(status.HTTP_409_CONFLICT,
+                      "Your account already includes this course." if len(granted) == 1
+                      else "Your account already includes every course in this bundle.")
     if (settings.EMAIL_VERIFICATION_REQUIRED and user.signup_source == "self"
             and user.email_verified_at is None):
         raise _refuse(status.HTTP_403_FORBIDDEN,

@@ -8,6 +8,7 @@ import {
 import {
   CourseCard, CourseVisual, EnrollPanel, LevelTrack, accentStyle, levelRange,
 } from '@/shared/courses/components';
+import { NotifyMe } from '@/shared/courses/NotifyMe';
 import { useCatalogue } from '@/shared/courses/useCatalogue';
 import { EnrollmentJourney } from '@/app/academy/sections';
 
@@ -194,6 +195,10 @@ function UpcomingCourse({ course }: { course: Course }) {
               <h1 className="ac-course__title">{course.title}</h1>
               <p className="ac-course__tagline">{course.tagline}</p>
               {course.overview.map((paragraph) => <p key={paragraph} className="ac-course__p">{paragraph}</p>)}
+              {/* The one thing this page can honestly offer: to say when the
+                  course opens. There is no product behind it, so there is no
+                  checkout here and nothing to pay. */}
+              <NotifyMe course={course} />
               <div className="ac-hero__actions">
                 <Link to={`/courses?category=${course.category}`} className="os-btn os-btn--primary os-btn--lg">
                   See available {course.category === 'technology' ? 'technology' : 'language'} courses

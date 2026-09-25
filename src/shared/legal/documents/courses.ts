@@ -165,7 +165,7 @@ export const courses: LegalDocument = {
       blocks: [
         { kind: 'text', text:
           'For anything about a course you hold, or one you expected to hold and do not, write to '
-          + '{{contactEmail}} from the address your account is registered to, and say which course it '
+          + '{{contactEmail|us}} from the address your account is registered to, and say which course it '
           + 'concerns.' },
       ],
     },

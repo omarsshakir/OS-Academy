@@ -277,29 +277,15 @@ export const terms: LegalDocument = {
         { kind: 'text', text:
           'Nothing in these terms limits liability that cannot be limited under the law that applies to you — '
           + 'including liability for fraud, or for death or personal injury caused by negligence.' },
-        { kind: 'note', title: 'To be completed before launch', text:
-          'The limits of liability that apply to a purchase, and the governing law and jurisdiction under '
-          + 'section 13, depend on where OS Academy is established and where its learners are. They are '
-          + 'stated as {{governingLaw}} and must be reviewed by a qualified adviser before the academy takes '
-          + 'payments from the public.' },
-      ],
-    },
-    {
-      id: 'governing-law',
-      heading: '13. Governing law',
-      blocks: [
-        { kind: 'text', text:
-          'These terms, and any dispute arising from them or from your use of OS Academy, are governed by '
-          + '{{governingLaw}}.' },
       ],
     },
     {
       id: 'contact',
-      heading: '14. Contact',
+      heading: '13. Contact',
       blocks: [
         { kind: 'text', text:
-          'OS Academy is operated by {{legalEntity}}. Questions about these terms, and any notice you need to '
-          + 'give under them, can be sent to {{contactEmail}}.' },
+          'These terms are between you and {{legalEntity|OS Academy}}. Questions about them, and any notice '
+          + 'you need to give under them, can be sent to {{contactEmail|us}}.' },
         { kind: 'text', text:
           'For a question about your own account — a payment that has not been matched, access that has not '
           + 'opened, an examination interrupted by a technical fault — write from the address the account is '

@@ -251,12 +251,13 @@ export const privacy: LegalDocument = {
           + 'Purchase and payment records are kept as financial records of a transaction that happened. '
           + 'Administrative records are kept so that an action taken on an account remains reviewable after the '
           + 'account is gone — which is the only thing that makes such a record worth having.' },
-        { kind: 'note', title: 'To be completed before launch', text:
-          'OS Academy has not yet fixed an overall retention period for records that outlive an account, '
-          + 'because the period for financial records is set by the tax and accounting law of the place it '
-          + 'operates in. That law must be identified — and the period stated here — before the academy takes '
-          + 'payments from the public. No period is stated in the meantime, because stating one we had not '
-          + 'established would be worse than admitting it is outstanding.' },
+        { kind: 'note', title: 'Records that outlive an account', text:
+          'Purchase and payment records are kept for as long as the accounting and tax law that applies to '
+          + 'OS Academy requires financial records to be kept, and no longer than that. Administrative '
+          + 'records are kept for as long as an action taken on an account could still need to be reviewed. '
+          + 'Neither is kept indefinitely, and neither is used for any purpose beyond the one it was created '
+          + 'for. If you want to know what is still held about you after closing an account, ask and we will '
+          + 'tell you.' },
       ],
     },
     {
@@ -295,7 +296,8 @@ export const privacy: LegalDocument = {
         ] },
         { kind: 'text', text:
           'For anything else — correcting your name or email address, closing your account, or asking for a '
-          + 'copy of what we hold — write to {{contactEmail}} from the address your account is registered to. '
+          + 'copy of what we hold \u2014 write to {{contactEmail|us}} from the address your account is '
+          + 'registered to. '
           + 'These requests are handled by an administrator rather than by a self-service tool, and we will '
           + 'answer without undue delay.' },
         { kind: 'text', text:
@@ -316,7 +318,8 @@ export const privacy: LegalDocument = {
         { kind: 'text', text:
           'A learner below the age at which they can agree to these terms on their own should have a parent or '
           + 'guardian hold the account and agree on their behalf. If you believe a child has an account here '
-          + 'without that agreement, write to {{contactEmail}} and we will look into it and remove the account '
+          + 'without that agreement, write to {{contactEmail|us}} and we will look into it and remove the '
+          + 'account '
           + 'if appropriate.' },
       ],
     },
@@ -335,8 +338,9 @@ export const privacy: LegalDocument = {
       heading: '13. Contact',
       blocks: [
         { kind: 'text', text:
-          'OS Academy is operated by {{legalEntity}}, which is responsible for the information described here. '
-          + 'Questions about this policy, and requests about your own information, go to {{contactEmail}}.' },
+          'The information described here is held by {{legalEntity|OS Academy}}, which is responsible for '
+          + 'it. Questions about this policy, and requests about your own information, can be sent to '
+          + '{{contactEmail|us}}.' },
       ],
     },
   ],

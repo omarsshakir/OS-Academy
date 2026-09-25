@@ -25,9 +25,9 @@ from sqlalchemy import func, select  # noqa: E402
 
 from backend.app.config import settings  # noqa: E402
 from backend.app.database import SessionLocal  # noqa: E402
-from backend.app.enrollment import has_course_access  # noqa: E402
+from backend.app.enrollment import grant, has_site_access  # noqa: E402
 from backend.app.models import (  # noqa: E402
-    CommerceEvent, CourseEnrollment, EmailOutbox, Payment, PaymentReview, Purchase,
+    CommerceEvent, CourseEnrollment, EmailOutbox, Payment, PaymentReview, Product, Purchase,
     ServiceStatus, TestDeposit, User, utcnow,
 )
 from backend.app.payments import jobs  # noqa: E402
@@ -129,7 +129,7 @@ def payment_for_dep(dep_id: str) -> Payment:
 
 def access(user_id: int, site="english") -> bool:
     with SessionLocal() as db:
-        return has_course_access(db, db.get(User, user_id), site)
+        return has_site_access(db, db.get(User, user_id), site)
 
 
 # --------------------------------------------------------------------------
@@ -605,3 +605,106 @@ def test_the_payment_switch_is_read_from_its_documented_name():
                         capture_output=True, text=True)
     assert off.stdout.strip() == "False", off.stderr
     assert on.stdout.strip() == "True", on.stderr
+
+
+# --------------------------------------------------------------------------
+# eligibility: which purchases a learner may still make
+# --------------------------------------------------------------------------
+#
+# Six technology courses share the /programming environment and are sold
+# separately, so "do they already have access to this site" is the wrong
+# question to refuse a checkout with. It is the question the code used to ask,
+# and it meant a learner who owned Python Programming could not buy any other
+# technology course: the checkout answered 409 "Your account already includes
+# this course" for Cybersecurity, Data Analysis and even the bundle.
+#
+# The right question is about the courses the PRODUCT opens: refuse only when
+# the account already holds every one of them. These tests are that question,
+# asked from every side.
+TECHNOLOGY = ["python-programming", "artificial-intelligence", "cybersecurity",
+              "data-analysis", "application-development", "user-interface-development"]
+
+
+def owning(client, *product_slugs) -> tuple[int, str]:
+    """A verified learner holding exactly these products."""
+    user_id, token = buyer(client, "programming")
+    with SessionLocal() as db:
+        user = db.get(User, user_id)
+        for slug in product_slugs:
+            product = db.scalar(select(Product).where(Product.slug == slug))
+            grant(db, user=user, product=product, source="admin_granted",
+                  reason="eligibility test")
+        db.commit()
+    return user_id, token
+
+
+def try_checkout(client, token, product: str):
+    return client.post("/api/programming/commerce/checkout", headers=auth(token),
+                       json={"product": product})
+
+
+def test_owning_one_technology_course_does_not_block_buying_another(client):
+    """A: Python Programming must not refuse a Cybersecurity checkout."""
+    _id, token = owning(client, "python-programming")
+    answer = try_checkout(client, token, "cybersecurity")
+    assert answer.status_code in (200, 201), (
+        f"a Python-only learner was refused Cybersecurity: {answer.status_code} {answer.text}")
+    assert answer.json()["product"]["slug"] == "cybersecurity"
+
+
+def test_owning_one_technology_course_does_not_block_buying_the_bundle(client):
+    """B: the bundle would still grant five courses they do not have."""
+    _id, token = owning(client, "python-programming")
+    answer = try_checkout(client, token, "aigopath")
+    assert answer.status_code in (200, 201), (
+        f"a Python-only learner was refused the bundle: {answer.status_code} {answer.text}")
+
+
+def test_buying_the_same_course_twice_is_refused(client):
+    """C: nothing new is granted, so the duplicate is refused as before."""
+    _id, token = owning(client, "python-programming")
+    answer = try_checkout(client, token, "python-programming")
+    assert answer.status_code == 409, answer.text
+    assert "already includes this course" in answer.json()["detail"]
+
+
+def test_the_bundle_is_refused_to_someone_who_owns_all_six(client):
+    """D: every course in it is already held, so it would grant nothing."""
+    _id, token = owning(client, *TECHNOLOGY)
+    answer = try_checkout(client, token, "aigopath")
+    assert answer.status_code == 409, answer.text
+    assert "every course in this bundle" in answer.json()["detail"]
+
+
+def test_the_bundle_is_allowed_to_someone_who_owns_five_of_six(client):
+    """E: one course short is still something to buy."""
+    _id, token = owning(client, *TECHNOLOGY[:5])
+    answer = try_checkout(client, token, "aigopath")
+    assert answer.status_code in (200, 201), (
+        f"the bundle was refused although one course was missing: {answer.text}")
+
+
+def test_a_bundle_holder_is_refused_a_course_inside_it(client):
+    """The other direction: the bundle already opened that course."""
+    _id, token = owning(client, "aigopath")
+    answer = try_checkout(client, token, "cybersecurity")
+    assert answer.status_code == 409, answer.text
+    assert "already includes this course" in answer.json()["detail"]
+
+
+def test_a_language_course_never_blocks_a_technology_purchase(client):
+    """Different sites, and nothing shared: this must stay allowed."""
+    user_id, _token = buyer(client, "english")
+    with SessionLocal() as db:
+        user = db.get(User, user_id)
+        grant(db, user=user, product=db.scalar(select(Product).where(Product.slug == "turkishpath")),
+              source="admin_granted", reason="eligibility test")
+        db.commit()
+    token = signin(client, ("programming", db_email(user_id), PASSWORD))
+    answer = try_checkout(client, token, "python-programming")
+    assert answer.status_code in (200, 201), answer.text
+
+
+def db_email(user_id: int) -> str:
+    with SessionLocal() as db:
+        return db.get(User, user_id).email_display

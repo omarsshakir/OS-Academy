@@ -208,7 +208,8 @@ export const exams: LegalDocument = {
       heading: '11. Contact',
       blocks: [
         { kind: 'text', text:
-          'For a question about an examination or a result, write to {{contactEmail}} from the address your '
+          'For a question about an examination or a result, write to {{contactEmail|us}} from the address '
+          + 'your '
           + 'account is registered to, giving the course, the level and when you sat it.' },
       ],
     },

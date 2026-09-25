@@ -489,12 +489,17 @@ class ServiceStatus(Base):
 # commerce: products, enrollments and the ledger
 # --------------------------------------------------------------------------
 class Product(Base):
-    """Something a learner can buy. Today: one whole site at 300 USD each.
+    """Something a learner can buy: one course, or several of them together.
 
-    Products are rows, not code: nothing in the payment system names
-    AIGoPath or TurkishPath, so another product is an INSERT, not a release.
-    `site` is what the product opens — the existing site gate, extended with
-    an enrollment check, does the rest.
+    Products are rows, not code: nothing in the payment system names a course,
+    so another product — or another bundle — is an INSERT, not a release.
+
+    WHAT A PRODUCT OPENS is `courses`, through the product_courses join. An
+    individual course product lists one; the Technology Complete Bundle lists
+    six. `site` remains the learning environment the product belongs to, which
+    is what the per-site session and the language examinations still key on;
+    it is no longer what decides access, because one site now holds six
+    separately purchasable courses.
 
     Prices are integer cents. The price a learner pays is copied onto their
     purchase when it is created, so changing a price never changes a checkout
@@ -523,6 +528,82 @@ class Product(Base):
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Course(Base):
+    """A course a learner can study. The educational entity, not the price.
+
+    A course is what the learner enters, what progress attaches to and what a
+    guard checks. What it costs — and whether it is sold alone or inside a
+    bundle — belongs to Product, which reaches courses through product_courses.
+    The two are deliberately separate: the Technology Complete Bundle is a
+    product with six courses, not a seventh course.
+
+    `site` is the learning environment the course lives in, which is how its
+    pages, chunks and data files are found. Six technology courses share the
+    `programming` site and are still entitled independently.
+
+    `segments` lists the URL segments and built asset-chunk prefixes that
+    belong to this course, so the page guard can tell /programming/cyber-security
+    from /programming/python-basics without the route table being compiled into
+    the server. Empty for a course whose whole site is its own.
+
+    status: 'available' (enrollable) or 'coming_soon' (announced, not sold).
+    """
+    __tablename__ = "courses"
+    __table_args__ = (
+        UniqueConstraint("slug", name="uq_courses_slug"),
+        CheckConstraint("status IN ('available', 'coming_soon')", name="ck_courses_status"),
+        Index("ix_courses_site", "site"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    slug: Mapped[str] = mapped_column(String(64))
+    site: Mapped[str] = mapped_column(String(16))
+    title: Mapped[str] = mapped_column(String(160))
+    description: Mapped[str] = mapped_column(Text, default="")
+    category: Mapped[str] = mapped_column(String(32), default="technology")
+    status: Mapped[str] = mapped_column(String(16), default="available")
+    segments: Mapped[list] = mapped_column(JSON, default=list)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ProductCourse(Base):
+    """Which courses a product opens. One row per (product, course).
+
+    This is the whole of the bundle mechanism. An individual product has one
+    row; the Technology Complete Bundle has six. Nothing anywhere else needs
+    to know which is which, and a future bundle is six INSERTs.
+    """
+    __tablename__ = "product_courses"
+    __table_args__ = (
+        UniqueConstraint("product_id", "course_id", name="uq_product_courses"),
+        Index("ix_product_courses_course", "course_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), index=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
+
+
+class CourseWaitlist(Base):
+    """A learner asking to be told when a course opens.
+
+    Interest, not a purchase: it carries no money, no entitlement and no
+    promise of a date. One row per (learner, course) — asking twice is the
+    same as asking once, which is what the unique constraint is for.
+    """
+    __tablename__ = "course_waitlist"
+    __table_args__ = (
+        UniqueConstraint("user_id", "course_id", name="uq_course_waitlist_user_course"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class CourseEnrollment(Base):

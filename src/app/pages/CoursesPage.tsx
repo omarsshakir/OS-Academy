@@ -77,6 +77,10 @@ export default function CoursesPage() {
   [category, level, lang, includeSoon, query]);
 
   const filtered = Boolean(query || category || level || lang || !includeSoon);
+  // Open courses and announced ones are different offers, so they are shown
+  // as different sections rather than one grid sorted by availability.
+  const open = results.filter((course) => course.status === 'available');
+  const soon = results.filter((course) => course.status !== 'available');
   const clear = () => {
     const next = new URLSearchParams();
     if (lockedSite) { next.set('site', lockedSite); next.set('locked', '1'); }
@@ -172,9 +176,32 @@ export default function CoursesPage() {
         )}
 
         {results.length > 0 ? (
-          <div className="ac-grid">
-            {results.map((course) => <CourseCard key={course.slug} course={course} catalogue={catalogue} headingLevel={2} />)}
-          </div>
+          <>
+            {open.length > 0 && (
+              <div className="ac-grid">
+                {open.map((course) => (
+                  <CourseCard key={course.slug} course={course} catalogue={catalogue} headingLevel={2} />
+                ))}
+              </div>
+            )}
+
+            {/* Announced courses get a section of their own rather than a
+                greyed-out tail to the grid: the academy is still being built,
+                and saying so deliberately reads better than hiding it. */}
+            {soon.length > 0 && (
+              <section className="ac-section ac-section--compact ac-soon" aria-labelledby="soon-title">
+                <SectionHead id="soon-title" eyebrow="In preparation" title="Coming soon">
+                  These courses are being written now. They cannot be enrolled in yet — ask to be
+                  told when one opens and we will write to you once it does.
+                </SectionHead>
+                <div className="ac-grid">
+                  {soon.map((course) => (
+                    <CourseCard key={course.slug} course={course} catalogue={catalogue} headingLevel={2} />
+                  ))}
+                </div>
+              </section>
+            )}
+          </>
         ) : (
           <div className="ac-empty">
             <p className="ac-empty__title">No course matches that yet.</p>

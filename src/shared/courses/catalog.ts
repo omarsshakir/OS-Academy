@@ -38,6 +38,19 @@ export interface CourseFact {
   label: string;
 }
 
+/**
+ * The product that sells a course. Six technology courses are sold
+ * individually (the slug is the course's own), the Technology Complete Bundle
+ * sells all six under `aigopath`, and each language has its own product.
+ *
+ * The server decides prices and what each product opens; this type only says
+ * which product a course belongs to.
+ */
+export type ProductSlug =
+  | 'python-programming' | 'artificial-intelligence' | 'cybersecurity'
+  | 'data-analysis' | 'application-development' | 'user-interface-development'
+  | 'aigopath' | 'turkishpath' | 'englishpath' | 'kurdishpath';
+
 export interface Course {
   slug: string;
   title: string;
@@ -65,7 +78,7 @@ export interface Course {
   /** Assessments, practice and tools included with the course. */
   includes: string[];
   /** The product whose enrollment opens this course. */
-  productSlug?: 'aigopath' | 'turkishpath' | 'englishpath' | 'kurdishpath';
+  productSlug?: ProductSlug;
   site?: PlatformId;
   /** Where learning starts (and continues) once enrolled. */
   entryPath?: string;
@@ -203,7 +216,7 @@ const technology: Course[] = [
       { value: 'Exam Hall', label: 'graded question papers' },
     ],
     includes: ['Real Python in your browser for debugging and the Exam Hall', 'Line-by-line code stepping', 'AI tutor on lesson pages', 'Exam Hall question papers'],
-    productSlug: 'aigopath',
+    productSlug: 'python-programming',
     site: 'programming',
     entryPath: '/programming/python-basics',
     featured: true,
@@ -259,7 +272,7 @@ const technology: Course[] = [
       { value: 'Capstone', label: 'AI system project' },
     ],
     includes: ['Complete, working code in every lesson', 'A challenge in every lesson', 'AI tutor on lesson pages'],
-    productSlug: 'aigopath',
+    productSlug: 'artificial-intelligence',
     site: 'programming',
     entryPath: '/programming/artificial-intelligence',
     featured: true,
@@ -314,7 +327,7 @@ const technology: Course[] = [
       { value: 'Capstone', label: 'security suite project' },
     ],
     includes: ['Complete, working code in every lesson', 'A challenge in every lesson', 'AI tutor on lesson pages'],
-    productSlug: 'aigopath',
+    productSlug: 'cybersecurity',
     site: 'programming',
     entryPath: '/programming/cyber-security',
     featured: true,
@@ -368,7 +381,7 @@ const technology: Course[] = [
       { value: 'Capstone', label: 'analytics pipeline' },
     ],
     includes: ['Complete, working code in every lesson', 'A challenge in every lesson', 'AI tutor on lesson pages'],
-    productSlug: 'aigopath',
+    productSlug: 'data-analysis',
     site: 'programming',
     entryPath: '/programming/data-analysis',
     keywords: ['data', 'data analysis', 'pandas', 'numpy', 'statistics', 'analytics', 'forecasting', 'excel'],
@@ -421,7 +434,7 @@ const technology: Course[] = [
       { value: 'Full-stack', label: 'capstone suite' },
     ],
     includes: ['Complete, working code in every lesson', 'A challenge in every lesson', 'AI tutor on lesson pages'],
-    productSlug: 'aigopath',
+    productSlug: 'application-development',
     site: 'programming',
     entryPath: '/programming/applications',
     keywords: ['application', 'app', 'apps', 'software', 'api', 'rest', 'database', 'sql', 'desktop', 'scraping', 'automation'],
@@ -475,7 +488,7 @@ const technology: Course[] = [
       { value: 'Capstone', label: 'professional application' },
     ],
     includes: ['Complete, working code in every lesson', 'A challenge in every lesson', 'AI tutor on lesson pages'],
-    productSlug: 'aigopath',
+    productSlug: 'user-interface-development',
     site: 'programming',
     entryPath: '/programming/user-interface',
     keywords: ['ui', 'ux', 'interface', 'user interface', 'design', 'desktop', 'gui', 'pyqt', 'tkinter', 'dashboard', 'accessibility'],
@@ -710,8 +723,35 @@ export const AVAILABLE = COURSES.filter((c) => c.status === 'available');
 export const TECHNOLOGY_COURSES = COURSES.filter((c) => c.category === 'technology');
 export const LANGUAGE_COURSES = COURSES.filter((c) => c.category === 'languages');
 
-/** The courses one product's enrollment opens. */
-export const coursesOfProduct = (slug: string) => AVAILABLE.filter((c) => c.productSlug === slug);
+/**
+ * The courses one product's enrollment opens, for display.
+ *
+ * A product that a course names directly opens that course. A product no
+ * course names is a bundle over its whole learning environment — the
+ * Technology Complete Bundle over the six technology courses — so it opens
+ * every available course there. That is derived from the catalogue's own
+ * data, not a list of six written down somewhere, so a seventh technology
+ * course joins the bundle by existing.
+ *
+ * The SERVER is authoritative about this: `Product.courses` on the commerce
+ * API is what decides access and what My Learning renders. This helper is for
+ * places that only need to name them, and it agrees with the server because
+ * both follow the same rule.
+ */
+export function coursesOfProduct(slug: string): Course[] {
+  const named = AVAILABLE.filter((c) => c.productSlug === slug);
+  if (named.length > 0) return named;
+  const site = PRODUCT_SITE[slug];
+  return site ? AVAILABLE.filter((c) => c.site === site) : [];
+}
+
+/** The learning environment each product belongs to. */
+const PRODUCT_SITE: Record<string, PlatformId> = {
+  aigopath: 'programming',
+  turkishpath: 'turkish',
+  englishpath: 'english',
+  kurdishpath: 'kurdish',
+};
 
 /** The public course for a legacy product URL (/courses/englishpath). */
 export const COURSE_FOR_PRODUCT: Record<string, string> = {

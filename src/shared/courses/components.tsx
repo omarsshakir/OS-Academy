@@ -7,8 +7,9 @@ import { useSiteAuth } from '@/shared/auth/AuthProvider';
 import { PLATFORM_BY_ID } from '@/shared/platforms';
 import { formatUsd, type Catalogue } from '@/shared/commerce/api';
 import { enrollmentFor, useMyEnrollments } from '@/shared/commerce/enrollments';
-import { coursesOfProduct, type Course, type CourseVisual as VisualKind } from './catalog';
-import { productFor } from './useCatalogue';
+import type { Course, CourseVisual as VisualKind } from './catalog';
+import { bundleFor, formatCents, productFor } from './useCatalogue';
+import { NotifyMe } from './NotifyMe';
 
 /* ------------------------------------------------------------------------ */
 /* Colour identity per course                                                */
@@ -218,14 +219,15 @@ export function PriceTag({ course, catalogue, size = 'sm' }: {
   return (
     <span className={`ac-price ac-price--${size}`}>
       <span className="ac-price__amount">{formatUsd(product.price_usd)}</span>
-      <span className="ac-price__unit">{bundleNote(course)}</span>
+      <span className="ac-price__unit">{bundleNote(course, catalogue)}</span>
     </span>
   );
 }
 
-function bundleNote(course: Course): string {
-  const siblings = course.productSlug ? coursesOfProduct(course.productSlug).length : 1;
-  return siblings > 1 ? `includes all ${siblings} technology courses` : 'full course';
+function bundleNote(course: Course, catalogue: Catalogue | null): string {
+  const product = productFor(course, catalogue);
+  const opens = product?.courses?.length ?? 1;
+  return opens > 1 ? `includes all ${opens} technology courses` : 'this course';
 }
 
 /* ------------------------------------------------------------------------ */
@@ -265,6 +267,9 @@ export function CourseCard({ course, catalogue, headingLevel = 3 }: {
             {soon ? 'Learn more' : 'View course'} <ArrowRight size={16} />
           </span>
         </div>
+        {/* A course that is not open cannot be bought, so it offers the one
+            thing it honestly can: to tell the learner when it is. */}
+        {soon && <NotifyMe course={course} />}
       </div>
     </article>
   );
@@ -293,7 +298,7 @@ export function EnrollPanel({ course, catalogue }: { course: Course; catalogue: 
   const { status, user } = useSiteAuth(site);
   const mine = useMyEnrollments();
   const product = productFor(course, catalogue);
-  const siblings = course.productSlug ? coursesOfProduct(course.productSlug) : [];
+  const bundle = bundleFor(course, catalogue);
   const checkout = `/checkout/${course.productSlug}`;
   const entry = course.entryPath ?? platform.path;
   const open = Boolean(catalogue?.payments.enabled && product?.on_sale);
@@ -343,8 +348,10 @@ export function EnrollPanel({ course, catalogue }: { course: Course; catalogue: 
           Enrollment opens soon
         </button>
         <p id={`soon-${course.slug}`} className="os-hint">
-          Enrollment for this course is not open yet. Please check back soon.
+          This course is being prepared and cannot be enrolled in yet. Ask to be told when it opens
+          and we will write to you once it does — it costs nothing and reserves nothing.
         </p>
+        <NotifyMe course={course} />
         {!signedIn && (
           <Link to={`/login?next=${encodeURIComponent(entry)}`} className="os-btn os-btn--outline os-btn--block">
             <LogIn size={16} aria-hidden /> Already enrolled? Sign in
@@ -363,17 +370,35 @@ export function EnrollPanel({ course, catalogue }: { course: Course; catalogue: 
       {catalogue?.payments.enabled && catalogue.payments.environment === 'test' && (
         <p className="os-testmode" role="note">TEST MODE — payments are simulated. Do not send real funds.</p>
       )}
-      {siblings.length > 1 && (
+      {/* This course is sold on its own; the bundle is the other way to buy
+          it. The comparison is the server's own prices, and it is only shown
+          when every course in the bundle is separately purchasable — see
+          bundleFor. */}
+      {bundle && (
         <div className="ac-enroll__bundle">
-          <p className="ac-enroll__bundle-title"><Layers size={16} aria-hidden /> One enrollment opens all {siblings.length} technology courses</p>
+          <p className="ac-enroll__bundle-title">
+            <Layers size={16} aria-hidden /> Or take all {bundle.courses.length} technology courses
+          </p>
+          <p className="ac-enroll__bundle-price">
+            <b>{formatCents(bundle.together)}</b> for the bundle, instead of{' '}
+            <s>{formatCents(bundle.individually)}</s> bought one at a time —{' '}
+            <strong>save {bundle.percent}%</strong>.
+          </p>
           <ul>
-            {siblings.map((sibling) => (
-              <li key={sibling.slug} className={sibling.slug === course.slug ? 'is-current' : undefined}>
+            {bundle.courses.map((included) => (
+              <li key={included.slug} className={included.slug === course.slug ? 'is-current' : undefined}>
                 <CheckCircle2 size={14} aria-hidden />
-                {sibling.slug === course.slug ? sibling.title : <Link to={`/courses/${sibling.slug}`}>{sibling.title}</Link>}
+                {included.slug === course.slug
+                  ? included.title
+                  : <Link to={`/courses/${included.slug}`}>{included.title}</Link>}
               </li>
             ))}
           </ul>
+          {open && (
+            <Link to={`/checkout/${bundle.product.slug}`} className="os-btn os-btn--outline os-btn--block os-btn--sm">
+              Get the complete bundle <ArrowRight size={15} aria-hidden />
+            </Link>
+          )}
         </div>
       )}
       <ul className="ac-enroll__assurances">

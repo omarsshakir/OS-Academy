@@ -516,7 +516,7 @@ function AccountMenu() {
 /* -------------------------------------------------------------------------- */
 
 function NotificationsMenu() {
-  const notifications = useNotifications();
+  const { items, unread, markRead, markAllRead } = useNotifications();
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -527,7 +527,13 @@ function NotificationsMenu() {
     setOpen(false);
   }, [location.pathname]);
 
-  const count = notifications.length;
+  // Opening the menu is reading what is in it: the badge clears, and the
+  // items stay listed until the conditions behind them are actually resolved.
+  useEffect(() => {
+    if (open) markAllRead();
+  }, [open, markAllRead]);
+
+  const count = items.length;
 
   return (
     <div className="os-popover" ref={container}>
@@ -536,11 +542,11 @@ function NotificationsMenu() {
         className="os-icon-btn"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={count ? `Notifications (${count})` : 'Notifications'}
+        aria-label={unread ? `Notifications (${unread} unread)` : 'Notifications'}
         onClick={() => setOpen((value) => !value)}
       >
         <Bell size={18} aria-hidden />
-        {count > 0 && <span className="os-icon-btn__badge" aria-hidden>{count > 9 ? '9+' : count}</span>}
+        {unread > 0 && <span className="os-icon-btn__badge" aria-hidden>{unread > 9 ? '9+' : unread}</span>}
       </button>
 
       {open && (
@@ -550,7 +556,7 @@ function NotificationsMenu() {
           </div>
           {count === 0 ? (
             <p className="os-menu__empty">You are all caught up.</p>
-          ) : notifications.map((item) => {
+          ) : items.map((item) => {
             const body = (
               <>
                 <span className="os-list-item__icon" data-platform={item.platform ?? 'home'} aria-hidden>
@@ -563,11 +569,26 @@ function NotificationsMenu() {
               </>
             );
             return item.to ? (
-              <Link key={item.id} role="menuitem" className="os-menu__item" to={item.to} onClick={close}>
+              <Link
+                key={item.id}
+                role="menuitem"
+                className="os-menu__item"
+                to={item.to}
+                data-read={item.read ? 'true' : 'false'}
+                onClick={() => { markRead(item.id); close(); }}
+              >
                 {body}
               </Link>
             ) : (
-              <div key={item.id} className="os-menu__item" role="menuitem" aria-disabled="true">{body}</div>
+              <div
+                key={item.id}
+                className="os-menu__item"
+                role="menuitem"
+                aria-disabled="true"
+                data-read={item.read ? 'true' : 'false'}
+              >
+                {body}
+              </div>
             );
           })}
         </div>

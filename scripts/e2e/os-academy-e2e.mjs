@@ -85,6 +85,18 @@ const ACCOUNTS = {
   languageLearner: { site: 'turkish', email: 'e2e-languages@osacademy-qa.com', password: secret(), role: 'student', courses: ['turkish', 'kurdish', 'english'] },
   // Scenarios 1-8: a new account, given courses one by one by an administrator.
   multiLearner: { site: 'programming', email: 'e2e-multi@osacademy-qa.com', password: secret(), role: 'student', courses: [] },
+  // Two of the six technology courses, bought individually: the shape that
+  // used to open all six, and that My Learning used to list all six for.
+  twoTechCourses: {
+    site: 'programming', email: 'e2e-two-tech@osacademy-qa.com', password: secret(), role: 'student',
+    courses: [], products: ['python-programming', 'cybersecurity'],
+  },
+  // Holds every course AND owes a password change: the shape that used to
+  // produce one "choose a new <course> password" notification per course.
+  passwordChange: {
+    site: 'programming', email: 'e2e-pwchange@osacademy-qa.com', password: secret(), role: 'student',
+    courses: ['programming', 'turkish', 'kurdish', 'english'], mustChangePassword: true,
+  },
 };
 // Scenarios 9-10: a learner from before accounts were academy-wide, with an
 // English account (the course paid for) and a Turkish one (granted) under one
@@ -123,7 +135,7 @@ import datetime as dt, json, os, secrets, sys
 sys.path.insert(0, os.getcwd())
 from alembic import command
 from backend.app.database import SessionLocal, _alembic_config, create_all, engine
-from backend.app.enrollment import grant_admin_created
+from backend.app.enrollment import grant, grant_admin_created
 from sqlalchemy import text
 from backend.app.config import settings
 from backend.app.models import CourseEnrollment, Payment, PlatformProgress, Product, Purchase, User
@@ -196,11 +208,16 @@ for account in json.loads(os.environ["E2E_ACCOUNTS"]):
     # account instead.
     user = User(site="all", email=account["email"], email_display=account["email"],
                 full_name="E2E " + account["role"].title(), role=account["role"],
-                password_hash=hash_password(account["password"]))
+                password_hash=hash_password(account["password"]),
+                must_change_password=bool(account.get("mustChangePassword")))
     db.add(user)
     db.flush()
     for course in account["courses"]:
         grant_admin_created(db, user, None, "e2e seed", site=course)
+    # Individual courses, named by the product that sells each one.
+    for slug in account.get("products", []):
+        product = db.query(Product).filter(Product.slug == slug).one()
+        grant(db, user=user, product=product, source="admin_granted", reason="e2e seed")
 
 # A small examination bank, so the exam flow can actually be sat. 60 questions
 # per level is enough to draw a 40-question paper; the real banks hold 300.
@@ -492,7 +509,8 @@ try {
 
   await test('course discovery: search, filters, a course page and the academy pages', async () => {
     await open(guest, '/courses?q=python');
-    await guest.waitForFunction(() => document.body.innerText.includes('$300'), { timeout: 30000 });
+    // An individual technology course costs $100; $300 is the bundle.
+    await guest.waitForFunction(() => document.body.innerText.includes('$100'), { timeout: 30000 });
     expect(await guest.$('#os-main a[href="/courses/python-programming"]'), 'searching for python does not list Python Programming');
     expect(!(await guest.$('#os-main a[href="/courses/learn-turkish"]')), 'searching for python lists Learn Turkish');
 
@@ -502,15 +520,17 @@ try {
       `the languages filter listed: ${languages.join(', ')}`);
 
     await open(guest, '/courses/artificial-intelligence');
-    await guest.waitForFunction(() => document.body.innerText.includes('$300'), { timeout: 30000 });
+    await guest.waitForFunction(() => document.body.innerText.includes('$100'), { timeout: 30000 });
     let now = await state(guest);
     expect(now.h1 === 'Artificial Intelligence', `the course page heading was "${now.h1}"`);
     for (const text of COURSE_PAGE_SECTIONS) {
       expect(now.text.toUpperCase().includes(text.toUpperCase()), `the course page is missing "${text}"`);
     }
     const enroll = await guest.$eval('.ac-enroll .os-btn--primary', (el) => el.getAttribute('href') ?? el.textContent.trim());
+    // Each technology course is bought on its own now, so Artificial
+    // Intelligence checks out as itself rather than as the whole bundle.
     expect(
-      enroll === `/signup?next=${encodeURIComponent('/checkout/aigopath')}`,
+      enroll === `/signup?next=${encodeURIComponent('/checkout/artificial-intelligence')}`,
       `the enroll button leads to ${enroll}`,
     );
 
@@ -583,6 +603,22 @@ try {
       assertClean(guest, href);
     }
 
+    // A published policy must read as finished. No placeholder marker, no
+    // token that failed to resolve, no announcement that the wording is
+    // pending — a learner reading a policy sees prose or nothing.
+    for (const [href] of POLICIES) {
+      await open(guest, href);
+      const page = await state(guest);
+      for (const unfinished of ['to be provided', '{{', '}}', 'TODO', 'TBD', 'Lorem ipsum',
+        '[Owner', '[Address', '[Refund', '[INSERT', 'PLACEHOLDER', 'to be completed',
+        'still to be set', 'before launch']) {
+        expect(!page.text.includes(unfinished),
+          `${href} shows unfinished template text: "${unfinished}"`);
+      }
+      const gaps = await guest.$$eval('.os-doc__gap', (list) => list.length);
+      expect(gaps === 0, `${href} renders ${gaps} unresolved placeholder marker(s)`);
+    }
+
     // No policy may claim something the academy does not do. These are the
     // inventions a generated policy reaches for first.
     await open(guest, '/legal/cookies');
@@ -636,6 +672,136 @@ try {
     expect(consent.links.includes('/legal/terms') && consent.links.includes('/legal/privacy'),
       `sign-up links to ${consent.links.join(', ')}`);
     assertClean(guest, 'signup consent');
+  });
+
+  await test('courses are sold one at a time, with the bundle shown as a bundle', async () => {
+    const TECHNOLOGY = ['python-programming', 'artificial-intelligence', 'cybersecurity',
+      'data-analysis', 'application-development', 'user-interface-development'];
+
+    // Every technology course has its own price and its own checkout.
+    for (const slug of TECHNOLOGY) {
+      await open(guest, `/courses/${slug}`);
+      const page = await state(guest);
+      expect(page.text.includes('$100'),
+        `${slug} does not show its own $100 price`);
+      const enroll = await guest.$eval('.ac-enroll .os-btn--primary',
+        (el) => el.getAttribute('href') ?? el.textContent.trim());
+      expect(decodeURIComponent(enroll).includes(`/checkout/${slug}`),
+        `${slug} checks out as ${enroll}`);
+    }
+
+    // The bundle is a product, and says what it contains.
+    const bundle = await guest.evaluate(async () => {
+      const answer = await fetch('/api/commerce/products');
+      const body = await answer.json();
+      const found = body.products.find((p) => p.slug === 'aigopath');
+      return { title: found?.title, price: found?.price_usd, courses: (found?.courses ?? []).map((c) => c.slug) };
+    });
+    expect(bundle.title === 'Technology Complete Bundle', `the bundle is called "${bundle.title}"`);
+    expect(bundle.price === '300.00', `the bundle costs ${bundle.price}`);
+    expect(bundle.courses.length === 6, `the bundle opens ${bundle.courses.length} courses`);
+    for (const slug of TECHNOLOGY) {
+      expect(bundle.courses.includes(slug), `the bundle does not include ${slug}`);
+    }
+
+    // And an individual product opens exactly one course.
+    const single = await guest.evaluate(async () => {
+      const answer = await fetch('/api/commerce/products/python-programming');
+      const body = await answer.json();
+      return { price: body.price_usd, courses: (body.courses ?? []).map((c) => c.slug) };
+    });
+    expect(single.price === '100.00', `Python Programming costs ${single.price}`);
+    expect(single.courses.join() === 'python-programming',
+      `Python Programming opens ${single.courses.join(', ')}`);
+
+    // The saving is stated on the course page, and must be the arithmetic the
+    // catalogue actually supports: six at $100 against $300 together.
+    await open(guest, '/courses/python-programming');
+    const offer = await guest.evaluate(() => {
+      const block = document.querySelector('.ac-enroll__bundle');
+      return {
+        present: Boolean(block),
+        text: block?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+        checkout: [...(block?.querySelectorAll('a[href]') ?? [])]
+          .map((a) => a.getAttribute('href')).find((h) => h?.includes('/checkout/')) ?? '',
+      };
+    });
+    expect(offer.present, 'the course page does not offer the bundle');
+    const individually = TECHNOLOGY.length * 100;
+    expect(offer.text.includes('$300.00') && offer.text.includes(`$${individually}.00`),
+      `the bundle offer reads: ${offer.text.slice(0, 160)}`);
+    const percent = Math.round(((individually - 300) / individually) * 100);
+    expect(offer.text.includes(`save ${percent}%`),
+      `the saving is stated as something other than ${percent}%: ${offer.text.slice(0, 160)}`);
+    expect(offer.checkout === '/checkout/aigopath',
+      `the bundle's button goes to ${offer.checkout}`);
+    assertClean(guest, 'catalogue pricing');
+  });
+
+  await test('coming soon courses are announced, never sold, and can be asked about', async () => {
+    await open(guest, '/courses');
+    const catalogue = await guest.evaluate(() => {
+      const section = document.getElementById('soon-title')?.closest('section');
+      return {
+        section: Boolean(section),
+        heading: document.getElementById('soon-title')?.textContent?.trim() ?? '',
+        cards: [...(section?.querySelectorAll('.ac-card') ?? [])]
+          .map((card) => card.querySelector('.ac-card__title')?.textContent?.trim()),
+      };
+    });
+    expect(catalogue.section, 'the catalogue has no Coming soon section');
+    expect(/coming soon/i.test(catalogue.heading), `the section is headed "${catalogue.heading}"`);
+    expect(catalogue.cards.length > 0, 'the Coming soon section is empty');
+    expect(catalogue.cards.includes('Web Development'),
+      `Coming soon lists: ${catalogue.cards.join(', ')}`);
+
+    // Nothing sells it: there is no product, so there is no checkout to reach.
+    const unsellable = await guest.evaluate(async () => {
+      const answer = await fetch('/api/commerce/products/web-development');
+      return answer.status;
+    });
+    expect(unsellable === 404, `a Coming soon course has a product (${unsellable})`);
+    guest.problems.length = 0;   // that 404 was the point of the check
+
+    // Signed out, the card invites a sign-in rather than collecting an address.
+    await open(guest, '/courses/web-development');
+    const signedOut = await guest.evaluate(() => {
+      const el = document.querySelector('.ac-notify');
+      return { text: el?.textContent?.trim() ?? '', href: el?.getAttribute('href') ?? '' };
+    });
+    expect(/sign in/i.test(signedOut.text), `the notify control says "${signedOut.text}"`);
+
+    // Signed in, asking is one click, and it grants nothing.
+    const context = await browser.createBrowserContext();
+    const learner = await newPage(context);
+    try {
+      await signIn(learner, 'turkishLearner', '/learning');
+      await open(learner, '/courses/web-development');
+      await learner.evaluate(() => document.querySelector('.ac-notify button')?.click());
+      await learner.waitForFunction(
+        () => /tell you/i.test(document.querySelector('.ac-notify button')?.textContent ?? ''),
+        { timeout: 20000 });
+      // A reload re-reads it from the server, so the state surviving one
+      // proves it was stored rather than remembered in the page.
+      await open(learner, '/courses/web-development');
+      await learner.waitForFunction(
+        () => /tell you/i.test(document.querySelector('.ac-notify button')?.textContent ?? ''),
+        { timeout: 20000 });
+
+      // And asking again is not a second row: the control offers to undo it.
+      await learner.evaluate(() => document.querySelector('.ac-notify button')?.click());
+      await learner.waitForFunction(
+        () => /notify me/i.test(document.querySelector('.ac-notify button')?.textContent ?? ''),
+        { timeout: 20000 });
+
+      // Interest is not an entitlement: it opened nothing.
+      const held = await myCourses(learner);
+      expect(!held.includes('web-development'),
+        `asking to be notified granted the course: ${held.join(', ')}`);
+      assertClean(learner, 'coming soon');
+    } finally {
+      await context.close();
+    }
   });
 
   await test('theme toggle switches and survives a reload', async () => {
@@ -1742,7 +1908,7 @@ try {
           return (x + 0.05) / (y + 0.05);
         };
         const problems = [];
-        for (const id of ['new-role', 'new-course', 'users-status', 'users-role', 'users-course', 'users-sort']) {
+        for (const id of ['new-role', 'users-status', 'users-role', 'users-course', 'users-sort']) {
           const el = document.getElementById(id);
           if (!el) continue;
           const style = getComputedStyle(el);
@@ -1774,14 +1940,16 @@ try {
       await page.select('#new-role', 'admin');
       const asAdmin = await page.evaluate(() => ({
         role: document.getElementById('new-role').value,
-        courseDisabled: document.getElementById('new-course').disabled,
+        // An administrator opens every course, so the checklist is not offered.
+        courseDisabled: !document.getElementById('new-courses'),
       }));
       expect(asAdmin.role === 'admin' && asAdmin.courseDisabled,
         `administrator selected: ${JSON.stringify(asAdmin)}`);
       await page.select('#new-role', 'student');
       const asLearner = await page.evaluate(() => ({
         role: document.getElementById('new-role').value,
-        courseDisabled: document.getElementById('new-course').disabled,
+        // An administrator opens every course, so the checklist is not offered.
+        courseDisabled: !document.getElementById('new-courses'),
       }));
       expect(asLearner.role === 'student' && !asLearner.courseDisabled,
         `learner selected: ${JSON.stringify(asLearner)}`);
@@ -1849,7 +2017,12 @@ try {
       await admin.waitForSelector('#new-email', { timeout: 20000 });
       await admin.type('#new-name', 'E2E Made Learner');
       await admin.type('#new-email', email);
-      await admin.select('#new-course', 'kurdishpath');
+      // Courses are ticked individually now, not chosen from one dropdown.
+      await admin.evaluate(() => {
+        const box = [...document.querySelectorAll('#new-courses input[type="checkbox"]')]
+          .find((input) => input.value === 'kurdishpath');
+        box.click();
+      });
       // The password is generated in the browser from a cryptographic source.
       await admin.evaluate(() => [...document.querySelectorAll('.os-modal button')]
         .find((b) => b.textContent.includes('Generate')).click());
@@ -2120,6 +2293,127 @@ try {
 
   const phoneContext = await browser.createBrowserContext();
   const phone = await newPage(phoneContext, { mobile: true });
+
+  await test('one account raises one notification, and reading it sticks', async () => {
+    const context = await browser.createBrowserContext();
+    const page = await newPage(context);
+    let step = 'start';
+    try {
+      // This account holds all four courses and owes a password change. The
+      // notification belongs to the ACCOUNT, so it must be raised once — not
+      // once per course, which is what the old per-platform loop did.
+      step = 'sign in as the account that owes a password change';
+      await page.goto(`${BASE}/login?next=%2Flearning`, { waitUntil: 'load' });
+      await page.waitForSelector('#login-email', { timeout: 30000 });
+      await page.type('#login-email', ACCOUNTS.passwordChange.email);
+      await page.type('#login-password', ACCOUNTS.passwordChange.password);
+      await Promise.all([waitForPath(page, '/learning'), page.click('form button[type="submit"]')]);
+      await sleep(1200);
+
+      const bell = () => page.evaluate(() => {
+        const button = [...document.querySelectorAll('button[aria-haspopup="menu"]')]
+          .find((b) => (b.getAttribute('aria-label') ?? '').startsWith('Notifications'));
+        return {
+          label: button?.getAttribute('aria-label') ?? '',
+          badge: button?.querySelector('.os-icon-btn__badge')?.textContent?.trim() ?? null,
+        };
+      });
+      const openBell = async () => {
+        await page.evaluate(() => {
+          [...document.querySelectorAll('button[aria-haspopup="menu"]')]
+            .find((b) => (b.getAttribute('aria-label') ?? '').startsWith('Notifications'))?.click();
+        });
+        await sleep(400);
+      };
+      const listed = () => page.evaluate(() => [...document.querySelectorAll('.os-menu [role="menuitem"]')]
+        .map((el) => ({
+          title: el.querySelector('.font-semibold')?.textContent?.trim() ?? '',
+          href: el.getAttribute('href'),
+          read: el.getAttribute('data-read'),
+        })));
+
+      step = 'the account-wide notification is raised exactly once';
+      const first = await bell();
+      expect(first.badge === '1', `the bell shows ${first.badge} notifications, not 1`);
+
+      await openBell();
+      const items = await listed();
+      const passwordItems = items.filter((item) => /password/i.test(item.title));
+      expect(passwordItems.length === 1,
+        `${passwordItems.length} password notifications: ${passwordItems.map((i) => i.title).join(' | ')}`);
+      // The old wording named a course, which is how the duplicates showed up.
+      for (const item of passwordItems) {
+        for (const course of ['Technology', 'Turkish', 'Kurdish', 'English']) {
+          expect(!item.title.includes(course),
+            `the account's password notification names a course: "${item.title}"`);
+        }
+      }
+      expect(passwordItems[0].href === '/settings#account',
+        `the notification points at ${passwordItems[0].href}`);
+
+      step = 'the section it points at exists';
+      await open(page, '/settings#account', { heading: false });
+      const target = await page.evaluate(() => Boolean(document.querySelector('#account')));
+      expect(target, 'the notification links to /settings#account, which does not exist');
+
+      step = 'opening it marks it read, and a reload does not undo that';
+      await open(page, '/learning');
+      await sleep(900);
+      const afterRead = await bell();
+      expect(afterRead.badge === null,
+        `the badge still shows ${afterRead.badge} after the menu was opened`);
+
+      await page.reload({ waitUntil: 'load' });
+      await sleep(1400);
+      const afterReload = await bell();
+      expect(afterReload.badge === null,
+        `the notification became unread again after a reload (badge ${afterReload.badge})`);
+
+      // It stays listed, because the learner still has not changed the
+      // password — read means seen, not resolved.
+      await openBell();
+      const still = await listed();
+      expect(still.some((item) => /password/i.test(item.title) && item.read === 'true'),
+        `after the reload the menu lists: ${still.map((i) => `${i.title}=${i.read}`).join(', ')}`);
+      assertClean(page, 'notifications');
+    } catch (error) {
+      error.message = `${error.message}\n      step: ${step}`;
+      throw error;
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test('My Learning shows the courses bought, not every course on the site', async () => {
+    const context = await browser.createBrowserContext();
+    const page = await newPage(context);
+    try {
+      // This account bought Python Programming and Cybersecurity. The other
+      // four technology courses are not theirs and must not be listed: an
+      // enrollment names its courses, and the browser must not fall back to
+      // "everything this site teaches".
+      await signIn(page, 'twoTechCourses', '/learning');
+      await page.waitForSelector('[data-testid^="my-course-"]', { timeout: 30000 });
+      const held = await myCourses(page);   // already sorted
+      expect(held.join() === 'cybersecurity,python-programming',
+        `My Learning lists: ${held.join(', ')}`);
+      for (const other of ['artificial-intelligence', 'data-analysis',
+        'application-development', 'user-interface-development']) {
+        expect(!held.includes(other), `My Learning lists ${other}, which was never bought`);
+      }
+
+      // And the guard agrees: one opens, the others do not.
+      await page.goto(`${BASE}/programming/python-basics`, { waitUntil: 'load' });
+      expect((await state(page)).pathname === '/programming/python-basics',
+        'the course they bought did not open');
+      await page.goto(`${BASE}/programming/artificial-intelligence`, { waitUntil: 'load' });
+      expect((await state(page)).pathname !== '/programming/artificial-intelligence',
+        'a course they never bought opened');
+      page.problems.length = 0;
+    } finally {
+      await context.close();
+    }
+  });
 
   await test('phones get the tab bar and the navigation drawer', async () => {
     await signIn(phone, 'turkishLearner', '/turkish');

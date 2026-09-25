@@ -13,7 +13,7 @@ import {
 } from '@/shared/components/LearningWidgets';
 import { PLATFORMS, type PlatformId } from '@/shared/platforms';
 import { PlatformGlyph } from '@/shared/icons/Logo';
-import { AREA_LABEL, COURSES, coursesOfProduct, type Course } from '@/shared/courses/catalog';
+import { AREA_LABEL, COURSES, COURSE_BY_SLUG, type Course } from '@/shared/courses/catalog';
 import { levelRange } from '@/shared/courses/components';
 import type { PlatformSummary } from '@/shared/progress/summaries';
 import { overallProgress, technologyCourseProgress, usePlatformSummaries } from '@/shared/progress/summaries';
@@ -69,10 +69,24 @@ function progressOf(course: Course, summary: PlatformSummary | null) {
   };
 }
 
-/** The learner-facing courses an enrollment's product opens (the technology product opens six). */
+/**
+ * The learner-facing courses an enrollment opens.
+ *
+ * The server says which they are — one for an individual course, six for the
+ * Technology Complete Bundle — and this maps them onto the catalogue entries
+ * the page renders. A learner holding the bundle sees six courses here, never
+ * one row called "Technology": the bundle is how access was bought, not what
+ * is studied.
+ */
 function coursesOf(enrollment: Enrollment): Course[] {
-  const courses = coursesOfProduct(enrollment.product.slug);
-  return courses.length > 0 ? courses : COURSES.filter((c) => c.site === enrollment.product.site && c.status === 'available');
+  const named = enrollment.product.courses ?? [];
+  if (named.length > 0) {
+    const found = named
+      .map((course) => COURSE_BY_SLUG[course.slug])
+      .filter((course): course is Course => Boolean(course));
+    if (found.length > 0) return found;
+  }
+  return COURSES.filter((c) => c.site === enrollment.product.site && c.status === 'available');
 }
 
 export default function LearningPage() {

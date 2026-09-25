@@ -20,8 +20,12 @@ from sqlalchemy import select, text  # noqa: E402
 
 from backend.app.config import settings  # noqa: E402
 from backend.app.database import SessionLocal, engine  # noqa: E402
-from backend.app.enrollment import grant, has_course_access, revoke  # noqa: E402
-from backend.app.models import CommerceEvent, CourseEnrollment, Product, User  # noqa: E402
+from backend.app.enrollment import (  # noqa: E402
+    grant, has_course_access, has_site_access, revoke,
+)
+from backend.app.models import (  # noqa: E402
+    CommerceEvent, Course, CourseEnrollment, Product, ProductCourse, User,
+)
 from backend.app.ratelimit import per_account  # noqa: E402
 
 PASSWORD = "Course-Learner-Pass-9!x"
@@ -51,15 +55,87 @@ def user_by_email(email: str, site: str) -> User:
 
 
 # ------------------------------------------------------------- catalogue --
-def test_the_four_sites_are_sold_at_300_usd(client):
+TECHNOLOGY_COURSES = {
+    "python-programming", "artificial-intelligence", "cybersecurity",
+    "data-analysis", "application-development", "user-interface-development",
+}
+
+
+def test_each_technology_course_is_sold_on_its_own_at_100_usd(client):
     r = client.get("/api/commerce/products")
     assert r.status_code == 200
     products = {p["slug"]: p for p in r.json()["products"]}
-    assert set(products) == {"aigopath", "turkishpath", "englishpath", "kurdishpath"}
-    assert {p["site"] for p in products.values()} == {"programming", "turkish", "english", "kurdish"}
-    assert all(p["price_usd"] == "300.00" and p["currency"] == "USD" for p in products.values())
+    assert TECHNOLOGY_COURSES <= set(products), f"missing individual courses: {sorted(products)}"
+    for slug in TECHNOLOGY_COURSES:
+        assert products[slug]["price_usd"] == "100.00", slug
+        assert products[slug]["currency"] == "USD"
+        assert products[slug]["site"] == "programming"
     # The catalogue never shows a receiving address: that belongs to a checkout.
     assert "receiving_address" not in r.text
+
+
+def test_the_bundle_costs_300_and_the_languages_are_unchanged(client):
+    products = {p["slug"]: p for p in client.get("/api/commerce/products").json()["products"]}
+    assert products["aigopath"]["price_usd"] == "300.00"
+    assert products["aigopath"]["title"] == "Technology Complete Bundle"
+    for slug in ("turkishpath", "englishpath", "kurdishpath"):
+        assert products[slug]["price_usd"] == "300.00", f"{slug} price changed"
+
+
+def test_a_product_opens_exactly_the_courses_it_names(client):
+    """The whole of the bundle mechanism, asserted: one product, one course;
+    the bundle, six. Nothing reads a slug to decide."""
+    with SessionLocal() as db:
+        def courses_of(slug: str) -> set[str]:
+            product = db.scalar(select(Product).where(Product.slug == slug))
+            return {
+                row for (row,) in db.execute(
+                    select(Course.slug).join(ProductCourse, ProductCourse.course_id == Course.id)
+                    .where(ProductCourse.product_id == product.id))
+            }
+
+        assert courses_of("python-programming") == {"python-programming"}
+        assert courses_of("cybersecurity") == {"cybersecurity"}
+        assert courses_of("aigopath") == TECHNOLOGY_COURSES
+        assert courses_of("turkishpath") == {"learn-turkish"}
+
+
+def test_buying_one_technology_course_opens_only_that_course(client):
+    """The behaviour this architecture exists for: an individual purchase must
+    not carry the other five courses with it."""
+    email, _token = new_learner(client, "english")
+    user = user_by_email(email, "english")
+    with SessionLocal() as db:
+        account = db.get(User, user.id)
+        product = db.scalar(select(Product).where(Product.slug == "python-programming"))
+        grant(db, user=account, product=product, source="admin_granted", reason="test")
+        db.commit()
+
+    with SessionLocal() as db:
+        account = db.get(User, user.id)
+        assert has_course_access(db, account, "python-programming")
+        for other in TECHNOLOGY_COURSES - {"python-programming"}:
+            assert not has_course_access(db, account, other), f"Python also opened {other}"
+        # It does open the technology environment, which is where it lives.
+        assert has_site_access(db, account, "programming")
+        assert not has_site_access(db, account, "turkish")
+
+
+def test_the_bundle_opens_all_six_and_nothing_else(client):
+    email, _token = new_learner(client, "english")
+    user = user_by_email(email, "english")
+    with SessionLocal() as db:
+        account = db.get(User, user.id)
+        bundle = db.scalar(select(Product).where(Product.slug == "aigopath"))
+        grant(db, user=account, product=bundle, source="admin_granted", reason="test")
+        db.commit()
+
+    with SessionLocal() as db:
+        account = db.get(User, user.id)
+        for slug in TECHNOLOGY_COURSES:
+            assert has_course_access(db, account, slug), f"the bundle did not open {slug}"
+        for slug in ("learn-turkish", "learn-english", "learn-kurdish"):
+            assert not has_course_access(db, account, slug), f"the bundle opened {slug}"
 
 
 def test_one_product_can_be_read_by_its_slug(client):
@@ -187,9 +263,9 @@ def test_a_test_payment_enrollment_never_opens_a_production_course(client, monke
         grant(db, user=db.get(User, user.id), product=product, source="purchase",
               reason="bought in test", actor_label="test", environment="test")
         db.commit()
-        assert has_course_access(db, db.get(User, user.id), "english")
+        assert has_site_access(db, db.get(User, user.id), "english")
         monkeypatch.setattr(settings, "PAYMENT_ENVIRONMENT", "production")
-        assert not has_course_access(db, db.get(User, user.id), "english")
+        assert not has_site_access(db, db.get(User, user.id), "english")
     client.cookies.clear()
 
 
@@ -218,7 +294,7 @@ def test_the_console_can_create_an_account_without_the_course(client):
     assert r.status_code == 201
     with SessionLocal() as db:
         user = db.scalar(select(User).where(User.email == email))
-        assert not has_course_access(db, user, "turkish")
+        assert not has_site_access(db, user, "turkish")
     client.cookies.clear()
 
 

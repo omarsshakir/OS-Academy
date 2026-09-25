@@ -135,8 +135,8 @@ COURSE_LOCKED = "This course is not part of your account yet."
 
 
 def _require_access(user: User, site: str, db: Session) -> User:
-    from .enrollment import has_course_access   # enrollment imports this module
-    if not has_course_access(db, user, site):
+    from .enrollment import has_site_access   # enrollment imports this module
+    if not has_site_access(db, user, site):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=COURSE_LOCKED)
     return user
 

@@ -148,7 +148,8 @@ export const cookies: LegalDocument = {
       heading: '6. Contact',
       blocks: [
         { kind: 'text', text:
-          'Questions about anything on this page go to {{contactEmail}}. How the information involved is '
+          'Questions about anything on this page can be sent to {{contactEmail|us}}. How the information '
+          + 'involved is '
           + 'handled more broadly is described in the Privacy Policy.' },
       ],
     },

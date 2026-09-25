@@ -24,14 +24,16 @@ from __future__ import annotations
 
 from typing import Optional
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from .config import settings
 from .deps import record_audit
-from .models import CommerceEvent, CourseEnrollment, Product, User, utcnow
+from .models import (
+    CommerceEvent, Course, CourseEnrollment, Product, ProductCourse, User, utcnow,
+)
 
 
 def products_for_site(db: Session, site: str) -> list[Product]:
@@ -40,25 +42,136 @@ def products_for_site(db: Session, site: str) -> list[Product]:
 
 
 def product_for_site(db: Session, site: str) -> Optional[Product]:
-    """The product that sells this site (the first on sale, else the first)."""
-    rows = products_for_site(db, site)
-    return next((p for p in rows if p.status == "active" and p.published), rows[0] if rows else None)
+    """The product that opens the whole of a site: its widest one.
+
+    A site used to sell exactly one product, so "the site's product" was
+    unambiguous. /programming now sells seven — six individual courses and the
+    Technology Complete Bundle — and the one that opens the site entire is the
+    bundle. Widest wins, ties broken by sort order, so this keeps answering
+    what it always answered: for a language site, its single product; for
+    technology, the bundle.
+
+    Callers wanting one particular course ask for that course's product by
+    slug instead.
+    """
+    rows = [p for p in products_for_site(db, site) if p.status == "active" and p.published]
+    if not rows:
+        rows = products_for_site(db, site)
+    if not rows:
+        return None
+    breadth = dict(db.execute(
+        select(ProductCourse.product_id, func.count(ProductCourse.course_id))
+        .where(ProductCourse.product_id.in_([p.id for p in rows]))
+        .group_by(ProductCourse.product_id)).all())
+    return max(rows, key=lambda p: (breadth.get(p.id, 0), -p.sort_order))
+
+
+def _counts_here() -> object:
+    """An enrollment from the other payment environment opens nothing here."""
+    return or_(CourseEnrollment.source != "purchase",
+               CourseEnrollment.environment == settings.PAYMENT_ENVIRONMENT)
 
 
 def active_enrollment(db: Session, user: User, site: str) -> Optional[CourseEnrollment]:
+    """Any active enrollment of this learner in a product belonging to a site."""
     return db.scalar(
         select(CourseEnrollment).join(Product, Product.id == CourseEnrollment.product_id)
         .where(CourseEnrollment.user_id == user.id, CourseEnrollment.status == "active",
-               Product.site == site,
-               or_(CourseEnrollment.source != "purchase",
-                   CourseEnrollment.environment == settings.PAYMENT_ENVIRONMENT))
+               Product.site == site, _counts_here())
         .order_by(CourseEnrollment.enrolled_at).limit(1))
 
 
-def has_course_access(db: Session, user: User, site: str) -> bool:
+def courses_for_user(db: Session, user: User) -> set[str]:
+    """Every course slug this learner's active enrollments open.
+
+    One query, through the join that defines a bundle: an enrollment in an
+    individual product yields its one course, an enrollment in the Technology
+    Complete Bundle yields all six, and an administrator's grant behaves like
+    whichever product was granted. Nothing here knows which is which.
+
+    An administrator opens everything, as they always have.
+    """
+    if user.is_admin:
+        return {slug for (slug,) in db.execute(select(Course.slug))}
+    rows = db.execute(
+        select(Course.slug)
+        .select_from(CourseEnrollment)
+        .join(ProductCourse, ProductCourse.product_id == CourseEnrollment.product_id)
+        .join(Course, Course.id == ProductCourse.course_id)
+        .where(CourseEnrollment.user_id == user.id, CourseEnrollment.status == "active",
+               _counts_here())
+    )
+    return {slug for (slug,) in rows}
+
+
+def courses_of_product(db: Session, product: Product) -> list[str]:
+    """The course slugs a product opens: one for an individual course, six for
+    the Technology Complete Bundle.
+
+    The same join that decides access, asked the other way round. Checkout uses
+    it to tell a purchase that would grant something new from one that would
+    grant nothing.
+    """
+    return [slug for (slug,) in db.execute(
+        select(Course.slug)
+        .join(ProductCourse, ProductCourse.course_id == Course.id)
+        .where(ProductCourse.product_id == product.id)
+        .order_by(Course.sort_order, Course.id))]
+
+
+def has_course_access(db: Session, user: User, course: str) -> bool:
+    """THE access rule. Whether this learner may open one named course.
+
+    `course` is a course slug (python-programming, learn-turkish). Everything
+    that guards content asks this: the page guard, the examination APIs, the
+    progress API and the account payload. There is no second rule anywhere,
+    and the server is the only place it is evaluated.
+    """
     if user.is_admin:
         return True
-    return active_enrollment(db, user, site) is not None
+    return db.scalar(
+        select(CourseEnrollment.id)
+        .join(ProductCourse, ProductCourse.product_id == CourseEnrollment.product_id)
+        .join(Course, Course.id == ProductCourse.course_id)
+        .where(CourseEnrollment.user_id == user.id, CourseEnrollment.status == "active",
+               Course.slug == course, _counts_here())
+        .limit(1)) is not None
+
+
+def has_site_access(db: Session, user: User, site: str) -> bool:
+    """Whether the learner may enter a learning environment at all.
+
+    True when they hold ANY course of that site. It opens the site's shell and
+    its course-selection page; which course inside it they may open is
+    has_course_access, and the page guard checks both.
+    """
+    if user.is_admin:
+        return True
+    return db.scalar(
+        select(CourseEnrollment.id)
+        .join(ProductCourse, ProductCourse.product_id == CourseEnrollment.product_id)
+        .join(Course, Course.id == ProductCourse.course_id)
+        .where(CourseEnrollment.user_id == user.id, CourseEnrollment.status == "active",
+               Course.site == site, _counts_here())
+        .limit(1)) is not None
+
+
+def course_for_segment(db: Session, site: str, segment: str) -> Optional[Course]:
+    """The course that owns a URL segment or an asset-chunk name on a site.
+
+    /programming/cyber-security and assets/programming/cyber-security-<hash>.js
+    both belong to Cybersecurity. Courses declare their own segments (see the
+    model), so a new course is a row rather than an edit here.
+
+    None means the segment belongs to no course in particular — the site's
+    shell, its course-selection page, a shared chunk — and site access decides.
+    """
+    if not segment:
+        return None
+    for course in db.scalars(select(Course).where(Course.site == site)):
+        if segment in (course.segments or []):
+            return course
+    return None
 
 
 def record_event(db: Session, *, kind: str, actor: Optional[User] = None,

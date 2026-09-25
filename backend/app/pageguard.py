@@ -250,25 +250,82 @@ async def page_guard(request, call_next):
         # Not an error from where a learner is standing — just the wrong door.
         return _redirect(f"/{site}")
 
-    # A paid site: a session proves who the learner is, an enrollment that
-    # they hold the course (enrollment.has_course_access). Without one, pages
-    # send them to the course's page, and the site's code and data are refused.
-    if user.role != "admin" and not course_access(user, site):
-        if private_site:
-            return JSONResponse({"detail": COURSE_LOCKED}, status_code=403,
-                                headers={"Cache-Control": "no-store"})
-        return _redirect(f"/courses?site={site}&locked=1")
+    # A paid site, in two steps.
+    #
+    #   1. The SITE: holding any of its courses opens its shell and its
+    #      course-selection page. Without one there is nothing here to see.
+    #   2. The COURSE: /programming holds six separately sold courses, so the
+    #      segment decides. Someone who bought Python Programming is refused
+    #      /programming/cyber-security and the Cybersecurity code chunk, and is
+    #      sent to that course's page rather than told nothing.
+    #
+    # Both are decided here, on the server. The web app hides what a learner
+    # does not hold as a courtesy; this is the control.
+    if user.role != "admin":
+        if not site_access(user, site):
+            if private_site:
+                return JSONResponse({"detail": COURSE_LOCKED}, status_code=403,
+                                    headers={"Cache-Control": "no-store"})
+            return _redirect(f"/courses?site={site}&locked=1")
+
+        wanted = _course_segment(path, site, private_site is not None)
+        if wanted is not None:
+            held, slug = course_access(user, site, wanted)
+            if not held:
+                if private_site:
+                    return JSONResponse({"detail": COURSE_LOCKED}, status_code=403,
+                                        headers={"Cache-Control": "no-store"})
+                return _redirect(f"/courses/{slug}?locked=1" if slug
+                                 else f"/courses?site={site}&locked=1")
 
     request.state.page_user = user
     return await call_next(request)
 
 
-def course_access(user: User, site: str) -> bool:
-    """Whether this learner holds the site's course. Opens its own session,
+def _course_segment(path: str, site: str, is_file: bool) -> Optional[str]:
+    """The segment of this path that might name a course, or None.
+
+    For a page it is the first segment after the site: /programming/cyber-security
+    yields "cyber-security". For a built file it is the chunk name with its
+    content hash removed: /assets/programming/cyber-security-B1c2D3e4.js also
+    yields "cyber-security", which is how a course's code is refused as firmly
+    as its pages.
+    """
+    if is_file:
+        name = path.rsplit("/", 1)[-1]
+        if not name.endswith(".js"):
+            return None
+        stem = name[:-3]
+        # Vite appends -[hash]; the chunk's own name is what is left.
+        return stem.rsplit("-", 1)[0] if "-" in stem else stem
+    rest = path[len(f"/{site}"):].strip("/")
+    return rest.split("/", 1)[0] if rest else None
+
+
+def site_access(user: User, site: str) -> bool:
+    """Whether this learner holds any course of a site. Opens its own session,
     as middleware runs outside the dependency system."""
-    from .enrollment import has_course_access
+    from .enrollment import has_site_access
     db = SessionLocal()
     try:
-        return has_course_access(db, user, site)
+        return has_site_access(db, user, site)
+    finally:
+        db.close()
+
+
+def course_access(user: User, site: str, segment: str) -> tuple[bool, Optional[str]]:
+    """Whether the learner may open the course that owns `segment`.
+
+    Returns (allowed, course slug). A segment belonging to no course in
+    particular — the site's own shell, a shared chunk, the course-selection
+    page — is allowed on site access alone, and reports no slug.
+    """
+    from .enrollment import course_for_segment, has_course_access
+    db = SessionLocal()
+    try:
+        course = course_for_segment(db, site, segment)
+        if course is None:
+            return True, None
+        return has_course_access(db, user, course.slug), course.slug
     finally:
         db.close()

@@ -6,7 +6,6 @@ import {
   LEGAL_DOCUMENTS, LEGAL_EFFECTIVE_DATE, LEGAL_LAST_UPDATED, LEGAL_ROOT, LEGAL_VERSION,
   formatLegalDate, legalPath,
 } from '@/shared/legal/registry';
-import { PendingDetailsNotice } from '@/shared/legal/render';
 import { useDocumentMeta, useDocumentTitle } from '@/shared/utilities/hooks';
 
 /**
@@ -49,8 +48,6 @@ export default function LegalCenterPage() {
           <span>Last updated {formatLegalDate(LEGAL_LAST_UPDATED)}</span>
         </p>
       </header>
-
-      <PendingDetailsNotice />
 
       <nav className="os-doc-grid" aria-label="Policies">
         {LEGAL_DOCUMENTS.map((doc) => {

@@ -72,9 +72,9 @@ def _presented_session(request: Request, site: str) -> tuple[str, str | None]:
 
 def user_out(db: Session, user: User, site: str | None) -> UserOut:
     """The account as the browser sees it, for the site it is signed in to."""
-    from ..enrollment import has_course_access
+    from ..enrollment import has_site_access
     out = UserOut.model_validate(user)
-    out.course_access = {one: has_course_access(db, user, one) for one in settings.SITES}
+    out.course_access = {one: has_site_access(db, user, one) for one in settings.SITES}
     if site in settings.SITES:
         out.has_course_access = out.course_access[site]
     return out

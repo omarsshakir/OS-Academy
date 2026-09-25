@@ -215,12 +215,12 @@ export const payments: LegalDocument = {
           'The address you give must be one you control on the right network. A refund sent to an address you '
             + 'gave incorrectly cannot be recovered.',
         ] },
-        { kind: 'note', title: 'The refund terms themselves are still to be set', text:
-          'When a purchase qualifies for a refund, and within what period, is a commercial decision that has '
-          + 'not been made yet. It is stated as {{refundTerms}}. Until it is settled, requests are considered '
-          + 'individually and on their merits; nothing on this page should be read as a guarantee of a refund '
-          + 'in any particular case, and nothing on it restricts a right to a refund you may have under the '
-          + 'law that applies to you.' },
+        { kind: 'note', title: 'How a refund request is decided', text:
+          '{{refundTerms|OS Academy does not operate a fixed refund window. Each request is considered '
+          + 'individually and on its merits, taking account of what was bought, when, and how much of it '
+          + 'has been used.}} Nothing on this page should be read as a guarantee of a refund in any '
+          + 'particular case, and nothing on it restricts a right to a refund you may have under the law '
+          + 'that applies to you.' },
       ],
     },
     {
@@ -238,9 +238,9 @@ export const payments: LegalDocument = {
       heading: '11. Contact',
       blocks: [
         { kind: 'text', text:
-          'Payments for OS Academy are received by {{legalEntity}}. For anything about a payment or a refund, '
-          + 'write to {{contactEmail}} from the address your account is registered to, with the purchase '
-          + 'reference.' },
+          'Payments are received by {{legalEntity|OS Academy}}. For anything about a payment or a refund, '
+          + 'write to {{contactEmail|us}} from the address your account is registered to, with the '
+          + 'purchase reference.' },
         { kind: 'text', text:
           'Do not send a private key, a seed phrase or a wallet password to anyone, including to OS Academy: '
           + 'they are never needed, and no one here will ever ask you for one.' },
