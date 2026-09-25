@@ -81,7 +81,7 @@ function AvailableCourse({ course }: { course: Course }) {
               </dl>
               <LevelTrack course={course} />
             </div>
-            <div className="ac-course__art"><CourseVisual visual={course.visual} /></div>
+            <div className="ac-course__art"><CourseVisual visual={course.visual} slug={course.slug} eager /></div>
           </div>
         </div>
       </header>
@@ -207,7 +207,7 @@ function UpcomingCourse({ course }: { course: Course }) {
                 <Link to="/courses" className="os-btn os-btn--secondary os-btn--lg"><ArrowLeft size={18} aria-hidden /> All courses</Link>
               </div>
             </div>
-            <div className="ac-course__art"><CourseVisual visual={course.visual} /></div>
+            <div className="ac-course__art"><CourseVisual visual={course.visual} slug={course.slug} eager /></div>
           </div>
         </div>
       </header>

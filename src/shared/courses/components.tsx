@@ -8,6 +8,7 @@ import { PLATFORM_BY_ID } from '@/shared/platforms';
 import { formatUsd, type Catalogue } from '@/shared/commerce/api';
 import { enrollmentFor, useMyEnrollments } from '@/shared/commerce/enrollments';
 import { courseKicker, type Course, type CourseVisual as VisualKind } from './catalog';
+import { ARTWORK_IS_DECORATIVE, artworkFor } from './artwork';
 import { bundleFor, formatCents, productFor } from './useCatalogue';
 import { NotifyMe } from './NotifyMe';
 
@@ -51,7 +52,39 @@ const WORD: Partial<Record<VisualKind, { text: string; sub: string; rtl?: boolea
   spanish: { text: 'Hola', sub: 'á · é · ñ · ¿' },
 };
 
-export function CourseVisual({ visual, className }: { visual: VisualKind; className?: string }) {
+/**
+ * A course's picture, wherever a course is drawn.
+ *
+ * Given a slug it draws that course's canonical artwork; given none, or a
+ * course that has no artwork yet, it falls back to the generated figure below,
+ * which is what every course used to have. The fallback is deliberately still
+ * here — a course added without artwork should render something rather than a
+ * hole — but no course in the catalogue reaches it, and a test says so.
+ *
+ * `eager` is for the one instance that is above the fold on its own page: the
+ * course hero. Everything else is a card in a grid and loads lazily.
+ */
+export function CourseVisual({ visual, slug, className, eager = false }: {
+  visual: VisualKind; slug?: string; className?: string; eager?: boolean;
+}) {
+  const art = artworkFor(slug);
+  if (!art) return <GeneratedVisual visual={visual} className={className} />;
+  return (
+    <img
+      className={className}
+      src={art}
+      alt={ARTWORK_IS_DECORATIVE}
+      loading={eager ? 'eager' : 'lazy'}
+      // The picture is decorative and its slot is already sized by the card
+      // around it, so it never moves the layout while it arrives.
+      decoding="async"
+      draggable={false}
+    />
+  );
+}
+
+/** The drawn stand-in, for a course whose artwork has not been made yet. */
+function GeneratedVisual({ visual, className }: { visual: VisualKind; className?: string }) {
   const word = WORD[visual];
   // Unique per instance: two cards with the same visual must not share ids.
   const gid = `g${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
@@ -244,7 +277,7 @@ export function CourseCard({ course, catalogue, headingLevel = 3 }: {
   return (
     <article className={`ac-card${soon ? ' ac-card--soon' : ''}`} style={accentStyle(course.visual)}>
       <div className="ac-card__visual">
-        <CourseVisual visual={course.visual} />
+        <CourseVisual visual={course.visual} slug={course.slug} />
       </div>
       <div className="ac-card__body">
         <p className="ac-card__kicker">

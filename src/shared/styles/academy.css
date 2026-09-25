@@ -410,11 +410,12 @@
     box-shadow: var(--os-shadow), 0 0 0 1px color-mix(in srgb, var(--c1) 20%, transparent);
   }
 
-  .ac-feature__art svg {
+  .ac-feature__art :is(svg, img) {
     display: block;
     width: 100%;
     height: auto;
     aspect-ratio: 16 / 8;
+    object-fit: cover;
   }
 
   .ac-feature__body {
@@ -519,11 +520,12 @@
     opacity: 0.86;
   }
 
-  .ac-card__visual svg {
+  .ac-card__visual :is(svg, img) {
     display: block;
     width: 100%;
     height: auto;
     aspect-ratio: 16 / 9;
+    object-fit: cover;
   }
 
   .ac-card__body {
@@ -1287,10 +1289,12 @@
     background: var(--os-surface);
   }
 
-  .ac-course__art svg {
+  .ac-course__art :is(svg, img) {
     display: block;
     width: 100%;
     height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
   }
 
   .ac-levels {
@@ -1677,10 +1681,12 @@
     border-color: color-mix(in srgb, var(--c1) 45%, transparent);
   }
 
-  .ac-path__art svg {
+  .ac-path__art :is(svg, img) {
     display: block;
     width: 100%;
     height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
   }
 
   .ac-path__name {
@@ -1913,7 +1919,7 @@
   }
 
   /* Shorter artwork keeps a stacked list of cards scannable. */
-  .ac-card__visual svg {
+  .ac-card__visual :is(svg, img) {
     aspect-ratio: 16 / 7;
   }
 

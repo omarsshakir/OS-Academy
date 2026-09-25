@@ -180,7 +180,7 @@ function FeaturedCourse({ course }: { course: Course }) {
   const [primary, ...rest] = course.facts;
   return (
     <Link to={`/courses/${course.slug}`} className="ac-feature" style={accentStyle(course.visual)}>
-      <span className="ac-feature__art"><CourseVisual visual={course.visual} /></span>
+      <span className="ac-feature__art"><CourseVisual visual={course.visual} slug={course.slug} /></span>
       <span className="ac-feature__body">
         <span className="ac-feature__kicker">
           <span>{courseKicker(course)}</span>

@@ -86,7 +86,7 @@ export function HowItWorksPage() {
 function PathStep({ course }: { course: Course }) {
   return (
     <Link to={`/courses/${course.slug}`} className="ac-path__course" style={accentStyle(course.visual)}>
-      <span className="ac-path__art"><CourseVisual visual={course.visual} /></span>
+      <span className="ac-path__art"><CourseVisual visual={course.visual} slug={course.slug} /></span>
       <span className="ac-path__name">{course.title}</span>
       <span className="ac-path__level">{levelRange(course)}</span>
     </Link>

@@ -857,6 +857,57 @@ try {
     }
   });
 
+  await test('every course draws its own artwork, on its card and on its page', async () => {
+    // Not "an image is present" — the right image. A card showing Cybersecurity's
+    // picture above Robotics' name is exactly the failure a shared mapping is
+    // supposed to make impossible, so each one is checked against its own slug.
+    await open(guest, '/courses');
+    await guest.waitForFunction(
+      () => document.querySelectorAll('.ac-card__visual img').length > 8, { timeout: 30000 });
+
+    const slugs = await guest.evaluate(async () => {
+      const body = await (await fetch('/api/commerce/courses')).json();
+      return body.courses.map((c) => c.slug);
+    });
+    expect(slugs.length === 16, `the catalogue serves ${slugs.length} courses, not 16`);
+
+    // On the catalogue, every card's picture belongs to the course it names.
+    const cards = await guest.evaluate(() => [...document.querySelectorAll('.ac-card')].map((card) => ({
+      href: card.querySelector('.ac-card__link')?.getAttribute('href') ?? '',
+      src: card.querySelector('.ac-card__visual img')?.getAttribute('src') ?? '',
+      loaded: (card.querySelector('.ac-card__visual img'))?.naturalWidth ?? 0,
+    })));
+    expect(cards.length === 16, `the catalogue drew ${cards.length} cards`);
+    const wrong = [];
+    for (const card of cards) {
+      const slug = card.href.replace('/courses/', '');
+      if (card.src !== `/course-art/${slug}.webp`) wrong.push(`${slug}'s card shows "${card.src}"`);
+      if (card.loaded === 0) wrong.push(`${slug}'s card artwork did not load`);
+    }
+    expect(wrong.length === 0, wrong.join('\n'));
+
+    // And every course page's hero shows that same picture, actually decoded.
+    const bad = [];
+    for (const slug of slugs) {
+      await open(guest, `/courses/${slug}`);
+      const art = await guest.evaluate(() => {
+        const img = document.querySelector('.ac-course__art img');
+        return img
+          ? { src: img.getAttribute('src'), width: img.naturalWidth, alt: img.getAttribute('alt') }
+          : null;
+      });
+      if (!art) { bad.push(`${slug}: its page has no hero artwork`); continue; }
+      if (art.src !== `/course-art/${slug}.webp`) bad.push(`${slug}: the hero shows "${art.src}"`);
+      // A 404 decodes to nothing, so this is what proves the file shipped.
+      if (!art.width) bad.push(`${slug}: the hero artwork did not load`);
+      // The course's own name sits beside it, so the picture adds nothing a
+      // screen reader has not been told.
+      if (art.alt !== '') bad.push(`${slug}: the artwork's alt text is "${art.alt}"`);
+    }
+    expect(bad.length === 0, bad.join('\n'));
+    assertClean(guest, 'course artwork');
+  });
+
   await test('theme toggle switches and survives a reload', async () => {
     await open(guest, '/');
     const before = await guest.evaluate(() => document.documentElement.dataset.theme);
