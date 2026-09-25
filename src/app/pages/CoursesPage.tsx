@@ -2,7 +2,9 @@ import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Lock, Search, X } from 'lucide-react';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
-import { COURSES, SITE_COURSE_PAGE, type Course } from '@/shared/courses/catalog';
+import {
+  CATEGORY_LABEL, COURSES, SITE_COURSE_PAGE, type Course, type CourseCategory,
+} from '@/shared/courses/catalog';
 import { CourseCard } from '@/shared/courses/components';
 import { useCatalogue } from '@/shared/courses/useCatalogue';
 import type { PlatformId } from '@/shared/platforms';
@@ -27,10 +29,12 @@ const LOCKED_NOUN: Record<PlatformId, string> = {
 
 const SUGGESTIONS = ['Python', 'Cybersecurity', 'Turkish', 'Artificial Intelligence'];
 
+// Built from the catalogue's own families, so a new one appears here by
+// existing rather than by being added in two places.
 const CATEGORIES = [
   { id: '', label: 'All courses' },
-  { id: 'technology', label: 'Technology' },
-  { id: 'languages', label: 'Languages' },
+  ...(Object.keys(CATEGORY_LABEL) as CourseCategory[])
+    .map((id) => ({ id, label: CATEGORY_LABEL[id] })),
 ];
 
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced', 'A1', 'A2', 'B1', 'B2', 'C1', 'C1+'];
@@ -94,7 +98,8 @@ export default function CoursesPage() {
           <p className="ac-eyebrow">Courses</p>
           <h1 className="ac-page-hero__title">Explore our courses</h1>
           <p className="ac-page-hero__lead">
-            Technology and language courses with a clear curriculum, level and price — choose one and start learning.
+            Every course the academy teaches, with its curriculum, level and price — and the subjects
+            being prepared next.
           </p>
 
           <form className="ac-search" role="search" onSubmit={(event) => event.preventDefault()}>

@@ -29,6 +29,9 @@ def _limits(monkeypatch):
     not what that limit is for, so it is lifted here exactly as test_courses.py
     lifts it — otherwise the files pass alone and fail run together."""
     monkeypatch.setattr(settings, "SIGNUP_LIMIT", 10_000)
+    # One test walks the whole announced catalogue asking each course for a
+    # checkout, which is far more than the per-minute limit a person would hit.
+    monkeypatch.setattr(settings, "CHECKOUT_LIMIT", 10_000)
     per_account.reset()
 
 
@@ -123,4 +126,107 @@ def test_an_unknown_course_is_not_a_waitlist(client):  # noqa: F811
     _id, token = learner(client)
     assert client.post("/api/programming/commerce/waitlist", headers=auth(token),
                        json={"course": "not-a-course"}).status_code == 404
+    client.cookies.clear()
+
+
+# --------------------------------------------------------------------------
+# the announced roadmap
+# --------------------------------------------------------------------------
+#
+# Forty-three subjects the academy has announced and does not teach. What makes
+# every one of them safe is structural rather than cosmetic: no product reaches
+# them, so no enrollment can, so no learner can open one however they ask.
+AVAILABLE_TODAY = {
+    "python-programming", "artificial-intelligence", "cybersecurity", "data-analysis",
+    "application-development", "user-interface-development",
+    "learn-english", "learn-turkish", "learn-kurdish",
+}
+
+ROADMAP_FAMILIES = {
+    "technology": 11,     # 9 announced here + web-development and automation from 0007
+    "engineering": 10,
+    "design": 5,
+    "business": 6,
+    "languages": 11,      # 8 announced here + arabic, german and spanish from 0007
+}
+
+
+def catalogue(client):  # noqa: F811
+    return {c["slug"]: c for c in client.get("/api/commerce/courses").json()["courses"]}
+
+
+def test_the_courses_taught_today_are_exactly_the_nine(client):  # noqa: F811
+    """The roadmap must not have promoted anything into being available."""
+    rows = catalogue(client)
+    available = {slug for slug, c in rows.items() if c["status"] == "available"}
+    assert available == AVAILABLE_TODAY, f"available courses changed: {sorted(available)}"
+
+
+def test_every_announced_course_is_marked_coming_soon(client):  # noqa: F811
+    rows = catalogue(client)
+    announced = {slug for slug, c in rows.items() if c["status"] == "coming_soon"}
+    assert len(announced) == sum(ROADMAP_FAMILIES.values()), sorted(announced)
+    assert not (announced & AVAILABLE_TODAY), "a course is both announced and available"
+
+
+def test_the_roadmap_is_grouped_into_families(client):  # noqa: F811
+    counts = {}
+    for course in catalogue(client).values():
+        if course["status"] == "coming_soon":
+            counts[course["category"]] = counts.get(course["category"], 0) + 1
+    assert counts == ROADMAP_FAMILIES, counts
+
+
+def test_every_course_has_a_unique_slug_and_a_description(client):  # noqa: F811
+    with SessionLocal() as db:
+        slugs = [slug for (slug,) in db.execute(select(Course.slug))]
+    assert len(slugs) == len(set(slugs)), "duplicate course slugs"
+    for course in catalogue(client).values():
+        assert course["title"].strip(), course["slug"]
+        assert course["description"].strip(), f"{course['slug']} has no description"
+
+
+def test_no_announced_course_can_be_bought(client):  # noqa: F811
+    """The safety property, asserted for every one of them at once.
+
+    Not "the button is hidden" — there is no product, so the catalogue exposes
+    none and a checkout has nothing to resolve.
+    """
+    _id, token = learner(client)
+    for slug, course in catalogue(client).items():
+        if course["status"] != "coming_soon":
+            continue
+        assert course["products"] == [], f"{slug} is sold by {course['products']}"
+        assert client.get(f"/api/commerce/products/{slug}").status_code == 404, slug
+        refused = client.post("/api/programming/commerce/checkout", headers=auth(token),
+                              json={"product": slug})
+        assert refused.status_code in (404, 422), f"{slug} reached checkout: {refused.status_code}"
+    client.cookies.clear()
+
+
+def test_no_announced_course_carries_route_segments(client):  # noqa: F811
+    """Segments are what the page guard maps a URL or a code chunk to. An
+    announced course has none, so no route can serve a curriculum for it."""
+    with SessionLocal() as db:
+        rows = db.scalars(select(Course).where(Course.status == "coming_soon"))
+        carrying = [c.slug for c in rows if c.segments]
+    assert not carrying, f"announced courses with segments: {carrying}"
+
+
+def test_a_newly_announced_course_takes_a_waitlist_and_grants_nothing(client):  # noqa: F811
+    from backend.app.enrollment import courses_for_user
+    user_id, token = learner(client)
+    for slug in ("robotics", "learn-japanese", "ux-ui-design", "project-management"):
+        joined = client.post("/api/programming/commerce/waitlist", headers=auth(token),
+                             json={"course": slug})
+        assert joined.status_code == 201, f"{slug}: {joined.text}"
+        again = client.post("/api/programming/commerce/waitlist", headers=auth(token),
+                            json={"course": slug})
+        assert again.status_code == 201, f"{slug} was not idempotent"
+
+    with SessionLocal() as db:
+        rows = db.scalar(select(func.count(CourseWaitlist.id))
+                         .where(CourseWaitlist.user_id == user_id))
+        assert rows == 4, f"{rows} waitlist rows for four courses asked twice each"
+        assert courses_for_user(db, db.get(User, user_id)) == set(), "the waitlist granted access"
     client.cookies.clear()

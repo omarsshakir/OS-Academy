@@ -13,7 +13,7 @@ import {
 } from '@/shared/components/LearningWidgets';
 import { PLATFORMS, type PlatformId } from '@/shared/platforms';
 import { PlatformGlyph } from '@/shared/icons/Logo';
-import { AREA_LABEL, COURSES, COURSE_BY_SLUG, type Course } from '@/shared/courses/catalog';
+import { AREA_LABEL, COURSES, COURSE_BY_SLUG, courseKicker, type Course } from '@/shared/courses/catalog';
 import { levelRange } from '@/shared/courses/components';
 import type { PlatformSummary } from '@/shared/progress/summaries';
 import { overallProgress, technologyCourseProgress, usePlatformSummaries } from '@/shared/progress/summaries';
@@ -406,7 +406,7 @@ function CourseCard({ course, enrollment, summary, version }: {
         <div className="min-w-0">
           <h3 className="ac-learn__name">{course.title}</h3>
           <p className="ac-learn__meta">
-            {course.category === 'technology' ? course.topic : 'Language'}
+            {courseKicker(course)}
             {levelRange(course) && ` · ${levelRange(course)}`}
           </p>
         </div>

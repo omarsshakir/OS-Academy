@@ -3,7 +3,7 @@ import { ArrowRight, PlayCircle, Sparkles } from 'lucide-react';
 import { useSignedInSites } from '@/shared/auth/AuthProvider';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
 import {
-  COURSE_BY_SLUG, LANGUAGE_COURSES, TECHNOLOGY_COURSES, type Course,
+  COURSE_BY_SLUG, LANGUAGE_COURSES, TECHNOLOGY_COURSES, courseKicker, type Course,
 } from '@/shared/courses/catalog';
 import { CourseCard, CourseVisual, accentStyle, levelRange } from '@/shared/courses/components';
 import { useCatalogue } from '@/shared/courses/useCatalogue';
@@ -27,10 +27,11 @@ export default function HomePage() {
   const signedIn = useSignedInSites();
   const { catalogue } = useCatalogue();
 
-  const technology = TECHNOLOGY_COURSES;
+  const technology = TECHNOLOGY_COURSES.filter((course) => course.status === 'available');
+  const upcomingTechnology = TECHNOLOGY_COURSES.filter((course) => course.status !== 'available');
   const languages = LANGUAGE_COURSES.filter((course) => course.status === 'available');
   const upcomingLanguages = LANGUAGE_COURSES.filter((course) => course.status !== 'available');
-  const techAvailable = technology.filter((course) => course.status === 'available').length;
+  const techAvailable = technology.length;
 
   return (
     <main id="os-main" tabIndex={-1} className="outline-none ac-home">
@@ -93,6 +94,18 @@ export default function HomePage() {
           <div className="ac-grid">
             {technology.map((course) => <CourseCard key={course.slug} course={course} catalogue={catalogue} />)}
           </div>
+          {upcomingTechnology.length > 0 && (
+            <div className="ac-upcoming" aria-label="Technology courses in preparation">
+              <span className="ac-upcoming__label">Coming soon</span>
+              <ul className="ac-upcoming__list">
+                {upcomingTechnology.map((course) => (
+                  <li key={course.slug} style={accentStyle(course.visual)}>
+                    <Link to={`/courses/${course.slug}`} className="ac-upcoming__item">{course.title}</Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </section>
 
@@ -170,7 +183,7 @@ function FeaturedCourse({ course }: { course: Course }) {
       <span className="ac-feature__art"><CourseVisual visual={course.visual} /></span>
       <span className="ac-feature__body">
         <span className="ac-feature__kicker">
-          <span>{course.category === 'technology' ? course.topic : 'Language'}</span>
+          <span>{courseKicker(course)}</span>
           <span className="ac-card__range">{levelRange(course)}</span>
         </span>
         <span className="ac-feature__title">{course.title}</span>

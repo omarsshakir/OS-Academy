@@ -19,11 +19,48 @@ import type { PlatformId } from '@/shared/platforms';
  * nothing else in the site needs to change.
  */
 
-export type CourseCategory = 'technology' | 'languages';
+/**
+ * The families the catalogue is browsed by.
+ *
+ * Technology and Languages are what the academy teaches today. Engineering,
+ * Design and Business exist because the roadmap does: announcing twenty
+ * subjects under "Technology" would tell a learner nothing about where the
+ * academy is going.
+ */
+export type CourseCategory =
+  | 'technology' | 'engineering' | 'design' | 'business' | 'languages';
+
+/** How each family is named to learners, in the catalogue and on a course. */
+export const CATEGORY_LABEL: Record<CourseCategory, string> = {
+  technology: 'Technology',
+  engineering: 'Engineering',
+  design: 'Design',
+  business: 'Business',
+  languages: 'Languages',
+};
+
+/**
+ * The small label above a course's title.
+ *
+ * A language course says "Language"; everything else says what it is about.
+ * Written once because it used to be a `category === 'technology' ? … : …`
+ * ternary repeated in six places, which would have labelled every engineering
+ * course a language the moment the catalogue grew past two families.
+ */
+export const courseKicker = (course: Course): string =>
+  (course.category === 'languages' ? 'Language' : course.topic);
 export type CourseStatus = 'available' | 'coming-soon';
 export type CourseVisual =
   | 'python' | 'applications' | 'interface' | 'ai' | 'security' | 'data' | 'web' | 'automation'
-  | 'turkish' | 'english' | 'kurdish' | 'arabic' | 'german' | 'spanish';
+  | 'turkish' | 'english' | 'kurdish' | 'arabic' | 'german' | 'spanish'
+  /**
+   * An announced course that has no artwork yet: the card draws its gradient
+   * and nothing else. Deliberately plain — a roadmap item should not look as
+   * finished as a course somebody can actually take, and inventing a picture
+   * for a curriculum that does not exist would say it is further along than it
+   * is.
+   */
+  | 'planned';
 
 export interface CourseModule {
   title: string;
@@ -713,7 +750,140 @@ const languages: Course[] = [
   })),
 ];
 
-export const COURSES: Course[] = [...technology, ...languages].map((course) => ({
+
+/**
+ * The roadmap: subjects OS Academy has announced and is not yet teaching.
+ *
+ * Every one of these is `status: 'coming-soon'` and has NO productSlug, which
+ * is what makes it unbuyable — there is no product behind it, so there is no
+ * checkout to reach. The catalogue offers the waitlist instead.
+ *
+ * They carry a description and nothing more. No level range, no module list,
+ * no lesson counts: that material does not exist, and a card claiming it would
+ * be describing a course nobody has written.
+ */
+const ROADMAP: Array<[CourseCategory, string, string, string, string, string[]]> = [
+  // ---- technology ----------------------------------------------------------
+  ['technology', 'mobile-app-development', 'Mobile App Development', 'Mobile Development',
+    'Building applications for phones and tablets.', ['mobile', 'android', 'ios', 'apps']],
+  ['technology', 'cloud-computing', 'Cloud Computing', 'Cloud',
+    'Running and scaling software on cloud infrastructure.', ['cloud', 'aws', 'azure', 'infrastructure']],
+  ['technology', 'devops', 'DevOps', 'DevOps',
+    'Automating the path from code to running service.', ['devops', 'ci', 'cd', 'deployment']],
+  ['technology', 'software-engineering', 'Software Engineering', 'Software Engineering',
+    'Designing, building and maintaining software as a discipline.', ['software engineering', 'architecture', 'craft']],
+  ['technology', 'database-engineering', 'Database Engineering', 'Databases',
+    'Designing, querying and operating databases.', ['database', 'sql', 'data modelling']],
+  ['technology', 'network-engineering', 'Network Engineering', 'Networking',
+    'Designing and operating the networks systems run on.', ['network', 'routing', 'infrastructure']],
+  ['technology', 'operating-systems', 'Operating Systems', 'Operating Systems',
+    'How an operating system manages memory, processes and files.', ['operating systems', 'linux', 'kernel']],
+  ['technology', 'algorithms-and-data-structures', 'Algorithms & Data Structures', 'Algorithms',
+    'The structures and methods behind efficient programs.', ['algorithms', 'data structures', 'complexity']],
+  ['technology', 'computer-networks', 'Computer Networks', 'Networking',
+    'How machines talk to each other, protocol by protocol.', ['computer networks', 'tcp', 'protocols']],
+
+  // ---- engineering ---------------------------------------------------------
+  ['engineering', 'engineering', 'Engineering', 'Engineering',
+    'Engineering thinking: systems, mathematics, design and technical problem solving.',
+    ['engineering', 'systems', 'design', 'mathematics']],
+  ['engineering', 'electrical-engineering', 'Electrical Engineering', 'Electrical Engineering',
+    'Circuits, power and electrical systems.', ['electrical', 'circuits', 'power']],
+  ['engineering', 'electronics', 'Electronics', 'Electronics',
+    'Components, circuits and the boards built from them.', ['electronics', 'circuits', 'components']],
+  ['engineering', 'mechanical-engineering', 'Mechanical Engineering', 'Mechanical Engineering',
+    'Mechanics, materials and machines.', ['mechanical', 'mechanics', 'materials']],
+  ['engineering', 'robotics', 'Robotics', 'Robotics',
+    'Machines that sense, decide and move.', ['robotics', 'control', 'automation']],
+  ['engineering', 'embedded-systems', 'Embedded Systems', 'Embedded Systems',
+    'Software written for the hardware it runs on.', ['embedded', 'firmware', 'microcontroller']],
+  ['engineering', 'internet-of-things', 'Internet of Things', 'Internet of Things',
+    'Connected devices, and the systems that collect from them.', ['iot', 'devices', 'sensors']],
+  ['engineering', 'computer-engineering', 'Computer Engineering', 'Computer Engineering',
+    'Where computer hardware and software meet.', ['computer engineering', 'hardware', 'architecture']],
+  ['engineering', 'systems-engineering', 'Systems Engineering', 'Systems Engineering',
+    'Designing whole systems, and the parts that must fit together.', ['systems engineering', 'requirements']],
+  ['engineering', 'industrial-engineering', 'Industrial Engineering', 'Industrial Engineering',
+    'Processes, operations and making work more efficient.', ['industrial', 'operations', 'process']],
+
+  // ---- design --------------------------------------------------------------
+  ['design', 'ux-ui-design', 'UX/UI Design', 'UX & UI Design',
+    'Designing interfaces around what people are trying to do.', ['ux', 'ui', 'design', 'usability']],
+  ['design', 'product-design', 'Product Design', 'Product Design',
+    'Taking a product from a problem to something people use.', ['product design', 'product', 'prototyping']],
+  ['design', 'graphic-design', 'Graphic Design', 'Graphic Design',
+    'Composition, type and colour in visual communication.', ['graphic design', 'typography', 'layout']],
+  ['design', '3d-design', '3D Design', '3D Design',
+    'Modelling, texturing and rendering in three dimensions.', ['3d', 'modelling', 'rendering']],
+  ['design', 'game-development', 'Game Development', 'Game Development',
+    'Building games: mechanics, engines and interaction.', ['game development', 'games', 'engine']],
+
+  // ---- business ------------------------------------------------------------
+  ['business', 'business-analytics', 'Business Analytics', 'Business Analytics',
+    'Reading business data and deciding what it means.', ['business analytics', 'analytics', 'reporting']],
+  ['business', 'project-management', 'Project Management', 'Project Management',
+    'Planning work, tracking it and delivering it.', ['project management', 'planning', 'delivery']],
+  ['business', 'entrepreneurship', 'Entrepreneurship', 'Entrepreneurship',
+    'Starting something, and the work of keeping it running.', ['entrepreneurship', 'startup', 'business']],
+  ['business', 'digital-marketing', 'Digital Marketing', 'Digital Marketing',
+    'Reaching an audience online and measuring whether it worked.', ['digital marketing', 'marketing', 'seo']],
+  ['business', 'technical-writing', 'Technical Writing', 'Technical Writing',
+    'Explaining technical work so that somebody else can act on it.', ['technical writing', 'documentation']],
+  ['business', 'research-skills', 'Research Skills', 'Research Skills',
+    'Finding sources, judging them and building an argument.', ['research', 'sources', 'method']],
+];
+
+/** The languages the academy has announced but does not teach yet. */
+const ROADMAP_LANGUAGES: Array<[string, string]> = [
+  ['learn-persian', 'Persian'],
+  ['learn-french', 'French'],
+  ['learn-italian', 'Italian'],
+  ['learn-russian', 'Russian'],
+  ['learn-japanese', 'Japanese'],
+  ['learn-korean', 'Korean'],
+  ['learn-chinese', 'Chinese'],
+  ['learn-portuguese', 'Portuguese'],
+];
+
+/** One announced course, with nothing in it that has not been written yet. */
+function announced(
+  category: CourseCategory, slug: string, title: string, topic: string,
+  summary: string, keywords: string[], visual: CourseVisual = 'planned',
+  levelKind: Course['levelKind'] = 'skill',
+): Course {
+  return {
+    slug,
+    title,
+    tagline: summary,
+    summary,
+    overview: ['This course is being prepared and is not available yet.'],
+    category,
+    topic,
+    visual,
+    status: 'coming-soon',
+    levels: [],
+    levelKind,
+    instruction: [],
+    skills: [],
+    audience: [],
+    prerequisites: [],
+    modules: [],
+    facts: [],
+    includes: [],
+    keywords,
+  };
+}
+
+export const ROADMAP_COURSES: Course[] = [
+  ...ROADMAP.map(([category, slug, title, topic, summary, keywords]) =>
+    announced(category, slug, title, topic, summary, keywords)),
+  ...ROADMAP_LANGUAGES.map(([slug, language]) => announced(
+    'languages', slug, `Learn ${language}`, 'Languages',
+    `A ${language} course is in preparation.`, [language.toLowerCase(), 'language'],
+    'planned', 'cefr')),
+];
+
+export const COURSES: Course[] = [...technology, ...languages, ...ROADMAP_COURSES].map((course) => ({
   ...course,
   facts: course.facts.map((fact) => (fact.value === MODULES ? { ...fact, value: String(course.modules.length) } : fact)),
 }));

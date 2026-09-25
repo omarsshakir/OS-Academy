@@ -755,6 +755,40 @@ try {
     expect(catalogue.cards.includes('Web Development'),
       `Coming soon lists: ${catalogue.cards.join(', ')}`);
 
+    // The roadmap is browsed by family, not as one undifferentiated list.
+    const families = await guest.evaluate(() => [...document.querySelectorAll('.ac-segmented__item')]
+      .map((b) => b.textContent.trim()));
+    for (const family of ['Technology', 'Engineering', 'Design', 'Business', 'Languages']) {
+      expect(families.includes(family), `the catalogue offers no ${family} filter: ${families.join(', ')}`);
+    }
+
+    // A course from each new family is announced, and every one of them is
+    // announced rather than on sale.
+    const announced = await guest.evaluate(async () => {
+      const answer = await fetch('/api/commerce/courses');
+      const body = await answer.json();
+      return body.courses.filter((c) => c.status === 'coming_soon')
+        .map((c) => ({ slug: c.slug, category: c.category, products: c.products }));
+    });
+    for (const slug of ['robotics', 'ux-ui-design', 'project-management', 'cloud-computing',
+      'learn-japanese']) {
+      const found = announced.find((c) => c.slug === slug);
+      expect(found, `${slug} is not announced in the catalogue`);
+      expect(found.products.length === 0, `${slug} is sold by ${found.products.join(', ')}`);
+    }
+    const byFamily = {};
+    for (const course of announced) byFamily[course.category] = (byFamily[course.category] ?? 0) + 1;
+    for (const family of ['technology', 'engineering', 'design', 'business', 'languages']) {
+      expect((byFamily[family] ?? 0) > 0, `nothing is announced under ${family}`);
+    }
+
+    // An engineering course must not be labelled a language, which is what the
+    // old two-family assumption would have done.
+    await open(guest, '/courses/robotics');
+    const kicker = await guest.evaluate(() =>
+      document.querySelector('#os-main .ac-eyebrow')?.textContent?.trim() ?? '');
+    expect(!/language/i.test(kicker), `Robotics is labelled "${kicker}"`);
+
     // Nothing sells it: there is no product, so there is no checkout to reach.
     const unsellable = await guest.evaluate(async () => {
       const answer = await fetch('/api/commerce/products/web-development');

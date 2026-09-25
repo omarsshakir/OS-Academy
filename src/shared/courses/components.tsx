@@ -7,7 +7,7 @@ import { useSiteAuth } from '@/shared/auth/AuthProvider';
 import { PLATFORM_BY_ID } from '@/shared/platforms';
 import { formatUsd, type Catalogue } from '@/shared/commerce/api';
 import { enrollmentFor, useMyEnrollments } from '@/shared/commerce/enrollments';
-import type { Course, CourseVisual as VisualKind } from './catalog';
+import { courseKicker, type Course, type CourseVisual as VisualKind } from './catalog';
 import { bundleFor, formatCents, productFor } from './useCatalogue';
 import { NotifyMe } from './NotifyMe';
 
@@ -30,6 +30,9 @@ const ACCENTS: Record<VisualKind, [string, string]> = {
   arabic: ['#34d399', '#fbbf24'],
   german: ['#facc15', '#f87171'],
   spanish: ['#fb923c', '#facc15'],
+  // An announced course, in the academy's own colours rather than a
+  // subject's: it has no identity of its own yet.
+  planned: ['#3dd9ff', '#7c5cff'],
 };
 
 export function accentStyle(visual: VisualKind): CSSProperties {
@@ -247,7 +250,7 @@ export function CourseCard({ course, catalogue, headingLevel = 3 }: {
       </div>
       <div className="ac-card__body">
         <p className="ac-card__kicker">
-          <span>{course.category === 'technology' ? course.topic : 'Language'}</span>
+          <span>{courseKicker(course)}</span>
           {!soon && levelRange(course) && <span className="ac-card__range">{levelRange(course)}</span>}
         </p>
         <Heading className="ac-card__title">

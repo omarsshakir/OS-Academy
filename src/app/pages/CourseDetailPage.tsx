@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, ChevronRight, Hourglass, Sparkles 
 import { ErrorState } from '@/shared/components/States';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
 import {
-  AVAILABLE, COURSE_BY_SLUG, COURSE_FOR_PRODUCT, type Course,
+  AVAILABLE, CATEGORY_LABEL, COURSE_BY_SLUG, COURSE_FOR_PRODUCT, type Course,
 } from '@/shared/courses/catalog';
 import {
   CourseCard, CourseVisual, EnrollPanel, LevelTrack, accentStyle, levelRange,
@@ -44,7 +44,7 @@ const SINGULAR: Record<string, string> = {
 const singular = (unit = '') => SINGULAR[unit] ?? unit;
 
 function Breadcrumbs({ course }: { course: Course }) {
-  const section = course.category === 'technology' ? 'Technology' : 'Languages';
+  const section = CATEGORY_LABEL[course.category];
   return (
     <nav className="ac-crumbs" aria-label="Breadcrumb">
       <ol>
@@ -69,7 +69,7 @@ function AvailableCourse({ course }: { course: Course }) {
           <Breadcrumbs course={course} />
           <div className="ac-course__hero-grid">
             <div>
-              <p className="ac-eyebrow">{course.category === 'technology' ? course.topic : 'Language course'}</p>
+              <p className="ac-eyebrow">{course.category === 'languages' ? 'Language course' : course.topic}</p>
               <h1 className="ac-course__title">{course.title}</h1>
               <p className="ac-course__tagline">{course.tagline}</p>
               <dl className="ac-course__meta">
@@ -168,7 +168,7 @@ function AvailableCourse({ course }: { course: Course }) {
               <div className="ac-head">
                 <p className="ac-eyebrow">Keep exploring</p>
                 <h2 id="related-title" className="ac-head__title">
-                  {course.category === 'technology' ? 'More technology courses' : 'More language courses'}
+                  More {CATEGORY_LABEL[course.category].toLowerCase()} courses
                 </h2>
               </div>
               <Link to="/courses" className="os-btn os-btn--outline">All courses <ArrowRight size={16} aria-hidden /></Link>
@@ -201,7 +201,7 @@ function UpcomingCourse({ course }: { course: Course }) {
               <NotifyMe course={course} />
               <div className="ac-hero__actions">
                 <Link to={`/courses?category=${course.category}`} className="os-btn os-btn--primary os-btn--lg">
-                  See available {course.category === 'technology' ? 'technology' : 'language'} courses
+                  See available {CATEGORY_LABEL[course.category].toLowerCase()} courses
                   <ArrowRight size={18} aria-hidden />
                 </Link>
                 <Link to="/courses" className="os-btn os-btn--secondary os-btn--lg"><ArrowLeft size={18} aria-hidden /> All courses</Link>
