@@ -450,9 +450,19 @@ cd /srv/os-academy
 sudo -u os-academy -H python3 -m venv .venv
 sudo -u os-academy -H .venv/bin/pip install -r backend/requirements.txt
 
-# the Exam Hall bank, copied from your secure store (e.g. scp to /tmp first):
-sudo install -o os-academy -g os-academy -m 640 /tmp/questions.json backend/questions.json
-rm /tmp/questions.json
+# The Exam Hall bank, from your secure store. It holds the correct answer and
+# the explanation for all 300 questions, so it is staged in /root (mode 700),
+# never /tmp, which every user on the machine can read.
+sudo install -o os-academy -g os-academy -m 640 /root/questions.json backend/questions.json
+sudo shred -u /root/questions.json
+```
+
+Better still, stream it into place from your own machine and stage nothing at all:
+
+```bash
+ssh root@YOUR_SERVER 'umask 027 && cat > /srv/os-academy/backend/questions.json \
+    && chown os-academy:os-academy /srv/os-academy/backend/questions.json \
+    && chmod 640 /srv/os-academy/backend/questions.json' < questions.json
 ```
 
 **8. Configure the environment.**

@@ -165,7 +165,7 @@ def get_bank() -> QuestionBank:
         raise RuntimeError(
             f"Question bank not found at {path}.\n"
             "It is not in the repository: copy questions.json from your secure "
-            "store (README.md, \"The question banks\"), or set ALGOPATH_QUESTIONS "
+            "store (README.md, \"Requirements\"), or set ALGOPATH_QUESTIONS "
             "to where it is."
         )
     data = json.loads(path.read_text(encoding="utf-8"))
