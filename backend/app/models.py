@@ -697,7 +697,12 @@ class InstallmentPlan(Base):
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"))
     # Copied from the product when the plan opens, so a later price change
     # never alters what an existing learner agreed to pay.
+    # What is left to pay. The package price is this plus the credit below,
+    # which is how the arithmetic a learner was shown stays reconstructable.
     total_cents: Mapped[int] = mapped_column(Integer)
+    # What their earlier purchases were worth against this package, applied
+    # once when the plan opened. Zero for somebody buying it outright.
+    credit_cents: Mapped[int] = mapped_column(Integer, default=0)
     installment_cents: Mapped[int] = mapped_column(Integer)
     installments_required: Mapped[int] = mapped_column(Integer)
     # One payment a day: the nth is due this many days after the plan opened.
@@ -707,6 +712,35 @@ class InstallmentPlan(Base):
     started_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     completed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class InstallmentCredit(Base):
+    """One earlier purchase, credited against a package a learner upgraded to.
+
+    Why it is a row rather than a number: "why was this learner charged $1,200
+    and not $3,000?" has to be answerable from the record, months later, by
+    somebody who was not there. Each row names the purchase the credit came
+    from and what it was worth, so the sum can be checked against the purchases
+    themselves.
+
+    The unique index on purchase_id is the double-credit defence: a purchase is
+    credited once, to one plan, ever — enforced by the database rather than by
+    whichever code path happens to run.
+    """
+    __tablename__ = "installment_credits"
+    __table_args__ = (
+        UniqueConstraint("purchase_id", name="uq_installment_credits_purchase"),
+        CheckConstraint("amount_cents > 0", name="ck_installment_credits_amount"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("installment_plans.id", ondelete="CASCADE"),
+                                         index=True)
+    purchase_id: Mapped[int] = mapped_column(ForeignKey("purchases.id", ondelete="RESTRICT"))
+    # Copied from the purchase, which is the amount actually paid at the time —
+    # never the course's price today.
+    amount_cents: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class InstallmentCharge(Base):

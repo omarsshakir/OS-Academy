@@ -865,8 +865,12 @@ export function productListing(product: { slug: string; site: PlatformId; title:
   const courses = coursesOfProduct(product.slug);
   if (courses.length === 0) return { title: product.title, description: product.description, page: '/courses' };
   if (courses.length > 1) {
+    // A package is named by the product, not by a label built here: it is what
+    // the learner chose, what checkout charges for and what their receipt
+    // says, so the three must agree. Renaming it on the server renames it
+    // everywhere.
     return {
-      title: `${AREA_LABEL[product.site]} — full access`,
+      title: product.title,
       description: `Opens all ${courses.length}: ${courses.map((c) => c.title).join(', ')}.`,
       page: `/courses?category=${courses[0].category}`,
     };

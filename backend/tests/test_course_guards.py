@@ -218,10 +218,12 @@ def test_an_administrator_grants_the_bundle_as_a_bundle(client):  # noqa: F811
     with SessionLocal() as db:
         account = db.scalar(select(User).where(User.email == email))
         held = courses_for_user(db, account)
-        # Six courses opened by ONE enrollment: the bundle is not six rows.
+        # Ten courses opened by ONE enrollment: the package is not ten rows.
+        # Four of them are announced and have nothing to open yet; the
+        # entitlement is what the learner bought, and it is one row.
         rows = db.scalar(select(func.count(CourseEnrollment.id))
                          .where(CourseEnrollment.user_id == account.id))
-    assert len(held) == 6 and rows == 1, f"{len(held)} courses from {rows} enrollment rows"
+    assert len(held) == 10 and rows == 1, f"{len(held)} courses from {rows} enrollment rows"
     client.cookies.clear()
 
 

@@ -559,8 +559,7 @@ try {
       `the card shows ${section.price}, the server says ${expected}`);
     expect(section.titles[0] === product.title,
       `the card is titled "${section.titles[0]}", the product is "${product.title}"`);
-    expect(section.cta.includes(product.title),
-      `the call to action reads "${section.cta}"`);
+    expect(/enroll now/i.test(section.cta), `the call to action reads "${section.cta}"`);
 
     // The instalment terms, stated the way they actually work.
     expect(/\$300\.00\/day . 10 payments/.test(section.terms),
@@ -571,12 +570,39 @@ try {
       `the card does not say payments are sent by the learner: "${section.note}"`);
     expect(/open once all \$3,000\.00 has been verified/.test(section.note),
       `the card does not state the access condition: "${section.note}"`);
+    // An enrolment in the whole curriculum: what is open now, what is included
+    // and coming, and that neither needs a second payment.
+    expect(/6 of the 10 are open now/.test(section.note),
+      `the card does not say what is open today: "${section.note}"`);
+    expect(/included in your enrolment and open as they are released/.test(section.note),
+      `the card does not say the rest are included: "${section.note}"`);
+    expect(/no second payment/.test(section.note),
+      `the card does not rule out a second payment: "${section.note}"`);
 
     // And none of the things it must never say.
     expect(!/month/i.test(section.text), `the card mentions a month: ${section.text.slice(0, 160)}`);
     expect(!/instant/i.test(section.text), 'the card promises instant access');
-    expect(!/save \d+%|\$3,?600/.test(section.text),
-      `the card claims a saving it cannot support: ${section.text.slice(0, 160)}`);
+    // The saving is real now that the package opens all ten, and it must be
+    // the arithmetic of the server's own course prices, not a figure typed in.
+    const sums = await guest.evaluate(async () => {
+      const courses = (await (await fetch('/api/commerce/courses')).json()).courses;
+      const products = (await (await fetch('/api/commerce/products')).json()).products;
+      const pack = products.find((p) => p.slug === 'aigopath');
+      const price = (s) => Math.round(Number.parseFloat(s) * 100);
+      const listed = new Map(courses.map((c) => [c.slug, c.list_price_usd]));
+      return {
+        individually: pack.courses.reduce((n, c) => n + price(listed.get(c.slug)), 0),
+        together: price(pack.price_usd),
+      };
+    });
+    const saving = sums.individually - sums.together;
+    expect(sums.individually === 360_000 && sums.together === 300_000 && saving === 60_000,
+      `the server's own arithmetic is ${JSON.stringify(sums)}`);
+    const money = (cents) => `$${(cents / 100).toLocaleString('en-US')}.00`;
+    expect(section.text.includes(money(sums.individually)),
+      `the card does not show the individual value: ${section.text.slice(0, 220)}`);
+    expect(section.text.includes(`save ${money(saving)}`),
+      `the card does not state the saving: ${section.text.slice(0, 220)}`);
 
     // The call to action uses the existing checkout for the existing product.
     expect(decodeURIComponent(section.href).includes('/checkout/aigopath'),
@@ -807,7 +833,9 @@ try {
     expect(bundle.terms && bundle.terms.installment_usd === '300.00'
       && bundle.terms.installments === 10 && bundle.terms.interval_days === 1,
       `the package's terms are ${JSON.stringify(bundle.terms)}`);
-    expect(bundle.courses.length === 6, `the package opens ${bundle.courses.length} courses`);
+    // Ten: the package is an early enrolment in the whole technology
+    // curriculum, so it opens the four announced courses as well.
+    expect(bundle.courses.length === 10, `the package opens ${bundle.courses.length} courses`);
     for (const slug of TECHNOLOGY) {
       expect(bundle.courses.includes(slug), `the bundle does not include ${slug}`);
     }
@@ -895,7 +923,11 @@ try {
       'automation', 'learn-persian']) {
       const found = announced.find((c) => c.slug === slug);
       expect(found, `${slug} is not announced in the catalogue`);
-      expect(found.products.length === 0, `${slug} is sold by ${found.products.join(', ')}`);
+      // No product of its own. The four technology ones are named by the
+      // package, which is an early enrolment in the whole curriculum and is
+      // bought as one thing — not a way to buy one of them.
+      expect(found.products.every((p) => p === 'aigopath'),
+        `${slug} is sold individually by ${found.products.join(', ')}`);
     }
     const byFamily = {};
     for (const course of announced) byFamily[course.category] = (byFamily[course.category] ?? 0) + 1;
@@ -2432,7 +2464,7 @@ try {
       await admin.waitForFunction(() => document.querySelectorAll('table[class] tbody tr, .os-table tbody tr').length > 0,
         { timeout: 30000 });
       const detail = (await state(admin)).text;
-      for (const text of ['Technology — full access', 'Learn Turkish — full course', 'Cybersecurity', 'Admin grant']) {
+      for (const text of ['Full Technology Courses', 'Learn Turkish — full course', 'Cybersecurity', 'Admin grant']) {
         expect(detail.includes(text), `the user's page does not show "${text}"`);
       }
 

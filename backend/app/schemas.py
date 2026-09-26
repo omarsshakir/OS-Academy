@@ -589,6 +589,55 @@ class ProductOut(BaseModel):
     installment_terms: Optional[InstallmentTermsOut] = None
 
 
+class PackageQuoteOut(BaseModel):
+    """What one learner would pay for one package, calculated on the server.
+
+    Every figure here is derived from the product's price and the learner's own
+    verified purchases. The browser displays it; it never computes it, and
+    nothing it sends can change it.
+    """
+    product: ProductOut
+    price_usd: str
+    credit_usd: str
+    remaining_usd: str
+    installments: int
+    installment_usd: str
+    # The courses this learner already holds among the package's own, and the
+    # ones the package would add.
+    owned: list[str] = []
+    adds: list[str] = []
+    # True when their earlier purchases already cover it: there is nothing to
+    # buy, and checkout refuses.
+    covered: bool = False
+    credited_purchases: list[str] = []
+
+
+class InstallmentPlanOut(BaseModel):
+    """A plan a learner is part way through, as they should see it.
+
+    It is a record of an obligation, not of access: a plan that is not paid off
+    has granted nothing, and `complete` is the only thing that says otherwise.
+    """
+    product: ProductOut
+    # What earlier purchases were credited against the package, and the
+    # package's own price — remaining + credit — so the arithmetic a learner
+    # was shown stays reconstructable from the record.
+    credit_usd: str = "0.00"
+    package_usd: str = "0.00"
+    installment_usd: str
+    installments_required: int
+    installments_paid: int
+    total_usd: str
+    paid_usd: str
+    remaining_usd: str
+    next_installment: Optional[int] = None
+    next_due_at: Optional[str] = None
+    interval_days: int = 1
+    complete: bool
+    status: str
+    started_at: Optional[str] = None
+
+
 class EnrollmentOut(BaseModel):
     product: ProductOut
     source: str

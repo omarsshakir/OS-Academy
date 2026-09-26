@@ -60,6 +60,13 @@ TECHNOLOGY_COURSES = {
     "data-analysis", "application-development", "user-interface-development",
 }
 
+# The whole technology curriculum, which is what the package is an early
+# enrolment in: the six above, plus the four that are announced and will open
+# on the same entitlement as each is released.
+ALL_TECHNOLOGY = TECHNOLOGY_COURSES | {
+    "web-development", "automation", "mobile-app-development", "robotics",
+}
+
 
 # What each technology course costs on its own, as of the 2026 price list
 # (revision 0010). The prices differ by course now, so the point of this test
@@ -112,7 +119,11 @@ def test_a_product_opens_exactly_the_courses_it_names(client):
 
         assert courses_of("python-programming") == {"python-programming"}
         assert courses_of("cybersecurity") == {"cybersecurity"}
-        assert courses_of("aigopath") == TECHNOLOGY_COURSES
+        # The package is an early enrolment in the whole technology
+        # curriculum, so it names all ten — the six taught today and the four
+        # announced, which it will open as each is released.
+        assert courses_of("aigopath") == ALL_TECHNOLOGY
+        assert TECHNOLOGY_COURSES < courses_of("aigopath")
         assert courses_of("turkishpath") == {"learn-turkish"}
 
 

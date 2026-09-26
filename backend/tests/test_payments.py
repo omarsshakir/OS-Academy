@@ -668,9 +668,19 @@ def test_buying_the_same_course_twice_is_refused(client):
     assert "already includes this course" in answer.json()["detail"]
 
 
-def test_the_bundle_is_refused_to_someone_who_owns_all_six(client):
-    """D: every course in it is already held, so it would grant nothing."""
+def test_the_bundle_is_allowed_to_someone_who_owns_the_six_taught_today(client):
+    """D: the package opens ten, so owning the six taught today does not cover
+    it — the four announced courses are still something to buy."""
     _id, token = owning(client, *TECHNOLOGY)
+    answer = try_checkout(client, token, "aigopath")
+    assert answer.status_code in (200, 201), (
+        f"the package was refused although four of its courses are not held: {answer.text}")
+
+
+def test_the_bundle_is_refused_to_someone_who_already_holds_all_ten(client):
+    """And the rule itself is unchanged: a purchase that would grant nothing is
+    refused. Holding the package already is the way to hold all ten."""
+    _id, token = owning(client, "aigopath")
     answer = try_checkout(client, token, "aigopath")
     assert answer.status_code == 409, answer.text
     assert "every course in this bundle" in answer.json()["detail"]

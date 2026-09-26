@@ -47,8 +47,10 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from ..config import settings
 from ..models import (
-    InstallmentCharge, InstallmentPlan, Product, Purchase, User, utcnow,
+    Course, InstallmentCharge, InstallmentCredit, InstallmentPlan, Product,
+    ProductCourse, Purchase, User, utcnow,
 )
 
 log = logging.getLogger("os_academy.payments")
@@ -57,6 +59,105 @@ log = logging.getLogger("os_academy.payments")
 def is_installment_product(product: Product) -> bool:
     """Whether this product is paid for over several payments."""
     return bool(product.installments and product.installment_cents)
+
+
+def _courses_of(db: Session, product: Product) -> set[int]:
+    """The course ids this product opens."""
+    return {cid for (cid,) in db.execute(
+        select(ProductCourse.course_id).where(ProductCourse.product_id == product.id))}
+
+
+def creditable_purchases(db: Session, user: User, product: Product) -> list[Purchase]:
+    """The learner's earlier purchases that count towards this package.
+
+    What qualifies, and why each condition is there:
+
+      * `status == "confirmed"` — the only state in which money was actually
+        received and verified. Everything else is excluded by construction:
+        pending, detected and confirming have not settled; failed, expired and
+        cancelled never will; manual_review is unresolved; and refunded,
+        refund_requested and refund_pending are money going back out. This is
+        the same test the administrator's revenue figures use.
+      * the same payment environment — a test-mode purchase buys nothing in
+        production, and the entitlement rules already say so.
+      * the purchase bought a product that opens exactly ONE course, and that
+        course is in this package. A single-course purchase is the only thing
+        that can be "already bought part of this"; another package is not, and
+        crediting one against the other would be an accounting error rather
+        than a discount.
+      * not already credited — a purchase named by an `installment_credits`
+        row has been spent, and the unique index on that table means the
+        database refuses a second attempt even if this query missed it.
+
+    Nothing about the learner's request influences any of this.
+    """
+    wanted = _courses_of(db, product)
+    if not wanted:
+        return []
+
+    spent = {pid for (pid,) in db.execute(select(InstallmentCredit.purchase_id))}
+    rows = db.scalars(
+        select(Purchase).where(
+            Purchase.user_id == user.id,
+            Purchase.status == "confirmed",
+            Purchase.environment == settings.PAYMENT_ENVIRONMENT,
+            Purchase.product_id != product.id,
+        ).order_by(Purchase.confirmed_at, Purchase.id))
+
+    eligible: list[Purchase] = []
+    for purchase in rows:
+        if purchase.id in spent:
+            continue
+        bought = db.scalar(select(Product).where(Product.id == purchase.product_id))
+        if bought is None:
+            continue
+        opens = _courses_of(db, bought)
+        # Exactly one course, and it is one of this package's.
+        if len(opens) != 1 or not (opens <= wanted):
+            continue
+        eligible.append(purchase)
+    return eligible
+
+
+def credit_for(db: Session, user: User, product: Product) -> tuple[int, list[Purchase]]:
+    """How much the learner's earlier purchases are worth against this package.
+
+    The amount is each purchase's own `price_cents` — what was actually paid at
+    the time, not what the course costs today. A course bought for $100 that
+    now lists at $150 credits $100: the learner is owed what they paid, and the
+    historical record is what says so.
+
+    Never more than the package price: credit cannot turn into a refund.
+    """
+    purchases = creditable_purchases(db, user, product)
+    total = sum(p.price_cents for p in purchases)
+    return min(total, product.price_cents), purchases
+
+
+def quote(db: Session, user: User, product: Product) -> dict:
+    """What this learner would pay for this package, worked out on the server.
+
+    The one place the arithmetic lives. Checkout uses it to price a plan, and
+    the catalogue uses it to show the same figures, so the two cannot disagree.
+    """
+    existing = plan_for(db, user, product)
+    if existing is not None:
+        credit = existing.credit_cents
+        remaining = existing.total_cents
+    else:
+        credit, _purchases = credit_for(db, user, product)
+        remaining = max(0, product.price_cents - credit)
+    return {
+        "price_cents": product.price_cents,
+        "credit_cents": credit,
+        "remaining_cents": remaining,
+        "installments": product.installments,
+        # What one payment would be. The package's own schedule, over the
+        # remaining balance rather than the full price, so nobody is asked for
+        # more than they owe.
+        "installment_cents": (remaining // product.installments
+                              if product.installments and remaining else remaining),
+    }
 
 
 def plan_for(db: Session, user: User, product: Product) -> Optional[InstallmentPlan]:
@@ -73,21 +174,75 @@ def open_plan(db: Session, user: User, product: Product, *, environment: str) ->
     existing = plan_for(db, user, product)
     if existing is not None:
         return existing
+
+    # The plan and the credit rows it spends are written inside one SAVEPOINT,
+    # so the two cannot come apart. Either a plan exists with exactly the
+    # credits it claims, or neither exists — never a plan whose credit_cents
+    # names money another plan has already taken, and never credit rows with no
+    # plan behind them. A conflict undoes only this savepoint, leaving the
+    # caller's transaction (the checkout being opened around us) intact.
+    try:
+        with db.begin_nested():
+            plan = _write_plan(db, user, product, environment=environment)
+    except IntegrityError:
+        # Somebody else got there first: either the unique plan per (learner,
+        # product), or the unique purchase per credit. Both mean the same
+        # thing — this learner's plan was created by the other request, and it
+        # holds the credit. Resolve to it rather than writing a second one.
+        settled_plan = plan_for(db, user, product)
+        if settled_plan is None:
+            # The winner has not committed yet. Refusing cleanly is right: a
+            # retry a moment later finds their plan. Nothing is half-written.
+            raise ConcurrentPlanError(
+                "another checkout for this package is being opened") from None
+        return settled_plan
+    return plan
+
+
+class ConcurrentPlanError(RuntimeError):
+    """Two checkouts for one package raced and the other one is still in flight."""
+
+
+def _write_plan(db: Session, user: User, product: Product, *,
+                environment: str) -> InstallmentPlan:
+    """The plan itself, and the purchases it spends. Called inside a savepoint."""
     now = utcnow()
+    # Priced once, here, from what the learner has already paid for courses
+    # inside this package. After this the plan is fixed: a later purchase does
+    # not reprice it, and the same earlier purchase cannot be spent again.
+    credit, purchases = credit_for(db, user, product)
+    remaining = max(0, product.price_cents - credit)
+    if remaining <= 0:
+        raise ValueError("this package is already covered by earlier purchases")
+
+    count = product.installments or 1
+    installment = remaining // count
+    if installment * count != remaining:
+        # Integer cents, divided exactly or not at all. Every price the academy
+        # sets is a whole number of dollars and the package is paid in ten, so
+        # the balance is always a multiple of 100 cents and this cannot happen.
+        # If a future price list makes it happen, stopping is right: the
+        # alternatives are charging a few cents too much or too little, and
+        # neither belongs in a payment plan. A test asserts it is unreachable
+        # for every credit the current catalogue can produce.
+        raise ValueError(
+            f"{remaining} cents does not divide into {count} equal instalments")
+
     plan = InstallmentPlan(
-        user_id=user.id, product_id=product.id, total_cents=product.price_cents,
-        installment_cents=product.installment_cents,
-        installments_required=product.installments, interval_days=1,
+        user_id=user.id, product_id=product.id, total_cents=remaining,
+        credit_cents=credit, installment_cents=installment,
+        installments_required=count, interval_days=1,
         environment=environment, status="active", started_at=now, updated_at=now)
     db.add(plan)
-    try:
-        db.flush()
-    except IntegrityError:
-        # Two checkouts opened in the same instant; one plan survives.
-        db.rollback()
-        plan = plan_for(db, user, product)
-        if plan is None:
-            raise
+    db.flush()
+
+    # Spend the purchases. The unique index on purchase_id is what stops the
+    # same money being credited twice — enforced by the database, so it holds
+    # even when two requests read the same purchases as unspent.
+    for purchase in purchases:
+        db.add(InstallmentCredit(plan_id=plan.id, purchase_id=purchase.id,
+                                 amount_cents=purchase.price_cents, created_at=now))
+    db.flush()
     return plan
 
 
@@ -146,6 +301,8 @@ def state(db: Session, plan: InstallmentPlan) -> dict:
     paid = paid_cents(db, plan)
     upcoming = next_number(db, plan)
     return {
+        "credit_cents": plan.credit_cents,
+        "package_cents": plan.total_cents + plan.credit_cents,
         "installment_cents": plan.installment_cents,
         "installments_required": plan.installments_required,
         "installments_paid": done,

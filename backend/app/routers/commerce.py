@@ -31,14 +31,20 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..database import get_db
 from ..deps import check_site, client_ip, get_current_user
-from ..enrollment import _insert, active_enrollment, has_site_access, product_for_site
+from ..enrollment import (
+    _insert, active_enrollment, courses_for_user, has_site_access, product_for_site,
+)
 from ..models import (
+    InstallmentCredit, InstallmentPlan,
     Course, CourseEnrollment, CourseWaitlist, Payment, Product, ProductCourse, Purchase,
     User, utcnow,
 )
 from ..ratelimit import per_account
+from ..payments import installments
 from ..schemas import (
-    CheckoutRequest, CourseOut, EnrollmentOut, InstallmentTermsOut, PaymentPublicOut,
+    CheckoutRequest, CourseOut, EnrollmentOut, InstallmentPlanOut, InstallmentTermsOut,
+    PackageQuoteOut,
+    PaymentPublicOut,
     ProductOut, PurchaseOut,
     SiteAccessOut, TxHashRequest, WaitlistRequest,
 )
@@ -191,6 +197,94 @@ def my_enrollments(site: str, user: User = Depends(get_current_user),
                       .order_by(CourseEnrollment.enrolled_at))
     return [_enrollment_out(db, row) for row in rows
             if row.source != "purchase" or row.environment == settings.PAYMENT_ENVIRONMENT]
+
+
+@router.get("/quote/{slug}", response_model=PackageQuoteOut)
+def package_quote(site: str, slug: str, user: User = Depends(get_current_user),
+                  db: Session = Depends(get_db)) -> PackageQuoteOut:
+    """What this learner would pay for this package, and why.
+
+    The server answers every commercial question in one place — the price, what
+    their earlier purchases are worth against it, what is left, what they
+    already own and what the package would add — so the checkout page has
+    nothing to work out and nothing it could get wrong.
+    """
+    check_site(site)
+    product = db.scalar(select(Product).where(Product.slug == slug,
+                                              Product.published.is_(True)))
+    if product is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such product.")
+
+    figures = installments.quote(db, user, product)
+    opened = _courses_by_product(db, [product]).get(product.id, [])
+    held = courses_for_user(db, user)
+    _credit, purchases = installments.credit_for(db, user, product)
+    existing = installments.plan_for(db, user, product)
+    return PackageQuoteOut(
+        product=_product_out(product, opened),
+        price_usd=price_text(figures["price_cents"]),
+        credit_usd=price_text(figures["credit_cents"]),
+        remaining_usd=price_text(figures["remaining_cents"]),
+        installments=figures["installments"],
+        installment_usd=price_text(figures["installment_cents"]),
+        owned=[c.slug for c in opened if c.slug in held],
+        adds=[c.slug for c in opened if c.slug not in held],
+        covered=figures["remaining_cents"] <= 0,
+        # Named so an administrator, or the learner, can see which purchases
+        # produced the credit rather than only its total.
+        credited_purchases=([c.public_id for c in purchases] if existing is None
+                            else [p.public_id for p in _credited(db, existing)]),
+    )
+
+
+def _credited(db: Session, plan) -> list[Purchase]:
+    """The purchases a plan actually spent, from its own credit rows."""
+    return list(db.scalars(
+        select(Purchase).join(InstallmentCredit, InstallmentCredit.purchase_id == Purchase.id)
+        .where(InstallmentCredit.plan_id == plan.id).order_by(Purchase.id)))
+
+
+@router.get("/installment-plans", response_model=list[InstallmentPlanOut])
+def my_installment_plans(site: str, user: User = Depends(get_current_user),
+                         db: Session = Depends(get_db)) -> list[InstallmentPlanOut]:
+    """The plans this learner is paying, and how far along each one is.
+
+    A plan is what a learner has committed to before it grants anything, so it
+    is the only honest answer to "what did I enrol in?" while instalments are
+    still outstanding. It is read from the settled charges, never from a
+    running total, and it grants nothing by existing: `complete` says whether
+    the courses are open, and the entitlement itself lives in
+    `course_enrollments`, which this endpoint does not write.
+    """
+    check_site(site)
+    plans = db.scalars(select(InstallmentPlan)
+                       .where(InstallmentPlan.user_id == user.id,
+                              InstallmentPlan.environment == settings.PAYMENT_ENVIRONMENT)
+                       .order_by(InstallmentPlan.started_at))
+    out = []
+    for plan in plans:
+        product = db.get(Product, plan.product_id)
+        if product is None:
+            continue
+        state = installments.state(db, plan)
+        out.append(InstallmentPlanOut(
+            product=_product_out(product, _courses_by_product(db, [product]).get(product.id)),
+            credit_usd=price_text(state["credit_cents"]),
+            package_usd=price_text(state["package_cents"]),
+            installment_usd=price_text(plan.installment_cents),
+            installments_required=state["installments_required"],
+            installments_paid=state["installments_paid"],
+            total_usd=price_text(state["total_cents"]),
+            paid_usd=price_text(state["paid_cents"]),
+            remaining_usd=price_text(state["remaining_cents"]),
+            next_installment=state["next_installment"],
+            next_due_at=state["next_due_at"],
+            interval_days=state["interval_days"],
+            complete=state["complete"],
+            status=state["status"],
+            started_at=state["started_at"],
+        ))
+    return out
 
 
 # --------------------------------------------------------------------------

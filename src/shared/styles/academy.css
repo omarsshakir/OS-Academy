@@ -485,11 +485,33 @@
     color: var(--os-text-secondary);
   }
 
+  /* The comparison, when the package really is cheaper than its parts. */
+  .ac-feature__saving {
+    margin-top: 0.3rem;
+    font-size: 0.84rem;
+    color: var(--os-text-secondary);
+  }
+
+  .ac-feature__saving s {
+    color: var(--os-text-muted);
+  }
+
+  .ac-feature__saving strong {
+    color: var(--os-success);
+    font-weight: 750;
+  }
+
   .ac-feature__note {
     margin-top: 0.45rem;
     font-size: 0.78rem;
     line-height: 1.55;
     color: var(--os-text-muted);
+  }
+
+  /* An enrolment, not a browse: the one call to action on this row that asks
+     for money is coloured as an action rather than a link. */
+  .ac-feature__cta--enroll {
+    color: var(--os-primary);
   }
 
   .ac-feature--package {
@@ -1804,6 +1826,62 @@
     display: flex;
     align-items: center;
     gap: 0.8rem;
+  }
+
+  /* A package being paid off: what was committed to, and how far along. */
+  .ac-plan__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.6rem 1rem;
+  }
+
+  .ac-plan__name {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--os-text);
+  }
+
+  .ac-plan__meta {
+    margin: 0.25rem 0 0;
+    font-size: 0.84rem;
+    color: var(--os-text-secondary);
+  }
+
+  .ac-plan__bar {
+    margin: 0.9rem 0 0.8rem;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(var(--os-tint-rgb), 0.1);
+    overflow: hidden;
+  }
+
+  .ac-plan__fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--os-primary), var(--os-accent, var(--os-primary)));
+  }
+
+  .ac-plan__figures {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.6rem;
+    margin: 0 0 0.7rem;
+  }
+
+  .ac-plan__figures dt {
+    font-size: 0.76rem;
+    color: var(--os-text-muted);
+  }
+
+  .ac-plan__figures dd {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--os-text);
   }
 
   .ac-learn__icon {

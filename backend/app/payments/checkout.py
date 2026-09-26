@@ -101,7 +101,21 @@ def open_checkout(db: Session, *, user: User, site: str, product: Product, ip: s
     plan = None
     due_cents = product.price_cents
     if installments.is_installment_product(product):
-        plan = installments.open_plan(db, user, product, environment=env)
+        # What this learner owes, worked out on the server from what they have
+        # already paid for courses inside this package. Nothing in the request
+        # reaches it.
+        try:
+            plan = installments.open_plan(db, user, product, environment=env)
+        except installments.ConcurrentPlanError:
+            # Another request for this same package is mid-flight. Nothing was
+            # half-written; asking again in a moment finds that plan.
+            db.rollback()
+            raise _refuse(status.HTTP_409_CONFLICT,
+                          "This checkout is already being opened. Try again in a moment.")
+        except ValueError:
+            db.rollback()
+            raise _refuse(status.HTTP_409_CONFLICT,
+                          "Your earlier purchases already cover this package.")
         number = installments.next_number(db, plan)
         if number is None:
             raise _refuse(status.HTTP_409_CONFLICT,

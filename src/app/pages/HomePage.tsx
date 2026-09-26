@@ -35,7 +35,7 @@ const FEATURED = ['artificial-intelligence', 'learn-turkish'];
 export default function HomePage() {
   useDocumentTitle(undefined);
   const signedIn = useSignedInSites();
-  const { catalogue } = useCatalogue();
+  const { catalogue, prices } = useCatalogue();
 
   const technology = TECHNOLOGY_COURSES.filter((course) => course.status === 'available');
   const upcomingTechnology = TECHNOLOGY_COURSES.filter((course) => course.status !== 'available');
@@ -84,7 +84,8 @@ export default function HomePage() {
             Three strong starting points — or browse every course.
           </SectionHead>
           <div className="ac-featured">
-            <FeaturedPackage catalogue={catalogue} signedIn={signedIn.includes('programming')} />
+            <FeaturedPackage catalogue={catalogue} prices={prices}
+              signedIn={signedIn.includes('programming')} />
             {FEATURED.map((slug) => <FeaturedCourse key={slug} course={COURSE_BY_SLUG[slug]} />)}
           </div>
         </div>
@@ -198,13 +199,14 @@ export default function HomePage() {
  * It renders nothing at all until the catalogue answers, and nothing if the
  * environment has no package: a card that guesses is worse than no card.
  */
-function FeaturedPackage({ catalogue, signedIn }: {
-  catalogue: Catalogue | null; signedIn: boolean;
+function FeaturedPackage({ catalogue, prices, signedIn }: {
+  catalogue: Catalogue | null; prices: Record<string, string>; signedIn: boolean;
 }) {
-  const offer = packageOf('programming', catalogue);
+  const offer = packageOf('programming', catalogue, prices);
   if (!offer) return null;
 
-  const { product, courses, installments } = offer;
+  const { product, courses, installments, individually, saving, availableNow } = offer;
+  const upcoming = courses.length - availableNow;
   const open = Boolean(catalogue?.payments.enabled && product.on_sale);
   const checkout = `/checkout/${product.slug}`;
   // The same door the course pages use: signed in, straight to checkout;
@@ -227,27 +229,34 @@ function FeaturedPackage({ catalogue, signedIn }: {
         </span>
         <span className="ac-feature__title">{product.title}</span>
         <span className="ac-feature__text">
-          Every technology course the academy teaches, in one enrolment — {courses.length} today,
-          and the rest as they open.
+          Enrol in the complete {courses.length}-course technology curriculum.
         </span>
         <span className="ac-feature__price">
           <b>{formatUsd(product.price_usd)}</b>
           {installments && (
             <span>
-              {formatUsd(installments.installment_usd)}/day &times; {installments.installments} payments
+              or {formatUsd(installments.installment_usd)}/day &times;{' '}
+              {installments.installments} payments
             </span>
           )}
         </span>
-        {installments && (
-          <span className="ac-feature__note">
-            Each payment is sent by you — nothing is charged automatically — and the courses open
-            once all {formatCents(offer.together)} has been verified.
+        {/* The comparison, drawn only when the server has published a price
+            for every course in the package — otherwise the total would be a
+            guess, and a saving nobody can check is a marketing claim. */}
+        {individually !== null && saving !== null && (
+          <span className="ac-feature__saving">
+            <s>{formatCents(individually)}</s> bought one at a time —{' '}
+            <strong>save {formatCents(saving)}</strong>
           </span>
         )}
-        {/* Named after the product, so renaming it on the server renames the
-            button too and the two can never disagree. */}
-        <span className="ac-feature__cta">
-          {open ? `Get ${product.title}` : 'See technology courses'}
+        <span className="ac-feature__note">
+          {availableNow} of the {courses.length} are open now; the other {upcoming} are included in
+          your enrolment and open as they are released, with no second payment.
+          {installments ? ` Each payment is sent by you, nothing is charged automatically, and the
+            courses open once all ${formatCents(offer.together)} has been verified.` : ''}
+        </span>
+        <span className="ac-feature__cta ac-feature__cta--enroll">
+          {open ? 'Enroll Now' : 'See technology courses'}
           <ArrowRight size={16} aria-hidden />
         </span>
       </span>

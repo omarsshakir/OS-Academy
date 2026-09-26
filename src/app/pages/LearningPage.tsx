@@ -5,7 +5,10 @@ import {
 } from 'lucide-react';
 import { useAccount } from '@/shared/auth/AuthProvider';
 import type { Enrollment } from '@/shared/commerce/api';
-import { enrollmentFor, enrollmentOrigin, useMyEnrollments } from '@/shared/commerce/enrollments';
+import {
+  enrollmentFor, enrollmentOrigin, useMyEnrollments, useMyInstallmentPlans,
+} from '@/shared/commerce/enrollments';
+import { formatUsd, type InstallmentPlan } from '@/shared/commerce/api';
 import { ProgressBar, ProgressRing } from '@/shared/components/Progress';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/components/States';
 import {
@@ -93,6 +96,7 @@ export default function LearningPage() {
   useDocumentTitle('My Learning');
   const account = useAccount();
   const mine = useMyEnrollments();
+  const { plans } = useMyInstallmentPlans();
   const summaries = usePlatformSummaries();
   const sync = useProgressSync();
   const version = useStorageVersion();
@@ -103,23 +107,34 @@ export default function LearningPage() {
   }, [version]);
 
   // Administrators open every course without an enrollment.
-  const { open, unavailable } = useMemo(() => {
+  const { open, unavailable, upcoming } = useMemo(() => {
     if (account.isAdmin) {
       return {
         open: COURSES.filter((c) => c.status === 'available').map((course) => ({ course, enrollment: null })),
         unavailable: [] as CourseEntry[],
+        upcoming: [] as CourseEntry[],
       };
     }
     const slugs = [...new Set(mine.enrollments.map((row) => row.product.slug))];
     const opened: CourseEntry[] = [];
     const withdrawn: CourseEntry[] = [];
+    const later: CourseEntry[] = [];
     for (const slug of slugs) {
       const enrollment = enrollmentFor(mine.enrollments, slug);
       if (!enrollment) continue;
       const target = enrollment.status === 'active' ? opened : withdrawn;
-      coursesOf(enrollment).forEach((course) => target.push({ course, enrollment }));
+      coursesOf(enrollment).forEach((course) => {
+        // A course the enrolment covers but the academy has not written yet
+        // is not something to continue; it is something that is coming. It
+        // stays visible so nobody wonders whether they have to buy it again.
+        if (enrollment.status === 'active' && course.status !== 'available') {
+          later.push({ course, enrollment });
+          return;
+        }
+        target.push({ course, enrollment });
+      });
     }
-    return { open: opened, unavailable: withdrawn };
+    return { open: opened, unavailable: withdrawn, upcoming: later };
   }, [account.isAdmin, mine.enrollments]);
 
   const activeSites = PLATFORMS.map((p) => p.id).filter((site) => (
@@ -262,6 +277,28 @@ export default function LearningPage() {
               />
             ))}
           </div>
+        </section>
+      )}
+
+      {plans.filter((plan) => !plan.complete).map((plan) => (
+        <PackagePlan key={plan.product.slug} plan={plan} />
+      ))}
+
+      {upcoming.length > 0 && (
+        <section className="mb-6" aria-labelledby="upcoming-courses">
+          <h2 id="upcoming-courses" className="ac-learn__title">Included, and coming soon</h2>
+          <p className="os-hint mb-3">
+            These are part of your enrolment already. Each one opens here as it is released —
+            there is nothing more to pay and nothing to enrol in again.
+          </p>
+          <ul className="ac-upcoming__list">
+            {upcoming.map(({ course }) => (
+              <li key={course.slug} className="ac-upcoming__item" data-testid={`included-${course.slug}`}>
+                <Link to={`/courses/${course.slug}`}>{course.title}</Link>
+                <span className="os-badge os-badge--muted">Coming soon</span>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -433,6 +470,62 @@ function CourseCard({ course, enrollment, summary, version }: {
         )}
       </div>
     </article>
+  );
+}
+
+/**
+ * A package being paid for in instalments, and how far along it is.
+ *
+ * Shown only while the plan is unfinished, because a finished one has opened
+ * its courses and they speak for themselves. It is deliberately explicit that
+ * nothing is open yet: a learner who has sent four payments should be able to
+ * see exactly what they have committed to, what is left, and why the courses
+ * are not there — rather than wondering where their money went.
+ */
+function PackagePlan({ plan }: { plan: InstallmentPlan }) {
+  const courses = plan.product.courses ?? [];
+  const percent = Math.round((plan.installments_paid / plan.installments_required) * 100);
+  return (
+    <section className="mb-6" aria-labelledby={`plan-${plan.product.slug}`}>
+      <h2 id={`plan-${plan.product.slug}`} className="ac-learn__title">Your enrolment</h2>
+      <article className="os-card os-card--pad ac-plan" data-testid={`plan-${plan.product.slug}`}>
+        <div className="ac-plan__head">
+          <div>
+            <h3 className="ac-plan__name">{plan.product.title}</h3>
+            <p className="ac-plan__meta">
+              {courses.length} courses · {formatUsd(plan.total_usd)} ·{' '}
+              {formatUsd(plan.installment_usd)} &times; {plan.installments_required} payments
+            </p>
+          </div>
+          <span className="os-badge os-badge--muted">
+            {plan.installments_paid} of {plan.installments_required} paid
+          </span>
+        </div>
+        <div className="ac-plan__bar">
+          <span className="ac-plan__fill" style={{ width: `${percent}%` }} />
+        </div>
+        <dl className="ac-plan__figures">
+          {/* What earlier purchases were worth against the package, when there
+              were any: it explains why this plan's total is what it is. */}
+          {Number.parseFloat(plan.credit_usd) > 0 && (
+            <div><dt>Credited</dt><dd>&minus;{formatUsd(plan.credit_usd)}</dd></div>
+          )}
+          <div><dt>Verified</dt><dd>{formatUsd(plan.paid_usd)}</dd></div>
+          <div><dt>Remaining</dt><dd>{formatUsd(plan.remaining_usd)}</dd></div>
+          {plan.next_installment !== null && (
+            <div><dt>Next payment</dt><dd>{formatUsd(plan.installment_usd)}</dd></div>
+          )}
+        </dl>
+        <p className="os-hint">
+          Your enrolment covers all {courses.length} courses. They open once the whole{' '}
+          {formatUsd(plan.total_usd)} has been verified — {formatUsd(plan.remaining_usd)} to go.
+          Each payment is sent by you; nothing is charged automatically.
+        </p>
+        <Link to={`/checkout/${plan.product.slug}`} className="os-btn os-btn--primary os-btn--sm">
+          Make the next payment
+        </Link>
+      </article>
+    </section>
   );
 }
 

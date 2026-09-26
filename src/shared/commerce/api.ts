@@ -140,6 +140,33 @@ export const getCatalogue = () => publicGet<Catalogue>('/api/commerce/products')
 export const getCourseList = () =>
   publicGet<{ courses: ProductCourse[] }>('/api/commerce/courses');
 
+/**
+ * A plan the learner is part way through paying.
+ *
+ * It says what they committed to, not what they may open: a plan grants
+ * nothing until `complete`, and the server is the only thing that decides
+ * either. Shown so that somebody who has paid four instalments can see their
+ * enrolment rather than wondering where their money went.
+ */
+export interface InstallmentPlan {
+  product: Product;
+  /** Earlier purchases credited against the package, and the package price. */
+  credit_usd: string;
+  package_usd: string;
+  installment_usd: string;
+  installments_required: number;
+  installments_paid: number;
+  total_usd: string;
+  paid_usd: string;
+  remaining_usd: string;
+  next_installment: number | null;
+  next_due_at: string | null;
+  interval_days: number;
+  complete: boolean;
+  status: string;
+  started_at: string | null;
+}
+
 const client = (site: SiteId) => SITE_CLIENTS[site];
 
 export const getSiteAccess = (site: SiteId) =>
@@ -147,6 +174,33 @@ export const getSiteAccess = (site: SiteId) =>
 
 export const getEnrollments = (site: SiteId) =>
   client(site).request<Enrollment[]>(`/api/${site}/commerce/enrollments`);
+
+/**
+ * What this learner would pay for a package, and why.
+ *
+ * Every figure is calculated on the server from the product's price and the
+ * learner's own verified purchases. The page displays it; it never works any
+ * of it out, and nothing it sends can change it.
+ */
+export interface PackageQuote {
+  product: Product;
+  price_usd: string;
+  credit_usd: string;
+  remaining_usd: string;
+  installments: number;
+  installment_usd: string;
+  owned: string[];
+  adds: string[];
+  covered: boolean;
+  credited_purchases: string[];
+}
+
+export const getPackageQuote = (site: SiteId, slug: string) =>
+  client(site).request<PackageQuote>(`/api/${site}/commerce/quote/${slug}`);
+
+/** The signed-in learner's instalment plans, read from their own session. */
+export const getInstallmentPlans = (site: SiteId) =>
+  client(site).request<InstallmentPlan[]>(`/api/${site}/commerce/installment-plans`);
 
 export const getPurchases = (site: SiteId) =>
   client(site).request<Purchase[]>(`/api/${site}/commerce/purchases`);

@@ -110,6 +110,28 @@
     background: var(--os-surface);
   }
 
+  /* What the payment above is one of, and what the whole plan opens. */
+  /* Credit against a package price, and what is left after it. Stated in
+     words as well as colour, so the figure does not depend on seeing green. */
+  .os-summary__value--credit {
+    color: var(--os-success);
+  }
+
+  .os-summary__row--total .os-summary__label,
+  .os-summary__row--total .os-summary__value {
+    font-weight: 800;
+    color: var(--os-text);
+  }
+
+  .os-summary__note {
+    margin: 0.75rem 0 0;
+    padding-top: 0.75rem;
+    border-top: 1px solid rgba(var(--os-tint-rgb), 0.1);
+    font-size: 0.82rem;
+    line-height: 1.6;
+    color: var(--os-text-secondary);
+  }
+
   .os-summary__row {
     display: flex;
     justify-content: space-between;

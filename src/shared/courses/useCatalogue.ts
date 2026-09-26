@@ -169,6 +169,16 @@ export interface PackageOffer {
   together: number;
   /** Its instalment terms, when it is paid for over several payments. */
   installments: NonNullable<Product['installment_terms']> | null;
+  /**
+   * What its courses cost bought one at a time, in cents, added up from the
+   * price the server publishes for each of them — and the difference. Null
+   * when the server has not priced every course in it, because a saving that
+   * cannot be checked against the catalogue is a marketing claim.
+   */
+  individually: number | null;
+  saving: number | null;
+  /** How many of its courses a learner can open today. */
+  availableNow: number;
 }
 
 /**
@@ -181,17 +191,13 @@ export interface PackageOffer {
  * otherwise a package with no saving to advertise would quietly vanish from
  * the interface and become unreachable.
  */
-export function packageFor(course: Course, catalogue: Catalogue | null): PackageOffer | null {
+export function packageFor(course: Course, catalogue: Catalogue | null,
+                           prices: Record<string, string> = {}): PackageOffer | null {
   if (!catalogue) return null;
   const product = catalogue.products.find((p) => (p.courses ?? []).length > 1
     && (p.courses ?? []).some((c) => c.slug === course.slug));
   if (!product || !product.on_sale) return null;
-  return {
-    product,
-    courses: product.courses ?? [],
-    together: cents(product.price_usd),
-    installments: product.installment_terms ?? null,
-  };
+  return packageOf(product.site, catalogue, prices);
 }
 
 /**
@@ -201,15 +207,31 @@ export function packageFor(course: Course, catalogue: Catalogue | null): Package
  * course is a package — so nothing in the browser has to know what the
  * technology package happens to be called.
  */
-export function packageOf(site: string, catalogue: Catalogue | null): PackageOffer | null {
+export function packageOf(site: string, catalogue: Catalogue | null,
+                          prices: Record<string, string> = {}): PackageOffer | null {
   if (!catalogue) return null;
   const product = catalogue.products.find((p) => p.site === site && (p.courses ?? []).length > 1);
   if (!product) return null;
+
+  const courses = product.courses ?? [];
+  const together = cents(product.price_usd);
+  // Every course in the package must have a published price, or the total is
+  // a guess. The prices come from the server's own course list.
+  const listed = courses.map((course) => prices[course.slug] ?? course.list_price_usd);
+  const individually = listed.every(Boolean)
+    ? listed.reduce((sum, price) => sum + cents(price as string), 0)
+    : null;
+  const saving = individually !== null && individually > together
+    ? individually - together : null;
+
   return {
     product,
-    courses: product.courses ?? [],
-    together: cents(product.price_usd),
+    courses,
+    together,
     installments: product.installment_terms ?? null,
+    individually,
+    saving,
+    availableNow: courses.filter((course) => course.status === 'available').length,
   };
 }
 

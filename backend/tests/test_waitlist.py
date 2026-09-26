@@ -53,8 +53,11 @@ def test_the_catalogue_says_which_courses_are_open(client):  # noqa: F811
     assert courses["python-programming"]["status"] == "available"
     assert courses["python-programming"]["products"] == ["aigopath", "python-programming"]
     assert courses[SOON]["status"] == "coming_soon"
-    # Announced, so nothing sells it. That is what makes it unbuyable.
-    assert courses[SOON]["products"] == []
+    # Announced, so it has no product of its own. That is what makes it
+    # unbuyable: the only thing that names it is the technology package, which
+    # is an early enrolment in the whole curriculum.
+    assert courses[SOON]["products"] == ["aigopath"]
+    assert client.get(f"/api/commerce/products/{SOON}").status_code == 404
 
 
 def test_a_coming_soon_course_has_no_product_to_buy(client):  # noqa: F811
@@ -228,7 +231,9 @@ def test_robotics_is_browsed_under_technology(client):  # noqa: F811
     robotics = catalogue(client)["robotics"]
     assert robotics["category"] == "technology", robotics["category"]
     assert robotics["status"] == "coming_soon"
-    assert robotics["products"] == []
+    # Included in the technology package, and sold by nothing on its own.
+    assert robotics["products"] == ["aigopath"]
+    assert client.get("/api/commerce/products/robotics").status_code == 404
 
 
 def test_every_course_has_a_unique_slug_and_a_description(client):  # noqa: F811
@@ -240,17 +245,20 @@ def test_every_course_has_a_unique_slug_and_a_description(client):  # noqa: F811
         assert course["description"].strip(), f"{course['slug']} has no description"
 
 
-def test_no_announced_course_can_be_bought(client):  # noqa: F811
+def test_no_announced_course_can_be_bought_on_its_own(client):  # noqa: F811
     """The safety property, asserted for every one of them at once.
 
-    Not "the button is hidden" — there is no product, so the catalogue exposes
-    none and a checkout has nothing to resolve.
+    Not "the button is hidden" — none of them has a product of its own, so the
+    catalogue exposes none and a checkout has nothing to resolve. The four
+    technology ones are named by the package, which is an early enrolment in
+    the whole curriculum bought as one thing; that is the only way any of them
+    is reached, and it is not a way to buy one of them.
     """
     _id, token = learner(client)
     for slug, course in catalogue(client).items():
         if course["status"] != "coming_soon":
             continue
-        assert course["products"] == [], f"{slug} is sold by {course['products']}"
+        assert set(course["products"]) <= {"aigopath"},             f"{slug} is sold individually by {course['products']}"
         assert client.get(f"/api/commerce/products/{slug}").status_code == 404, slug
         refused = client.post("/api/programming/commerce/checkout", headers=auth(token),
                               json={"product": slug})

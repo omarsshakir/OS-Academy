@@ -13,6 +13,7 @@ import { useDocumentTitle } from '@/shared/utilities/hooks';
 import {
   cancelPurchase, formatDateTime, formatUsd, getCatalogue, getPurchase, isOpen, resendVerification,
   startCheckout, submitTxHash, type Catalogue, type Product, type Purchase,
+  getPackageQuote, type PackageQuote,
 } from '@/shared/commerce/api';
 import { CopyField, QrCode } from '@/shared/commerce/components';
 import { legalPath } from '@/shared/legal/registry';
@@ -57,10 +58,15 @@ function Frame({ product, children }: { product: Product; children: React.ReactN
   );
 }
 
-function Summary({ product, purchase, network, windowHours }: {
+function Summary({ product, purchase, network, windowHours, quote }: {
   product: Product; purchase?: Purchase; network: string; windowHours: number;
+  quote?: PackageQuote | null;
 }) {
   const listing = productListing(product);
+  // An upgrade: earlier purchases credited against the package price. Shown
+  // only when the server says there is credit — it is the only thing that
+  // decides, and the arithmetic below is its arithmetic, not ours.
+  const credited = quote && Number.parseFloat(quote.credit_usd) > 0;
   return (
     <section className="os-summary" aria-label="Order summary">
       <div className="mb-2 flex items-center gap-3">
@@ -72,6 +78,46 @@ function Summary({ product, purchase, network, windowHours }: {
       </div>
       <div className="os-summary__row"><span className="os-summary__label">Price</span>
         <span className="os-summary__value">{formatUsd(purchase?.price_usd ?? product.price_usd)} {product.currency}</span></div>
+      {/* What this payment is one of, and what the whole thing opens. The
+          amount above is a single instalment; the total, the count and the
+          condition all come from the server's own product record. */}
+      {credited && quote && (
+        <>
+          <div className="os-summary__row"><span className="os-summary__label">Package price</span>
+            <span className="os-summary__value">{formatUsd(quote.price_usd)} {product.currency}</span></div>
+          <div className="os-summary__row">
+            <span className="os-summary__label">Credit for courses you own</span>
+            <span className="os-summary__value os-summary__value--credit">
+              &minus;{formatUsd(quote.credit_usd)} {product.currency}
+            </span></div>
+          <div className="os-summary__row os-summary__row--total">
+            <span className="os-summary__label">Remaining package balance</span>
+            <span className="os-summary__value">{formatUsd(quote.remaining_usd)} {product.currency}</span></div>
+          <p className="os-summary__note">
+            You already own {quote.owned.length} of the {(product.courses ?? []).length} technology
+            courses. Your earlier purchases are credited towards this package, so you pay the
+            difference rather than buying them again.
+          </p>
+        </>
+      )}
+      {product.installment_terms && (
+        <>
+          <div className="os-summary__row"><span className="os-summary__label">Payment plan</span>
+            <span className="os-summary__value">
+              {formatUsd(product.installment_terms.installment_usd)} &times;{' '}
+              {product.installment_terms.installments} payments, one a day
+            </span></div>
+          <div className="os-summary__row"><span className="os-summary__label">Package total</span>
+            <span className="os-summary__value">{formatUsd(product.price_usd)} {product.currency}</span></div>
+          <p className="os-summary__note">
+            You are enrolling in the complete {(product.courses ?? []).length}-course technology
+            curriculum. Each payment is sent by you — nothing is charged automatically — and the
+            courses open once the whole {formatUsd(product.price_usd)} has been verified. Courses
+            still in preparation are included in your enrolment and open as they are released,
+            with no second payment.
+          </p>
+        </>
+      )}
       <div className="os-summary__row"><span className="os-summary__label">Payment method</span>
         <span className="os-summary__value">USDT (Tether)</span></div>
       <div className="os-summary__row"><span className="os-summary__label">Network</span>
@@ -89,6 +135,32 @@ function Summary({ product, purchase, network, windowHours }: {
 // --------------------------------------------------------------------------
 // /checkout/:slug
 // --------------------------------------------------------------------------
+/**
+ * What the server says this learner would pay for this product.
+ *
+ * Asked only for a package (a product opening more than one course) and only
+ * when signed in, because credit is personal. A quote that will not load
+ * simply is not shown: the amount the learner is actually charged is decided
+ * when checkout is created, on the server, whatever this page displays.
+ */
+function useQuote(site: SiteId | undefined, product: Product | null, signedIn: boolean) {
+  const [quote, setQuote] = useState<PackageQuote | null>(null);
+  const slug = product?.slug;
+  const isPackage = (product?.courses ?? []).length > 1;
+  useEffect(() => {
+    if (!site || !slug || !isPackage || !signedIn) {
+      setQuote(null);
+      return undefined;
+    }
+    let live = true;
+    getPackageQuote(site, slug)
+      .then((row) => { if (live) setQuote(row); })
+      .catch(() => { if (live) setQuote(null); });
+    return () => { live = false; };
+  }, [site, slug, isPackage, signedIn]);
+  return quote;
+}
+
 export function CheckoutPage() {
   const { slug } = useParams();
   const { catalogue, product, error } = useProduct(slug);
@@ -98,6 +170,7 @@ export function CheckoutPage() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [resent, setResent] = useState<string | null>(null);
+  const quote = useQuote(product?.site, product ?? null, Boolean(auth.user));
   useDocumentTitle(product ? `Checkout · ${productListing(product).title}` : 'Checkout');
 
   if (error) return <main id="os-main" className="os-page"><ErrorState message={error} /></main>;
@@ -131,7 +204,7 @@ export function CheckoutPage() {
       {payments.enabled && payments.environment === 'test' && (
         <p className="os-testmode" role="note">TEST MODE — payments here are simulated. Do not send real funds.</p>
       )}
-      <Summary product={product} network={payments.network_label} windowHours={payments.window_hours} />
+      <Summary product={product} network={payments.network_label} windowHours={payments.window_hours} quote={quote} />
 
       {user.has_course_access ? (
         <div className="os-alert os-alert--success" role="status">
