@@ -7,6 +7,7 @@ import {
 } from '@/shared/courses/catalog';
 import { CourseCard, CourseVisual, accentStyle, levelRange } from '@/shared/courses/components';
 import { formatCents, packageOf, useCatalogue } from '@/shared/courses/useCatalogue';
+import { productArtworkFor } from '@/shared/courses/artwork';
 import { formatUsd, type Catalogue } from '@/shared/commerce/api';
 import {
   FinalCta, HowItWorks, LearningLevels, SectionHead, WhyAcademy,
@@ -214,7 +215,11 @@ function FeaturedPackage({ catalogue, signedIn }: {
 
   return (
     <Link to={to} className="ac-feature ac-feature--package" style={accentStyle('python')}>
-      <span className="ac-feature__art"><CourseVisual visual="python" /></span>
+      {/* The package's own picture, not one of its courses': borrowing a
+          course's artwork would make the package look like that course. */}
+      <span className="ac-feature__art">
+        <CourseVisual visual="python" src={productArtworkFor(product.slug)} />
+      </span>
       <span className="ac-feature__body">
         <span className="ac-feature__kicker">
           <span><Layers size={13} aria-hidden /> Technology</span>

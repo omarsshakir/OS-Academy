@@ -51,9 +51,29 @@ export const COURSE_ARTWORK: Record<string, string> = {
   'learn-persian': `${DIR}/learn-persian.webp`,
 };
 
+/**
+ * Artwork for a product rather than a course.
+ *
+ * A package is not a course — it has no curriculum and no course page — so it
+ * cannot borrow a course's picture without claiming to be one of them. It gets
+ * its own, keyed by the product slug for the same reason the courses are keyed
+ * by theirs: the file is named after the record it belongs to, so the pairing
+ * is mechanical and cannot drift.
+ *
+ * Only a product that opens more than one course needs one. A product selling
+ * a single course shows that course's artwork.
+ */
+export const PRODUCT_ARTWORK: Record<string, string> = {
+  aigopath: `${DIR}/aigopath.webp`,
+};
+
 /** The artwork for one course, or undefined if it has none yet. */
 export const artworkFor = (slug: string | undefined): string | undefined =>
   (slug ? COURSE_ARTWORK[slug] : undefined);
+
+/** The artwork for one product, or undefined if it has none. */
+export const productArtworkFor = (slug: string | undefined): string | undefined =>
+  (slug ? PRODUCT_ARTWORK[slug] : undefined);
 
 /**
  * How a course's artwork is described to a screen reader.

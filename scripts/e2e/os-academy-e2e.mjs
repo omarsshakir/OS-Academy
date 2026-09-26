@@ -529,6 +529,11 @@ try {
         note: pack?.querySelector('.ac-feature__note')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
         cta: pack?.querySelector('.ac-feature__cta')?.textContent?.trim() ?? '',
         text: (pack?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        art: pack?.querySelector('.ac-feature__art img')?.getAttribute('src') ?? '',
+        artLoaded: pack?.querySelector('.ac-feature__art img')?.naturalWidth ?? 0,
+        artAlt: pack?.querySelector('.ac-feature__art img')?.getAttribute('alt'),
+        courseArt: [...document.querySelectorAll('.ac-feature:not(.ac-feature--package) .ac-feature__art img')]
+          .map((i) => i.getAttribute('src')),
       };
     });
 
@@ -576,6 +581,15 @@ try {
     // The call to action uses the existing checkout for the existing product.
     expect(decodeURIComponent(section.href).includes('/checkout/aigopath'),
       `the package card links to "${section.href}"`);
+
+    // The package draws its own picture, not one borrowed from a course it
+    // opens — otherwise the package would look like that course.
+    expect(section.art === '/course-art/aigopath.webp',
+      `the package card's artwork is "${section.art}"`);
+    expect(section.artLoaded > 0, 'the package artwork did not load');
+    expect(section.artAlt === '', `the package artwork's alt text is "${section.artAlt}"`);
+    expect(!section.courseArt.includes(section.art),
+      `the package shares a picture with a course card: ${section.courseArt.join(', ')}`);
 
     // Python is still on the page, and still its own course.
     expect(await guest.$('#os-main a[href="/courses/python-programming"]'),

@@ -18,11 +18,12 @@ const PUBLIC = path.join(ROOT, 'public');
 const problems = [];
 const fail = (message) => problems.push(message);
 
-/** The map, read from the file that declares it. */
-function artworkMap() {
+/** One of the maps in artwork.ts, read from the file that declares it. */
+function artworkMap(name) {
   const source = fs.readFileSync(ARTWORK, 'utf8');
-  const block = source.match(/export const COURSE_ARTWORK[^{]*\{([\s\S]*?)\n\};/);
-  if (!block) throw new Error('COURSE_ARTWORK not found in artwork.ts');
+  const block = source.match(
+    new RegExp(`export const ${name}[^{]*\\{([\\s\\S]*?)\\n\\};`));
+  if (!block) throw new Error(`${name} not found in artwork.ts`);
   const map = new Map();
   // 'slug': `${DIR}/file.webp`  — or  slug: `${DIR}/file.webp`
   const entry = /^\s*'?([a-z0-9-]+)'?:\s*`\$\{DIR\}\/([^`]+)`,/gm;
@@ -51,10 +52,14 @@ function catalogueSlugs() {
   return slugs;
 }
 
-const map = artworkMap();
+const map = artworkMap('COURSE_ARTWORK');
+// A package is not a course, so it is counted separately: its picture must
+// exist and be sound, but it must never be mistaken for a sixteenth course.
+const packages = artworkMap('PRODUCT_ARTWORK');
 const courses = catalogueSlugs();
 
-console.log(`  ${courses.size} courses in the catalogue, ${map.size} artwork mappings`);
+console.log(`  ${courses.size} courses in the catalogue, ${map.size} artwork mappings, `
+  + `${packages.size} package artwork mapping(s)`);
 
 if (courses.size !== 16) fail(`the catalogue defines ${courses.size} courses, not 16`);
 if (map.size !== 16) fail(`the artwork map has ${map.size} entries, not 16`);
@@ -67,15 +72,17 @@ if (missing.length) fail(`courses with no artwork: ${missing.join(', ')}`);
 const orphaned = [...map.keys()].filter((slug) => !courses.has(slug)).sort();
 if (orphaned.length) fail(`artwork for slugs that are not courses: ${orphaned.join(', ')}`);
 
-// One picture per course, and no picture serving two courses.
+// One picture per course, and no picture serving two courses. A package's
+// picture is its own as well: nothing may be shared between them, or some
+// card would end up showing the wrong thing.
 const byFile = new Map();
-for (const [slug, file] of map) {
+for (const [slug, file] of [...map, ...packages]) {
   if (byFile.has(file)) fail(`${file} is the artwork for both ${byFile.get(file)} and ${slug}`);
   byFile.set(file, slug);
 }
 
 // Every file is really there, and is really a WebP with pixels in it.
-for (const [slug, file] of map) {
+for (const [slug, file] of [...map, ...packages]) {
   const onDisk = path.join(PUBLIC, 'course-art', file);
   if (!fs.existsSync(onDisk)) {
     fail(`${slug}: ${file} is not in public/course-art`);
@@ -117,8 +124,8 @@ const shipped = fs.readdirSync(path.join(PUBLIC, 'course-art'));
 const unused = shipped.filter((file) => !byFile.has(file)).sort();
 if (unused.length) fail(`artwork files no course uses: ${unused.join(', ')}`);
 
-console.log(`  ${map.size} mappings, ${shipped.length} files, `
-  + `${new Set(byFile.keys()).size} distinct pictures`);
+console.log(`  ${map.size} course mappings, ${packages.size} package mapping(s), `
+  + `${shipped.length} files, ${new Set(byFile.keys()).size} distinct pictures`);
 
 if (problems.length) {
   console.error('\nCOURSE ARTWORK — PROBLEMS\n');

@@ -64,10 +64,14 @@ const WORD: Partial<Record<VisualKind, { text: string; sub: string; rtl?: boolea
  * `eager` is for the one instance that is above the fold on its own page: the
  * course hero. Everything else is a card in a grid and loads lazily.
  */
-export function CourseVisual({ visual, slug, className, eager = false }: {
-  visual: VisualKind; slug?: string; className?: string; eager?: boolean;
+export function CourseVisual({ visual, slug, src, className, eager = false }: {
+  visual: VisualKind; slug?: string; src?: string; className?: string; eager?: boolean;
 }) {
-  const art = artworkFor(slug);
+  // `src` is for a picture that belongs to something other than a course —
+  // the technology package has its own. Everything below it is unchanged, so
+  // a package picture is drawn, sized and hidden from screen readers exactly
+  // as a course's is.
+  const art = src ?? artworkFor(slug);
   if (!art) return <GeneratedVisual visual={visual} className={className} />;
   return (
     <img
