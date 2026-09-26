@@ -512,6 +512,77 @@ try {
     assertClean(guest, 'home');
   });
 
+  await test('the home page promotes the technology package, priced by the server', async () => {
+    await open(guest, '/');
+    await guest.waitForSelector('.ac-feature--package', { timeout: 30000 });
+
+    const section = await guest.evaluate(() => {
+      const block = document.getElementById('featured-title')?.closest('section');
+      const cards = [...(block?.querySelectorAll('.ac-feature') ?? [])];
+      const pack = block?.querySelector('.ac-feature--package');
+      return {
+        heading: document.getElementById('featured-title')?.textContent?.trim() ?? '',
+        titles: cards.map((c) => c.querySelector('.ac-feature__title')?.textContent?.trim() ?? ''),
+        href: pack?.getAttribute('href') ?? '',
+        price: pack?.querySelector('.ac-feature__price b')?.textContent?.trim() ?? '',
+        terms: pack?.querySelector('.ac-feature__price span')?.textContent?.trim() ?? '',
+        note: pack?.querySelector('.ac-feature__note')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+        cta: pack?.querySelector('.ac-feature__cta')?.textContent?.trim() ?? '',
+        text: (pack?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      };
+    });
+
+    expect(/popular places to begin/i.test(section.heading),
+      `the section is headed "${section.heading}"`);
+    // The package leads, and Python is no longer promoted here — it is still
+    // in the catalogue and in the technology grid further down the page.
+    expect(section.titles[0] === 'Full Technology Courses',
+      `the section opens with: ${section.titles.join(', ')}`);
+    expect(!section.titles.includes('Python Programming Basics'),
+      `Python is still promoted here: ${section.titles.join(', ')}`);
+
+    // The price on the card is the price the server holds for the product —
+    // read from the API and compared, so a figure written into the page would
+    // fail this test.
+    const product = await guest.evaluate(async () => {
+      const body = await (await fetch('/api/commerce/products')).json();
+      const found = body.products.find((p) => p.slug === 'aigopath');
+      return { title: found?.title, price: found?.price_usd, terms: found?.installment_terms };
+    });
+    const expected = `$${Number(product.price.split('.')[0]).toLocaleString('en-US')}.00`;
+    expect(section.price === expected,
+      `the card shows ${section.price}, the server says ${expected}`);
+    expect(section.titles[0] === product.title,
+      `the card is titled "${section.titles[0]}", the product is "${product.title}"`);
+    expect(section.cta.includes(product.title),
+      `the call to action reads "${section.cta}"`);
+
+    // The instalment terms, stated the way they actually work.
+    expect(/\$300\.00\/day . 10 payments/.test(section.terms),
+      `the terms read "${section.terms}"`);
+    expect(product.terms.installments === 10 && product.terms.installment_usd === '300.00',
+      `the server's terms are ${JSON.stringify(product.terms)}`);
+    expect(/nothing is charged automatically/.test(section.note),
+      `the card does not say payments are sent by the learner: "${section.note}"`);
+    expect(/open once all \$3,000\.00 has been verified/.test(section.note),
+      `the card does not state the access condition: "${section.note}"`);
+
+    // And none of the things it must never say.
+    expect(!/month/i.test(section.text), `the card mentions a month: ${section.text.slice(0, 160)}`);
+    expect(!/instant/i.test(section.text), 'the card promises instant access');
+    expect(!/save \d+%|\$3,?600/.test(section.text),
+      `the card claims a saving it cannot support: ${section.text.slice(0, 160)}`);
+
+    // The call to action uses the existing checkout for the existing product.
+    expect(decodeURIComponent(section.href).includes('/checkout/aigopath'),
+      `the package card links to "${section.href}"`);
+
+    // Python is still on the page, and still its own course.
+    expect(await guest.$('#os-main a[href="/courses/python-programming"]'),
+      'Python Programming Basics is no longer linked from the home page at all');
+    assertClean(guest, 'featured package');
+  });
+
   await test('course discovery: search, filters, a course page and the academy pages', async () => {
     await open(guest, '/courses?q=python');
     // Python is the $100 course; the others cost more, and the package is $3,000.
@@ -752,11 +823,11 @@ try {
       };
     });
     expect(offer.present, 'the course page does not offer the technology package');
-    expect(offer.text.includes('$3000.00'),
+    expect(offer.text.includes('$3,000.00'),
       `the package offer does not show its $3,000 price: ${offer.text.slice(0, 200)}`);
     expect(/10 payments of \$300\.00, one a day/.test(offer.text),
       `the package does not state its daily terms: ${offer.text.slice(0, 200)}`);
-    expect(/open(s)? once the full \$3000\.00 has been paid and verified/.test(offer.text),
+    expect(/open(s)? once the full \$3,000\.00 has been paid and verified/.test(offer.text),
       `the package does not state when access opens: ${offer.text.slice(0, 200)}`);
     expect(!/save \d+%/.test(offer.text),
       `the package claims a saving it cannot support: ${offer.text.slice(0, 200)}`);

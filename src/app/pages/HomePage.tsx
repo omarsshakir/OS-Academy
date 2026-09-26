@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, PlayCircle, Sparkles } from 'lucide-react';
+import { ArrowRight, Layers, PlayCircle, Sparkles } from 'lucide-react';
 import { useSignedInSites } from '@/shared/auth/AuthProvider';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
 import {
   COURSE_BY_SLUG, LANGUAGE_COURSES, TECHNOLOGY_COURSES, courseKicker, type Course,
 } from '@/shared/courses/catalog';
 import { CourseCard, CourseVisual, accentStyle, levelRange } from '@/shared/courses/components';
-import { useCatalogue } from '@/shared/courses/useCatalogue';
+import { formatCents, packageOf, useCatalogue } from '@/shared/courses/useCatalogue';
+import { formatUsd, type Catalogue } from '@/shared/commerce/api';
 import {
   FinalCta, HowItWorks, LearningLevels, SectionHead, WhyAcademy,
 } from '@/app/academy/sections';
@@ -20,7 +21,15 @@ import {
  * counts: what a course contains belongs on the course, not in a scoreboard.
  */
 
-const FEATURED = ['python-programming', 'artificial-intelligence', 'learn-turkish'];
+/**
+ * Where the home page suggests starting.
+ *
+ * The technology package leads, because somebody who wants the whole
+ * technology path should not have to find it inside a course page. Python is
+ * still the first course of that path — it is simply reached through the
+ * package or the catalogue rather than promoted here as well.
+ */
+const FEATURED = ['artificial-intelligence', 'learn-turkish'];
 
 export default function HomePage() {
   useDocumentTitle(undefined);
@@ -74,6 +83,7 @@ export default function HomePage() {
             Three strong starting points — or browse every course.
           </SectionHead>
           <div className="ac-featured">
+            <FeaturedPackage catalogue={catalogue} signedIn={signedIn.includes('programming')} />
             {FEATURED.map((slug) => <FeaturedCourse key={slug} course={COURSE_BY_SLUG[slug]} />)}
           </div>
         </div>
@@ -175,6 +185,70 @@ export default function HomePage() {
 }
 
 /* ------------------------------------------------------------------------ */
+
+/**
+ * The technology package, as a starting point.
+ *
+ * Everything shown here comes from the server's own product record — the
+ * price, the number of courses, the instalment terms. Nothing about the
+ * package is written into this file, so a price change on the server changes
+ * the card, and the card can never disagree with what checkout will charge.
+ *
+ * It renders nothing at all until the catalogue answers, and nothing if the
+ * environment has no package: a card that guesses is worse than no card.
+ */
+function FeaturedPackage({ catalogue, signedIn }: {
+  catalogue: Catalogue | null; signedIn: boolean;
+}) {
+  const offer = packageOf('programming', catalogue);
+  if (!offer) return null;
+
+  const { product, courses, installments } = offer;
+  const open = Boolean(catalogue?.payments.enabled && product.on_sale);
+  const checkout = `/checkout/${product.slug}`;
+  // The same door the course pages use: signed in, straight to checkout;
+  // signed out, make the account first and come back to it.
+  const to = open
+    ? (signedIn ? checkout : `/signup?next=${encodeURIComponent(checkout)}`)
+    : '/courses?category=technology';
+
+  return (
+    <Link to={to} className="ac-feature ac-feature--package" style={accentStyle('python')}>
+      <span className="ac-feature__art"><CourseVisual visual="python" /></span>
+      <span className="ac-feature__body">
+        <span className="ac-feature__kicker">
+          <span><Layers size={13} aria-hidden /> Technology</span>
+          <span className="ac-card__range">Complete path</span>
+        </span>
+        <span className="ac-feature__title">{product.title}</span>
+        <span className="ac-feature__text">
+          Every technology course the academy teaches, in one enrolment — {courses.length} today,
+          and the rest as they open.
+        </span>
+        <span className="ac-feature__price">
+          <b>{formatUsd(product.price_usd)}</b>
+          {installments && (
+            <span>
+              {formatUsd(installments.installment_usd)}/day &times; {installments.installments} payments
+            </span>
+          )}
+        </span>
+        {installments && (
+          <span className="ac-feature__note">
+            Each payment is sent by you — nothing is charged automatically — and the courses open
+            once all {formatCents(offer.together)} has been verified.
+          </span>
+        )}
+        {/* Named after the product, so renaming it on the server renames the
+            button too and the two can never disagree. */}
+        <span className="ac-feature__cta">
+          {open ? `Get ${product.title}` : 'See technology courses'}
+          <ArrowRight size={16} aria-hidden />
+        </span>
+      </span>
+    </Link>
+  );
+}
 
 function FeaturedCourse({ course }: { course: Course }) {
   const [primary, ...rest] = course.facts;

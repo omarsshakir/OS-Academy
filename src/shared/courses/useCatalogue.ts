@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  getCatalogue, getCourseList, type Catalogue, type Product,
+  formatUsd, getCatalogue, getCourseList, type Catalogue, type Product,
 } from '@/shared/commerce/api';
 import type { Course } from './catalog';
 
@@ -194,6 +194,25 @@ export function packageFor(course: Course, catalogue: Catalogue | null): Package
   };
 }
 
-/** "$600.00" from cents, matching the way the server formats a price. */
+/**
+ * The multi-course package sold for one learning environment, if there is one.
+ *
+ * Found by shape rather than by slug — a product that opens more than one
+ * course is a package — so nothing in the browser has to know what the
+ * technology package happens to be called.
+ */
+export function packageOf(site: string, catalogue: Catalogue | null): PackageOffer | null {
+  if (!catalogue) return null;
+  const product = catalogue.products.find((p) => p.site === site && (p.courses ?? []).length > 1);
+  if (!product) return null;
+  return {
+    product,
+    courses: product.courses ?? [],
+    together: cents(product.price_usd),
+    installments: product.installment_terms ?? null,
+  };
+}
+
+/** "$600.00" from cents, formatted exactly as a price from the server is. */
 export const formatCents = (value: number): string =>
-  `$${(value / 100).toFixed(2)}`;
+  formatUsd((value / 100).toFixed(2));

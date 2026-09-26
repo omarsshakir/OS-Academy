@@ -462,6 +462,40 @@
     color: var(--os-text);
   }
 
+  /* The package card: the same card, with the two things a buyer needs to
+     see before anything else — what it costs, and how it is paid. */
+  .ac-feature__price {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.3rem 0.6rem;
+    margin-top: 0.45rem;
+  }
+
+  .ac-feature__price b {
+    font-size: 1.45rem;
+    font-weight: 850;
+    letter-spacing: -0.02em;
+    color: var(--os-text);
+  }
+
+  .ac-feature__price span {
+    font-size: 0.84rem;
+    font-weight: 650;
+    color: var(--os-text-secondary);
+  }
+
+  .ac-feature__note {
+    margin-top: 0.45rem;
+    font-size: 0.78rem;
+    line-height: 1.55;
+    color: var(--os-text-muted);
+  }
+
+  .ac-feature--package {
+    border-color: color-mix(in srgb, var(--c1) 30%, transparent);
+  }
+
   .ac-feature__cta {
     display: inline-flex;
     align-items: center;
