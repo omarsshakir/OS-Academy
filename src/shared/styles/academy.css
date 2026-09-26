@@ -691,6 +691,13 @@
     background: rgba(var(--os-tint-rgb), 0.06);
   }
 
+  /* An announced course says what it will cost, quietly: the figure is real
+     but nothing is for sale yet, so it must not read like an offer. */
+  .ac-price--soon .ac-price__amount {
+    color: var(--os-text-secondary);
+    font-weight: 750;
+  }
+
   /* ---- upcoming languages ------------------------------------------------------------ */
   .ac-upcoming {
     display: flex;
@@ -1569,6 +1576,24 @@
   .ac-enroll__bundle-price strong {
     color: var(--os-success);
     font-weight: 700;
+  }
+
+  /* How the package is paid for, and when it opens. Deliberately as legible
+     as the price above it: the condition is part of the offer, not a footnote. */
+  .ac-enroll__bundle-terms {
+    margin: 0 0 0.7rem;
+    padding: 0.6rem 0.7rem;
+    border-radius: 10px;
+    border: 1px solid rgba(var(--os-tint-rgb), 0.1);
+    background: rgba(var(--os-tint-rgb), 0.04);
+    font-size: 0.8rem;
+    line-height: 1.6;
+    color: var(--os-text-secondary);
+  }
+
+  .ac-enroll__bundle-terms strong {
+    color: var(--os-text);
+    font-weight: 750;
   }
 
   .ac-enroll__bundle ul {

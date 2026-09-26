@@ -18,6 +18,22 @@ export interface ProductCourse {
   description: string;
   category: string;
   status: 'available' | 'coming_soon' | string;
+  /**
+   * What this course costs on its own, as a decimal string — "" when the
+   * academy has not priced it. A price is not a product: an announced course
+   * has one and still cannot be bought, because nothing sells it.
+   */
+  list_price_usd?: string;
+}
+
+/** How a product is paid for, when it is not paid for in one go. */
+export interface InstallmentTerms {
+  /** One payment, as a decimal string ("300.00"). */
+  installment_usd: string;
+  /** How many of them are required. */
+  installments: number;
+  /** Days between one payment and the next. */
+  interval_days: number;
 }
 
 export interface Product {
@@ -33,10 +49,17 @@ export interface Product {
   on_sale: boolean;
   /**
    * The courses this product opens — one for an individual course, six for
-   * the Technology Complete Bundle. The server decides it; nothing in the
-   * browser works it out from a slug.
+   * the Full Technology Courses package. The server decides it; nothing in
+   * the browser works it out from a slug.
    */
   courses?: ProductCourse[];
+  /**
+   * Present only when this product is paid for over several payments. Its
+   * presence is what tells the interface that buying it does not open
+   * anything until the whole total is verified; the server enforces that
+   * regardless of what the browser believes.
+   */
+  installment_terms?: InstallmentTerms | null;
 }
 
 export interface PaymentsInfo {
@@ -112,6 +135,10 @@ async function publicGet<T>(path: string): Promise<T> {
 }
 
 export const getCatalogue = () => publicGet<Catalogue>('/api/commerce/products');
+
+/** Every course the academy lists, with the price it costs on its own. */
+export const getCourseList = () =>
+  publicGet<{ courses: ProductCourse[] }>('/api/commerce/courses');
 
 const client = (site: SiteId) => SITE_CLIENTS[site];
 

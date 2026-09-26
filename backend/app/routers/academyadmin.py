@@ -265,10 +265,58 @@ def user_detail(site: str, user_id: int, db: Session = Depends(get_db)) -> dict:
                        "price_usd": price_text(row.price_cents), "environment": row.environment,
                        "created_at": _iso(row.created_at), "confirmed_at": _iso(row.confirmed_at)}
                       for row in purchases],
+        # Where each instalment plan has got to, so an administrator can see
+        # why somebody who has paid is not enrolled yet — and how much is left.
+        "installment_plans": _installment_rows(db, user),
         "history": _audit_rows(db, select(AuditLog).where(or_(
             AuditLog.target_email == user.email_display, AuditLog.actor_id == user.id))
             .order_by(AuditLog.created_at.desc(), AuditLog.id.desc()).limit(25)),
     }
+
+
+def _installment_rows(db: Session, user: User) -> list[dict]:
+    """Each plan this learner has, and exactly how much of it is verified.
+
+    Read from the settled charges rather than from a running total, so the
+    figures cannot drift from the payments that produced them.
+    """
+    from ..models import InstallmentPlan
+    from ..payments import installments as plans
+
+    rows = []
+    for plan in db.scalars(select(InstallmentPlan)
+                           .where(InstallmentPlan.user_id == user.id)
+                           .order_by(InstallmentPlan.started_at)):
+        product = db.get(Product, plan.product_id)
+        state = plans.state(db, plan)
+        enrolled = db.scalar(select(CourseEnrollment.status).where(
+            CourseEnrollment.user_id == user.id,
+            CourseEnrollment.product_id == plan.product_id))
+        rows.append({
+            "product": product.slug if product else "",
+            "product_title": product.title if product else "",
+            "installment_usd": price_text(plan.installment_cents),
+            "installments_paid": state["installments_paid"],
+            "installments_required": state["installments_required"],
+            "paid_usd": price_text(state["paid_cents"]),
+            "total_usd": price_text(state["total_cents"]),
+            "remaining_usd": price_text(state["remaining_cents"]),
+            "next_installment": state["next_installment"],
+            "next_due_at": state["next_due_at"],
+            "complete": state["complete"],
+            "status": state["status"],
+            # What the plan has actually opened, which is nothing until it is
+            # paid off: the two must agree, and an administrator can see that.
+            "access": enrolled or "none",
+            "charges": [{"number": charge.installment_number,
+                         "amount_usd": price_text(charge.amount_cents),
+                         "due_at": _iso(charge.due_at),
+                         "purchase": (db.get(Purchase, charge.purchase_id).public_id
+                                      if db.get(Purchase, charge.purchase_id) else ""),
+                         "verified_at": _iso(charge.created_at)}
+                        for charge in plans.charges(db, plan)],
+        })
+    return rows
 
 
 # --------------------------------------------------------------------------

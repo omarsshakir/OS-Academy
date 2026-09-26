@@ -55,6 +55,7 @@ from ..enrollment import grant, record_event
 from ..models import (
     PAYABLE_STATES, Payment, PaymentReview, Product, Purchase, User, utcnow,
 )
+from . import installments
 from .provider import Deposit
 
 log = logging.getLogger("os_academy.payments")
@@ -441,14 +442,71 @@ def _confirm(db: Session, purchase: Purchase, payment: Payment) -> str:
     user = db.get(User, purchase.user_id) if purchase.user_id else None
     product = db.get(Product, purchase.product_id)
     if user is not None and product is not None:
-        grant(db, user=user, product=product, source="purchase",
-              reason=f"Purchase {purchase.public_id}: payment verified.",
-              actor_label="payments worker", purchase_id=purchase.id,
-              environment=purchase.environment)
+        _settle(db, user=user, product=product, purchase=purchase, payment=payment)
     log.info("purchase confirmed: %s (payment %s, %s confirmations)",
              purchase.public_id, payment.id, payment.confirmations)
     after_commit(db, lambda p=purchase, pay=payment: _notify_confirmed(p, pay))
     return "confirmed"
+
+
+def _settle(db: Session, *, user: User, product: Product, purchase: Purchase,
+            payment: Payment) -> None:
+    """What a verified payment opens — and, for a plan, what it does not.
+
+    An ordinary product is granted the moment its purchase confirms: one
+    payment, one entitlement, access straight away.
+
+    A product paid in instalments grants nothing until the whole agreed total
+    has been verified. The instalment is recorded, and only when the last one
+    lands is `grant` called at all — so a learner who has paid nine of ten has
+    no `course_enrollments` row, and there is therefore no record anywhere that
+    could open the courses for them. That is the access rule: not a check a
+    page makes, but an entitlement that does not exist yet.
+    """
+    if not installments.is_installment_product(product):
+        grant(db, user=user, product=product, source="purchase",
+              reason=f"Purchase {purchase.public_id}: payment verified.",
+              actor_label="payments worker", purchase_id=purchase.id,
+              environment=purchase.environment)
+        return
+
+    plan = installments.plan_for(db, user, product)
+    if plan is None:
+        # A payment against a plan product with no plan: the learner never
+        # opened one here. Nothing is granted and a human looks at it.
+        log.warning("purchase %s has no installment plan; not granting", purchase.public_id)
+        open_review(db, kind="installment_without_plan",
+                    summary=f"{purchase.public_id} paid for {product.slug} with no plan",
+                    payment=payment, purchase=purchase)
+        return
+
+    recorded, complete = installments.settle(db, plan, purchase)
+    paid = installments.paid_cents(db, plan)
+    done = installments.settled(db, plan)
+    record_event(db, kind="installment.settled" if recorded else "installment.duplicate",
+                 actor_label="payments worker", user_id=user.id, product_id=product.id,
+                 purchase_id=purchase.id, payment_id=payment.id,
+                 previous_state=f"{max(0, done - 1)}/{plan.installments_required}",
+                 new_state=f"{done}/{plan.installments_required}",
+                 environment=purchase.environment,
+                 reason=("Instalment verified." if recorded
+                         else "Payment did not settle a new instalment."),
+                 detail={"paid_cents": paid, "total_cents": plan.total_cents,
+                         "remaining_cents": max(0, plan.total_cents - paid),
+                         "installments_paid": done,
+                         "installments_required": plan.installments_required})
+    log.info("instalment %s/%s settled for %s: %s of %s paid",
+             done, plan.installments_required, product.slug, money(paid * 10_000),
+             money(plan.total_cents * 10_000))
+    if not complete:
+        return
+
+    grant(db, user=user, product=product, source="purchase",
+          reason=(f"Purchase {purchase.public_id}: final instalment verified "
+                  f"({plan.installments_required} x {money(plan.installment_cents * 10_000)} "
+                  f"= {money(plan.total_cents * 10_000)})."),
+          actor_label="payments worker", purchase_id=purchase.id,
+          environment=purchase.environment)
 
 
 # --------------------------------------------------------------------------

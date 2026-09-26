@@ -1046,11 +1046,18 @@ end-to-end suite.
   administrator, the purchase and an internal note. A unique constraint on (account, product) allows
   one enrollment per account and product; a payment and a grant for the same product leave one row.
   Revoking keeps the row and the learner's progress; granting again restores the same row.
-- **Products, not pages, are sold.** The Technology product (`aigopath`, $300) opens all six technology
-  courses — Python Programming Basics, Artificial Intelligence, Cybersecurity, Data Analysis, Application
-  Development and User Interface Development; Turkish, English and Kurdish are one product each.
-  Every course page, file and API call is checked on the server
+- **Products, not pages, are sold.** Each course is sold on its own at its own price — Python
+  Programming Basics $100, Artificial Intelligence $300, Cybersecurity $300, Data Analysis $500,
+  Application Development $300, User Interface Development $300, and Turkish, English and Kurdish
+  $300 each. The Full Technology Courses package (`aigopath`, $3,000) opens all six technology
+  courses together. Every course page, file and API call is checked on the server
   (`enrollment.has_course_access`); the web app only chooses which door to show.
+- **The technology package is paid a day at a time.** Ten payments of $300, each a real verified
+  payment — nothing is charged automatically, because the academy cannot take money from anybody.
+  The courses open only when the whole $3,000 has been verified: until then there is no
+  `course_enrollments` row at all, so partial payment cannot open a course by any route. See
+  `payments/installments.py`, and `courses.list_price_cents` for what a course costs on its own
+  (announced courses have a price and no product, which is why they still cannot be bought).
 - **An entitlement is not a course.** That one product opens six courses, and a learner never meets
   it: they see six standalone courses, each with its own landing page, curriculum, Concept Clarity
   library, progress page (`/programming/{course}/progress`) and navigation. Nothing learner-facing

@@ -61,23 +61,39 @@ TECHNOLOGY_COURSES = {
 }
 
 
-def test_each_technology_course_is_sold_on_its_own_at_100_usd(client):
+# What each technology course costs on its own, as of the 2026 price list
+# (revision 0010). The prices differ by course now, so the point of this test
+# is that each product asks its own price rather than one shared figure.
+TECHNOLOGY_PRICES = {
+    "python-programming": "100.00",
+    "artificial-intelligence": "300.00",
+    "cybersecurity": "300.00",
+    "data-analysis": "500.00",
+    "application-development": "300.00",
+    "user-interface-development": "300.00",
+}
+
+
+def test_each_technology_course_is_sold_on_its_own_at_its_own_price(client):
     r = client.get("/api/commerce/products")
     assert r.status_code == 200
     products = {p["slug"]: p for p in r.json()["products"]}
     assert TECHNOLOGY_COURSES <= set(products), f"missing individual courses: {sorted(products)}"
     for slug in TECHNOLOGY_COURSES:
-        assert products[slug]["price_usd"] == "100.00", slug
+        assert products[slug]["price_usd"] == TECHNOLOGY_PRICES[slug], slug
         assert products[slug]["currency"] == "USD"
         assert products[slug]["site"] == "programming"
     # The catalogue never shows a receiving address: that belongs to a checkout.
     assert "receiving_address" not in r.text
 
 
-def test_the_bundle_costs_300_and_the_languages_are_unchanged(client):
+def test_the_bundle_costs_3000_in_ten_daily_payments_and_the_languages_are_300(client):
     products = {p["slug"]: p for p in client.get("/api/commerce/products").json()["products"]}
-    assert products["aigopath"]["price_usd"] == "300.00"
-    assert products["aigopath"]["title"] == "Technology Complete Bundle"
+    assert products["aigopath"]["price_usd"] == "3000.00"
+    assert products["aigopath"]["title"] == "Full Technology Courses"
+    # Ten payments of $300, one a day — and they add up to the price.
+    terms = products["aigopath"]["installment_terms"]
+    assert terms == {"installment_usd": "300.00", "installments": 10, "interval_days": 1}, terms
     for slug in ("turkishpath", "englishpath", "kurdishpath"):
         assert products[slug]["price_usd"] == "300.00", f"{slug} price changed"
 

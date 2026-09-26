@@ -38,7 +38,8 @@ from ..models import (
 )
 from ..ratelimit import per_account
 from ..schemas import (
-    CheckoutRequest, CourseOut, EnrollmentOut, PaymentPublicOut, ProductOut, PurchaseOut,
+    CheckoutRequest, CourseOut, EnrollmentOut, InstallmentTermsOut, PaymentPublicOut,
+    ProductOut, PurchaseOut,
     SiteAccessOut, TxHashRequest, WaitlistRequest,
 )
 
@@ -84,7 +85,9 @@ def payments_open() -> bool:
 def _course_out(course: Course) -> CourseOut:
     return CourseOut(slug=course.slug, site=course.site, title=course.title,
                      description=course.description, category=course.category,
-                     status=course.status)
+                     status=course.status,
+                     list_price_usd=price_text(course.list_price_cents)
+                     if course.list_price_cents else "")
 
 
 def _product_out(product: Product, courses: Optional[list[Course]] = None) -> ProductOut:
@@ -93,7 +96,11 @@ def _product_out(product: Product, courses: Optional[list[Course]] = None) -> Pr
         description=product.description, language=product.language, level=product.level,
         price_usd=price_text(product.price_cents), currency=product.currency,
         on_sale=product.status == "active" and product.published,
-        courses=[_course_out(course) for course in (courses or [])])
+        courses=[_course_out(course) for course in (courses or [])],
+        installment_terms=InstallmentTermsOut(
+            installment_usd=price_text(product.installment_cents),
+            installments=product.installments, interval_days=1)
+        if product.installments and product.installment_cents else None)
 
 
 def _courses_by_product(db: Session, products: list[Product]) -> dict[int, list[Course]]:

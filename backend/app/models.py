@@ -510,6 +510,13 @@ class Product(Base):
         UniqueConstraint("slug", name="uq_products_slug"),
         CheckConstraint("price_cents > 0", name="ck_products_price_positive"),
         CheckConstraint("status IN ('active', 'inactive')", name="ck_products_status"),
+        # Either a product is paid in one go (both zero) or its instalments
+        # add up to exactly its price. A plan that does not sum to the price
+        # would either overcharge or hand out access early.
+        CheckConstraint("(installment_cents = 0 AND installments = 0) OR "
+                        "(installment_cents > 0 AND installments > 1 AND "
+                        " installment_cents * installments = price_cents)",
+                        name="ck_products_installments_sum"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -522,6 +529,14 @@ class Product(Base):
     level: Mapped[str] = mapped_column(String(80), default="")
     price_cents: Mapped[int] = mapped_column(Integer)
     currency: Mapped[str] = mapped_column(String(8), default="USD")
+    # A product bought in equal instalments rather than in one payment.
+    # installment_cents is what one payment asks for and installments is how
+    # many are required; both 0 means the ordinary one-payment product, which
+    # is every product except the technology bundle. The pair is what the
+    # checkout prices a payment at, and what decides when access is due —
+    # never the browser, and never a running total the learner can influence.
+    installment_cents: Mapped[int] = mapped_column(Integer, default=0)
+    installments: Mapped[int] = mapped_column(Integer, default=0)
     # active: can be bought. inactive: withdrawn from sale — buyers keep access.
     status: Mapped[str] = mapped_column(String(16), default="active")
     published: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -564,6 +579,14 @@ class Course(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     category: Mapped[str] = mapped_column(String(32), default="technology")
     status: Mapped[str] = mapped_column(String(16), default="available")
+    # What this course costs on its own, whether or not anything sells it yet.
+    #
+    # A price is not a product. An announced course has an official price and
+    # no product, so it still cannot be bought — the absence of a
+    # product_courses row is what makes it unbuyable, and that is unchanged.
+    # Keeping the price here is what lets the academy quote a bundle against
+    # the sum of its courses without a figure being typed in twice.
+    list_price_cents: Mapped[int] = mapped_column(Integer, default=0)
     segments: Mapped[list] = mapped_column(JSON, default=list)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -643,6 +666,79 @@ class CourseEnrollment(Base):
     enrolled_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     revoked_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class InstallmentPlan(Base):
+    """A product being paid for in daily instalments, and how far along it is.
+
+    The plan is a record of an obligation, not of money. It holds what was
+    agreed — the total, the size of one payment, how many are required — and
+    nothing about whether any of them arrived: that is asked of the charges,
+    which are real purchases verified the ordinary way. Nothing here can mark
+    itself paid.
+
+    One plan per (learner, product). A learner who finishes a plan and is
+    granted the courses cannot open a second one, because checkout refuses a
+    product whose courses they already hold.
+    """
+    __tablename__ = "installment_plans"
+    __table_args__ = (
+        UniqueConstraint("user_id", "product_id", name="uq_installment_plans_user_product"),
+        CheckConstraint("installment_cents > 0", name="ck_installment_plans_amount"),
+        CheckConstraint("installments_required > 1", name="ck_installment_plans_count"),
+        CheckConstraint("total_cents = installment_cents * installments_required",
+                        name="ck_installment_plans_total"),
+        CheckConstraint("status IN ('active', 'complete', 'cancelled')",
+                        name="ck_installment_plans_status"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"))
+    # Copied from the product when the plan opens, so a later price change
+    # never alters what an existing learner agreed to pay.
+    total_cents: Mapped[int] = mapped_column(Integer)
+    installment_cents: Mapped[int] = mapped_column(Integer)
+    installments_required: Mapped[int] = mapped_column(Integer)
+    # One payment a day: the nth is due this many days after the plan opened.
+    interval_days: Mapped[int] = mapped_column(Integer, default=1)
+    environment: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16), default="active")
+    started_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    completed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class InstallmentCharge(Base):
+    """One instalment of a plan, and the purchase that pays it.
+
+    Two unique constraints carry the rules that matter, so they hold in the
+    database rather than in whichever code path happens to run:
+
+      * (plan, installment_number) — an instalment exists once, so no payment
+        can be counted twice against the same one;
+      * purchase_id — a purchase settles at most one instalment, so a single
+        transaction can never satisfy two.
+
+    Whether an instalment is paid is not stored here. It is read from the
+    purchase's own status, which only the payment worker sets and only from a
+    verified deposit.
+    """
+    __tablename__ = "installment_charges"
+    __table_args__ = (
+        UniqueConstraint("plan_id", "installment_number", name="uq_installment_charges_number"),
+        UniqueConstraint("purchase_id", name="uq_installment_charges_purchase"),
+        CheckConstraint("installment_number > 0", name="ck_installment_charges_number"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("installment_plans.id", ondelete="CASCADE"),
+                                         index=True)
+    installment_number: Mapped[int] = mapped_column(Integer)
+    amount_cents: Mapped[int] = mapped_column(Integer)
+    due_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    purchase_id: Mapped[int] = mapped_column(ForeignKey("purchases.id", ondelete="RESTRICT"))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class CommerceEvent(Base):

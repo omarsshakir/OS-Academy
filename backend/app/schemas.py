@@ -555,6 +555,18 @@ class CourseOut(BaseModel):
     description: str
     category: str
     status: str
+    # What the course costs on its own, as a decimal string. An announced
+    # course has a price and no product: it says what it will cost without
+    # becoming buyable, because only a product makes anything buyable.
+    list_price_usd: str = ""
+
+
+class InstallmentTermsOut(BaseModel):
+    """How a product is paid for, when it is not paid for in one go."""
+    # A decimal string, like every other amount that leaves the server.
+    installment_usd: str
+    installments: int
+    interval_days: int = 1
 
 
 class ProductOut(BaseModel):
@@ -569,8 +581,12 @@ class ProductOut(BaseModel):
     currency: str
     on_sale: bool
     # The courses this product opens: one for an individual course, six for the
-    # Technology Complete Bundle. The server decides; the browser displays.
+    # Full Technology Courses package. The server decides; the browser displays.
     courses: list[CourseOut] = []
+    # Present only for a product paid in instalments. Its presence is what
+    # tells the browser that buying this does not open anything until the
+    # whole total is verified — the server enforces that either way.
+    installment_terms: Optional[InstallmentTermsOut] = None
 
 
 class EnrollmentOut(BaseModel):

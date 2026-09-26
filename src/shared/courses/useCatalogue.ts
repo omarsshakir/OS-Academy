@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { getCatalogue, type Catalogue, type Product } from '@/shared/commerce/api';
+import {
+  getCatalogue, getCourseList, type Catalogue, type Product,
+} from '@/shared/commerce/api';
 import type { Course } from './catalog';
 
 /**
@@ -26,19 +28,57 @@ function load(): Promise<Catalogue> {
   return pending;
 }
 
+/**
+ * What each course costs on its own, by slug — including the announced ones,
+ * which have a price and no product. Loaded once beside the product list so
+ * that no price anywhere in the interface is written in the frontend.
+ */
+let coursePrices: Record<string, string> | null = null;
+let pendingPrices: Promise<Record<string, string>> | null = null;
+
+function loadCoursePrices(): Promise<Record<string, string>> {
+  if (!pendingPrices) {
+    pendingPrices = getCourseList()
+      .then(({ courses }) => {
+        coursePrices = Object.fromEntries(
+          courses.filter((course) => course.list_price_usd)
+            .map((course) => [course.slug, course.list_price_usd as string]),
+        );
+        return coursePrices;
+      })
+      .catch((error) => {
+        pendingPrices = null;
+        throw error;
+      });
+  }
+  return pendingPrices;
+}
+
 export interface CatalogueState {
   catalogue: Catalogue | null;
   failed: boolean;
+  /** Course slug -> its own price, for every course the academy has priced. */
+  prices: Record<string, string>;
 }
 
 export function useCatalogue(): CatalogueState {
-  const [state, setState] = useState<CatalogueState>({ catalogue: cached, failed: false });
+  const [state, setState] = useState<CatalogueState>({
+    catalogue: cached, failed: false, prices: coursePrices ?? {},
+  });
   useEffect(() => {
-    if (cached) return undefined;
     let live = true;
-    load()
-      .then((catalogue) => { if (live) setState({ catalogue, failed: false }); })
-      .catch(() => { if (live) setState({ catalogue: null, failed: true }); });
+    if (!cached) {
+      load()
+        .then((catalogue) => { if (live) setState((was) => ({ ...was, catalogue, failed: false })); })
+        .catch(() => { if (live) setState((was) => ({ ...was, catalogue: null, failed: true })); });
+    }
+    if (!coursePrices) {
+      // A price that will not load is simply not shown; it never blocks the
+      // page, and it never falls back to a figure written in the browser.
+      loadCoursePrices()
+        .then((prices) => { if (live) setState((was) => ({ ...was, prices })); })
+        .catch(() => { /* the catalogue still renders without list prices */ });
+    }
     return () => { live = false; };
   }, []);
   return state;
@@ -117,6 +157,40 @@ export function bundleFor(course: Course, catalogue: Catalogue | null): BundleOf
     saving,
     percent: Math.round((saving / individually) * 100),
     courses,
+  };
+}
+
+export interface PackageOffer {
+  /** The multi-course product, as the server describes it. */
+  product: Product;
+  /** The courses it opens. */
+  courses: NonNullable<Product['courses']>;
+  /** Its price in cents. */
+  together: number;
+  /** Its instalment terms, when it is paid for over several payments. */
+  installments: NonNullable<Product['installment_terms']> | null;
+}
+
+/**
+ * The multi-course package a course belongs to, if any.
+ *
+ * Deliberately separate from `bundleFor`: that one answers "what does this
+ * save?" and refuses to answer unless the saving is real, which is right for
+ * a claim. This one answers "is there a package, and what does it cost?",
+ * which stays true whether or not it is cheaper than buying one at a time —
+ * otherwise a package with no saving to advertise would quietly vanish from
+ * the interface and become unreachable.
+ */
+export function packageFor(course: Course, catalogue: Catalogue | null): PackageOffer | null {
+  if (!catalogue) return null;
+  const product = catalogue.products.find((p) => (p.courses ?? []).length > 1
+    && (p.courses ?? []).some((c) => c.slug === course.slug));
+  if (!product || !product.on_sale) return null;
+  return {
+    product,
+    courses: product.courses ?? [],
+    together: cents(product.price_usd),
+    installments: product.installment_terms ?? null,
   };
 }
 

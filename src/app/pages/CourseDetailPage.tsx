@@ -6,7 +6,7 @@ import {
   AVAILABLE, CATEGORY_LABEL, COURSE_BY_SLUG, COURSE_FOR_PRODUCT, type Course,
 } from '@/shared/courses/catalog';
 import {
-  CourseCard, CourseVisual, EnrollPanel, LevelTrack, accentStyle, levelRange,
+  CourseCard, CourseVisual, EnrollPanel, LevelTrack, PriceTag, accentStyle, levelRange,
 } from '@/shared/courses/components';
 import { NotifyMe } from '@/shared/courses/NotifyMe';
 import { useCatalogue } from '@/shared/courses/useCatalogue';
@@ -184,6 +184,7 @@ function AvailableCourse({ course }: { course: Course }) {
 }
 
 function UpcomingCourse({ course }: { course: Course }) {
+  const { catalogue } = useCatalogue();
   return (
     <main id="os-main" tabIndex={-1} className="outline-none ac-course" style={accentStyle(course.visual)}>
       <header className="ac-course__hero">
@@ -195,6 +196,10 @@ function UpcomingCourse({ course }: { course: Course }) {
               <h1 className="ac-course__title">{course.title}</h1>
               <p className="ac-course__tagline">{course.tagline}</p>
               {course.overview.map((paragraph) => <p key={paragraph} className="ac-course__p">{paragraph}</p>)}
+              {/* What it will cost, which the academy has decided, next to the
+                  fact that it cannot be bought, which is what the absence of a
+                  product means. Saying the price is not offering the course. */}
+              <PriceTag course={course} catalogue={catalogue} size="lg" />
               {/* The one thing this page can honestly offer: to say when the
                   course opens. There is no product behind it, so there is no
                   checkout here and nothing to pay. */}

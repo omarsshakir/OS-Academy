@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..enrollment import courses_for_user, courses_of_product, record_event
 from ..models import PAYABLE_STATES, Product, Purchase, User, utcnow
-from . import amounts
+from . import amounts, installments
 
 log = logging.getLogger("os_academy.payments")
 
@@ -93,8 +93,23 @@ def open_checkout(db: Session, *, user: User, site: str, product: Product, ip: s
     reserved_until = expires_at + dt.timedelta(hours=settings.PAYMENT_RESERVATION_HOURS)
     env, network, address = (settings.PAYMENT_ENVIRONMENT, settings.payment_chain,
                              settings.PAYMENT_RECEIVING_ADDRESS)
+
+    # What this checkout asks for. A product paid in instalments asks for one
+    # of them; the purchase carries that as its own price, so the amount it is
+    # matched against, the deadline it is paid by and the receipt it produces
+    # are all about this payment rather than about the whole plan.
+    plan = None
+    due_cents = product.price_cents
+    if installments.is_installment_product(product):
+        plan = installments.open_plan(db, user, product, environment=env)
+        number = installments.next_number(db, plan)
+        if number is None:
+            raise _refuse(status.HTTP_409_CONFLICT,
+                          "This plan is already paid in full.")
+        due_cents = plan.installment_cents
+
     amount = amounts.reserve_amount(db, environment=env, network=network, address=address,
-                                    price_cents=product.price_cents, reserved_until=reserved_until)
+                                    price_cents=due_cents, reserved_until=reserved_until)
     if amount is None:
         db.rollback()
         log.warning("checkout refused: every payment amount for %s is reserved", product.slug)
@@ -104,7 +119,7 @@ def open_checkout(db: Session, *, user: User, site: str, product: Product, ip: s
     purchase = Purchase(
         public_id=new_public_id(), user_id=user.id, buyer_site=site, buyer_email=user.email_display,
         buyer_name=user.full_name, product_id=product.id, product_title=product.title,
-        price_cents=product.price_cents, currency=product.currency, payment_method="usdt_okx",
+        price_cents=due_cents, currency=product.currency, payment_method="usdt_okx",
         token=settings.PAYMENT_TOKEN, network=network, receiving_address=address,
         amount_due_micros=amount, environment=env, status="pending", status_reason="",
         claimed_tx_hash="", created_at=now, expires_at=expires_at, updated_at=now)
@@ -122,10 +137,15 @@ def open_checkout(db: Session, *, user: User, site: str, product: Product, ip: s
         return existing
     amounts.attach(db, environment=env, network=network, address=address, amount=amount,
                    purchase_id=purchase.id)
+    detail = {"amount_due_micros": amount, "network": network,
+              "price_cents": due_cents, "ip": ip}
+    if plan is not None:
+        detail["installment"] = installments.next_number(db, plan)
+        detail["installments_required"] = plan.installments_required
+        detail["plan_total_cents"] = plan.total_cents
     record_event(db, kind="purchase.created", actor=user, user_id=user.id, product_id=product.id,
                  purchase_id=purchase.id, previous_state="", new_state="pending",
-                 environment=env, detail={"amount_due_micros": amount, "network": network,
-                                          "price_cents": product.price_cents, "ip": ip})
+                 environment=env, detail=detail)
     db.commit()
     log.info("checkout opened: purchase=%s user=%s product=%s env=%s",
              purchase.public_id, user.id, product.slug, env)

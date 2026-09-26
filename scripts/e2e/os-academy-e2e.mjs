@@ -132,6 +132,7 @@ const serverEnv = {
 
 const SEED = `
 import datetime as dt, json, os, secrets, sys
+from types import SimpleNamespace
 sys.path.insert(0, os.getcwd())
 from alembic import command
 from backend.app.database import SessionLocal, _alembic_config, create_all, engine
@@ -148,7 +149,11 @@ with engine.connect() as conn:
 legacy = json.loads(os.environ["E2E_LEGACY"])
 now = dt.datetime.now(dt.timezone.utc)
 db = SessionLocal()
-product = {row.slug: row for row in db.query(Product).all()}
+# Read column by column, like the accounts below: the schema is still at 0004
+# here, and the models describe the newest one. Selecting products through the
+# ORM would ask for columns later revisions add.
+product = {slug: SimpleNamespace(id=pid, title=title) for slug, pid, title in db.execute(
+    text("SELECT slug, id, title FROM products")).all()}
 
 # These two accounts are written as revision 0004 knew them — column by column,
 # not through the models, which describe the newest schema.
@@ -509,7 +514,7 @@ try {
 
   await test('course discovery: search, filters, a course page and the academy pages', async () => {
     await open(guest, '/courses?q=python');
-    // An individual technology course costs $100; $300 is the bundle.
+    // Python is the $100 course; the others cost more, and the package is $3,000.
     await guest.waitForFunction(() => document.body.innerText.includes('$100'), { timeout: 30000 });
     expect(await guest.$('#os-main a[href="/courses/python-programming"]'), 'searching for python does not list Python Programming Basics');
     expect(!(await guest.$('#os-main a[href="/courses/learn-turkish"]')), 'searching for python lists Learn Turkish');
@@ -520,7 +525,7 @@ try {
       `the languages filter listed: ${languages.join(', ')}`);
 
     await open(guest, '/courses/artificial-intelligence');
-    await guest.waitForFunction(() => document.body.innerText.includes('$100'), { timeout: 30000 });
+    await guest.waitForFunction(() => document.body.innerText.includes('$300'), { timeout: 30000 });
     let now = await state(guest);
     expect(now.h1 === 'Artificial Intelligence', `the course page heading was "${now.h1}"`);
     for (const text of COURSE_PAGE_SECTIONS) {
@@ -678,28 +683,46 @@ try {
     const TECHNOLOGY = ['python-programming', 'artificial-intelligence', 'cybersecurity',
       'data-analysis', 'application-development', 'user-interface-development'];
 
-    // Every technology course has its own price and its own checkout.
+    // Every technology course has its own price and its own checkout. The
+    // prices differ by course now, so each is checked against its own.
+    const PRICE = {
+      'python-programming': '$100.00',
+      'artificial-intelligence': '$300.00',
+      cybersecurity: '$300.00',
+      'data-analysis': '$500.00',
+      'application-development': '$300.00',
+      'user-interface-development': '$300.00',
+    };
     for (const slug of TECHNOLOGY) {
       await open(guest, `/courses/${slug}`);
       const page = await state(guest);
-      expect(page.text.includes('$100'),
-        `${slug} does not show its own $100 price`);
+      expect(page.text.includes(PRICE[slug]),
+        `${slug} does not show its own ${PRICE[slug]} price`);
       const enroll = await guest.$eval('.ac-enroll .os-btn--primary',
         (el) => el.getAttribute('href') ?? el.textContent.trim());
       expect(decodeURIComponent(enroll).includes(`/checkout/${slug}`),
         `${slug} checks out as ${enroll}`);
     }
 
-    // The bundle is a product, and says what it contains.
+    // The package is a product, and says what it contains and how it is paid.
     const bundle = await guest.evaluate(async () => {
       const answer = await fetch('/api/commerce/products');
       const body = await answer.json();
       const found = body.products.find((p) => p.slug === 'aigopath');
-      return { title: found?.title, price: found?.price_usd, courses: (found?.courses ?? []).map((c) => c.slug) };
+      return {
+        title: found?.title,
+        price: found?.price_usd,
+        terms: found?.installment_terms ?? null,
+        courses: (found?.courses ?? []).map((c) => c.slug),
+      };
     });
-    expect(bundle.title === 'Technology Complete Bundle', `the bundle is called "${bundle.title}"`);
-    expect(bundle.price === '300.00', `the bundle costs ${bundle.price}`);
-    expect(bundle.courses.length === 6, `the bundle opens ${bundle.courses.length} courses`);
+    expect(bundle.title === 'Full Technology Courses', `the package is called "${bundle.title}"`);
+    expect(bundle.price === '3000.00', `the package costs ${bundle.price}`);
+    // Ten payments of $300, which is what makes $3,000 payable a day at a time.
+    expect(bundle.terms && bundle.terms.installment_usd === '300.00'
+      && bundle.terms.installments === 10 && bundle.terms.interval_days === 1,
+      `the package's terms are ${JSON.stringify(bundle.terms)}`);
+    expect(bundle.courses.length === 6, `the package opens ${bundle.courses.length} courses`);
     for (const slug of TECHNOLOGY) {
       expect(bundle.courses.includes(slug), `the bundle does not include ${slug}`);
     }
@@ -714,8 +737,10 @@ try {
     expect(single.courses.join() === 'python-programming',
       `Python Programming Basics opens ${single.courses.join(', ')}`);
 
-    // The saving is stated on the course page, and must be the arithmetic the
-    // catalogue actually supports: six at $100 against $300 together.
+    // The package is offered on the course page, priced from the server, and
+    // says plainly how it is paid for and when it opens. It must NOT claim a
+    // saving: the six courses it opens today come to less than its price, and
+    // the interface refuses to state a discount it cannot support.
     await open(guest, '/courses/python-programming');
     const offer = await guest.evaluate(() => {
       const block = document.querySelector('.ac-enroll__bundle');
@@ -726,13 +751,18 @@ try {
           .map((a) => a.getAttribute('href')).find((h) => h?.includes('/checkout/')) ?? '',
       };
     });
-    expect(offer.present, 'the course page does not offer the bundle');
-    const individually = TECHNOLOGY.length * 100;
-    expect(offer.text.includes('$300.00') && offer.text.includes(`$${individually}.00`),
-      `the bundle offer reads: ${offer.text.slice(0, 160)}`);
-    const percent = Math.round(((individually - 300) / individually) * 100);
-    expect(offer.text.includes(`save ${percent}%`),
-      `the saving is stated as something other than ${percent}%: ${offer.text.slice(0, 160)}`);
+    expect(offer.present, 'the course page does not offer the technology package');
+    expect(offer.text.includes('$3000.00'),
+      `the package offer does not show its $3,000 price: ${offer.text.slice(0, 200)}`);
+    expect(/10 payments of \$300\.00, one a day/.test(offer.text),
+      `the package does not state its daily terms: ${offer.text.slice(0, 200)}`);
+    expect(/open(s)? once the full \$3000\.00 has been paid and verified/.test(offer.text),
+      `the package does not state when access opens: ${offer.text.slice(0, 200)}`);
+    expect(!/save \d+%/.test(offer.text),
+      `the package claims a saving it cannot support: ${offer.text.slice(0, 200)}`);
+    // And nothing anywhere says the money is taken automatically.
+    expect(/nothing is charged automatically/.test(offer.text),
+      `the package does not say payments are sent by the learner: ${offer.text.slice(0, 200)}`);
     expect(offer.checkout === '/checkout/aigopath',
       `the bundle's button goes to ${offer.checkout}`);
     assertClean(guest, 'catalogue pricing');

@@ -193,6 +193,11 @@ def _product_row(product: Product) -> dict:
             "level": product.level, "price_usd": price_text(product.price_cents),
             "currency": product.currency, "status": product.status,
             "published": product.published, "sort_order": product.sort_order,
+            # How it is paid for: null for the ordinary one-payment product.
+            "installments": ({"installment_usd": price_text(product.installment_cents),
+                              "count": product.installments,
+                              "interval_days": 1}
+                             if product.installments and product.installment_cents else None),
             "updated_at": _iso(product.updated_at)}
 
 
