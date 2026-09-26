@@ -125,10 +125,30 @@ def test_production_refuses_to_start_on_the_unfilled_template():
     assert values["ALGOPATH_ENV"] == "production" and values["PAYMENTS_ENABLED"] == "false"
     out = _production_settings(values)
     assert out.startswith("REFUSED"), out
-    for name in ("SECRET_KEY", "DATABASE_URL", "ALGOPATH_PUBLIC_URL", "ALGOPATH_SMTP_PASSWORD",
+    # Every value that is still a placeholder must be named. ALGOPATH_PUBLIC_URL
+    # is not among them: the production domain is set in the template, so it is
+    # a real value rather than something waiting to be filled in.
+    for name in ("SECRET_KEY", "DATABASE_URL", "ALGOPATH_SMTP_PASSWORD",
                  "OKX_API_KEY", "OKX_API_SECRET", "PAYMENT_RECEIVING_ADDRESS"):
         assert name in out, name
     assert "YOUR_DATABASE_PASSWORD" not in out and "YOUR_API_SECRET" not in out   # names only
+
+
+def test_the_template_carries_the_production_domain():
+    """The domain is configuration, not a secret, and it is already set.
+
+    A template that still said YOUR_DOMAIN would refuse to start for a reason
+    that has nothing to do with safety, and would invite someone to paste a
+    guess into the one field the sign-in origin check is compared against.
+    """
+    values = _template_values()
+    assert values["ALGOPATH_PUBLIC_URL"] == "https://os-academy.shop", values["ALGOPATH_PUBLIC_URL"]
+    assert "YOUR_" not in values["ALGOPATH_PUBLIC_URL"]
+    assert "os-academy.shop" in values["ALGOPATH_EMAIL_FROM"]
+    # And nothing secret was ever written into the template.
+    for name in ("SECRET_KEY", "OKX_API_KEY", "OKX_API_SECRET", "OKX_API_PASSPHRASE",
+                 "PAYMENT_RECEIVING_ADDRESS"):
+        assert values[name].startswith("YOUR_") or not values[name], f"{name} holds a real value"
 
 
 def test_the_old_readme_secret_key_example_is_refused():

@@ -165,7 +165,7 @@ payments **off** in the `test` environment with a simulated provider — never r
 **Variable names are exact.** Most keep AIGoPath's `ALGOPATH_` prefix; `SECRET_KEY` and
 `DATABASE_URL` are also accepted with it (`ALGOPATH_SECRET_KEY`, `ALGOPATH_DATABASE_URL`); the payment
 and OKX variables have no prefix. Wrap a value in single quotes when it contains spaces or special
-characters (`ALGOPATH_EMAIL_FROM='OS Academy <no-reply@YOUR_DOMAIN>'`) — systemd, `bash` and the
+characters (`ALGOPATH_EMAIL_FROM='OS Academy <no-reply@os-academy.shop>'`) — systemd, `bash` and the
 development loader all accept that.
 
 **Required in production** (the server refuses to start without the first three, and names the problem):
@@ -176,7 +176,7 @@ development loader all accept that.
 | `SECRET_KEY` | **yes** | 32+ random characters: `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `DATABASE_URL` | **yes** (contains the password) | `postgresql+psycopg2://os_academy:PASSWORD@127.0.0.1:5432/os_academy` |
 | `ALGOPATH_DOTENV` | no | `0` |
-| `ALGOPATH_PUBLIC_URL` | no | `https://YOUR_DOMAIN` — links in emails; required for payments |
+| `ALGOPATH_PUBLIC_URL` | no | `https://os-academy.shop` — links in emails; required for payments |
 | `ALGOPATH_TRUSTED_PROXIES` | no | `127.0.0.1` — nginx's address, the only source of `X-Forwarded-For` the app believes |
 | `ALGOPATH_WORKERS` | no | web worker processes, about one per CPU core |
 | `ALGOPATH_BACKUP_DIR` | no | `/var/backups/os-academy` |
@@ -305,7 +305,7 @@ line empty until you have it (SMTP and OKX can come later). In outline:
 
 | Block | Variables | Values |
 |---|---|---|
-| application | `ALGOPATH_ENV`, `ALGOPATH_DOTENV`, `SECRET_KEY`, `DATABASE_URL`, `ALGOPATH_PUBLIC_URL`, `ALGOPATH_TRUSTED_PROXIES`, `ALGOPATH_WORKERS`, `ALGOPATH_BACKUP_DIR` | `production`, `0`, a new random key, the PostgreSQL URL, `https://YOUR_DOMAIN`, `127.0.0.1`, cores, `/var/backups/os-academy` |
+| application | `ALGOPATH_ENV`, `ALGOPATH_DOTENV`, `SECRET_KEY`, `DATABASE_URL`, `ALGOPATH_PUBLIC_URL`, `ALGOPATH_TRUSTED_PROXIES`, `ALGOPATH_WORKERS`, `ALGOPATH_BACKUP_DIR` | `production`, `0`, a new random key, the PostgreSQL URL, `https://os-academy.shop`, `127.0.0.1`, cores, `/var/backups/os-academy` |
 | email | `ALGOPATH_SMTP_HOST`, `_PORT`, `_SECURITY`, `_USERNAME`, `_PASSWORD`, `ALGOPATH_EMAIL_FROM`, `ALGOPATH_EMAIL_REPLY_TO` | see [SMTP](#smtp) |
 | payments | `PAYMENTS_ENABLED`, `PAYMENT_ENVIRONMENT`, `PAYMENT_PROVIDER`, `PAYMENT_TOKEN`, `PAYMENT_NETWORK`, `PAYMENT_RECEIVING_ADDRESS`, `PAYMENT_WINDOW_HOURS` | `false`, `production`, `okx`, `USDT`, `TRC20`, the account's address, `24` |
 | OKX | `OKX_API_BASE`, `OKX_API_KEY`, `OKX_API_SECRET`, `OKX_API_PASSPHRASE` | see [OKX Payment Configuration](#okx-payment-configuration) |
@@ -325,21 +325,26 @@ payments on needs **only** this file: the OKX values, `PAYMENT_RECEIVING_ADDRESS
 
 ## Domain Configuration
 
-The domain is never hard-coded. Replace `YOUR_DOMAIN` (e.g. `academy.example.org`, without `https://`
-or a trailing slash) in exactly these places:
+The production domain is **`os-academy.shop`**. It is never hard-coded into the application — the
+application reads it from `ALGOPATH_PUBLIC_URL` — but it is set in the deployment artifacts, which
+are copied to the server as they are:
 
-| Where | What |
-|---|---|
-| `/etc/os-academy/os-academy.env` | `ALGOPATH_PUBLIC_URL=https://YOUR_DOMAIN`, and the address in `ALGOPATH_EMAIL_FROM` |
-| `/etc/nginx/sites-available/os-academy` | both `server_name` lines and the two certificate paths |
-| the `certbot` command | `-d YOUR_DOMAIN` |
-| `workers/ai-tutor/worker.js` | `"https://YOUR_DOMAIN"` in `ALLOWED_ORIGINS` |
-| `workers/kurdish-tts/tts-proxy.js` | `"https://YOUR_DOMAIN"` in `ALLOWED_ORIGINS` |
+| Where | What | Set? |
+|---|---|---|
+| `deploy/nginx/os-academy.conf` | both `server_name` lines and the two certificate paths | ✅ already `os-academy.shop` |
+| `deploy/os-academy.env.template` | `ALGOPATH_PUBLIC_URL`, and the address in `ALGOPATH_EMAIL_FROM` | ✅ already `os-academy.shop` |
+| `workers/ai-tutor/worker.js` | `"https://os-academy.shop"` in `ALLOWED_ORIGINS` | ✅ already set |
+| `workers/kurdish-tts/tts-proxy.js` | `"https://os-academy.shop"` in `ALLOWED_ORIGINS` | ✅ already set |
+| the `certbot` command | `-d os-academy.shop` | you run it |
 
-**DNS:** at your domain registrar or DNS provider, create an `A` record for `YOUR_DOMAIN` pointing to
-the server's public IPv4 address (and an `AAAA` record for its IPv6 address, if it has one). Wait
-until `dig +short YOUR_DOMAIN` returns the server's address before requesting the certificate. Serve
-the academy on one host name: the sign-in origin check compares against the host the browser used.
+To deploy on a different host name, replace `os-academy.shop` in those four files.
+
+**DNS:** at the registrar for `os-academy.shop`, create an `A` record for `os-academy.shop` pointing
+to the server's public IPv4 address (and an `AAAA` record for its IPv6 address, if it has one). Wait
+until `dig +short os-academy.shop` returns the server's address before requesting the certificate.
+Serve the academy on one host name: the sign-in origin check compares against the host the browser
+used. If you also want `www.os-academy.shop` to work, point it at the same server and redirect it to
+the bare host in nginx rather than serving the academy on both.
 
 `manage.py go-live-check` refuses `localhost`, IP addresses and reserved names as the production
 domain.
@@ -357,13 +362,13 @@ standard SMTP provider:
 | `ALGOPATH_SMTP_PORT` | `587` (or `465`) |
 | `ALGOPATH_SMTP_SECURITY` | `starttls` for 587, `ssl` for 465 (`none` only for a local relay) |
 | `ALGOPATH_SMTP_USERNAME` / `ALGOPATH_SMTP_PASSWORD` | the provider's credentials (secret) |
-| `ALGOPATH_EMAIL_FROM` | `'OS Academy <no-reply@YOUR_DOMAIN>'`, an address the provider may send for |
+| `ALGOPATH_EMAIL_FROM` | `'OS Academy <no-reply@os-academy.shop>'`, an address the provider may send for |
 | `ALGOPATH_EMAIL_REPLY_TO` | optional: where replies should go |
 
 For delivery, publish the DNS records your provider gives you for the sending domain: **SPF** (a
 `TXT` record naming the provider), **DKIM** (the provider's key, usually `TXT` or `CNAME`), and
-**DMARC** (`TXT` at `_dmarc.YOUR_DOMAIN`, e.g. `v=DMARC1; p=quarantine`). Test with
-`manage.py email-check --send-to you@YOUR_DOMAIN`, and check that the message arrives, not in spam.
+**DMARC** (`TXT` at `_dmarc.os-academy.shop`, e.g. `v=DMARC1; p=quarantine`). Test with
+`manage.py email-check --send-to you@os-academy.shop`, and check that the message arrives, not in spam.
 
 Without SMTP, production says "email is not configured" where email is needed. Development never
 sends: it writes each message to `backend/outbox/`, named after what it is
@@ -459,7 +464,7 @@ sudo nano /etc/os-academy/os-academy.env      # see "Production Environment Exam
 sudo install -d -m 700 -o os-academy -g os-academy /var/backups/os-academy
 ```
 
-Fill in `SECRET_KEY`, the password in `DATABASE_URL`, and `YOUR_DOMAIN` now. Leave the SMTP and OKX
+Fill in `SECRET_KEY` and the password in `DATABASE_URL` now — the domain is already set. Leave the SMTP and OKX
 lines **empty** (not `YOUR_…`) until steps 16 and 17: production refuses to start while a placeholder
 remains. The rest of this guide runs the project's commands as the service user with that
 environment loaded, through this shell helper (paste it into your shell first):
@@ -489,7 +494,7 @@ sudo -u os-academy -H npm run exams:generate         # backend/exam-banks/*.json
 sudo -u os-academy -H npm run exams:validate
 osa .venv/bin/python backend/seed_exams.py           # load the 5,400 questions
 osa .venv/bin/python backend/seed_exams.py --list    # every level: 300 / 300 ok
-osa .venv/bin/python backend/manage.py create-user --role admin --email you@YOUR_DOMAIN --name "Your Name"
+osa .venv/bin/python backend/manage.py create-user --role admin --email you@os-academy.shop --name "Your Name"
 ```
 
 **11. Configure nginx** from `deploy/nginx/` (see [nginx](#nginx)). Do not enable the site yet:
@@ -497,14 +502,13 @@ osa .venv/bin/python backend/manage.py create-user --role admin --email you@YOUR
 ```bash
 sudo install -m 644 deploy/nginx/os-academy-proxy.conf /etc/nginx/snippets/os-academy-proxy.conf
 sudo install -m 644 deploy/nginx/os-academy.conf /etc/nginx/sites-available/os-academy
-sudo sed -i 's/YOUR_DOMAIN/academy.example.org/g' /etc/nginx/sites-available/os-academy   # your domain
 ```
 
 **12. Configure HTTPS** — obtain the certificate while Ubuntu's default site still answers on port 80,
 then switch to the academy's site:
 
 ```bash
-sudo certbot certonly --nginx -d YOUR_DOMAIN --deploy-hook "systemctl reload nginx"
+sudo certbot certonly --nginx -d os-academy.shop --deploy-hook "systemctl reload nginx"
 sudo ln -s /etc/nginx/sites-available/os-academy /etc/nginx/sites-enabled/os-academy
 sudo rm /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl reload nginx
@@ -519,17 +523,17 @@ and health timers. All six unit files are in `deploy/systemd/`
 sudo install -m 644 deploy/systemd/*.service deploy/systemd/*.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now os-academy os-academy-worker os-academy-backup.timer os-academy-health.timer
-curl -fsS https://YOUR_DOMAIN/api/health             # {"status":"ok",...}
+curl -fsS https://os-academy.shop/api/health             # {"status":"ok",...}
 ```
 
-**15. Configure the Cloudflare Workers** — put `https://YOUR_DOMAIN` in both allow-lists and deploy
+**15. Configure the Cloudflare Workers** — both allow-lists already carry `https://os-academy.shop`; deploy
 both Workers: [Cloudflare Workers](#cloudflare-workers).
 
 **16. Configure SMTP** — fill in the `ALGOPATH_SMTP_*` and `ALGOPATH_EMAIL_FROM` values, then:
 
 ```bash
 sudo systemctl restart os-academy os-academy-worker
-osa .venv/bin/python backend/manage.py email-check --send-to you@YOUR_DOMAIN    # PASSED, and it arrives
+osa .venv/bin/python backend/manage.py email-check --send-to you@os-academy.shop    # PASSED, and it arrives
 ```
 
 **17. Configure OKX** — follow [OKX Payment Configuration](#okx-payment-configuration): confirm the
@@ -550,9 +554,9 @@ Every component should be HEALTHY: application, database, worker, OKX, SMTP, Clo
 ```bash
 cd /srv/os-academy
 sudo -u os-academy -H .venv/bin/python -m pytest backend/tests -q -p no:cacheprovider
-BASE=https://YOUR_DOMAIN
+BASE=https://os-academy.shop
 curl -sSI $BASE/ | grep -iE 'content-security-policy|strict-transport|x-frame-options'
-curl -s -o /dev/null -w '%{http_code}\n' http://YOUR_DOMAIN/          # 301 to https
+curl -s -o /dev/null -w '%{http_code}\n' http://os-academy.shop/          # 301 to https
 curl -s -o /dev/null -w '%{http_code}\n' $BASE/english/exams          # 303: signed-out visitors go to sign-in
 curl -s -o /dev/null -w '%{http_code}\n' $BASE/api/english/exams      # 401
 curl -s -o /dev/null -w '%{http_code}\n' $BASE/assets/english/        # 401: course files need a session
@@ -703,13 +707,20 @@ on their allow-lists:
 | Folder | `workers/ai-tutor/` (`worker.js`, `wrangler.toml`) | `workers/kurdish-tts/` (`tts-proxy.js`, `wrangler.toml`) |
 | Endpoint | `https://algopath-tutor.omar-algopath.workers.dev` | `https://kurdish-tts-proxy.omar-algopath.workers.dev` |
 | Secret | none: uses the Workers AI binding | `KURDISH_TTS_API_KEY` (your kurdishtts.com key), in Cloudflare only |
-| Repository allow-list | `https://YOUR_DOMAIN` + local development origins; **no `*`** | `https://YOUR_DOMAIN` + local development origins; **no `*`** |
+| Repository allow-list | `https://os-academy.shop` only; **no `*`** | `https://os-academy.shop` only; **no `*`** |
 | Deployed copy today | older: allows only the retired GitHub Pages site, so the tutor answers neither local development nor the production domain | older: answers **`*`**, so any website can spend your quota |
 | Redeploy needed | **yes** | **yes** |
 
-Before deploying, replace `"https://YOUR_DOMAIN"` in `ALLOWED_ORIGINS` in **both** `worker.js` and
-`tts-proxy.js` with the production origin (scheme and host, no trailing slash). Left as the
-placeholder, the Workers fail closed: no production page may call them. **Never use `"*"`.**
+`ALLOWED_ORIGINS` carries `"https://os-academy.shop"` and nothing else in **both** `worker.js` and
+`tts-proxy.js`. These files are what gets deployed, so anything listed there is allowed in
+production — which is why the local development origins are **not** in it. **Never use `"*"`.**
+
+To work on a Worker locally, start it with the development flag instead; a deployed Worker never has
+that variable, so it answers the site alone:
+
+```bash
+npx wrangler dev --var ALLOW_LOCAL_DEV:1     # adds localhost:5173 / :8000 for this run only
+```
 
 ```bash
 cd workers/ai-tutor
@@ -737,8 +748,18 @@ cloud) unless you set up the proxy as described under [nginx](#nginx).
 
 ## Payment Safety
 
-- **Price.** Each course costs **300 USD**, stored in the database (administrators can change it in
-  `/admin/payments`; a new price applies to new checkouts only).
+- **Price.** Every price is stored in the database, not in code (administrators change them in
+  `/admin/payments`; a new price applies to new checkouts only). As configured today: Python
+  Programming Basics **$100**; Artificial Intelligence, Cybersecurity, Application Development and
+  User Interface Development **$300** each; Data Analysis **$500**; English, Turkish and Kurdish
+  **$300** each. The **Full Technology Courses** package is **$3,000** and opens all ten technology
+  courses, whose individual list value is **$3,600** — a $600 difference.
+- **Instalments and upgrade credit.** The package is paid in **10 daily payments**, each a real
+  verified payment; nothing is charged automatically. It opens nothing until the whole balance is
+  verified. A learner who already bought technology courses is credited what they actually paid, so
+  they owe the difference (six courses at $1,800 paid leaves $1,200, or 10 x $120). The credit is
+  calculated on the server from confirmed, non-refunded purchases, and each purchase is credited
+  once — see `installment_credits`.
 - **Unique amount.** Every checkout gets its own exact amount, chosen by the server: the price plus a
   fraction under $1 (e.g. 300.437 USDT), reserved for its 24-hour window and 24 hours more.
 - **One network.** USDT on TRON (TRC-20), to the academy's own OKX deposit address. The network is
@@ -806,7 +827,7 @@ sudo setfacl -d -m u:YOUR_ADMIN_USER:r /var/backups/os-academy
 ```
 
 then, daily from the other machine:
-`rsync -a YOUR_ADMIN_USER@YOUR_DOMAIN:/var/backups/os-academy/ ~/os-academy-backups/`. The dumps
+`rsync -a YOUR_ADMIN_USER@os-academy.shop:/var/backups/os-academy/ ~/os-academy-backups/`. The dumps
 contain every account's data: keep that copy private and encrypted at rest. A nightly dump can lose up
 to a day; your host's snapshots or PostgreSQL WAL archiving narrow that.
 
@@ -876,11 +897,44 @@ learner also sees) are logged. Passwords, hashes, tokens, answer keys and creden
 
 ---
 
+## Load and concurrency on PostgreSQL
+
+Both load harnesses run against SQLite by default, which is what CI uses. **PostgreSQL is the
+production database, and the harnesses must be run against it on the server before real learners
+arrive** — SQLite takes one writer at a time, so it cannot show how the real database behaves under
+concurrent load.
+
+Create an **empty** database whose name contains `load` (the harnesses refuse anything else, so they
+cannot be pointed at production by accident), then run both:
+
+```bash
+sudo -u postgres createdb os_academy_load
+sudo -u postgres psql -c "GRANT ALL ON DATABASE os_academy_load TO os_academy;"
+
+# Examinations: 500 students, four web workers.
+osa .venv/bin/python scripts/load/exam-load-test.py --students 500 --workers 4 \
+    --database-url postgresql+psycopg2://os_academy:PASSWORD@127.0.0.1:5432/os_academy_load
+
+# Checkouts and payment settlement: 200 learners, six racing payment processors.
+osa .venv/bin/python scripts/load/payment-load-test.py --learners 200 --workers 4 --processors 6 \
+    --database-url postgresql+psycopg2://os_academy:PASSWORD@127.0.0.1:5432/os_academy_load
+```
+
+Both must end in `PASSED`, with every database invariant at zero: no learner with two live papers,
+no question answered twice, no purchase settled by two payments, no duplicate enrollment. Record the
+response times — they are the baseline to compare against later. Drop the load database afterwards
+(`sudo -u postgres dropdb os_academy_load`).
+
+Until this has been run **on the server**, the application is not verified for production load.
+
+---
+
 ## Production Go-Live Checklist
 
 Run it on the real server, top to bottom.
 
 **Infrastructure**
+- [ ] **load and concurrency run on PostgreSQL, on this server** (`scripts/load/exam-load-test.py` and `payment-load-test.py` against an empty `…_load` database) — both `PASSED`, every invariant zero
 - [ ] Ubuntu 24.04 installed and updated
 - [ ] `node --version` is v24 (at least v22.12); `python3 --version` is 3.11 or newer
 - [ ] PostgreSQL running (`systemctl status postgresql`), listening on 127.0.0.1 only
@@ -888,13 +942,13 @@ Run it on the real server, top to bottom.
 - [ ] `os-academy` and `os-academy-worker` running; `os-academy-backup.timer` and
       `os-academy-health.timer` listed by `systemctl list-timers`
 - [ ] firewall allows 22, 80 and 443 only (`sudo ufw status`); clock synchronised (`timedatectl`)
-- [ ] domain DNS points at the server (`dig +short YOUR_DOMAIN`)
+- [ ] domain DNS points at the server (`dig +short os-academy.shop`)
 - [ ] HTTPS certificate valid; `sudo certbot renew --dry-run` passes
 
 **Application**
 - [ ] `manage.py db-status`: up to date (migrations successful)
 - [ ] production build deployed (`npm run build`); `seed_exams.py --list`: 300 / 300 everywhere
-- [ ] API reachable: `curl -fsS https://YOUR_DOMAIN/api/health`
+- [ ] API reachable: `curl -fsS https://os-academy.shop/api/health`
 - [ ] administrator signs in; `/admin/payments` and `/{site}/accounts` open
 - [ ] registration, email verification and password reset work end to end (real emails)
 - [ ] progress saves and appears on a second device
@@ -998,6 +1052,7 @@ drill; and every item under **Legal** above is settled. Until then: **NO-GO — 
 | `npm test` | `test:api` + `test:content` |
 | `npm run test:e2e` | browser end-to-end (needs a build and Chrome; `E2E_PYODIDE=1` also runs in-browser Python) |
 | `npm run test:load` | concurrent load on the examination API |
+| `python scripts/load/payment-load-test.py` | concurrent checkouts and payment settlement |
 | `npm run test:payments-load` | concurrent checkouts and racing payment workers |
 | `npm run check:portability` | case-exact imports and other Windows → Linux pitfalls |
 
@@ -1125,6 +1180,12 @@ TurkishPath, KurdishPath and EnglishPath have a graded examination at each of si
 questions per level, 40 drawn at random per attempt, 45 minutes, pass mark 60%, marked on the server;
 the answer key never reaches the browser before the paper is handed in, and a handed-in paper is kept
 as a record. AIGoPath's Exam Hall draws 30 questions from `backend/questions.json`.
+
+> **KurdishPath's levels are a provisional curriculum mapping, not a CEFR certification.** Turkish
+> and English are organised against the published CEFR descriptors for those languages. Sorani
+> Kurdish has no official CEFR alignment, so its six levels are the academy's own progression,
+> labelled in the same shape for consistency. Nothing here certifies a CEFR level for Kurdish, and
+> the interface should not be changed to imply that it does.
 
 ### The Legal Center
 
