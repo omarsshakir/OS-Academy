@@ -14,6 +14,7 @@ and the server would have no idea which 30 questions it had actually asked.
 from __future__ import annotations
 
 import json
+import logging
 import random
 import re
 import secrets
@@ -21,6 +22,8 @@ from functools import lru_cache
 from typing import Any, Iterable
 
 from .config import settings
+
+log = logging.getLogger("os_academy")
 
 # Mirrors the grouping used by the front end's progress dashboard, so the
 # admin panel and the student see the same topic names. Most specific first.
@@ -162,12 +165,24 @@ class QuestionBank:
 def get_bank() -> QuestionBank:
     path = settings.QUESTIONS_PATH
     if not path.exists():
-        raise RuntimeError(
-            f"Question bank not found at {path}.\n"
-            "It is not in the repository: copy questions.json from your secure "
-            "store (README.md, \"Requirements\"), or set ALGOPATH_QUESTIONS "
-            "to where it is."
-        )
+        # A real bank holds the answer key for every question, so it is not in
+        # the repository. A small sample is, which is what makes a fresh clone
+        # runnable: the Exam Hall works, with ten obviously-sample questions.
+        sample = path.with_name("questions.sample.json")
+        if sample.exists():
+            log.warning(
+                "Question bank not found at %s; using the sample bank (%s). "
+                "The Exam Hall will serve ten sample questions. Put your own "
+                "bank at %s, or point ALGOPATH_QUESTIONS at it.",
+                path, sample.name, path)
+            path = sample
+        else:
+            raise RuntimeError(
+                f"Question bank not found at {path}, and no sample at {sample}.\n"
+                "A real bank is not in the repository because it holds the answer "
+                "key: put yours at that path, or set ALGOPATH_QUESTIONS to where "
+                "it is (README.md, \"Requirements\")."
+            )
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, list) or not data:
         raise RuntimeError(f"{path} does not contain a list of questions.")

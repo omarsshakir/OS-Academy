@@ -5,11 +5,11 @@ import {
 } from 'lucide-react';
 import { useSiteAuth } from '@/shared/auth/AuthProvider';
 import { PLATFORM_BY_ID } from '@/shared/platforms';
-import { formatUsd, type Catalogue, type Product } from '@/shared/commerce/api';
+import { type Catalogue } from '@/shared/commerce/api';
 import { enrollmentFor, useMyEnrollments } from '@/shared/commerce/enrollments';
 import { courseKicker, type Course, type CourseVisual as VisualKind } from './catalog';
 import { ARTWORK_IS_DECORATIVE, artworkFor } from './artwork';
-import { bundleFor, formatCents, packageFor, productFor, useCatalogue } from './useCatalogue';
+import { packageFor, productFor } from './useCatalogue';
 import { NotifyMe } from './NotifyMe';
 
 /* ------------------------------------------------------------------------ */
@@ -247,62 +247,26 @@ export function LevelTrack({ course }: { course: Course }) {
 /* Price                                                                     */
 /* ------------------------------------------------------------------------ */
 
-/** "$300.00", from the server — or nothing while it has not answered. */
-export function PriceTag({ course, catalogue, size = 'sm' }: {
-  course: Course; catalogue: Catalogue | null; size?: 'sm' | 'lg';
-}) {
-  const { prices } = useCatalogue();
-  // An announced course has a price and no product. Saying what it will cost
-  // is not the same as offering it: there is nothing to buy, and the badge
-  // beside the figure says so.
-  if (course.status !== 'available') {
-    const listed = prices[course.slug];
-    if (!listed) return <span className="os-badge os-badge--muted">Coming soon</span>;
-    return (
-      <span className={`ac-price ac-price--${size} ac-price--soon`}>
-        <span className="ac-price__amount">{formatUsd(listed)}</span>
-        <span className="ac-price__unit">when it opens</span>
-      </span>
-    );
-  }
-  const product = productFor(course, catalogue);
-  if (!product) return <span className="ac-price ac-price--pending" aria-hidden>&nbsp;</span>;
-  return (
-    <span className={`ac-price ac-price--${size}`}>
-      <span className="ac-price__amount">{formatUsd(product.price_usd)}</span>
-      <span className="ac-price__unit">{bundleNote(course, catalogue)}</span>
-    </span>
-  );
-}
-
-function bundleNote(course: Course, catalogue: Catalogue | null): string {
-  const product = productFor(course, catalogue);
-  const opens = product?.courses?.length ?? 1;
-  return opens > 1 ? `includes all ${opens} technology courses` : 'this course';
-}
-
 /**
- * How a product is paid for, in words.
+ * Whether a course is taught now, or still being prepared.
  *
- * "One payment · the full course" is true of everything the academy sells
- * except the technology package, which is ten payments and opens nothing
- * until the last one is verified. Saying so here means no screen can imply
- * otherwise by accident.
+ * This is where a price used to be. Nothing is sold here, so a figure beside
+ * a course would describe a transaction that cannot happen; what a visitor
+ * needs is whether the course exists yet.
  */
-export function paymentTerms(product: Product | undefined): string {
-  const terms = product?.installment_terms;
-  if (!terms) return 'One payment · the full course';
-  const cadence = terms.interval_days === 1
-    ? 'a day' : `every ${terms.interval_days} days`;
-  return `${terms.installments} payments of ${formatUsd(terms.installment_usd)}, one ${cadence}`;
+export function AvailabilityTag({ course }: { course: Course }) {
+  if (course.status !== 'available') {
+    return <span className="os-badge os-badge--muted">Coming soon</span>;
+  }
+  return null;
 }
 
 /* ------------------------------------------------------------------------ */
 /* Course card                                                               */
 /* ------------------------------------------------------------------------ */
 
-export function CourseCard({ course, catalogue, headingLevel = 3 }: {
-  course: Course; catalogue: Catalogue | null; headingLevel?: 2 | 3;
+export function CourseCard({ course, headingLevel = 3 }: {
+  course: Course; headingLevel?: 2 | 3;
 }) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const soon = course.status !== 'available';
@@ -329,7 +293,7 @@ export function CourseCard({ course, catalogue, headingLevel = 3 }: {
           </ul>
         )}
         <div className="ac-card__foot">
-          <PriceTag course={course} catalogue={catalogue} />
+          <AvailabilityTag course={course} />
           <span className="ac-card__cta" aria-hidden>
             {soon ? 'Learn more' : 'View course'} <ArrowRight size={16} />
           </span>
@@ -352,7 +316,7 @@ export function CourseCard({ course, catalogue, headingLevel = 3 }: {
  *
  *   Continue Learning    the account holds the course (or is an administrator)
  *   Access unavailable   the account's enrollment was withdrawn
- *   Enroll now           the course is on sale
+ *   Sign in              the visitor has no session
  *   Enrollment opens…    it is not on sale yet
  *
  * Every button only navigates: enrollment itself is decided by the server,
@@ -365,15 +329,12 @@ export function EnrollPanel({ course, catalogue }: { course: Course; catalogue: 
   const { status, user } = useSiteAuth(site);
   const mine = useMyEnrollments();
   const product = productFor(course, catalogue);
-  const bundle = bundleFor(course, catalogue);
-  // The package itself, whether or not it happens to undercut buying one
-  // at a time today. `bundle` is only set when there is a real saving to
-  // state; without this the package would disappear from the site the
-  // moment that stopped being true, and become unreachable.
+  // The technology programme this course belongs to, if any, so a visitor can
+  // see the whole of what it covers.
   const pack = packageFor(course, catalogue);
-  const checkout = `/checkout/${course.productSlug}`;
+  const coursePath = `/courses/${course.slug}`;
   const entry = course.entryPath ?? platform.path;
-  const open = Boolean(catalogue?.payments.enabled && product?.on_sale);
+  const open = Boolean(product?.on_sale);
   const signedIn = status === 'authenticated' && Boolean(user);
   const enrollment = course.productSlug ? enrollmentFor(mine.enrollments, course.productSlug) : undefined;
   const withdrawn = signedIn && !user?.has_course_access && enrollment?.status === 'revoked';
@@ -392,36 +353,40 @@ export function EnrollPanel({ course, catalogue }: { course: Course; catalogue: 
           <Lock size={18} aria-hidden /> Access unavailable
         </button>
         <p id={`withdrawn-${course.slug}`} className="os-hint">
-          Your access to this course has been withdrawn. Your progress is kept and returns if access is
-          restored — contact OS Academy if you think this is a mistake.
+          Your access to this course has been withdrawn. Your progress is kept and returns if access
+          is restored — ask your teacher if you think this is a mistake.
         </p>
       </>
     );
   } else if (!product) {
-    actions = <p className="os-hint">{catalogue ? 'This course is not on sale.' : 'Loading…'}</p>;
+    actions = <p className="os-hint">{catalogue ? 'This course is not taught yet.' : 'Loading…'}</p>;
   } else if (open) {
-    const to = signedIn ? checkout : `/signup?next=${encodeURIComponent(checkout)}`;
-    actions = (
+    // Nothing is bought here. A course opens when the teacher assigns it, so
+    // the only thing to offer is a way in for someone who already has an
+    // account, and an explanation for everyone else.
+    actions = signedIn ? (
+      <p className="os-hint">
+        This course has not been assigned to your account. Ask your teacher to add it.
+      </p>
+    ) : (
       <>
-        <Link to={to} className="os-btn os-btn--primary os-btn--block os-btn--lg">
-          Enroll now — {formatUsd(product.price_usd)}
+        <Link to={`/login?next=${encodeURIComponent(coursePath)}`} className="os-btn os-btn--primary os-btn--block os-btn--lg">
+          <LogIn size={16} aria-hidden /> Sign in
         </Link>
-        {!signedIn && (
-          <Link to={`/login?next=${encodeURIComponent(checkout)}`} className="os-btn os-btn--outline os-btn--block">
-            <LogIn size={16} aria-hidden /> I already have an account
-          </Link>
-        )}
+        <p className="os-hint">
+          Accounts are created by the teacher, who assigns the courses you will study.
+        </p>
       </>
     );
   } else {
     actions = (
       <>
         <button type="button" className="os-btn os-btn--primary os-btn--block os-btn--lg" disabled aria-describedby={`soon-${course.slug}`}>
-          Enrollment opens soon
+          Not taught yet
         </button>
         <p id={`soon-${course.slug}`} className="os-hint">
-          This course is being prepared and cannot be enrolled in yet. Ask to be told when it opens
-          and we will write to you once it does — it costs nothing and reserves nothing.
+          This course is being prepared and is not taught yet. Ask to be told when it opens and we
+          will write to you once it does.
         </p>
         <NotifyMe course={course} />
         {!signedIn && (
@@ -436,47 +401,17 @@ export function EnrollPanel({ course, catalogue }: { course: Course; catalogue: 
   return (
     <aside className="ac-enroll" aria-labelledby={`enroll-${course.slug}`} style={accentStyle(course.visual)}>
       <h2 id={`enroll-${course.slug}`} className="sr-only">Enrollment</h2>
-      <PriceTag course={course} catalogue={catalogue} size="lg" />
-      <p className="ac-enroll__terms">{paymentTerms(product)}</p>
+      <AvailabilityTag course={course} />
+      <p className="ac-enroll__terms">Assigned by your teacher</p>
       <div className="ac-enroll__actions">{actions}</div>
-      {catalogue?.payments.enabled && catalogue.payments.environment === 'test' && (
-        <p className="os-testmode" role="note">TEST MODE — payments are simulated. Do not send real funds.</p>
-      )}
-      {/* This course is sold on its own; the package is the other way to buy
-          it. The saving line is only drawn when every course in the package is
-          separately purchasable and the package really is cheaper (bundleFor);
-          the package itself is shown either way, because a learner must be
-          able to find it whether or not there is a discount to advertise. */}
+      {/* The technology courses are taught as one programme, and a student
+          given it holds all of them. The list is worth showing so a visitor
+          can see what that covers; there is nothing to price. */}
       {pack && (
         <div className="ac-enroll__bundle">
           <p className="ac-enroll__bundle-title">
-            <Layers size={16} aria-hidden /> Or take all {pack.courses.length} technology courses
+            <Layers size={16} aria-hidden /> Part of all {pack.courses.length} technology courses
           </p>
-          {bundle ? (
-            <p className="ac-enroll__bundle-price">
-              <b>{formatCents(bundle.together)}</b> for the package, instead of{' '}
-              <s>{formatCents(bundle.individually)}</s> bought one at a time —{' '}
-              <strong>save {bundle.percent}%</strong>.
-            </p>
-          ) : (
-            <p className="ac-enroll__bundle-price">
-              <b>{formatCents(pack.together)}</b> for all {pack.courses.length} of them.
-            </p>
-          )}
-          {pack.installments && (
-            <p className="ac-enroll__bundle-terms">
-              Paid as {pack.installments.installments} payments of{' '}
-              {formatUsd(pack.installments.installment_usd)}, one{' '}
-              {pack.installments.interval_days === 1
-                ? 'a day' : `every ${pack.installments.interval_days} days`}.{' '}
-              <strong>
-                All {pack.courses.length} courses open once the full{' '}
-                {formatCents(pack.together)} has been paid and verified
-              </strong>{' '}
-              — each payment is sent by you, nothing is charged automatically, and
-              no course opens before the last one clears.
-            </p>
-          )}
           <ul>
             {pack.courses.map((included) => (
               <li key={included.slug} className={included.slug === course.slug ? 'is-current' : undefined}>
@@ -488,8 +423,8 @@ export function EnrollPanel({ course, catalogue }: { course: Course; catalogue: 
             ))}
           </ul>
           {open && (
-            <Link to={`/checkout/${pack.product.slug}`} className="os-btn os-btn--outline os-btn--block os-btn--sm">
-              {pack.installments ? 'Start the full package' : 'Get the complete bundle'}{' '}
+            <Link to={`/courses/${pack.product.slug}`} className="os-btn os-btn--outline os-btn--block os-btn--sm">
+              Get the complete bundle{' '}
               <ArrowRight size={15} aria-hidden />
             </Link>
           )}

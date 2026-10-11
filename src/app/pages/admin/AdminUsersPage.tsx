@@ -147,9 +147,12 @@ function Users() {
 }
 
 /**
- * Creating an account. The password is chosen here — generated or typed — and
- * shown once: the server stores only its hash, so this screen is the only
- * place it will ever exist in plain text.
+ * Creating an account.
+ *
+ * By default the student is emailed a single-use link and chooses their own
+ * password, so no password is ever written down, sent, or held by the
+ * teacher. When email cannot be delivered the teacher can set one instead;
+ * that password is shown once, because the server keeps only its hash.
  */
 function CreateUserDialog({ open, courses, onClose, onCreated }: {
   open: boolean;
@@ -159,12 +162,13 @@ function CreateUserDialog({ open, courses, onClose, onCreated }: {
 }) {
   const blank = {
     name: '', email: '', role: 'student' as 'student' | 'admin', courses: [] as string[],
-    mode: 'generate' as 'generate' | 'manual', password: '', mustChange: true, note: '',
+    mode: 'link' as 'link' | 'generate' | 'manual', password: '', mustChange: true, note: '',
   };
   const [form, setForm] = useState(blank);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [made, setMade] = useState<{ id: number; email: string; password: string } | null>(null);
+  const [made, setMade] = useState<
+    { id: number; email: string; password: string; onboarding: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const change = <K extends keyof typeof blank>(key: K, value: (typeof blank)[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -178,28 +182,38 @@ function CreateUserDialog({ open, courses, onClose, onCreated }: {
   };
 
   const submit = async () => {
-    const password = form.mode === 'generate' && !form.password ? generatePassword() : form.password;
-    if (!form.email.trim() || !password) {
-      setError('An email address and a password are needed.');
+    const byLink = form.mode === 'link';
+    const password = byLink
+      ? ''
+      : (form.mode === 'generate' && !form.password ? generatePassword() : form.password);
+    if (!form.email.trim()) {
+      setError('An email address is needed.');
+      return;
+    }
+    if (!byLink && !password) {
+      setError('Give a password, or choose to email a setup link instead.');
       return;
     }
     setBusy(true);
     setError(null);
     const account: NewAccount = {
       email: form.email.trim(),
-      password,
       full_name: form.name.trim(),
       role: form.role,
       grant_access: false,
-      must_change_password: form.mustChange,
       admin_note: form.note.trim(),
+      // Leaving the password out is what asks the server to email a link.
+      ...(byLink ? {} : { password, must_change_password: form.mustChange }),
       // Each chosen course becomes its own enrollment, so any one of them can
       // be revoked later without touching the rest.
       ...(form.role === 'student' && form.courses.length > 0 ? { courses: form.courses } : {}),
     };
     try {
       const created = await adminApi.createUser(account);
-      setMade({ id: created.id, email: created.email, password });
+      setMade({
+        id: created.id, email: created.email, password,
+        onboarding: created.onboarding,
+      });
       onCreated();
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : 'The account could not be created.');
@@ -227,26 +241,48 @@ function CreateUserDialog({ open, courses, onClose, onCreated }: {
         onClose={close}
         actions={<button type="button" className="os-btn os-btn--primary" onClick={close}>Done</button>}
       >
-        <p className="mb-3">
-          <strong>{made.email}</strong> can sign in now. Give them this password — it is shown here and
-          nowhere else, and nobody, including you, can read it again afterwards.
-        </p>
-        <div className="os-field">
-          <span className="os-label" id="made-password-label">Password</span>
-          <div className="os-copyfield">
-            <output className="os-copyfield__value os-mono" aria-labelledby="made-password-label" data-testid="new-password">
-              {made.password}
-            </output>
-            <button type="button" className="os-btn os-btn--outline os-btn--sm" onClick={() => void copy()}>
-              {copied ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}
-              {copied ? 'Copied' : 'Copy'}
-            </button>
-          </div>
-        </div>
-        <p className="os-hint mt-3">
-          Send it the way you would send any secret — not in a message you cannot take back. They are
-          asked to choose their own password at first sign-in.
-        </p>
+        {made.password ? (
+          <>
+            <p className="mb-3">
+              <strong>{made.email}</strong> can sign in now. Give them this password — it is shown
+              here and nowhere else, and nobody, including you, can read it again afterwards.
+            </p>
+            <div className="os-field">
+              <span className="os-label" id="made-password-label">Password</span>
+              <div className="os-copyfield">
+                <output className="os-copyfield__value os-mono" aria-labelledby="made-password-label" data-testid="new-password">
+                  {made.password}
+                </output>
+                <button type="button" className="os-btn os-btn--outline os-btn--sm" onClick={() => void copy()}>
+                  {copied ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}
+                  {copied ? 'Copied' : 'Copy'}
+                </button>
+              </div>
+            </div>
+            <p className="os-hint mt-3">
+              Send it the way you would send any secret — not in a message you cannot take back.
+              They are asked to choose their own password at first sign-in.
+            </p>
+          </>
+        ) : (
+          <p className="mb-3" data-testid="onboarding-result">
+            {made.onboarding === 'emailed' && (
+              <><strong>{made.email}</strong> has been emailed a link for choosing their password.
+                It can be used once and expires, so send another from the account page if it
+                is missed.</>
+            )}
+            {made.onboarding === 'outbox' && (
+              <>The account is made. This server has no email configured, so the message was
+                written to its outbox instead of being sent — which is what development does.
+                Nothing has reached <strong>{made.email}</strong>.</>
+            )}
+            {made.onboarding === 'unavailable' && (
+              <>The account is made, but <strong>no email could be sent</strong>: this server has
+                no mail configured. Set a password on the account page and give it to them
+                yourself.</>
+            )}
+          </p>
+        )}
         <p className="mt-3">
           <Link className="os-link" to={`/admin/users/${made.id}`} onClick={close}>Open the account →</Link>
         </p>
@@ -336,19 +372,33 @@ function CreateUserDialog({ open, courses, onClose, onCreated }: {
         )}
 
         <fieldset className="adm-fieldset">
-          <legend className="os-label">Password</legend>
+          <legend className="os-label">How they get in</legend>
+          <label className="adm-radio">
+            <input type="radio" name="password-mode" checked={form.mode === 'link'}
+              data-testid="onboard-by-link"
+              onChange={() => { change('mode', 'link'); change('password', ''); }} />
+            <span>Email them a link to choose their own password</span>
+          </label>
           <label className="adm-radio">
             <input type="radio" name="password-mode" checked={form.mode === 'generate'}
+              data-testid="onboard-generate"
               onChange={() => { change('mode', 'generate'); change('password', ''); }} />
             <span>Generate a secure password</span>
           </label>
           <label className="adm-radio">
             <input type="radio" name="password-mode" checked={form.mode === 'manual'}
+              data-testid="onboard-manual"
               onChange={() => { change('mode', 'manual'); change('password', ''); }} />
             <span>Set one myself</span>
           </label>
 
-          {form.mode === 'generate' ? (
+          {form.mode === 'link' ? (
+            <p className="os-hint mt-2">
+              The link can be used once and expires. No password is written down or sent, and the
+              student chooses their own. This needs email to be configured; if it is not, the
+              account is still created and you will be told that nothing was sent.
+            </p>
+          ) : form.mode === 'generate' ? (
             <div className="os-field mt-2">
               <div className="os-copyfield">
                 <output className="os-copyfield__value os-mono" aria-label="Generated password">

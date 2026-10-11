@@ -31,14 +31,10 @@ from backend.app.models import CourseEnrollment, Product, User  # noqa: E402
 PASSWORD = "a-long-enough-test-password"
 
 @pytest.fixture(autouse=True)
-def _limits(monkeypatch):
-    """Registering learners is how these tests make accounts, and the default
-    sign-up limit is ten per window per network. The suite's own accounts are
-    not what that limit is for, so it is lifted here exactly as test_courses.py
-    lifts it — otherwise the files pass alone and fail run together."""
-    monkeypatch.setattr(settings, "SIGNUP_LIMIT", 10_000)
+def _limits():
+    """Per-account rate limits are counted in process, so a suite that signs
+    in many times would otherwise trip them when run with the others."""
     per_account.reset()
-
 
 
 # The course a learner buys, and the segments that belong to somebody else.
@@ -53,14 +49,10 @@ OTHERS = {
 
 
 def learner(client) -> tuple[int, str]:  # noqa: F811
-    email = f"guard.{secrets.token_hex(4)}@courses-qa.com"
-    r = client.post("/api/programming/auth/register", json={
-        "full_name": "Guard Test", "email": email, "password": PASSWORD,
-        "password_confirmation": PASSWORD, "accept_terms": True})
-    assert r.status_code == 201, r.text
-    with SessionLocal() as db:
-        user_id = db.scalar(select(User.id).where(User.email == email))
-    return user_id, r.json()["access_token"]
+    """An account the administrator made, holding no course yet."""
+    from .helpers import make_account, token_for
+    user_id, email = make_account(name="Guard Test")
+    return user_id, token_for(client, email, "programming")
 
 
 def give(user_id: int, product_slug: str) -> None:

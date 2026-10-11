@@ -7,7 +7,7 @@ Six components, each HEALTHY, DEGRADED, UNAVAILABLE or NOT_CONFIGURED:
   database      reachable, and at the schema revision the code expects
   worker        the background worker (backend/worker.py) is running: its
                 jobs have run recently and are not failing
-  okx           the OKX account check has passed recently and OKX has
+  smtp          email can be sent
                 answered the worker recently
   smtp          email is configured and being delivered
   cloudflare    the AI Tutor and Kurdish speech Workers accept the academy's
@@ -22,7 +22,6 @@ public /api/health says nothing but "ok". No secret, address book or
 credential ever appears in it.
 
 Health describes; it never acts. A failing component can close checkout
-(the OKX check does that by itself) but nothing here can open a course.
 """
 from __future__ import annotations
 
@@ -35,17 +34,15 @@ from sqlalchemy import func, select, text
 
 from .config import settings
 from .database import SessionLocal
-from .models import EmailOutbox, Payment, PaymentReview, Purchase, ServiceStatus, utcnow
+from .models import EmailOutbox, ServiceStatus, User, utcnow
 
 log = logging.getLogger("os_academy.health")
 
 HEALTHY, DEGRADED, UNAVAILABLE, NOT_CONFIGURED = "HEALTHY", "DEGRADED", "UNAVAILABLE", "NOT_CONFIGURED"
 RANK = {HEALTHY: 0, NOT_CONFIGURED: 1, DEGRADED: 2, UNAVAILABLE: 3}
 
-WORKER_JOBS = ("email.send", "payments.poll", "payments.expire", "payments.reconcile")
+WORKER_JOBS = ("email.send",)
 WORKER_STALE = dt.timedelta(minutes=2)
-OKX_STALE = dt.timedelta(minutes=5)
-BACKLOG_AFTER = dt.timedelta(hours=2)
 EMAIL_STUCK_AFTER = dt.timedelta(minutes=15)
 CLOUDFLARE_KEY = "health.cloudflare"
 WORKER_ORIGINS = {
@@ -96,14 +93,11 @@ def application() -> Component:
         problems.append("cookies are not HTTPS-only")
     if settings.is_production and not settings.PUBLIC_URL:
         problems.append("ALGOPATH_PUBLIC_URL is not set")
-    if settings.PAYMENTS_ENABLED and settings.PAYMENT_ENVIRONMENT != "production" and settings.is_production:
-        problems.append("payments enabled outside the production payment environment")
     if problems:
         return Component("application", DEGRADED, "; ".join(problems))
     mode = "production" if settings.is_production else "development"
     return Component("application", HEALTHY, f"running ({mode})",
-                     {"environment": settings.ENV, "payments_enabled": settings.PAYMENTS_ENABLED,
-                      "payment_environment": settings.PAYMENT_ENVIRONMENT})
+                     {"environment": settings.ENV})
 
 
 def database() -> Component:
@@ -147,38 +141,6 @@ def worker(db) -> Component:
     return Component("worker", HEALTHY, f"running — last job {_ago(newest)}", detail)
 
 
-def okx(db) -> Component:
-    if settings.PAYMENT_PROVIDER != "okx":
-        return Component("okx", NOT_CONFIGURED,
-                         f"not used — the {settings.PAYMENT_PROVIDER} provider "
-                         f"({settings.PAYMENT_ENVIRONMENT} environment)")
-    if not (settings.OKX_API_KEY and settings.OKX_API_SECRET and settings.OKX_API_PASSPHRASE):
-        return Component("okx", NOT_CONFIGURED, "OKX API credentials are not configured")
-    from .payments.checks import CHECK_KEY, configuration_verified
-    from .payments.jobs import PROVIDER_KEY
-    check = db.get(ServiceStatus, CHECK_KEY)
-    provider = db.get(ServiceStatus, PROVIDER_KEY)
-    detail = {"account_check": "never run" if check is None else ("passed" if check.ok else "FAILED"),
-              "account_check_at": _ago(check.last_run_at if check else None),
-              "api_domain": settings.OKX_API_BASE,
-              "last_answer": _ago(provider.last_ok_at if provider else None)}
-    if check is None or not check.ok:
-        problems = (check.detail or {}).get("problems", []) if check else []
-        return Component("okx", DEGRADED if check is None else UNAVAILABLE,
-                         "account check not passed: " + ("; ".join(problems) or "never run"), detail)
-    if not configuration_verified():
-        return Component("okx", DEGRADED, "the account check is stale or for another configuration",
-                         detail)
-    if not settings.PAYMENTS_ENABLED:
-        return Component("okx", HEALTHY, "account verified; payments are switched off", detail)
-    if provider is None or _age(provider.last_ok_at) is None or _age(provider.last_ok_at) > OKX_STALE:
-        error = provider.last_error if provider else ""
-        return Component("okx", UNAVAILABLE,
-                         f"OKX unreachable — last answer {_ago(provider.last_ok_at if provider else None)}"
-                         + (f": {error[:160]}" if error else ""), detail)
-    return Component("okx", HEALTHY, f"verified; answering ({_ago(provider.last_ok_at)})", detail)
-
-
 def smtp(db) -> Component:
     since = utcnow() - dt.timedelta(hours=24)
     failed = db.scalar(select(func.count(EmailOutbox.id)).where(
@@ -216,29 +178,28 @@ def cloudflare(db) -> Component:
 # signals
 # --------------------------------------------------------------------------
 def signals(db) -> dict:
-    env = settings.PAYMENT_ENVIRONMENT
+    """Numbers an administrator should look at, not pass/fail components.
+
+    Nobody can register, so nothing new arrives blocked. What this finds are
+    accounts the old sign-up flow left in a state that reaches nothing — on a
+    fresh installation always none, and on an upgraded one the people a
+    teacher has to restore before they can study.
+    """
     now = utcnow()
-    stuck_purchases = db.scalar(select(func.count(Purchase.id)).where(
-        Purchase.environment == env, Purchase.status.in_(("detected", "confirming")),
-        Purchase.detected_at < now - BACKLOG_AFTER)) or 0
-    unmatched = db.scalar(select(func.count(Payment.id)).where(
-        Payment.environment == env, Payment.match_status == "unmatched",
-        Payment.first_seen_at < now - dt.timedelta(minutes=10))) or 0
-    open_reviews = db.scalar(select(func.count(PaymentReview.id)).where(
-        PaymentReview.environment == env, PaymentReview.status == "open")) or 0
-    new_reviews = db.scalar(select(func.count(PaymentReview.id)).where(
-        PaymentReview.environment == env, PaymentReview.created_at >= now - dt.timedelta(hours=24))) or 0
-    oldest = db.scalar(select(func.min(PaymentReview.created_at)).where(
-        PaymentReview.environment == env, PaymentReview.status == "open"))
-    poll = db.get(ServiceStatus, "payments.poll")
-    failing_since = None if poll is None or poll.ok else _ago(poll.last_ok_at)
+    pending = db.scalar(select(func.count(User.id)).where(
+        User.approval_status == "pending")) or 0
+    waiting_over_a_day = db.scalar(select(func.count(User.id)).where(
+        User.approval_status == "pending",
+        User.created_at < now - dt.timedelta(hours=24))) or 0
+    oldest = db.scalar(select(func.min(User.created_at)).where(
+        User.approval_status == "pending"))
     return {
-        "purchases_confirming_over_2h": stuck_purchases,
-        "deposits_unprocessed_over_10_min": unmatched,
-        "open_reviews": open_reviews,
-        "reviews_opened_last_24h": new_reviews,
-        "oldest_open_review": _ago(oldest) if oldest else None,
-        "payment_verification_failing_since_last_success": failing_since,
+        "accounts_blocked": pending,
+        "accounts_blocked_over_24h": waiting_over_a_day,
+        "oldest_blocked_account": _ago(oldest) if oldest else None,
+        "emails_failed_last_24h": db.scalar(select(func.count(EmailOutbox.id)).where(
+            EmailOutbox.status == "failed",
+            EmailOutbox.created_at >= now - dt.timedelta(hours=24))) or 0,
     }
 
 
@@ -248,7 +209,7 @@ def report(include_cloudflare: bool = True) -> dict:
     components = [application(), database()]
     try:
         with SessionLocal() as db:
-            components += [worker(db), okx(db), smtp(db)]
+            components += [worker(db), smtp(db)]
             if include_cloudflare:
                 components.append(cloudflare(db))
             watch = signals(db)

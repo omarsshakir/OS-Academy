@@ -23,15 +23,9 @@ from backend.app.models import Course, CourseWaitlist, User  # noqa: E402
 PASSWORD = "a-long-enough-test-password"
 
 @pytest.fixture(autouse=True)
-def _limits(monkeypatch):
-    """Registering learners is how these tests make accounts, and the default
-    sign-up limit is ten per window per network. The suite's own accounts are
-    not what that limit is for, so it is lifted here exactly as test_courses.py
-    lifts it — otherwise the files pass alone and fail run together."""
-    monkeypatch.setattr(settings, "SIGNUP_LIMIT", 10_000)
-    # One test walks the whole announced catalogue asking each course for a
-    # checkout, which is far more than the per-minute limit a person would hit.
-    monkeypatch.setattr(settings, "CHECKOUT_LIMIT", 10_000)
+def _limits():
+    """Per-account rate limits are counted in process, so a suite that signs
+    in many times would otherwise trip them when run with the others."""
     per_account.reset()
 
 
@@ -39,13 +33,11 @@ SOON = "web-development"
 
 
 def learner(client) -> tuple[int, str]:  # noqa: F811
-    email = f"wait.{secrets.token_hex(4)}@courses-qa.com"
-    r = client.post("/api/programming/auth/register", json={
-        "full_name": "Waitlist Test", "email": email, "password": PASSWORD,
-        "password_confirmation": PASSWORD, "accept_terms": True})
-    assert r.status_code == 201, r.text
-    with SessionLocal() as db:
-        return db.scalar(select(User.id).where(User.email == email)), r.json()["access_token"]
+    """An account the administrator made, in good standing and holding no
+    course: these tests are about the waitlist, not about course access."""
+    from .helpers import make_account, token_for
+    user_id, email = make_account(name="Waitlist Test")
+    return user_id, token_for(client, email, "programming")
 
 
 def test_the_catalogue_says_which_courses_are_open(client):  # noqa: F811

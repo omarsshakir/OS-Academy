@@ -16,8 +16,8 @@ WHAT NEEDS A SESSION
   /programming, /turkish, /kurdish     the site's pages. Without a session the
   and everything under them            visitor is redirected to that site's
                                        sign-in page before any HTML is sent.
-  /{site}/login, /{site}/signup,       public: you cannot sign in, sign up or
-  /{site}/forgot-password,             recover a password from behind the gate.
+  /{site}/login,                       public: you cannot sign in or recover a
+  /{site}/forgot-password,             password from behind the gate.
   /{site}/reset-password,
   /{site}/verify-email
   /{site}/accounts                     administrators only (any of them:
@@ -42,9 +42,11 @@ A PAID SITE NEEDS THE COURSE AS WELL
 
 WHAT IS PUBLIC, AND WHY
 
-  /, /login, /signup, /learning,       the academy home, sign-in and sign-up,
-  /profile, /settings                  and the account's own pages (they ask
-                                       the API, which checks the session).
+  /, /login, /learning,                the academy home, sign-in, and the
+  /profile, /settings                  account's own pages (they ask the API,
+                                       which checks the session). There is no
+                                       sign-up page: the administrator makes
+                                       every account.
   /api/*                               each router authenticates its own routes
                                        and answers with a clean 401.
   other files                          the application shell, stylesheets,
@@ -77,10 +79,11 @@ PRIVATE_FILES = {
     "/turkish/audio/": "turkish",
 }
 ADMIN_API_PREFIXES = ("/api/docs", "/api/openapi.json", "/api/redoc")
-# A site's own account pages: you cannot sign in, sign up or recover a
-# password from behind the gate. They are built from the shared application
-# chunks, never from the site's private ones.
-PUBLIC_SITE_PAGES = ("login", "signup", "forgot-password", "reset-password", "verify-email")
+# A site's own account pages: you cannot sign in or recover a password from
+# behind the gate. They are built from the shared application chunks, never
+# from the site's private ones. There is no sign-up page — the administrator
+# makes every account — so nothing public can create one.
+PUBLIC_SITE_PAGES = ("login", "forgot-password", "reset-password", "verify-email")
 
 # Refresh tokens rotate on every use. A request that left the browser just
 # before a rotation completed still carries the token that was replaced; see

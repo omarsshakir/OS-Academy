@@ -117,10 +117,18 @@ export interface AuditEntry {
 
 export type UserSort = 'newest' | 'oldest' | 'name' | 'email' | 'recent' | 'quiet';
 
+/** Where an onboarding message actually went, as the server reports it. */
+export type OnboardingResult = 'emailed' | 'outbox' | 'unavailable' | 'password_set';
+
 /** What an administrator may set when creating an account. */
 export interface NewAccount {
   email: string;
-  password: string;
+  /**
+   * Left out, the server emails the student a single-use link for choosing
+   * their own password — the better way, and the default. Given, that password
+   * is set and the student must change it at first sign-in.
+   */
+  password?: string;
   full_name: string;
   role: 'student' | 'admin';
   /** The course a learner is enrolled in as the account is made. */
@@ -128,7 +136,7 @@ export interface NewAccount {
   grant_access: boolean;
   /** Products to enroll the new account in: individual courses, or a bundle. */
   courses?: string[];
-  must_change_password: boolean;
+  must_change_password?: boolean;
   admin_note: string;
 }
 
@@ -153,6 +161,9 @@ export interface AdminUserDetail {
     is_locked: boolean;
     email_verified_at: string | null;
     signup_source: string;
+    /** 'approved' for everything made now; anything else is an account from
+     *  the old sign-up flow, which reaches nothing until it is restored. */
+    approval_status: string;
     must_change_password: boolean;
     admin_note: string;
     created_at: string | null;
@@ -240,9 +251,21 @@ export const adminApi = {
    * one on their screen.
    */
   createUser: (account: NewAccount) =>
-    call<{ id: number; email: string }>(`${ACCOUNTS}/users`, { method: 'POST', body: account }),
+    call<{ id: number; email: string; onboarding: OnboardingResult }>(
+      `${ACCOUNTS}/users`, { method: 'POST', body: account },
+    ),
   updateUser: (id: number, changes: AccountChanges) =>
     call<{ id: number }>(`${ACCOUNTS}/users/${id}`, { method: 'PATCH', body: changes }),
+  /** Restores an account the old sign-up flow left blocked. */
+  restoreAccess: (id: number) =>
+    call<{ id: number }>(`${ACCOUNTS}/users/${id}`, {
+      method: 'PATCH', body: { approval_status: 'approved' },
+    }),
+  /** Emails the student another single-use link for setting a password. */
+  sendSetupLink: (id: number) =>
+    call<{ id: number; onboarding: string }>(`${ACCOUNTS}/users/${id}/setup-link`, {
+      method: 'POST',
+    }),
   /** Replaces the password. Nothing can read the old one — not even this. */
   setPassword: (id: number, password: string, mustChange: boolean) =>
     call<{ id: number }>(`${ACCOUNTS}/users/${id}/password`, {

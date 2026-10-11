@@ -1,13 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  BadgeCheck, KeyRound, LayoutDashboard, LogIn, MailWarning, Settings, ShieldCheck, Sparkles,
+  BadgeCheck, KeyRound, LayoutDashboard, LogIn, MailWarning, Settings, Sparkles,
 } from 'lucide-react';
 import { useAccount } from '@/shared/auth/AuthProvider';
 import { ApiError, type SiteId } from '@/shared/auth/api';
-import {
-  formatDateTime, getPurchases, resendVerification, type Purchase,
-} from '@/shared/commerce/api';
+import { formatDateTime, resendVerification } from '@/shared/commerce/api';
 import { enrollmentFor, enrollmentOrigin, useMyEnrollments } from '@/shared/commerce/enrollments';
 import { ProgressRing } from '@/shared/components/Progress';
 import { AchievementGrid } from '@/shared/components/LearningWidgets';
@@ -187,8 +185,6 @@ export default function ProfilePage() {
             )}
       </section>
 
-      <PurchaseHistory />
-
       {activeSites.length > 0 && (
         <section id="achievements" className="os-card os-card--pad" aria-labelledby="profile-achievements">
           <div className="os-card__head">
@@ -243,79 +239,5 @@ function VerificationLine({ site, verifiedAt }: { site: SiteId; verifiedAt: stri
       </button>
       {note && <span role="status"> · {note}</span>}
     </p>
-  );
-}
-
-/**
- * Purchases are recorded against the course site they were made on, so the
- * history asks each site for the account's own — the server takes the
- * account from the session.
- */
-function PurchaseHistory() {
-  const account = useAccount();
-  const [rows, setRows] = useState<Purchase[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  const userId = account.user?.id ?? null;
-  const global = account.session?.isGlobal ?? false;
-  const own = account.session?.site ?? null;
-
-  useEffect(() => {
-    if (userId === null || !own) return undefined;
-    let cancelled = false;
-    const sites: SiteId[] = global ? PLATFORMS.map((p) => p.id) : [own];
-    Promise.allSettled(sites.map((site) => getPurchases(site))).then((results) => {
-      if (cancelled) return;
-      const all = results.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
-      all.sort((a, b) => b.created_at.localeCompare(a.created_at));
-      setRows(all);
-      setFailed(results.some((result) => result.status === 'rejected'));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [userId, global, own]);
-
-  if (account.isAdmin && rows !== null && rows.length === 0) return null;
-
-  return (
-    <section id="purchases" className="os-card os-card--pad mb-5" aria-labelledby="purchase-history">
-      <div className="os-card__head">
-        <h2 id="purchase-history" className="os-card__title">Purchase history</h2>
-        {account.isAdmin && (
-          <Link to="/admin/payments" className="os-btn os-btn--ghost os-btn--sm">
-            <ShieldCheck size={14} aria-hidden /> Payments console
-          </Link>
-        )}
-      </div>
-      {rows === null ? <LoadingState label="Loading your purchases…" />
-        : rows.length === 0 ? <p className="os-hint">{failed ? 'Your purchases could not be loaded.' : 'No purchases yet.'}</p>
-          : (
-            <div className="os-table-wrap">
-              <table className="os-table">
-                <thead>
-                  <tr><th>Course</th><th>Amount</th><th>Status</th><th>Date</th><th>Purchase</th></tr>
-                </thead>
-                <tbody>
-                  {rows.map((p) => (
-                    <tr key={p.id}>
-                      <td>{p.product ? productListing(p.product).title : p.product_title}</td>
-                      <td>{p.payment ? p.payment.amount : p.amount_due} {p.token}</td>
-                      <td>{p.status_label}</td>
-                      <td>{formatDateTime(p.confirmed_at ?? p.created_at)}</td>
-                      <td>
-                        {p.product ? (
-                          <Link className="os-link os-mono" to={`/checkout/${p.product.slug}/${p.id}`}>{p.id}</Link>
-                        ) : <span className="os-mono">{p.id}</span>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-      {failed && rows !== null && rows.length > 0 && (
-        <p className="os-hint mt-2">Some purchases could not be loaded. Reload the page to try again.</p>
-      )}
-    </section>
   );
 }

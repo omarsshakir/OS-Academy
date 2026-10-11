@@ -1,6 +1,6 @@
-# OS Academy — the background worker: email, payment verification (OKX polling),
-# checkout expiry, reconciliation, and the hourly Cloudflare check.
-# REQUIRED: without it no email is sent and no payment is ever confirmed.
+# OS Academy — the background worker: email delivery and the hourly Cloudflare check.
+# REQUIRED: without it no email is sent, so no verification or password-reset
+# message ever reaches anyone.
 [Unit]
 Description=OS Academy background worker (email, payments)
 After=network-online.target postgresql.service

@@ -23,18 +23,6 @@ from .config import settings
 from .models import AccountToken, User, utcnow
 
 
-def clashing_account(db: Session, email: str, target_site: str,
-                     exclude_id: Optional[int] = None) -> Optional[User]:
-    """An existing account that would make a sign-in ambiguous, if any."""
-    stmt = select(User).where(User.email == email.strip().lower())
-    if exclude_id is not None:
-        stmt = stmt.where(User.id != exclude_id)
-    rows = list(db.scalars(stmt))
-    if target_site == settings.ADMIN_SITE:
-        return rows[0] if rows else None
-    return next((row for row in rows if row.site in (target_site, settings.ADMIN_SITE)), None)
-
-
 def _digest(raw: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 

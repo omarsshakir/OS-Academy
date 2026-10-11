@@ -6,7 +6,7 @@ import {
   AVAILABLE, CATEGORY_LABEL, COURSE_BY_SLUG, COURSE_FOR_PRODUCT, type Course,
 } from '@/shared/courses/catalog';
 import {
-  CourseCard, CourseVisual, EnrollPanel, LevelTrack, PriceTag, accentStyle, levelRange,
+  AvailabilityTag, CourseCard, CourseVisual, EnrollPanel, LevelTrack, accentStyle, levelRange,
 } from '@/shared/courses/components';
 import { NotifyMe } from '@/shared/courses/NotifyMe';
 import { useCatalogue } from '@/shared/courses/useCatalogue';
@@ -148,9 +148,10 @@ function AvailableCourse({ course }: { course: Course }) {
           </section>
 
           <section aria-labelledby="enrol-steps-title" className="ac-course__block">
-            <h2 id="enrol-steps-title" className="ac-course__h2">How enrollment works</h2>
+            <h2 id="enrol-steps-title" className="ac-course__h2">How you get this course</h2>
             <p className="ac-course__p ac-muted">
-              Enroll, pay once, and the course opens in My Learning as soon as your payment is verified.
+              Your teacher creates your account and gives you this course. It is waiting in My
+              Learning the first time you sign in — there is nothing to pay.
             </p>
             <EnrollmentJourney />
           </section>
@@ -174,7 +175,7 @@ function AvailableCourse({ course }: { course: Course }) {
               <Link to="/courses" className="os-btn os-btn--outline">All courses <ArrowRight size={16} aria-hidden /></Link>
             </div>
             <div className="ac-grid ac-grid--three">
-              {related.map((other) => <CourseCard key={other.slug} course={other} catalogue={catalogue} />)}
+              {related.map((other) => <CourseCard key={other.slug} course={other} />)}
             </div>
           </div>
         </section>
@@ -184,7 +185,6 @@ function AvailableCourse({ course }: { course: Course }) {
 }
 
 function UpcomingCourse({ course }: { course: Course }) {
-  const { catalogue } = useCatalogue();
   return (
     <main id="os-main" tabIndex={-1} className="outline-none ac-course" style={accentStyle(course.visual)}>
       <header className="ac-course__hero">
@@ -199,10 +199,10 @@ function UpcomingCourse({ course }: { course: Course }) {
               {/* What it will cost, which the academy has decided, next to the
                   fact that it cannot be bought, which is what the absence of a
                   product means. Saying the price is not offering the course. */}
-              <PriceTag course={course} catalogue={catalogue} size="lg" />
+              <AvailabilityTag course={course} />
               {/* The one thing this page can honestly offer: to say when the
-                  course opens. There is no product behind it, so there is no
-                  checkout here and nothing to pay. */}
+                  course opens. It is not taught yet, so there is nothing to
+                  join. */}
               <NotifyMe course={course} />
               <div className="ac-hero__actions">
                 <Link to={`/courses?category=${course.category}`} className="os-btn os-btn--primary os-btn--lg">

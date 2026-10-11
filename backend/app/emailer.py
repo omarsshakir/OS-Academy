@@ -136,19 +136,31 @@ def _e(value: str) -> str:
 # --------------------------------------------------------------------------
 # the messages
 # --------------------------------------------------------------------------
-def send_welcome_and_verify(*, to: str, name: str, site: str, token: str, base: str = "") -> bool:
-    brand = BRAND.get(site, "OS Academy")
-    url = link(f"/{site}/verify-email?token={token}", base)
-    hours = settings.VERIFY_TOKEN_HOURS
-    text = (f"Hello {name},\n\nWelcome to OS Academy — your {brand} account has been created.\n\n"
-            f"Please verify your email address by opening this link (it works for {hours} hours):\n"
-            f"{url}\n\nIf you did not create this account, you can ignore this message.\n\nOS Academy\n")
-    body = _page("Welcome to OS Academy", [
+def send_account_ready(*, to: str, name: str, site: str, token: str, base: str = "") -> bool:
+    """The one message a new student gets: how to set a password, and where to sign in.
+
+    The link carries a single-use token that expires, so nothing in this
+    message is a standing credential — which is why a password is never put in
+    an email. The token is not logged and is never returned by the API: the
+    copy in this message is the only one that exists.
+    """
+    url = link(f"/{site}/reset-password?token={token}", base)
+    sign_in = link(f"/{site}/login", base)
+    minutes = settings.RESET_TOKEN_MINUTES
+    text = (f"Hello {name},\n\nYour OS Academy account is ready.\n\nFirst, choose a password. "
+            f"Open this link within {minutes} minutes — it can only be used once:\n{url}\n\n"
+            f"After that, sign in here whenever you like:\n{sign_in}\n\nThe courses you have "
+            "been given appear once you sign in. If the link has expired, ask your teacher for "
+            "another and a new one will be sent.\n\nOS Academy\n")
+    body = _page("Your OS Academy account is ready", [
         f"Hello {_e(name)},",
-        f"Your {_e(brand)} account has been created.",
-        f"Please verify your email address. The link works for {hours} hours.",
-    ], ("Verify my email address", url))
-    return queue(kind="verify_email", to=to, subject=f"Welcome to OS Academy — verify your email",
+        f"First, choose a password. The link below works for {minutes} minutes and can only be "
+        "used once.",
+        f"After that, sign in whenever you like at {_e(sign_in)}.",
+        "The courses you have been given appear once you sign in. If the link has expired, ask "
+        "your teacher for another and a new one will be sent.",
+    ], ("Choose my password", url))
+    return queue(kind="account_ready", to=to, subject="Your OS Academy account is ready",
                  text=text, html_body=body, sensitive=True)
 
 
@@ -193,60 +205,6 @@ def send_password_changed(*, to: str, name: str) -> bool:
     ])
     return queue(kind="password_changed", to=to, subject="Your password was changed — OS Academy",
                  text=text, html_body=body)
-
-
-def _purchase_link(product_slug: str, public_id: str) -> str:
-    return link(f"/checkout/{product_slug}/{public_id}")
-
-
-def send_payment_detected(*, to: str, name: str, product: str, amount: str, token: str,
-                          product_slug: str, public_id: str) -> bool:
-    url = _purchase_link(product_slug, public_id)
-    text = (f"Hello {name},\n\nYour payment of {amount} {token} for {product} has been detected "
-            "and is awaiting confirmation on the blockchain. Your course opens automatically "
-            f"once the payment has been independently verified.\n\nPurchase {public_id}: {url}\n\nOS Academy\n")
-    body = _page("Payment detected", [
-        f"Hello {_e(name)},",
-        f"Your payment of {_e(amount)} {_e(token)} for {_e(product)} has been detected and is "
-        "awaiting confirmation.",
-        "Your course opens automatically once the payment has been independently verified.",
-        f"Purchase {_e(public_id)}",
-    ], ("View payment status", url))
-    return queue(kind="payment_detected", to=to, subject=f"Payment detected — {product}",
-                 text=text, html_body=body, dedupe_key=f"payment-detected:{public_id}")
-
-
-def send_payment_confirmed(*, to: str, name: str, product: str, amount: str, token: str,
-                           product_slug: str, public_id: str, site: str) -> bool:
-    url = link(f"/{site}")
-    text = (f"Hello {name},\n\nYour payment of {amount} {token} for {product} has been confirmed, "
-            f"and your course is now available:\n{url}\n\nPurchase {public_id}\n\nOS Academy\n")
-    body = _page("Your course is now available", [
-        f"Hello {_e(name)},",
-        f"Your payment of {_e(amount)} {_e(token)} for {_e(product)} has been confirmed.",
-        "Your course is now available.",
-        f"Purchase {_e(public_id)}",
-    ], (f"Open {product}", url))
-    return queue(kind="payment_confirmed", to=to, subject=f"Payment confirmed — {product} is available",
-                 text=text, html_body=body, dedupe_key=f"payment-confirmed:{public_id}")
-
-
-def send_payment_review(*, to: str, name: str, product: str, product_slug: str,
-                        public_id: str) -> bool:
-    url = _purchase_link(product_slug, public_id)
-    text = (f"Hello {name},\n\nA payment for {product} (purchase {public_id}) needs additional "
-            "review before your course can be opened — for example because the amount or its "
-            "timing did not match the checkout exactly. An administrator will review it. "
-            f"Please do not pay again.\n\n{url}\n\nOS Academy\n")
-    body = _page("Your payment needs additional review", [
-        f"Hello {_e(name)},",
-        f"A payment for {_e(product)} (purchase {_e(public_id)}) needs additional review before "
-        "your course can be opened — for example because the amount or its timing did not match "
-        "the checkout exactly.",
-        "An administrator will review it. Please do not pay again.",
-    ], ("View purchase", url))
-    return queue(kind="payment_review", to=to, subject=f"Your payment needs review — {product}",
-                 text=text, html_body=body, dedupe_key=f"payment-review:{public_id}")
 
 
 def send_enrollment_granted(*, to: str, name: str, product: str, site: str,
@@ -364,3 +322,38 @@ def send_due(limit: int = 20) -> int:
             log.info("email %s (%s) delivered via %s", row.id, row.kind,
                      "smtp" if where == "smtp" else f"the development outbox: {where}")
     return sent
+
+def smtp_probe(send_to: Optional[str] = None) -> tuple[bool, str]:
+    """Connect, secure, sign in -- and, if asked, send one test message.
+
+    Used by `manage.py email-check`. Returns (ok, what happened); the message
+    names the host and port and never the password.
+    """
+    from email.message import EmailMessage
+    context = ssl.create_default_context()
+    if settings.SMTP_SECURITY == "ssl":
+        server = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT,
+                                  timeout=settings.SMTP_TIMEOUT_S, context=context)
+    else:
+        server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT,
+                              timeout=settings.SMTP_TIMEOUT_S)
+    try:
+        if settings.SMTP_SECURITY == "starttls":
+            server.starttls(context=context)
+        if settings.SMTP_USERNAME:
+            server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+        if send_to:
+            msg = EmailMessage()
+            msg["Subject"] = "OS Academy email check"
+            msg["From"] = settings.EMAIL_FROM
+            msg["To"] = send_to
+            msg.set_content("This is a test message from `manage.py email-check`. "
+                            "No action is needed.")
+            server.send_message(msg)
+    finally:
+        try:
+            server.quit()
+        except smtplib.SMTPException:
+            pass
+    return True, (f"{settings.SMTP_HOST}:{settings.SMTP_PORT} accepted the connection and sign-in"
+                  + (f"; a test message was sent to {send_to}" if send_to else ""))

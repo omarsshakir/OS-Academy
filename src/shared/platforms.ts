@@ -13,7 +13,7 @@ export interface PlatformInfo {
   /** The learning area, as the academy names it. */
   name: string;
   /**
-   * The site's public name, used in account, checkout and progress text. The
+   * The site's public name, used in account and progress text. The
    * original product names (AIGoPath, TurkishPath…) stay internal.
    */
   brand: string;

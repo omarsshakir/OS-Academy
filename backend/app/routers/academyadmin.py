@@ -63,7 +63,7 @@ def _counts_here():
     """A purchase made in the other payment environment opens nothing here
     (enrollment.active_enrollment); the same rule, as SQL."""
     return or_(CourseEnrollment.source != "purchase",
-               CourseEnrollment.environment == settings.PAYMENT_ENVIRONMENT)
+               )
 
 
 def _active():
@@ -124,7 +124,7 @@ def _enrollment_rows(db: Session, rows: list[CourseEnrollment]) -> list[dict]:
         product = products.get(row.product_id)
         purchase = purchases.get(row.purchase_id)
         granter = users.get(row.granted_by_id)
-        counts = row.source != "purchase" or row.environment == settings.PAYMENT_ENVIRONMENT
+        counts = True
         out.append({
             "id": row.id, "status": row.status, "source": row.source,
             "counts_here": counts, "environment": row.environment, "reason": row.reason,
@@ -182,7 +182,8 @@ def summary(site: str, db: Session = Depends(get_db)) -> dict:
 @router.get("/users")
 def list_users(site: str, q: Optional[str] = Query(default=None, max_length=120),
                status_: str = Query(default="all", alias="status",
-                                    pattern="^(all|active|inactive|locked)$"),
+                                    pattern="^(all|active|inactive|locked"
+                                            "|approved|suspended|rejected|pending)$"),
                role: str = Query(default="all", pattern="^(all|student|admin)$"),
                course: Optional[str] = Query(default=None, max_length=64),
                sort: str = Query(default="newest",
@@ -202,6 +203,11 @@ def list_users(site: str, q: Optional[str] = Query(default=None, max_length=120)
         locked = [u.id for u in db.scalars(select(User).where(User.locked_until.is_not(None)))
                   if u.is_locked]
         stmt = stmt.where(User.id.in_(locked))
+    elif status_ in ("approved", "suspended", "rejected", "pending"):
+        # The account's own standing, which is what decides whether it may
+        # reach anything at all. Suspended accounts are the ones a teacher
+        # looks for; the rest are there for completeness.
+        stmt = stmt.where(User.approval_status == status_)
     if role != "all":
         stmt = stmt.where(User.role == role)
     if course:
@@ -253,6 +259,10 @@ def user_detail(site: str, user_id: int, db: Session = Depends(get_db)) -> dict:
             "email_verified_at": _iso(user.email_verified_at),
             "signup_source": user.signup_source, "must_change_password": user.must_change_password,
             "admin_note": user.admin_note,
+            # Everything made now is "approved". Anything else is an account
+            # from when visitors signed themselves up, and is blocked until an
+            # administrator restores it.
+            "approval_status": user.approval_status,
             "created_at": _iso(user.created_at), "last_login_at": _iso(user.last_login_at),
             # A site name here means migration 0005 left the account on one site.
             "academy_wide": user.is_global,
@@ -267,56 +277,10 @@ def user_detail(site: str, user_id: int, db: Session = Depends(get_db)) -> dict:
                       for row in purchases],
         # Where each instalment plan has got to, so an administrator can see
         # why somebody who has paid is not enrolled yet — and how much is left.
-        "installment_plans": _installment_rows(db, user),
         "history": _audit_rows(db, select(AuditLog).where(or_(
             AuditLog.target_email == user.email_display, AuditLog.actor_id == user.id))
             .order_by(AuditLog.created_at.desc(), AuditLog.id.desc()).limit(25)),
     }
-
-
-def _installment_rows(db: Session, user: User) -> list[dict]:
-    """Each plan this learner has, and exactly how much of it is verified.
-
-    Read from the settled charges rather than from a running total, so the
-    figures cannot drift from the payments that produced them.
-    """
-    from ..models import InstallmentPlan
-    from ..payments import installments as plans
-
-    rows = []
-    for plan in db.scalars(select(InstallmentPlan)
-                           .where(InstallmentPlan.user_id == user.id)
-                           .order_by(InstallmentPlan.started_at)):
-        product = db.get(Product, plan.product_id)
-        state = plans.state(db, plan)
-        enrolled = db.scalar(select(CourseEnrollment.status).where(
-            CourseEnrollment.user_id == user.id,
-            CourseEnrollment.product_id == plan.product_id))
-        rows.append({
-            "product": product.slug if product else "",
-            "product_title": product.title if product else "",
-            "installment_usd": price_text(plan.installment_cents),
-            "installments_paid": state["installments_paid"],
-            "installments_required": state["installments_required"],
-            "paid_usd": price_text(state["paid_cents"]),
-            "total_usd": price_text(state["total_cents"]),
-            "remaining_usd": price_text(state["remaining_cents"]),
-            "next_installment": state["next_installment"],
-            "next_due_at": state["next_due_at"],
-            "complete": state["complete"],
-            "status": state["status"],
-            # What the plan has actually opened, which is nothing until it is
-            # paid off: the two must agree, and an administrator can see that.
-            "access": enrolled or "none",
-            "charges": [{"number": charge.installment_number,
-                         "amount_usd": price_text(charge.amount_cents),
-                         "due_at": _iso(charge.due_at),
-                         "purchase": (db.get(Purchase, charge.purchase_id).public_id
-                                      if db.get(Purchase, charge.purchase_id) else ""),
-                         "verified_at": _iso(charge.created_at)}
-                        for charge in plans.charges(db, plan)],
-        })
-    return rows
 
 
 # --------------------------------------------------------------------------

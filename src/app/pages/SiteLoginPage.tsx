@@ -36,8 +36,8 @@ const under = (path: string, base: string) => (
   path === base || path.startsWith(`${base}/`) || path.startsWith(`${base}?`) || path.startsWith(`${base}#`)
 );
 
-/** The account pages, reachable without a session (/login, /signup, /<site>/login, …). */
-export const ACCOUNT_PAGES = ['login', 'signup', 'forgot-password', 'reset-password', 'verify-email'] as const;
+/** The account pages, reachable without a session (/login, /<site>/login, …). */
+export const ACCOUNT_PAGES = ['login', 'forgot-password', 'reset-password', 'verify-email'] as const;
 
 /**
  * Where to go after signing in: a page of this origin. Never another origin
@@ -132,8 +132,6 @@ export default function SiteLoginPage({ site }: { site?: SiteId }) {
   };
 
   const greeting = site ? GREETING[site] : null;
-  const carry = next ? `?next=${encodeURIComponent(next)}` : '';
-  const accountPage = (page: string) => (site ? `/${site}/${page}` : `/${page}`);
 
   return (
     <main id="os-main" className="os-auth" tabIndex={-1} data-platform={site ?? 'account'}>
@@ -248,7 +246,8 @@ export default function SiteLoginPage({ site }: { site?: SiteId }) {
         </form>
 
         <p className="os-auth__foot">
-          New to OS Academy? <Link to={`${accountPage('signup')}${carry}`}>Create an account</Link>.
+          Accounts are created by your teacher. If you do not have one yet, or cannot get in,
+          ask them.
         </p>
       </div>
     </main>

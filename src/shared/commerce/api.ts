@@ -1,13 +1,12 @@
 import { ApiError, SITE_CLIENTS, type SiteId } from '@/shared/auth/api';
 
 /**
- * Courses, checkout and purchases — the learner's side.
+ * Courses and the learner's access.
  *
- * The browser sends the server a product's slug and nothing else. Prices,
- * amounts, the network, the receiving address and every payment status come
- * back from the server, which reads them from its database and from the
- * payment provider — never from here. There is deliberately no function in
- * this file that could report a payment as made.
+ * Access is granted by an administrator, never bought: the catalogue is
+ * public, and what a learner may open comes from their enrollments, which the
+ * server reads from its own database. There is deliberately nothing in this
+ * file that could grant access or change an approval status.
  */
 
 /** A course as the server describes it: what it is, and whether it is open. */
@@ -26,15 +25,6 @@ export interface ProductCourse {
   list_price_usd?: string;
 }
 
-/** How a product is paid for, when it is not paid for in one go. */
-export interface InstallmentTerms {
-  /** One payment, as a decimal string ("300.00"). */
-  installment_usd: string;
-  /** How many of them are required. */
-  installments: number;
-  /** Days between one payment and the next. */
-  interval_days: number;
-}
 
 export interface Product {
   slug: string;
@@ -54,26 +44,14 @@ export interface Product {
    */
   courses?: ProductCourse[];
   /**
-   * Present only when this product is paid for over several payments. Its
-   * presence is what tells the interface that buying it does not open
    * anything until the whole total is verified; the server enforces that
    * regardless of what the browser believes.
    */
-  installment_terms?: InstallmentTerms | null;
 }
 
-export interface PaymentsInfo {
-  enabled: boolean;
-  environment: 'test' | 'production' | string;
-  token: string;
-  network: string;
-  network_label: string;
-  window_hours: number;
-}
 
 export interface Catalogue {
   products: Product[];
-  payments: PaymentsInfo;
 }
 
 export interface Enrollment {
@@ -92,34 +70,6 @@ export interface SiteAccess {
   enrollment: Enrollment | null;
 }
 
-export type PurchaseStatus =
-  | 'pending' | 'detected' | 'confirming' | 'confirmed' | 'manual_review' | 'failed'
-  | 'expired' | 'cancelled' | 'refund_requested' | 'refund_pending' | 'refunded';
-
-export interface Purchase {
-  id: string;
-  product: Product | null;
-  product_title: string;
-  site: SiteId;
-  status: PurchaseStatus;
-  status_label: string;
-  status_reason: string;
-  price_usd: string;
-  currency: string;
-  amount_due: string;
-  token: string;
-  network: string;
-  network_label: string;
-  environment: string;
-  /** Present only while the checkout is open for payment. */
-  receiving_address: string | null;
-  created_at: string;
-  expires_at: string;
-  detected_at: string | null;
-  confirmed_at: string | null;
-  claimed_tx_hash: string | null;
-  payment: { tx_hash: string | null; amount: string; confirmations: number; final: boolean } | null;
-}
 
 async function publicGet<T>(path: string): Promise<T> {
   let response: Response;
@@ -136,36 +86,6 @@ async function publicGet<T>(path: string): Promise<T> {
 
 export const getCatalogue = () => publicGet<Catalogue>('/api/commerce/products');
 
-/** Every course the academy lists, with the price it costs on its own. */
-export const getCourseList = () =>
-  publicGet<{ courses: ProductCourse[] }>('/api/commerce/courses');
-
-/**
- * A plan the learner is part way through paying.
- *
- * It says what they committed to, not what they may open: a plan grants
- * nothing until `complete`, and the server is the only thing that decides
- * either. Shown so that somebody who has paid four instalments can see their
- * enrolment rather than wondering where their money went.
- */
-export interface InstallmentPlan {
-  product: Product;
-  /** Earlier purchases credited against the package, and the package price. */
-  credit_usd: string;
-  package_usd: string;
-  installment_usd: string;
-  installments_required: number;
-  installments_paid: number;
-  total_usd: string;
-  paid_usd: string;
-  remaining_usd: string;
-  next_installment: number | null;
-  next_due_at: string | null;
-  interval_days: number;
-  complete: boolean;
-  status: string;
-  started_at: string | null;
-}
 
 const client = (site: SiteId) => SITE_CLIENTS[site];
 
@@ -175,51 +95,9 @@ export const getSiteAccess = (site: SiteId) =>
 export const getEnrollments = (site: SiteId) =>
   client(site).request<Enrollment[]>(`/api/${site}/commerce/enrollments`);
 
-/**
- * What this learner would pay for a package, and why.
- *
- * Every figure is calculated on the server from the product's price and the
- * learner's own verified purchases. The page displays it; it never works any
- * of it out, and nothing it sends can change it.
- */
-export interface PackageQuote {
-  product: Product;
-  price_usd: string;
-  credit_usd: string;
-  remaining_usd: string;
-  installments: number;
-  installment_usd: string;
-  owned: string[];
-  adds: string[];
-  covered: boolean;
-  credited_purchases: string[];
-}
-
-export const getPackageQuote = (site: SiteId, slug: string) =>
-  client(site).request<PackageQuote>(`/api/${site}/commerce/quote/${slug}`);
 
 /** The signed-in learner's instalment plans, read from their own session. */
-export const getInstallmentPlans = (site: SiteId) =>
-  client(site).request<InstallmentPlan[]>(`/api/${site}/commerce/installment-plans`);
 
-export const getPurchases = (site: SiteId) =>
-  client(site).request<Purchase[]>(`/api/${site}/commerce/purchases`);
-
-export const getPurchase = (site: SiteId, id: string) =>
-  client(site).request<Purchase>(`/api/${site}/commerce/purchases/${encodeURIComponent(id)}`);
-
-export const startCheckout = (site: SiteId, product: string) =>
-  client(site).request<Purchase>(`/api/${site}/commerce/checkout`, { method: 'POST', body: { product } });
-
-export const cancelPurchase = (site: SiteId, id: string) =>
-  client(site).request<Purchase>(`/api/${site}/commerce/purchases/${encodeURIComponent(id)}/cancel`, {
-    method: 'POST',
-  });
-
-export const submitTxHash = (site: SiteId, id: string, txHash: string) =>
-  client(site).request<Purchase>(`/api/${site}/commerce/purchases/${encodeURIComponent(id)}/tx-hash`, {
-    method: 'POST', body: { tx_hash: txHash },
-  });
 
 export const resendVerification = (site: SiteId) =>
   client(site).request<{ detail: string }>(`/api/${site}/auth/verify-email/resend`, { method: 'POST' });
@@ -243,14 +121,6 @@ export const leaveWaitlist = (site: SiteId, course: string) =>
   client(site).request<void>(`/api/${site}/commerce/waitlist/${encodeURIComponent(course)}`, {
     method: 'DELETE',
   });
-
-/** Open for payment: the learner may still pay into this checkout. */
-export const isOpen = (p: Purchase) => ['pending', 'detected', 'confirming'].includes(p.status);
-
-export function formatUsd(value: string): string {
-  const [whole, frac = '00'] = value.split('.');
-  return `$${Number(whole).toLocaleString('en-US')}.${frac.padEnd(2, '0').slice(0, 2)}`;
-}
 
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';

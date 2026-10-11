@@ -51,6 +51,10 @@ class UserOut(BaseModel):
     last_login_at: Optional[UtcDateTime] = None
     # "admin" (created by an administrator) or "self" (the sign-up page).
     signup_source: str = "admin"
+    # "pending" | "approved" | "rejected" | "suspended". Read-only here: the
+    # browser is told its own status so it can show the right page, and it can
+    # never send one back -- the administrator routes are the only writers.
+    approval_status: str = "pending"
     email_verified_at: Optional[UtcDateTime] = None
     # Whether this account opens the site's paid course: an active enrollment,
     # or an administrator. Filled in by the auth routes, which know the site.
@@ -71,28 +75,6 @@ class LoginResponse(BaseModel):
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(min_length=1, max_length=200)
     new_password: str = Field(min_length=1, max_length=200)
-
-
-class RegisterRequest(BaseModel):
-    full_name: str = Field(min_length=1, max_length=120)
-    email: EmailStr
-    password: str = Field(min_length=1, max_length=200)
-    password_confirmation: str = Field(min_length=1, max_length=200)
-    accept_terms: bool = False
-
-    @field_validator("full_name")
-    @classmethod
-    def _name(cls, value: str) -> str:
-        value = " ".join(value.split())
-        if not value:
-            raise ValueError("Enter your name.")
-        return value
-
-
-class RegisterResponse(LoginResponse):
-    # "queued" when the verification email is on its way; "unavailable" when
-    # this server cannot send email — said plainly rather than pretended.
-    verification_email: Literal["queued", "unavailable", "not_required"]
 
 
 class TokenRequest(BaseModel):
@@ -241,18 +223,29 @@ class ProgressSaved(BaseModel):
 # --------------------------------------------------------------- admin ----
 class AdminUserCreate(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=1, max_length=200)
+    # How the student gets in for the first time, decided by whether a
+    # password is given.
+    #
+    # Left out — the better way, and so the default: the account is made with
+    # a password nobody knows and the student is emailed a single-use link
+    # that expires, which they use to choose their own. No password is ever
+    # written in an email, and the administrator never holds one.
+    #
+    # Given: that password is set and the student is asked to change it at
+    # first sign-in. For when email cannot be delivered and the teacher has to
+    # pass the password on themselves.
+    password: Optional[str] = Field(default=None, min_length=1, max_length=200)
     full_name: str = Field(default="", max_length=120)
     role: Literal["admin", "student"] = "student"
     must_change_password: bool = True
-    # An internal note for administrators; never shown to the learner.
+    # An internal note for administrators; never shown to the student.
     admin_note: str = Field(default="", max_length=2000)
-    # Which site the learner belongs to; defaults to the console's own site.
+    # Which site the student belongs to; defaults to the console's own site.
     # Administrators are academy-wide, so this is ignored for them.
     site: Optional[str] = None
-    # A learner created here opens their site's course, as accounts made by
-    # an administrator always have (recorded as an admin-granted enrollment).
-    # False creates the account without access: it can then buy the course.
+    # A student created here opens their site's course (recorded as an
+    # admin-granted enrollment). False creates the account with no course, so
+    # courses can be assigned one at a time afterwards.
     grant_access: bool = True
     # The courses to open, named by the product that sells each one: any of
     # the individual courses, the Technology Complete Bundle, a language. An
@@ -270,6 +263,13 @@ class AdminUserCreate(BaseModel):
 
 
 class AdminUserUpdate(BaseModel):
+    # Suspending and reinstating an account. "suspended" closes the door and
+    # keeps everything; "approved" opens it again. Nothing a student sends can
+    # reach this field — it is only on the administrator's own update schema.
+    approval_status: Optional[Literal["approved", "suspended", "rejected", "pending"]] = None
+    # An administrator's private note about that decision; never shown to the
+    # student, and never written to the audit log.
+    approval_note: Optional[str] = Field(default=None, max_length=500)
     full_name: Optional[str] = Field(default=None, max_length=120)
     # Changing the address moves the sign-in with it, so the account has to
     # verify the new one again (the server clears the verification).
@@ -298,6 +298,10 @@ class AdminUserRow(BaseModel):
     full_name: str
     role: str
     is_active: bool
+    approval_status: str = "pending"
+    approval_decided_at: Optional[UtcDateTime] = None
+    approval_decided_by: str = ""
+    approval_note: str = ""
     is_locked: bool
     must_change_password: bool
     created_at: UtcDateTime
@@ -312,6 +316,22 @@ class AdminUserRow(BaseModel):
     # Learning progress saved to the account on its site (all sites).
     progress_revision: Optional[int] = None
     progress_updated_at: Optional[UtcDateTime] = None
+
+
+# Where the onboarding email actually went. Never a guess: "emailed" only
+# when this server can really deliver, "outbox" when development wrote it to a
+# file, "unavailable" when nothing could be sent and the administrator has to
+# set a password and pass it on, "password_set" when they already did.
+OnboardingResult = Literal["emailed", "outbox", "unavailable", "password_set"]
+
+
+class AdminUserCreated(AdminUserRow):
+    """A newly created account, plus what happened to its onboarding email.
+
+    The setup link itself is deliberately absent: it is a credential, and the
+    only copy belongs in the student's inbox.
+    """
+    onboarding: OnboardingResult
 
 
 class SiteCount(BaseModel):
@@ -561,12 +581,6 @@ class CourseOut(BaseModel):
     list_price_usd: str = ""
 
 
-class InstallmentTermsOut(BaseModel):
-    """How a product is paid for, when it is not paid for in one go."""
-    # A decimal string, like every other amount that leaves the server.
-    installment_usd: str
-    installments: int
-    interval_days: int = 1
 
 
 class ProductOut(BaseModel):
@@ -586,56 +600,10 @@ class ProductOut(BaseModel):
     # Present only for a product paid in instalments. Its presence is what
     # tells the browser that buying this does not open anything until the
     # whole total is verified — the server enforces that either way.
-    installment_terms: Optional[InstallmentTermsOut] = None
 
 
-class PackageQuoteOut(BaseModel):
-    """What one learner would pay for one package, calculated on the server.
-
-    Every figure here is derived from the product's price and the learner's own
-    verified purchases. The browser displays it; it never computes it, and
-    nothing it sends can change it.
-    """
-    product: ProductOut
-    price_usd: str
-    credit_usd: str
-    remaining_usd: str
-    installments: int
-    installment_usd: str
-    # The courses this learner already holds among the package's own, and the
-    # ones the package would add.
-    owned: list[str] = []
-    adds: list[str] = []
-    # True when their earlier purchases already cover it: there is nothing to
-    # buy, and checkout refuses.
-    covered: bool = False
-    credited_purchases: list[str] = []
 
 
-class InstallmentPlanOut(BaseModel):
-    """A plan a learner is part way through, as they should see it.
-
-    It is a record of an obligation, not of access: a plan that is not paid off
-    has granted nothing, and `complete` is the only thing that says otherwise.
-    """
-    product: ProductOut
-    # What earlier purchases were credited against the package, and the
-    # package's own price — remaining + credit — so the arithmetic a learner
-    # was shown stays reconstructable from the record.
-    credit_usd: str = "0.00"
-    package_usd: str = "0.00"
-    installment_usd: str
-    installments_required: int
-    installments_paid: int
-    total_usd: str
-    paid_usd: str
-    remaining_usd: str
-    next_installment: Optional[int] = None
-    next_due_at: Optional[str] = None
-    interval_days: int = 1
-    complete: bool
-    status: str
-    started_at: Optional[str] = None
 
 
 class EnrollmentOut(BaseModel):
@@ -652,46 +620,3 @@ class SiteAccessOut(BaseModel):
     is_admin: bool
     product: Optional[ProductOut] = None
     enrollment: Optional[EnrollmentOut] = None
-
-
-class PaymentPublicOut(BaseModel):
-    """What a learner may see of the deposit that settles their purchase."""
-    tx_hash: Optional[str] = None
-    amount: str
-    confirmations: int
-    final: bool
-
-
-class PurchaseOut(BaseModel):
-    id: str
-    product: Optional[ProductOut] = None
-    product_title: str
-    site: str
-    status: str
-    status_label: str
-    status_reason: str = ""
-    price_usd: str
-    currency: str
-    amount_due: str
-    token: str
-    network: str
-    network_label: str
-    environment: str
-    receiving_address: Optional[str] = None
-    created_at: UtcDateTime
-    expires_at: UtcDateTime
-    detected_at: Optional[UtcDateTime] = None
-    confirmed_at: Optional[UtcDateTime] = None
-    claimed_tx_hash: Optional[str] = None
-    payment: Optional[PaymentPublicOut] = None
-
-
-class CheckoutRequest(BaseModel):
-    # The product, by slug — and nothing else. Any price or amount a client
-    # adds is ignored by construction: the model has nowhere to put it.
-    model_config = ConfigDict(extra="ignore")
-    product: str = Field(min_length=1, max_length=64)
-
-
-class TxHashRequest(BaseModel):
-    tx_hash: str = Field(min_length=10, max_length=130)

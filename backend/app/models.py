@@ -50,9 +50,19 @@ class Base(DeclarativeBase):
     pass
 
 
+# Whether an administrator has let an account in. "approved" is the only value
+# that opens protected content; the application never sets it by itself.
+APPROVAL_STATES = ("pending", "approved", "rejected", "suspended")
+
+
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (UniqueConstraint("site", "email", name="uq_users_site_email"),)
+    __table_args__ = (
+        UniqueConstraint("site", "email", name="uq_users_site_email"),
+        CheckConstraint(
+            "approval_status IN (" + ", ".join(f"'{s}'" for s in APPROVAL_STATES) + ")",
+            name="ck_users_approval_status"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     # "all" for every account since migration 0005 (config.ACADEMY_SITE): one
@@ -90,6 +100,23 @@ class User(Base):
     # An administrator's note about the account: why it exists, who asked for
     # it. Never shown to the learner and never part of a learner response.
     admin_note: Mapped[str] = mapped_column(String(2000), default="", server_default="")
+    # Whether an administrator has let this account in. This is the gate for
+    # every protected route: a learner who is not "approved" is authenticated
+    # but holds nothing, whatever the browser believes. Administrators are
+    # exempt — their privileges never depend on learner approval.
+    #
+    # Nothing a learner can send changes this field: it is written only by the
+    # administrator routes, and every change is recorded in the audit log.
+    approval_status: Mapped[str] = mapped_column(
+        String(16), default="pending", server_default="pending", index=True)
+    approval_decided_at: Mapped[Optional[dt.datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True)
+    # The administrator who decided, by email, for the audit trail. A plain
+    # string rather than a foreign key so removing an old administrator never
+    # rewrites the history of decisions they made.
+    approval_decided_by: Mapped[str] = mapped_column(String(255), default="", server_default="")
+    # The administrator's own note. Shown to administrators, never to the learner.
+    approval_note: Mapped[str] = mapped_column(String(500), default="", server_default="")
 
     papers: Mapped[list["Paper"]] = relationship(
         back_populates="user", cascade="all, delete-orphan")
@@ -116,6 +143,16 @@ class User(Base):
     def can_open(self, site: str) -> bool:
         """True when this account opens that learning site."""
         return self.site in (site, "all")
+
+    @property
+    def is_approved(self) -> bool:
+        """Whether this account may reach protected content at all.
+
+        An administrator always may: their privileges are granted by their
+        role and never wait on learner approval. Everyone else needs an
+        administrator to have approved them.
+        """
+        return self.is_admin or self.approval_status == "approved"
 
     @property
     def is_locked(self) -> bool:
@@ -471,7 +508,7 @@ class EmailOutbox(Base):
 class ServiceStatus(Base):
     """The last run of each background job, for the administrators' dashboard.
 
-    One row per job: payment polling, the OKX configuration check, email
+    One row per job: sending email, and the hourly Cloudflare Worker check
     sending, reconciliation. "When did this last work, and what went wrong
     since" is the question an operator asks first.
     """
@@ -841,13 +878,31 @@ class Purchase(Base):
         Index("ix_purchases_match", "environment", "network", "receiving_address",
               "amount_due_micros"),
         Index("ix_purchases_status", "status", "created_at"),
+        # A webhook finds its purchase by the provider's order id: unique per
+        # environment, and partial so the crypto rail's empty references do
+        # not collide with each other.
+        Index("uq_purchases_provider_reference", "environment", "provider_reference", unique=True,
+              sqlite_where=text("provider_reference <> ''"),
+              postgresql_where=text("provider_reference <> ''")),
         Index("ix_purchases_user", "user_id", "created_at"),
         CheckConstraint(
             "status IN (" + ", ".join(f"'{s}'" for s in PURCHASE_STATES) + ")",
             name="ck_purchases_status"),
-        CheckConstraint("amount_due_micros > price_cents * 10000", name="ck_purchases_amount"),
-        CheckConstraint("amount_due_micros < price_cents * 10000 + 1000000",
+        # Historical. These three came in with revision 0013, when the academy
+        # still took payments, and they are kept so an existing database keeps
+        # validating: 'usdt_okx' rows carried an in-band identifier (price +
+        # 0.001 … price + 0.999) and hosted-rail rows carried the price exactly.
+        # Nothing writes this table any more, so they only ever hold for rows
+        # that are already there.
+        CheckConstraint("payment_method <> 'usdt_okx' "
+                        "OR amount_due_micros > price_cents * 10000",
+                        name="ck_purchases_amount"),
+        CheckConstraint("payment_method <> 'usdt_okx' "
+                        "OR amount_due_micros < price_cents * 10000 + 1000000",
                         name="ck_purchases_identifier_below_one"),
+        CheckConstraint("payment_method = 'usdt_okx' "
+                        "OR amount_due_micros = price_cents * 10000",
+                        name="ck_purchases_hosted_amount_is_price"),
         CheckConstraint("environment IN ('test', 'production')", name="ck_purchases_environment"),
     )
 
@@ -864,7 +919,7 @@ class Purchase(Base):
     currency: Mapped[str] = mapped_column(String(8), default="USD")
     payment_method: Mapped[str] = mapped_column(String(32), default="usdt_okx")
     token: Mapped[str] = mapped_column(String(16))
-    network: Mapped[str] = mapped_column(String(32))            # OKX chain name, e.g. USDT-TRC20
+    network: Mapped[str] = mapped_column(String(32))            # historical: the chain name
     receiving_address: Mapped[str] = mapped_column(String(128))
     amount_due_micros: Mapped[int] = mapped_column(BigInteger)
     environment: Mapped[str] = mapped_column(String(16))
@@ -873,6 +928,11 @@ class Purchase(Base):
     # A transaction hash the learner typed in. Only ever a hint for finding
     # the deposit faster and for an administrator's review — never proof.
     claimed_tx_hash: Mapped[str] = mapped_column(String(128), default="")
+    # Historical, from revision 0013: the payment provider's order id and its
+    # hosted page. Empty on every row a fresh installation would have, because
+    # nothing writes this table any more.
+    provider_reference: Mapped[str] = mapped_column(String(64), default="")
+    checkout_url: Mapped[str] = mapped_column(String(512), default="")
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
     detected_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -910,7 +970,8 @@ class PaymentAmountSlot(Base):
 class Payment(Base):
     """A deposit as the payment provider reported it — never as a browser did.
 
-    Every USDT deposit OKX reports to the academy's account is recorded, once
+    Historical. When the academy took payments, every deposit the provider
+    reported was recorded here, once
     (unique per provider deposit id), and kept up to date as its
     confirmations grow. `purchase_id` is set when — and only when — this
     deposit settles that purchase; the partial unique indexes make it
@@ -940,13 +1001,13 @@ class Payment(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     environment: Mapped[str] = mapped_column(String(16))
-    provider: Mapped[str] = mapped_column(String(16))             # okx | simulated
-    provider_ref: Mapped[str] = mapped_column(String(64))         # OKX depId
+    provider: Mapped[str] = mapped_column(String(16))             # historical: which provider
+    provider_ref: Mapped[str] = mapped_column(String(64))         # historical: its deposit id
     tx_hash: Mapped[str] = mapped_column(String(128), default="")
     token: Mapped[str] = mapped_column(String(16))
     network: Mapped[str] = mapped_column(String(32))
     to_address: Mapped[str] = mapped_column(String(128), default="")
-    # OKX reports a sender only for internal transfers (masked email/phone).
+    # A sender, which the provider reported only for internal transfers.
     from_ref: Mapped[str] = mapped_column(String(255), default="")
     is_onchain: Mapped[bool] = mapped_column(Boolean, default=True)
     amount_micros: Mapped[int] = mapped_column(BigInteger)
@@ -1007,7 +1068,7 @@ class PaymentReview(Base):
 class TestDeposit(Base):
     """Deposits for the SIMULATED provider — the test environment only.
 
-    Shaped like an OKX deposit-history record. The simulated provider reads
+    Historical, shaped like a provider's deposit-history record. It reads
     this table; it refuses to exist when PAYMENT_ENVIRONMENT=production, so a
     row here can never become a production payment.
     """

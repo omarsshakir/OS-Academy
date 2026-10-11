@@ -23,9 +23,7 @@ from .test_api import (  # noqa: F401  (fixtures first: they point the app at th
     ADMIN, ENGLISH_LEARNER, KURDISH_LEARNER, STUDENT, TURKISH_LEARNER, _seed, auth, client,
     signin, user_id,
 )
-from .test_payments import (  # noqa: F401,E402  (payments on, and the payment helpers)
-    _payments_on, buyer, checkout, deposit, poll, purchase_row,
-)
+from .helpers import buyer  # noqa: F401
 
 import pytest  # noqa: E402
 from sqlalchemy import func, select  # noqa: E402
@@ -121,97 +119,14 @@ def test_the_technology_courses_are_one_programme_and_granted_together(client):
     client.cookies.clear()
 
 
-def test_a_granted_learner_is_told_the_course_by_its_public_name(client):
-    uid, _ = buyer(client, "programming")
-    boss = admin(client)
-    assert grant(client, boss, uid, "aigopath", "Staff scholarship.").status_code == 201
-    with SessionLocal() as db:
-        address = db.get(User, uid).email
-        sent = db.scalar(select(EmailOutbox).where(EmailOutbox.kind == "enrollment_granted",
-                                                   EmailOutbox.to_address == address))
-    assert sent is not None
-    assert sent.subject == "OS Academy Technology is now available"
-    assert "AIGoPath" not in sent.subject + sent.body_text, "the internal product name stays internal"
-    assert "Staff scholarship" not in sent.body_text, "the administrator's note is never sent to the learner"
-    client.cookies.clear()
-
-
-def test_a_grant_is_checked_before_anything_is_written(client):
-    uid, _ = buyer(client, "english")
-    boss = admin(client)
-    assert grant(client, boss, 10_000_000, "englishpath").status_code == 404
-    assert grant(client, boss, uid, "no-such-course").status_code == 404
-    assert grant(client, boss, user_id(ADMIN), "englishpath").status_code == 422
-    with SessionLocal() as db:
-        db.scalar(select(Product).where(Product.slug == "kurdishpath")).status = "inactive"
-        db.commit()
-    try:
-        withdrawn = grant(client, boss, uid, "kurdishpath")
-        assert withdrawn.status_code == 422 and "not available" in withdrawn.json()["detail"]
-    finally:
-        with SessionLocal() as db:
-            db.scalar(select(Product).where(Product.slug == "kurdishpath")).status = "active"
-            db.commit()
-    assert enrollment_rows(uid, "kurdishpath") == []
-    client.cookies.clear()
-
-
-# ------------------------------------------------------- payments + grants --
-def test_a_learner_pays_for_another_course_on_the_account_they_have(client):
-    uid, token = buyer(client, "programming")
-    boss = admin(client)
-    assert grant(client, boss, uid, "turkishpath").status_code == 201
-    client.cookies.clear()
-    p = checkout(client, token, "english")               # bought from the course's own site
-    deposit(p["amount_due"])
-    poll()
-    assert purchase_row(p["id"]).status == "confirmed"
-    with SessionLocal() as db:
-        assert db.scalar(select(func.count(User.id)).where(User.email == db.get(User, uid).email)) == 1
-    mine = {e["product"]["slug"]: e["source"] for e in client.get(
-        "/api/programming/commerce/enrollments", headers=auth(token)).json()}
-    assert mine == {"turkishpath": "admin_granted", "englishpath": "purchase"}
-    client.cookies.clear()
-
-
-def test_a_grant_and_a_payment_for_one_course_leave_one_enrollment(client):
-    uid, token = buyer(client, "english")
-    p = checkout(client, token, "english")
-    boss = admin(client)
-    assert grant(client, boss, uid, "englishpath", "Scholarship while the payment clears.").status_code == 201
-    deposit(p["amount_due"])
-    poll()
-    assert purchase_row(p["id"]).status == "confirmed", "the payment is recorded, not lost"
-    rows = enrollment_rows(uid, "englishpath")
-    assert len(rows) == 1 and rows[0].status == "active"
-    # The administrator sees both: the course, and the purchase on the account.
-    detail = client.get(f"{ACADEMY}/users/{uid}", headers=auth(boss)).json()
-    assert [e["course"]["slug"] for e in detail["enrollments"]] == ["englishpath"]
-    assert [row["id"] for row in detail["purchases"]] == [p["id"]]
-    client.cookies.clear()
-
-
-def test_a_payment_that_does_not_verify_opens_nothing(client):
-    uid, token = buyer(client, "english")
-    p = checkout(client, token, "english")
-    deposit("1.00")                                       # not the amount due
-    poll()
-    assert purchase_row(p["id"]).status == "pending"
-    assert enrollment_rows(uid, "englishpath") == []
-    client.cookies.clear()
-
-
-# --------------------------------------------------- the administrator view --
 def test_the_user_list_is_paginated_searchable_and_carries_no_secrets(client):
+    from .helpers import make_account
     tag = secrets.token_hex(3)
     made = []
     for n in range(3):
-        email = f"roster.{tag}.{n}@academy-qa.com"
-        r = client.post("/api/programming/auth/register", json={
-            "full_name": f"Roster {tag} {n}", "email": email, "password": "Roster-Password-5!q",
-            "password_confirmation": "Roster-Password-5!q", "accept_terms": True})
-        assert r.status_code == 201, r.text
-        made.append(r.json()["user"]["id"])
+        user_id, _email = make_account(name=f"Roster {tag} {n}")
+        made.append(user_id)
+    # The search below matches on the name, which is what carries the tag.
     client.cookies.clear()
     boss = admin(client)
 
@@ -237,28 +152,6 @@ def test_the_user_list_is_paginated_searchable_and_carries_no_secrets(client):
     text = first.text.lower() + client.get(f"{ACADEMY}/users/{made[0]}", headers=auth(boss)).text.lower()
     for secret in ("password_hash", "$argon2", "token_hash", "refresh"):
         assert secret not in text, secret
-    client.cookies.clear()
-
-
-def test_a_users_page_shows_every_course_its_source_and_who_granted_it(client):
-    uid, token = buyer(client, "programming")
-    boss = admin(client)
-    assert grant(client, boss, uid, "aigopath", "Staff training.").status_code == 201
-    client.cookies.clear()
-    p = checkout(client, token, "turkish")
-    deposit(p["amount_due"])
-    poll()
-    client.put("/api/programming/progress", headers=auth(token), json={
-        "data": {"algopath-progress-v1": "{}"}, "base_revision": None})
-    boss = admin(client)
-    detail = client.get(f"{ACADEMY}/users/{uid}", headers=auth(boss)).json()
-    rows = {e["course"]["slug"]: e for e in detail["enrollments"]}
-    assert rows["aigopath"]["source"] == "admin_granted"
-    assert rows["aigopath"]["granted_by"] == ADMIN[1] and rows["aigopath"]["reason"] == "Staff training."
-    assert rows["turkishpath"]["source"] == "purchase" and rows["turkishpath"]["purchase"]["id"] == p["id"]
-    assert detail["account"]["academy_wide"] is True
-    assert [row["platform"] for row in detail["progress"]] == ["programming"]
-    assert client.get(f"{ACADEMY}/users/99999999", headers=auth(boss)).status_code == 404
     client.cookies.clear()
 
 

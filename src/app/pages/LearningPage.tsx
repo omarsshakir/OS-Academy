@@ -6,9 +6,8 @@ import {
 import { useAccount } from '@/shared/auth/AuthProvider';
 import type { Enrollment } from '@/shared/commerce/api';
 import {
-  enrollmentFor, enrollmentOrigin, useMyEnrollments, useMyInstallmentPlans,
+  enrollmentFor, enrollmentOrigin, useMyEnrollments,
 } from '@/shared/commerce/enrollments';
-import { formatUsd, type InstallmentPlan } from '@/shared/commerce/api';
 import { ProgressBar, ProgressRing } from '@/shared/components/Progress';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/components/States';
 import {
@@ -96,7 +95,6 @@ export default function LearningPage() {
   useDocumentTitle('My Learning');
   const account = useAccount();
   const mine = useMyEnrollments();
-  const { plans } = useMyInstallmentPlans();
   const summaries = usePlatformSummaries();
   const sync = useProgressSync();
   const version = useStorageVersion();
@@ -279,10 +277,6 @@ export default function LearningPage() {
           </div>
         </section>
       )}
-
-      {plans.filter((plan) => !plan.complete).map((plan) => (
-        <PackagePlan key={plan.product.slug} plan={plan} />
-      ))}
 
       {upcoming.length > 0 && (
         <section className="mb-6" aria-labelledby="upcoming-courses">
@@ -470,62 +464,6 @@ function CourseCard({ course, enrollment, summary, version }: {
         )}
       </div>
     </article>
-  );
-}
-
-/**
- * A package being paid for in instalments, and how far along it is.
- *
- * Shown only while the plan is unfinished, because a finished one has opened
- * its courses and they speak for themselves. It is deliberately explicit that
- * nothing is open yet: a learner who has sent four payments should be able to
- * see exactly what they have committed to, what is left, and why the courses
- * are not there — rather than wondering where their money went.
- */
-function PackagePlan({ plan }: { plan: InstallmentPlan }) {
-  const courses = plan.product.courses ?? [];
-  const percent = Math.round((plan.installments_paid / plan.installments_required) * 100);
-  return (
-    <section className="mb-6" aria-labelledby={`plan-${plan.product.slug}`}>
-      <h2 id={`plan-${plan.product.slug}`} className="ac-learn__title">Your enrolment</h2>
-      <article className="os-card os-card--pad ac-plan" data-testid={`plan-${plan.product.slug}`}>
-        <div className="ac-plan__head">
-          <div>
-            <h3 className="ac-plan__name">{plan.product.title}</h3>
-            <p className="ac-plan__meta">
-              {courses.length} courses · {formatUsd(plan.total_usd)} ·{' '}
-              {formatUsd(plan.installment_usd)} &times; {plan.installments_required} payments
-            </p>
-          </div>
-          <span className="os-badge os-badge--muted">
-            {plan.installments_paid} of {plan.installments_required} paid
-          </span>
-        </div>
-        <div className="ac-plan__bar">
-          <span className="ac-plan__fill" style={{ width: `${percent}%` }} />
-        </div>
-        <dl className="ac-plan__figures">
-          {/* What earlier purchases were worth against the package, when there
-              were any: it explains why this plan's total is what it is. */}
-          {Number.parseFloat(plan.credit_usd) > 0 && (
-            <div><dt>Credited</dt><dd>&minus;{formatUsd(plan.credit_usd)}</dd></div>
-          )}
-          <div><dt>Verified</dt><dd>{formatUsd(plan.paid_usd)}</dd></div>
-          <div><dt>Remaining</dt><dd>{formatUsd(plan.remaining_usd)}</dd></div>
-          {plan.next_installment !== null && (
-            <div><dt>Next payment</dt><dd>{formatUsd(plan.installment_usd)}</dd></div>
-          )}
-        </dl>
-        <p className="os-hint">
-          Your enrolment covers all {courses.length} courses. They open once the whole{' '}
-          {formatUsd(plan.total_usd)} has been verified — {formatUsd(plan.remaining_usd)} to go.
-          Each payment is sent by you; nothing is charged automatically.
-        </p>
-        <Link to={`/checkout/${plan.product.slug}`} className="os-btn os-btn--primary os-btn--sm">
-          Make the next payment
-        </Link>
-      </article>
-    </section>
   );
 }
 

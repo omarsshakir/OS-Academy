@@ -1,4 +1,4 @@
-# OS Academy — health check: application, database, worker, OKX, SMTP, Cloudflare.
+# OS Academy — health check: application, database, worker, SMTP, Cloudflare.
 # Exits 1 when degraded and 2 when unavailable, which fails this unit. Point
 # OnFailure= at something that alerts a person (e.g. a unit that sends mail).
 [Unit]

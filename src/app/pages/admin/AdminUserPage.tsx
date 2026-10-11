@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  AlertTriangle, ArrowLeft, Check, CheckCircle2, ClipboardX, Copy, KeyRound, Lock, Pencil,
-  ShieldCheck, Trash2, Unlock, UserMinus, UserPlus,
+  AlertTriangle, ArrowLeft, Check, CheckCircle2, ClipboardX, Copy, KeyRound, Lock, Mail, Pencil,
+  Trash2, Unlock, UserMinus, UserPlus,
 } from 'lucide-react';
 import {
   adminApi, type AccountChanges, type AdminEnrollment, type AdminProduct, type AdminUserDetail,
@@ -115,6 +115,15 @@ function UserDetail({ userId }: { userId: number }) {
           <div><dt>Created</dt><dd>{formatWhen(account.created_at)} · {account.signup_source === 'self' ? 'signed up' : 'by an administrator'}</dd></div>
           <div><dt>Last sign-in</dt><dd>{formatWhen(account.last_login_at)}</dd></div>
           <div><dt>Password</dt><dd>{account.must_change_password ? 'Must be changed at next sign-in' : 'Set by the account'}</dd></div>
+          {account.approval_status !== 'approved' && (
+            <div>
+              <dt>Standing</dt>
+              <dd>
+                <span className="os-badge os-badge--warning">{account.approval_status}</span>
+                {' '}from the old sign-up flow — this account reaches nothing until it is restored.
+              </dd>
+            </div>
+          )}
         </dl>
         {account.admin_note && (
           <p className="adm-note-box" aria-label="Administrator's note">{account.admin_note}</p>
@@ -155,12 +164,28 @@ function UserDetail({ userId }: { userId: number }) {
               <UserPlus size={15} aria-hidden /> Reactivate
             </button>
           )}
+          {account.approval_status !== 'approved' && (
+            <button type="button" className="os-btn os-btn--outline os-btn--sm" disabled={busy}
+              data-testid="restore-access"
+              onClick={() => void run(() => adminApi.restoreAccess(account.id),
+                'The account can reach its courses again.')}>
+              <CheckCircle2 size={15} aria-hidden /> Restore access
+            </button>
+          )}
+          <button type="button" className="os-btn os-btn--outline os-btn--sm" disabled={busy}
+            data-testid="send-setup-link"
+            onClick={() => void run(() => adminApi.sendSetupLink(account.id),
+              'A link for setting a password has been sent.')}>
+            <Mail size={15} aria-hidden /> Send a setup link
+          </button>
           <button type="button" className="os-btn os-btn--ghost os-btn--sm" onClick={() => { setNotice(null); setDialog('delete'); }}>
             <Trash2 size={15} aria-hidden /> Delete permanently
           </button>
         </div>
         <p className="os-hint mt-3">
-          Deactivating keeps everything and closes the door; deleting removes the account itself. Both are recorded.
+          Deactivating keeps everything and closes the door — the account cannot sign in until it is
+          reactivated, and its courses, progress and examination history are untouched. Deleting
+          removes the account itself. Both are recorded.
         </p>
       </section>
 
@@ -201,7 +226,6 @@ function UserDetail({ userId }: { userId: number }) {
         <section className="os-card os-card--pad" aria-labelledby="purchases-title">
           <div className="os-card__head">
             <h2 id="purchases-title" className="os-card__title">Purchases</h2>
-            <Link to="/admin/payments" className="os-btn os-btn--ghost os-btn--sm"><ShieldCheck size={14} aria-hidden /> Payments</Link>
           </div>
           {data.purchases.length === 0 ? <p className="os-hint">No purchases.</p> : (
             <Table head={['Purchase', 'Course', 'Status', 'Price', 'Created']} caption="Purchases">

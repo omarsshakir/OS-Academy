@@ -32,19 +32,15 @@ PASSWORD = "Course-Learner-Pass-9!x"
 
 
 @pytest.fixture(autouse=True)
-def _limits(monkeypatch):
-    monkeypatch.setattr(settings, "SIGNUP_LIMIT", 1000)
+def _limits():
     per_account.reset()
 
 
 def new_learner(client, site: str) -> tuple[str, str]:
-    """A self-registered learner: an account, but no course."""
-    email = f"buyer.{secrets.token_hex(4)}@courses-qa.com"
-    r = client.post(f"/api/{site}/auth/register", json={
-        "full_name": "Course Buyer", "email": email, "password": PASSWORD,
-        "password_confirmation": PASSWORD, "accept_terms": True})
-    assert r.status_code == 201, r.text
-    return email, r.json()["access_token"]
+    """An account the administrator made, holding no course yet."""
+    from .helpers import make_account, token_for
+    _user_id, email = make_account(name="Course Student")
+    return email, token_for(client, email, site)
 
 
 def user_by_email(email: str, site: str) -> User:
@@ -94,15 +90,6 @@ def test_each_technology_course_is_sold_on_its_own_at_its_own_price(client):
     assert "receiving_address" not in r.text
 
 
-def test_the_bundle_costs_3000_in_ten_daily_payments_and_the_languages_are_300(client):
-    products = {p["slug"]: p for p in client.get("/api/commerce/products").json()["products"]}
-    assert products["aigopath"]["price_usd"] == "3000.00"
-    assert products["aigopath"]["title"] == "Full Technology Courses"
-    # Ten payments of $300, one a day — and they add up to the price.
-    terms = products["aigopath"]["installment_terms"]
-    assert terms == {"installment_usd": "300.00", "installments": 10, "interval_days": 1}, terms
-    for slug in ("turkishpath", "englishpath", "kurdishpath"):
-        assert products[slug]["price_usd"] == "300.00", f"{slug} price changed"
 
 
 def test_a_product_opens_exactly_the_courses_it_names(client):
@@ -208,13 +195,6 @@ def test_a_new_learner_is_sent_to_buy_the_course(client):
     client.cookies.clear()
 
 
-def test_a_new_learner_keeps_the_rest_of_their_account(client):
-    _, token = new_learner(client, "english")
-    # Their account itself works: profile, progress, purchases.
-    assert client.get("/api/english/auth/me", headers=auth(token)).status_code == 200
-    assert client.get("/api/english/progress", headers=auth(token)).status_code == 200
-    assert client.get("/api/english/commerce/purchases", headers=auth(token)).json() == []
-    client.cookies.clear()
 
 
 def test_a_new_aigopath_learner_cannot_use_the_exam_hall(client):
@@ -282,18 +262,6 @@ def test_granting_twice_leaves_one_enrollment(client):
     client.cookies.clear()
 
 
-def test_a_test_payment_enrollment_never_opens_a_production_course(client, monkeypatch):
-    email, _ = new_learner(client, "english")
-    user = user_by_email(email, "english")
-    with SessionLocal() as db:
-        product = db.scalar(select(Product).where(Product.slug == "englishpath"))
-        grant(db, user=db.get(User, user.id), product=product, source="purchase",
-              reason="bought in test", actor_label="test", environment="test")
-        db.commit()
-        assert has_site_access(db, db.get(User, user.id), "english")
-        monkeypatch.setattr(settings, "PAYMENT_ENVIRONMENT", "production")
-        assert not has_site_access(db, db.get(User, user.id), "english")
-    client.cookies.clear()
 
 
 # -------------------------------------------------------- administrators --

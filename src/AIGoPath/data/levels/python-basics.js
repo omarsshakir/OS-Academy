@@ -2698,7 +2698,7 @@ Python-is-fun-to-learn`,
     tag: "Question • String Methods",
     description: "Search a string and count matches",
     concepts: ["find()","count()","string search"],
-    codeExample: `email = "omar@algopath.com"
+    codeExample: `email = "omar@example.com"
 at_pos = email.find("@")
 dot_count = email.count(".")
 

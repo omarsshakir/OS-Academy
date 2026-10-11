@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight, BarChart3, BookOpenCheck, ClipboardCheck, Compass, CreditCard, GraduationCap, Hammer,
+  ArrowRight, BarChart3, BookOpenCheck, ClipboardCheck, Compass, GraduationCap, Hammer, KeyRound,
   Languages, Layers3, PlayCircle, Sparkles, UserPlus,
 } from 'lucide-react';
 import turkishCatalog from '@/generated/turkish-catalog.json';
@@ -30,8 +30,8 @@ export function SectionHead({ id, eyebrow, title, children, align = 'left' }: {
 /* ------------------------------------------------------------------------ */
 
 const STEPS = [
-  { icon: Compass, title: 'Choose a course', text: 'Explore the academy and find the skill you want to learn — every course page shows its curriculum, level and price.' },
-  { icon: UserPlus, title: 'Enroll', text: 'Create your account and complete enrollment. Your course opens as soon as your payment is verified.' },
+  { icon: Compass, title: 'Choose a course', text: 'Explore the academy and find the skill you want to learn — every course page shows its curriculum and level.' },
+  { icon: UserPlus, title: 'Get your account', text: 'Your teacher creates your account and gives you the courses you will study, then emails you a link to choose your password.' },
   { icon: BookOpenCheck, title: 'Learn', text: 'Follow structured lessons, hands-on exercises, projects and assessments, at your own pace.' },
   { icon: GraduationCap, title: 'Master', text: 'Track your progress in My Learning, test yourself, and complete the course level by level.' },
 ];
@@ -55,9 +55,8 @@ export function HowItWorks() {
 export function EnrollmentJourney() {
   const stages = [
     { icon: Compass, label: 'Choose a course' },
-    { icon: UserPlus, label: 'Create your account' },
-    { icon: CreditCard, label: 'Pay once' },
-    { icon: ClipboardCheck, label: 'Payment verified' },
+    { icon: UserPlus, label: 'Your teacher makes your account' },
+    { icon: KeyRound, label: 'Choose your password' },
     { icon: PlayCircle, label: 'Start learning' },
   ];
   return (

@@ -81,8 +81,37 @@ def check_site(site: str) -> str:
     return site
 
 
+# What a learner is told about their own account. Deliberately the
+# same for rejected and suspended: neither needs to know which, and an
+# administrator's reasoning is never shown to the account it is about.
+APPROVAL_MESSAGES = {
+    "pending": ("Your account has been created successfully and is awaiting administrator "
+                "approval. You will receive access once your account is approved."),
+    "rejected": ("This account does not have access to OS Academy. If you believe this is a "
+                 "mistake, contact the academy."),
+    "suspended": ("This account does not have access to OS Academy. If you believe this is a "
+                  "mistake, contact the academy."),
+}
+UNAPPROVED = APPROVAL_MESSAGES["rejected"]
+
+
+def _require_approved(user: User) -> None:
+    """The gate. An administrator passes; everyone else needs approval.
+
+    403, not 401: the account is authenticated and its session is valid, so
+    signing in again would change nothing. A 401 would also make the browser
+    discard the session, and a pending learner would never see why.
+    """
+    if user.is_approved:
+        return
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail=APPROVAL_MESSAGES.get(user.approval_status, UNAPPROVED))
+
+
 def _authenticate(site: str, request: Request,
-                  creds: Optional[HTTPAuthorizationCredentials], db: Session) -> User:
+                  creds: Optional[HTTPAuthorizationCredentials], db: Session,
+                  *, require_approval: bool = True) -> User:
     if creds is None or not creds.credentials:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -117,6 +146,12 @@ def _authenticate(site: str, request: Request,
         # than waiting for the access token to expire.
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
                             detail="This account is no longer active.")
+    # Approval is checked here, in the one place every authenticated route
+    # passes through, so no route can forget it. The few routes that must work
+    # for an unapproved account (reading its own status, signing out, changing
+    # its own password) ask with require_approval=False.
+    if require_approval:
+        _require_approved(user)
     request.state.user = user
     return user
 
@@ -129,6 +164,21 @@ def get_current_user(
 ) -> User:
     """The signed-in account of the site named in the path (/api/{site}/…)."""
     return _authenticate(check_site(site), request, creds, db)
+
+
+def get_account(
+    site: str,
+    request: Request,
+    creds: Optional[HTTPAuthorizationCredentials] = Depends(bearer),
+    db: Session = Depends(get_db),
+) -> User:
+    """The signed-in account whatever its approval status.
+
+    Only for routes about the account itself: reading its own status so the
+    pending message can be shown, signing out, and changing its own password.
+    It opens nothing protected, and it cannot change the account's status.
+    """
+    return _authenticate(check_site(site), request, creds, db, require_approval=False)
 
 
 COURSE_LOCKED = "This course is not part of your account yet."

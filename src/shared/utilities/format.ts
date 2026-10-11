@@ -54,7 +54,7 @@ export function formatNumber(n: number): string {
   return n.toLocaleString('en-US');
 }
 
-/** Initials for an avatar: "Omar Shakr" -> "OS", "omar@x.com" -> "O". */
+/** Initials for an avatar: "Ada Lovelace" -> "AL", "ada@example.com" -> "A". */
 export function initials(nameOrEmail: string): string {
   const base = nameOrEmail.includes('@') ? nameOrEmail.split('@')[0] : nameOrEmail;
   const words = base.trim().split(/[\s._-]+/).filter(Boolean);

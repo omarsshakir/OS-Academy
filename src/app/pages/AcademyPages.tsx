@@ -3,8 +3,6 @@ import { ArrowRight, Code2, Headphones, LineChart, Repeat, ScrollText, TerminalS
 import { useDocumentTitle } from '@/shared/utilities/hooks';
 import { COURSE_BY_SLUG, TECHNOLOGY_COURSES, type Course } from '@/shared/courses/catalog';
 import { CourseVisual, accentStyle, levelRange } from '@/shared/courses/components';
-import { useCatalogue } from '@/shared/courses/useCatalogue';
-import { LEGAL_ROOT, legalPath } from '@/shared/legal/registry';
 import {
   EnrollmentJourney, FinalCta, HowItWorks, LearningLevels, SectionHead, WhyAcademy,
 } from '@/app/academy/sections';
@@ -30,8 +28,6 @@ function PageHero({ eyebrow, title, lead }: { eyebrow: string; title: string; le
 
 export function HowItWorksPage() {
   useDocumentTitle('How it works');
-  const { catalogue } = useCatalogue();
-  const payments = catalogue?.payments;
   return (
     <main id="os-main" tabIndex={-1} className="outline-none">
       <PageHero
@@ -49,23 +45,16 @@ export function HowItWorksPage() {
       <section className="ac-section ac-section--tint" aria-labelledby="enrol-title">
         <div className="os-container ac-prose-grid">
           <SectionHead id="enrol-title" eyebrow="Enrollment" title="Enrolling in a course">
-            Every course page shows the curriculum and the price before you commit.
+            Every course page shows the curriculum before you start.
           </SectionHead>
           <div>
             <EnrollmentJourney />
             <ul className="ac-ticks mt-6">
-              <li>Create your account on the course&apos;s own sign-up page, and confirm your email address.</li>
-              <li>Pay once for the full course. Payment instructions, with the exact amount to send, are shown at checkout.</li>
-              {payments && <li>Courses are paid in {payments.token} on the {payments.network_label} network.</li>}
-              <li>Your course opens as soon as the payment is verified on our side — you can close the page while it is checked.</li>
+              <li>Your teacher creates your account and gives you the courses you will study.</li>
+              <li>You are emailed a link to choose your own password, then you sign in.</li>
+              <li>Your courses are waiting in My Learning — there is nothing to pay.</li>
               <li>One technology enrollment opens every technology course.</li>
             </ul>
-            <p className="os-hint mt-4">
-              <Link className="os-link" to={legalPath('terms')}>Terms of Service</Link> ·{' '}
-              <Link className="os-link" to={legalPath('payments')}>Payments &amp; Refunds</Link> ·{' '}
-              <Link className="os-link" to={legalPath('courses')}>Course &amp; Enrollment</Link> ·{' '}
-              <Link className="os-link" to={LEGAL_ROOT}>Legal Center</Link>
-            </p>
           </div>
         </div>
       </section>

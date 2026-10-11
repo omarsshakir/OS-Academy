@@ -57,7 +57,7 @@ const SITES = ['programming', 'turkish', 'kurdish', 'english'];
 // Learners see public names; the original product names stay internal.
 const INTERNAL_NAMES = /AIGoPath|TurkishPath|KurdishPath|EnglishPath/;
 const COURSE_PAGE_SECTIONS = ['Course overview', 'Who this course is for', 'Prerequisites', "What you'll learn",
-  'Course structure', 'Enroll now', 'I already have an account'];
+  'Course structure', 'How you get this course', 'Sign in'];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 if (!fs.existsSync(path.join(ROOT, 'dist', 'index.html'))) {
@@ -114,16 +114,10 @@ const serverEnv = {
   ALGOPATH_SERVE_STATIC: '1',
   ALGOPATH_STATIC_ROOT: path.join(ROOT, 'dist'),
   ALGOPATH_LOGIN_RATE_LIMIT: '500',
-  ALGOPATH_SIGNUP_LIMIT: '100',
   // The developer's own backend/.env stays out of the run.
   ALGOPATH_DOTENV: '0',
   // Payments in the TEST environment only: the simulated provider, a receiving
   // "address" that is plainly not a wallet, and email written to a folder.
-  PAYMENTS_ENABLED: '1',
-  PAYMENT_ENVIRONMENT: 'test',
-  PAYMENT_PROVIDER: 'simulated',
-  PAYMENT_RECEIVING_ADDRESS: 'TEST-ONLY-E2E-ADDRESS-NOT-A-WALLET',
-  PAYMENT_POLL_INTERVAL_S: '5',
   ALGOPATH_IN_PROCESS_WORKER: '1',
   ALGOPATH_SMTP_HOST: '',
   ALGOPATH_EMAIL_OUTBOX_DIR: path.join(TMP, 'outbox'),
@@ -172,26 +166,42 @@ english_id = old_account("english", legacy["password"], now - dt.timedelta(days=
                          now - dt.timedelta(days=1))
 turkish_id = old_account("turkish", secrets.token_urlsafe(24), now - dt.timedelta(days=120),
                          now - dt.timedelta(days=30))
-paid = Purchase(public_id="OSA-E2ELEGACY1", user_id=english_id, buyer_site="english",
-                buyer_email=legacy["email"], product_id=product["englishpath"].id,
-                product_title=product["englishpath"].title, price_cents=30000, currency="USD",
-                token=settings.PAYMENT_TOKEN, network=settings.PAYMENT_NETWORK,
-                receiving_address=settings.PAYMENT_RECEIVING_ADDRESS,
-                amount_due_micros=300_137_000, environment="test", status="confirmed",
-                created_at=now - dt.timedelta(days=60), confirmed_at=now - dt.timedelta(days=60),
-                expires_at=now - dt.timedelta(days=59))
-db.add(paid)
+# Written column by column, for the same reason the accounts above are: the
+# schema is still at 0004, so the current Purchase model carries columns this
+# table does not have yet. Later migrations add them.
+db.execute(text("""
+    INSERT INTO purchases (public_id, user_id, buyer_site, buyer_email, buyer_name,
+                           product_id, product_title, price_cents, currency,
+                           payment_method, token, network,
+                           receiving_address, amount_due_micros, environment, status,
+                           status_reason, claimed_tx_hash,
+                           created_at, confirmed_at, expires_at, updated_at)
+    VALUES (:public_id, :user_id, 'english', :email, '',
+            :product_id, :title, 30000, 'USD',
+            'usdt_okx', :token, :network, :address, 300137000, 'test', 'confirmed', '', '',
+            :created, :confirmed, :expires, :created)"""),
+    {"public_id": "OSA-E2ELEGACY1", "user_id": english_id, "email": legacy["email"],
+     "product_id": product["englishpath"].id, "title": product["englishpath"].title,
+     # Literals, not settings: the payment system is gone, but these columns
+     # remain as history and migration 0005 is still worth exercising.
+     "token": "USDT", "network": "TRC20",
+     "address": "TEST-ONLY-E2E-ADDRESS-NOT-A-WALLET",
+     "created": now - dt.timedelta(days=60), "confirmed": now - dt.timedelta(days=60),
+     "expires": now - dt.timedelta(days=59)})
 db.flush()
+_paid_id, _paid_token, _paid_network, _paid_address, _paid_amount = db.execute(text(
+    "SELECT id, token, network, receiving_address, amount_due_micros FROM purchases "
+    "WHERE public_id = 'OSA-E2ELEGACY1'")).one()
 # The deposit that paid for it, final long ago, as the payment worker records one.
 db.add(Payment(environment="test", provider="simulated", provider_ref="e2e-legacy-deposit",
-               tx_hash="e2e" + "0" * 61, token=paid.token, network=paid.network,
-               to_address=paid.receiving_address, amount_micros=paid.amount_due_micros,
+               tx_hash="e2e" + "0" * 61, token=_paid_token, network=_paid_network,
+               to_address=_paid_address, amount_micros=_paid_amount,
                provider_state="2", confirmations=20, provider_ts=now - dt.timedelta(days=60),
                first_seen_at=now - dt.timedelta(days=60), final_at=now - dt.timedelta(days=60),
-               purchase_id=paid.id, match_status="matched"))
+               purchase_id=_paid_id, match_status="matched"))
 db.add_all([
-    CourseEnrollment(user_id=english_id, product_id=product["englishpath"].id, source="purchase",
-                     status="active", purchase_id=paid.id, environment="test",
+    CourseEnrollment(user_id=english_id, product_id=product["englishpath"].id, source="admin_granted",
+                     status="active", purchase_id=_paid_id, environment="test",
                      reason="Payment confirmed.", enrolled_at=now - dt.timedelta(days=60)),
     CourseEnrollment(user_id=turkish_id, product_id=product["turkishpath"].id, source="admin_granted",
                      status="active", reason="Granted before accounts were academy-wide.",
@@ -207,6 +217,15 @@ db.close()
 # ---- the upgrade: migration 0005 and anything after it --------------------
 create_all()
 db = SessionLocal()
+# The two accounts seeded at revision 0004 predate administrator approval.
+# Migration 0014 grandfathers such accounts; this harness brings the schema up
+# with create_all() rather than a full alembic run, so it does the same thing
+# explicitly. Approving them is the point: a learner who already held a course
+# must not be locked out by a policy added later.
+db.execute(text("UPDATE users SET approval_status = 'approved', "
+                "approval_decided_by = 'e2e: grandfathered' "
+                "WHERE approval_status <> 'approved'"))
+db.commit()
 for account in json.loads(os.environ["E2E_ACCOUNTS"]):
     # Every account is academy-wide; a learner is enrolled in its courses, as
     # an administrator's grant would. The buying journey below uses a brand-new
@@ -214,6 +233,13 @@ for account in json.loads(os.environ["E2E_ACCOUNTS"]):
     user = User(site="all", email=account["email"], email_display=account["email"],
                 full_name="E2E " + account["role"].title(), role=account["role"],
                 password_hash=hash_password(account["password"]),
+                # An administrator made these, so they are approved: the queue
+                # is for visitors who sign themselves up. The legacy account
+                # above is seeded at revision 0004, before this column existed,
+                # and migration 0014 grandfathers it -- which exercises that
+                # path for real.
+                approval_status="approved",
+                approval_decided_by="e2e seed",
                 must_change_password=bool(account.get("mustChangePassword")))
     db.add(user)
     db.flush()
@@ -418,6 +444,29 @@ async function apiToken(key) {
   return (await response.json()).access_token;
 }
 
+/**
+ * Creates a student the way the administrator's console does, and returns what
+ * the reply says about the onboarding email.
+ *
+ * `password` set means the teacher is handing the password over themselves;
+ * leaving it out asks the server to email a single-use setup link instead,
+ * which is the ordinary path.
+ */
+async function createStudent({ email, name = 'E2E Student', site = 'english',
+  courses = [], password = null } = {}) {
+  const token = await apiToken('admin');
+  const body = { email, full_name: name, role: 'student', site, courses };
+  if (password) body.password = password;
+  const response = await fetch(`${BASE}/api/programming/admin/users`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  });
+  const text = await response.text();
+  expect(response.status === 201, `creating ${email} answered ${response.status}: ${text}`);
+  return JSON.parse(text);
+}
+
 const sidebarLinks = (page) => page.evaluate(() => [
   ...new Set([...document.querySelectorAll('aside.os-sidebar a[href]')].map((a) => a.getAttribute('href'))),
 ]);
@@ -477,10 +526,13 @@ try {
 
   await test('home page presents the academy and its courses, without internal names', async () => {
     await open(guest, '/');
-    // Prices come from the server, so wait for them rather than for the page shell.
-    await guest.waitForFunction(() => document.body.innerText.includes('$300'), { timeout: 30000 });
+    // The catalogue comes from the server, so wait for a card rather than for
+    // the page shell.
+    await guest.waitForSelector('.ac-feature__title', { timeout: 30000 });
     const now = await state(guest);
     expect(now.h1 === 'Learn skills that build your future', `hero heading was "${now.h1}"`);
+    // Nothing is for sale, so no figure may appear on the home page.
+    expect(!/\$\s?\d/.test(now.text), 'the home page shows a price');
     for (const text of ['Learn. Practice. Build. Master.', 'Explore courses', 'How OS Academy works',
       'Python Programming Basics', 'Artificial Intelligence', 'Cybersecurity', 'Data Analysis',
       'Learn Turkish', 'Learn English', 'Learn Kurdish', 'Coming soon']) {
@@ -524,8 +576,6 @@ try {
         heading: document.getElementById('featured-title')?.textContent?.trim() ?? '',
         titles: cards.map((c) => c.querySelector('.ac-feature__title')?.textContent?.trim() ?? ''),
         href: pack?.getAttribute('href') ?? '',
-        price: pack?.querySelector('.ac-feature__price b')?.textContent?.trim() ?? '',
-        terms: pack?.querySelector('.ac-feature__price span')?.textContent?.trim() ?? '',
         note: pack?.querySelector('.ac-feature__note')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
         cta: pack?.querySelector('.ac-feature__cta')?.textContent?.trim() ?? '',
         text: (pack?.textContent ?? '').replace(/\s+/g, ' ').trim(),
@@ -546,66 +596,35 @@ try {
     expect(!section.titles.includes('Python Programming Basics'),
       `Python is still promoted here: ${section.titles.join(', ')}`);
 
-    // The price on the card is the price the server holds for the product —
-    // read from the API and compared, so a figure written into the page would
-    // fail this test.
+    // The card still names the product the server holds, so a title written
+    // into the page would fail this test.
     const product = await guest.evaluate(async () => {
       const body = await (await fetch('/api/commerce/products')).json();
       const found = body.products.find((p) => p.slug === 'aigopath');
-      return { title: found?.title, price: found?.price_usd, terms: found?.installment_terms };
+      return { title: found?.title };
     });
-    const expected = `$${Number(product.price.split('.')[0]).toLocaleString('en-US')}.00`;
-    expect(section.price === expected,
-      `the card shows ${section.price}, the server says ${expected}`);
     expect(section.titles[0] === product.title,
       `the card is titled "${section.titles[0]}", the product is "${product.title}"`);
-    expect(/enroll now/i.test(section.cta), `the call to action reads "${section.cta}"`);
+    expect(/see the curriculum/i.test(section.cta),
+      `the call to action reads "${section.cta}"`);
 
-    // The instalment terms, stated the way they actually work.
-    expect(/\$300\.00\/day . 10 payments/.test(section.terms),
-      `the terms read "${section.terms}"`);
-    expect(product.terms.installments === 10 && product.terms.installment_usd === '300.00',
-      `the server's terms are ${JSON.stringify(product.terms)}`);
-    expect(/nothing is charged automatically/.test(section.note),
-      `the card does not say payments are sent by the learner: "${section.note}"`);
-    expect(/open once all \$3,000\.00 has been verified/.test(section.note),
-      `the card does not state the access condition: "${section.note}"`);
-    // An enrolment in the whole curriculum: what is open now, what is included
-    // and coming, and that neither needs a second payment.
-    expect(/6 of the 10 are open now/.test(section.note),
-      `the card does not say what is open today: "${section.note}"`);
-    expect(/included in your enrolment and open as they are released/.test(section.note),
+    // Nothing is sold, so no figure and no saving may be on the card at all.
+    expect(!/\$\s?\d/.test(section.text), `the card shows a price: ${section.text.slice(0, 160)}`);
+    expect(!/\bsave\b/i.test(section.text), `the card claims a saving: ${section.text.slice(0, 160)}`);
+    // What it does say: how much of the curriculum is taught today.
+    expect(/6 of the 10 are taught now/.test(section.note),
+      `the card does not say what is taught today: "${section.note}"`);
+    expect(/a student given this programme holds all of them/.test(section.note),
       `the card does not say the rest are included: "${section.note}"`);
-    expect(/no second payment/.test(section.note),
-      `the card does not rule out a second payment: "${section.note}"`);
 
     // And none of the things it must never say.
     expect(!/month/i.test(section.text), `the card mentions a month: ${section.text.slice(0, 160)}`);
     expect(!/instant/i.test(section.text), 'the card promises instant access');
-    // The saving is real now that the package opens all ten, and it must be
-    // the arithmetic of the server's own course prices, not a figure typed in.
-    const sums = await guest.evaluate(async () => {
-      const courses = (await (await fetch('/api/commerce/courses')).json()).courses;
-      const products = (await (await fetch('/api/commerce/products')).json()).products;
-      const pack = products.find((p) => p.slug === 'aigopath');
-      const price = (s) => Math.round(Number.parseFloat(s) * 100);
-      const listed = new Map(courses.map((c) => [c.slug, c.list_price_usd]));
-      return {
-        individually: pack.courses.reduce((n, c) => n + price(listed.get(c.slug)), 0),
-        together: price(pack.price_usd),
-      };
-    });
-    const saving = sums.individually - sums.together;
-    expect(sums.individually === 360_000 && sums.together === 300_000 && saving === 60_000,
-      `the server's own arithmetic is ${JSON.stringify(sums)}`);
-    const money = (cents) => `$${(cents / 100).toLocaleString('en-US')}.00`;
-    expect(section.text.includes(money(sums.individually)),
-      `the card does not show the individual value: ${section.text.slice(0, 220)}`);
-    expect(section.text.includes(`save ${money(saving)}`),
-      `the card does not state the saving: ${section.text.slice(0, 220)}`);
+    expect(!/\bpay\b|payment|checkout/i.test(section.text),
+      `the card still talks about paying: ${section.text.slice(0, 160)}`);
 
-    // The call to action uses the existing checkout for the existing product.
-    expect(decodeURIComponent(section.href).includes('/checkout/aigopath'),
+    // The call to action uses the course page for the existing product.
+    expect(decodeURIComponent(section.href).includes('/courses/aigopath'),
       `the package card links to "${section.href}"`);
 
     // The package draws its own picture, not one borrowed from a course it
@@ -625,8 +644,7 @@ try {
 
   await test('course discovery: search, filters, a course page and the academy pages', async () => {
     await open(guest, '/courses?q=python');
-    // Python is the $100 course; the others cost more, and the package is $3,000.
-    await guest.waitForFunction(() => document.body.innerText.includes('$100'), { timeout: 30000 });
+    await guest.waitForSelector('.ac-card__title, .ac-card h2, .ac-card h3', { timeout: 30000 });
     expect(await guest.$('#os-main a[href="/courses/python-programming"]'), 'searching for python does not list Python Programming Basics');
     expect(!(await guest.$('#os-main a[href="/courses/learn-turkish"]')), 'searching for python lists Learn Turkish');
 
@@ -636,19 +654,23 @@ try {
       `the languages filter listed: ${languages.join(', ')}`);
 
     await open(guest, '/courses/artificial-intelligence');
-    await guest.waitForFunction(() => document.body.innerText.includes('$300'), { timeout: 30000 });
+    await guest.waitForSelector('.ac-enroll', { timeout: 30000 });
     let now = await state(guest);
+    expect(!/\$\s?\d/.test(now.text), 'a course page shows a price');
     expect(now.h1 === 'Artificial Intelligence', `the course page heading was "${now.h1}"`);
     for (const text of COURSE_PAGE_SECTIONS) {
       expect(now.text.toUpperCase().includes(text.toUpperCase()), `the course page is missing "${text}"`);
     }
+    // There is nothing to buy: a visitor is offered a way to sign in, and
+    // told that courses come from their teacher.
     const enroll = await guest.$eval('.ac-enroll .os-btn--primary', (el) => el.getAttribute('href') ?? el.textContent.trim());
-    // Each technology course is bought on its own now, so Artificial
-    // Intelligence checks out as itself rather than as the whole bundle.
     expect(
-      enroll === `/signup?next=${encodeURIComponent('/checkout/artificial-intelligence')}`,
-      `the enroll button leads to ${enroll}`,
+      enroll === `/login?next=${encodeURIComponent('/courses/artificial-intelligence')}`,
+      `the course page's button leads to ${enroll}`,
     );
+    const panel = await guest.$eval('.ac-enroll', (el) => el.innerText.replace(/\s+/g, ' '));
+    expect(/created by the teacher/i.test(panel),
+      `the course page does not say where access comes from: "${panel}"`);
 
     await open(guest, '/courses/web-development');
     expect((await state(guest)).text.toUpperCase().includes('COMING SOON'), 'an upcoming course is not marked as coming soon');
@@ -669,216 +691,54 @@ try {
     assertClean(guest, 'course discovery');
   });
 
-  await test('the Legal Center publishes every policy, and the pages that ask for consent link to them', async () => {
-    const POLICIES = [
-      ['/legal/terms', 'Terms of Service'],
-      ['/legal/privacy', 'Privacy Policy'],
-      ['/legal/courses', 'Course & Enrollment Policy'],
-      ['/legal/payments', 'Payments & Refund Policy'],
-      ['/legal/exams', 'Examination Policy'],
-      ['/legal/accounts', 'Account & Security Policy'],
-      ['/legal/cookies', 'Cookie & Technology Policy'],
+  await test('the public legal section is gone, and nothing links to it', async () => {
+    // Every address the Legal Center used to answer. A page route that no
+    // longer exists renders the not-found page; what must never happen is a
+    // policy still being published, or something still linking to one.
+    const GONE = [
+      '/legal', '/legal/terms', '/legal/privacy', '/legal/courses',
+      '/legal/exams', '/legal/accounts', '/legal/cookies', '/legal/payments',
+      '/terms', '/privacy', '/refunds',
     ];
-
-    // The landing page offers every policy, and nothing else.
-    await open(guest, '/legal');
-    const centre = await state(guest);
-    expect(centre.h1 === 'Legal Center', `the Legal Center's heading was "${centre.h1}"`);
-    const cards = await guest.$$eval('.os-doc-card', (list) => list.map((a) => ({
-      href: a.getAttribute('href'), title: a.querySelector('.os-doc-card__title')?.textContent.trim(),
-    })));
-    expect(cards.length === POLICIES.length,
-      `the Legal Center offers ${cards.length} policies: ${cards.map((c) => c.title).join(', ')}`);
-    for (const [href, title] of POLICIES) {
-      expect(cards.some((card) => card.href === href && card.title === title),
-        `the Legal Center has no card for ${title} (${href})`);
-    }
-    assertClean(guest, 'legal centre');
-
-    // Each policy renders, names itself, and carries its version and dates.
-    for (const [href, title] of POLICIES) {
-      await open(guest, href);
-      const now = await state(guest);
-      expect(now.h1 === title, `${href} is headed "${now.h1}", not "${title}"`);
-      expect(!now.errorState, `${href} rendered an error state`);
-      expect(now.text.includes('Version 1.0'), `${href} does not carry its version`);
-      expect(/Effective \d+ \w+ \d{4}/.test(now.text), `${href} does not carry an effective date`);
-      expect(/Last updated \d+ \w+ \d{4}/.test(now.text), `${href} does not carry a last-updated date`);
-      // Its contents list must lead somewhere: every entry is a real section.
-      const contents = await guest.evaluate(() => {
-        const links = [...document.querySelectorAll('.os-doc-toc a[href^="#"]')];
-        return {
-          count: links.length,
-          broken: links.map((a) => a.getAttribute('href'))
-            .filter((id) => !document.getElementById(id.slice(1))),
-        };
-      });
-      expect(contents.count > 0, `${href} has no table of contents`);
-      expect(contents.broken.length === 0,
-        `${href} has contents entries pointing at nothing: ${contents.broken.join(', ')}`);
-      assertClean(guest, href);
+    for (const url of GONE) {
+      await open(guest, url, { heading: false });
+      const shown = await guest.evaluate(() => ({
+        text: document.body.innerText.replace(/\s+/g, ' ').trim(),
+        path: location.pathname,
+      }));
+      expect(!/Terms of Service|Privacy Policy|Cookie & Technology|Examination Policy/i.test(shown.text),
+        `${url} still publishes a policy (at ${shown.path})`);
     }
 
-    // A published policy must read as finished. No placeholder marker, no
-    // token that failed to resolve, no announcement that the wording is
-    // pending — a learner reading a policy sees prose or nothing.
-    for (const [href] of POLICIES) {
-      await open(guest, href);
-      const page = await state(guest);
-      for (const unfinished of ['to be provided', '{{', '}}', 'TODO', 'TBD', 'Lorem ipsum',
-        '[Owner', '[Address', '[Refund', '[INSERT', 'PLACEHOLDER', 'to be completed',
-        'still to be set', 'before launch']) {
-        expect(!page.text.includes(unfinished),
-          `${href} shows unfinished template text: "${unfinished}"`);
+    // No page links into it, from the footer or anywhere else.
+    for (const url of ['/', '/courses', '/about', '/how-it-works', '/login']) {
+      await open(guest, url, { heading: false });
+      const links = await guest.evaluate(() => [...document.querySelectorAll('a[href]')]
+        .map((a) => a.getAttribute('href') ?? ''));
+      const legal = links.filter((href) => href.startsWith('/legal')
+        || href === '/terms' || href === '/privacy' || href === '/refunds');
+      expect(legal.length === 0, `${url} still links to ${legal.join(', ')}`);
+      const footerHeadings = await guest.evaluate(() => [...document.querySelectorAll('.os-footer__heading')]
+        .map((h) => h.textContent.trim()));
+      expect(!footerHeadings.includes('Legal'), `${url} still has a Legal footer group`);
+    }
+
+    // The private contact address was only ever used by those policies, and
+    // must not have travelled into the bundle with them.
+    await open(guest, '/', { heading: false });
+    const leaked = await guest.evaluate(async () => {
+      const found = [];
+      for (const script of [...document.querySelectorAll('script[src]')].slice(0, 4)) {
+        try {
+          const body = await (await fetch(script.src)).text();
+          const hit = body.match(/[A-Za-z0-9._%+-]+@(?!example\.(?:com|org)|your-domain)[A-Za-z0-9.-]+\.[a-z]{2,}/);
+          if (hit) found.push(hit[0]);
+        } catch { /* a chunk that will not fetch tells us nothing */ }
       }
-      const gaps = await guest.$$eval('.os-doc__gap', (list) => list.length);
-      expect(gaps === 0, `${href} renders ${gaps} unresolved placeholder marker(s)`);
-    }
-
-    // No policy may claim something the academy does not do. These are the
-    // inventions a generated policy reaches for first.
-    await open(guest, '/legal/cookies');
-    const cookies = await state(guest);
-    for (const invented of ['Google Analytics', 'Meta Pixel', 'Facebook', 'advertising partners']) {
-      expect(!cookies.text.includes(invented),
-        `the cookie policy claims "${invented}", which the academy does not use`);
-    }
-    // ...and it must disclose the ones it does. The audit found the policy
-    // claiming the academy served its own fonts and code while the browser was
-    // fetching typefaces and the Python engine from two other services.
-    for (const disclosed of ['Typefaces', 'Python runtime', 'AI tutor', 'Kurdish speech']) {
-      expect(cookies.text.includes(disclosed),
-        `the cookie policy does not disclose "${disclosed}", which the browser really contacts`);
-    }
-
-    // The three addresses the Legal Center replaced still lead to it.
-    for (const [from, to] of [['/terms', '/legal/terms'], ['/privacy', '/legal/privacy'],
-      ['/refunds', '/legal/payments']]) {
-      await open(guest, from);
-      const landed = await guest.evaluate(() => location.pathname);
-      expect(landed === to, `${from} went to ${landed}, not ${to}`);
-    }
-
-    // The footer reaches every policy, from any page.
-    await open(guest, '/');
-    const footer = await guest.evaluate(() => {
-      const heading = [...document.querySelectorAll('.os-footer__heading')]
-        .find((h) => h.textContent.trim() === 'Legal');
-      return [...(heading?.parentElement?.querySelectorAll('a[href]') ?? [])]
-        .map((a) => a.getAttribute('href'));
+      return found;
     });
-    expect(footer.includes('/legal'), 'the footer does not link to the Legal Center');
-    for (const [href] of POLICIES) {
-      expect(footer.includes(href), `the footer does not link to ${href}`);
-    }
-
-    // Sign-up asks for consent, and the policies it names can be read first.
-    await signOut(guest);
-    await open(guest, '/signup');
-    const consent = await guest.evaluate(() => {
-      const label = document.querySelector('label[for="signup-terms"]');
-      const box = document.getElementById('signup-terms');
-      return {
-        checked: box?.checked ?? null,
-        text: (label?.textContent ?? '').replace(/\s+/g, ' ').trim(),
-        links: [...(label?.querySelectorAll('a[href]') ?? [])].map((a) => a.getAttribute('href')),
-      };
-    });
-    expect(consent.checked === false, 'the sign-up consent box is ticked before the learner ticks it');
-    expect(consent.links.includes('/legal/terms') && consent.links.includes('/legal/privacy'),
-      `sign-up links to ${consent.links.join(', ')}`);
-    assertClean(guest, 'signup consent');
-  });
-
-  await test('courses are sold one at a time, with the bundle shown as a bundle', async () => {
-    const TECHNOLOGY = ['python-programming', 'artificial-intelligence', 'cybersecurity',
-      'data-analysis', 'application-development', 'user-interface-development'];
-
-    // Every technology course has its own price and its own checkout. The
-    // prices differ by course now, so each is checked against its own.
-    const PRICE = {
-      'python-programming': '$100.00',
-      'artificial-intelligence': '$300.00',
-      cybersecurity: '$300.00',
-      'data-analysis': '$500.00',
-      'application-development': '$300.00',
-      'user-interface-development': '$300.00',
-    };
-    for (const slug of TECHNOLOGY) {
-      await open(guest, `/courses/${slug}`);
-      const page = await state(guest);
-      expect(page.text.includes(PRICE[slug]),
-        `${slug} does not show its own ${PRICE[slug]} price`);
-      const enroll = await guest.$eval('.ac-enroll .os-btn--primary',
-        (el) => el.getAttribute('href') ?? el.textContent.trim());
-      expect(decodeURIComponent(enroll).includes(`/checkout/${slug}`),
-        `${slug} checks out as ${enroll}`);
-    }
-
-    // The package is a product, and says what it contains and how it is paid.
-    const bundle = await guest.evaluate(async () => {
-      const answer = await fetch('/api/commerce/products');
-      const body = await answer.json();
-      const found = body.products.find((p) => p.slug === 'aigopath');
-      return {
-        title: found?.title,
-        price: found?.price_usd,
-        terms: found?.installment_terms ?? null,
-        courses: (found?.courses ?? []).map((c) => c.slug),
-      };
-    });
-    expect(bundle.title === 'Full Technology Courses', `the package is called "${bundle.title}"`);
-    expect(bundle.price === '3000.00', `the package costs ${bundle.price}`);
-    // Ten payments of $300, which is what makes $3,000 payable a day at a time.
-    expect(bundle.terms && bundle.terms.installment_usd === '300.00'
-      && bundle.terms.installments === 10 && bundle.terms.interval_days === 1,
-      `the package's terms are ${JSON.stringify(bundle.terms)}`);
-    // Ten: the package is an early enrolment in the whole technology
-    // curriculum, so it opens the four announced courses as well.
-    expect(bundle.courses.length === 10, `the package opens ${bundle.courses.length} courses`);
-    for (const slug of TECHNOLOGY) {
-      expect(bundle.courses.includes(slug), `the bundle does not include ${slug}`);
-    }
-
-    // And an individual product opens exactly one course.
-    const single = await guest.evaluate(async () => {
-      const answer = await fetch('/api/commerce/products/python-programming');
-      const body = await answer.json();
-      return { price: body.price_usd, courses: (body.courses ?? []).map((c) => c.slug) };
-    });
-    expect(single.price === '100.00', `Python Programming Basics costs ${single.price}`);
-    expect(single.courses.join() === 'python-programming',
-      `Python Programming Basics opens ${single.courses.join(', ')}`);
-
-    // The package is offered on the course page, priced from the server, and
-    // says plainly how it is paid for and when it opens. It must NOT claim a
-    // saving: the six courses it opens today come to less than its price, and
-    // the interface refuses to state a discount it cannot support.
-    await open(guest, '/courses/python-programming');
-    const offer = await guest.evaluate(() => {
-      const block = document.querySelector('.ac-enroll__bundle');
-      return {
-        present: Boolean(block),
-        text: block?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
-        checkout: [...(block?.querySelectorAll('a[href]') ?? [])]
-          .map((a) => a.getAttribute('href')).find((h) => h?.includes('/checkout/')) ?? '',
-      };
-    });
-    expect(offer.present, 'the course page does not offer the technology package');
-    expect(offer.text.includes('$3,000.00'),
-      `the package offer does not show its $3,000 price: ${offer.text.slice(0, 200)}`);
-    expect(/10 payments of \$300\.00, one a day/.test(offer.text),
-      `the package does not state its daily terms: ${offer.text.slice(0, 200)}`);
-    expect(/open(s)? once the full \$3,000\.00 has been paid and verified/.test(offer.text),
-      `the package does not state when access opens: ${offer.text.slice(0, 200)}`);
-    expect(!/save \d+%/.test(offer.text),
-      `the package claims a saving it cannot support: ${offer.text.slice(0, 200)}`);
-    // And nothing anywhere says the money is taken automatically.
-    expect(/nothing is charged automatically/.test(offer.text),
-      `the package does not say payments are sent by the learner: ${offer.text.slice(0, 200)}`);
-    expect(offer.checkout === '/checkout/aigopath',
-      `the bundle's button goes to ${offer.checkout}`);
-    assertClean(guest, 'catalogue pricing');
+    expect(leaked.length === 0, `an email address is in the bundle: ${leaked.join(', ')}`);
+    assertClean(guest, 'legal section removed');
   });
 
   await test('coming soon courses are announced, never sold, and can be asked about', async () => {
@@ -955,7 +815,7 @@ try {
       document.querySelector('#os-main .ac-eyebrow')?.textContent?.trim() ?? '');
     expect(!/language/i.test(kicker), `Robotics is labelled "${kicker}"`);
 
-    // Nothing sells it: there is no product, so there is no checkout to reach.
+    // Nothing sells it: there is no product, so there is nothing to enrol in.
     const unsellable = await guest.evaluate(async () => {
       const answer = await fetch('/api/commerce/products/web-development');
       return answer.status;
@@ -1081,9 +941,17 @@ try {
     }
     await open(guest, '/login');
     expect((await state(guest)).h1 === 'Sign in to OS Academy', 'the academy sign-in page has another heading');
-    expect(await guest.$('#os-main a[href="/signup"]'), 'the sign-in page does not offer to create an account');
-    await open(guest, '/signup');
-    expect((await state(guest)).h1 === 'Create your OS Academy account', 'the academy sign-up page has another heading');
+    // The opposite of what this used to check: there is no way to make an
+    // account from here, and the page says where one comes from instead.
+    expect(!await guest.$('#os-main a[href="/signup"]'),
+      'the sign-in page still offers to create an account');
+    const foot = await guest.$eval('.os-auth__foot', (el) => el.innerText.replace(/\s+/g, ' ').trim());
+    expect(/created by your teacher/i.test(foot),
+      `the sign-in page does not say where an account comes from: "${foot}"`);
+    await open(guest, '/signup', { heading: false });
+    const signupText = await guest.evaluate(() => document.body.innerText);
+    expect(!/Create your OS Academy account/i.test(signupText),
+      'the sign-up page still renders');
 
     // A destination survives the sign-in page.
     await guest.goto(`${BASE}/login?next=${encodeURIComponent('/turkish/levels/a1')}`, { waitUntil: 'load' });
@@ -1300,6 +1168,13 @@ try {
 
   await test('My Learning lists every course the account is enrolled in, and no other', async () => {
     // A dashboard of courses is not a reason to download the courses.
+    //
+    // The previous test leaves a course page mid-navigation, so its chunk can
+    // still be in flight. Land somewhere neutral and let the network settle
+    // before clearing the record, or that request is counted against this
+    // page and the test fails depending on timing.
+    await open(learner, '/profile');
+    await sleep(1200);
     learner.fetched.length = 0;
     await open(learner, '/learning');
     const curriculum = learner.fetched.filter((url) => /\/assets\/(programming|turkish|kurdish|english)\//.test(url));
@@ -1877,19 +1752,16 @@ try {
     const second = secret();
     let step = 'start';
     try {
-      // An account to forget the password of.
-      step = 'sign up';
-      await open(page, '/english/signup');
-      await page.type('#signup-name', 'E2E Forgetful');
-      await page.type('#signup-email', email);
-      await page.type('#signup-password', first);
-      await page.type('#signup-confirm', first);
-      await page.click('#signup-terms');
-      await page.click('form button[type="submit"]');
-      await page.waitForFunction(() => document.body.innerText.includes('Your account is ready'), { timeout: 30000 });
+      // An account to forget the password of, made the way the teacher makes
+      // one: with a password, because this test is about forgetting it.
+      step = 'the teacher creates the account';
+      const made = await createStudent({ email, name: 'E2E Forgetful', password: first });
+      expect(made.onboarding === 'password_set',
+        `the account was onboarded as "${made.onboarding}"`);
 
       step = 'ask for a reset from the sign-in page';
-      await signOut(page);
+      // Nothing to sign out of: the account was made through the API, and this
+      // page has not been anywhere yet.
       await open(page, '/english/login');
       await page.click('a[href="/english/forgot-password"]');
       await page.waitForSelector('#reset-email', { timeout: 20000 });
@@ -1978,162 +1850,7 @@ try {
   });
 
   /* --------------------------------------------------------------- phones */
-  await test('a new learner signs up, pays, and the course opens after verification', async () => {
-    const context = await browser.createBrowserContext();
-    const page = await newPage(context);
-    const email = `e2e-buyer-${randomBytes(4).toString('hex')}@englishpath-qa.com`;
-    const password = secret();
-    let step = 'start';
-    try {
-      // Sign up on EnglishPath's own page.
-      step = "Sign up on EnglishPath's own page.";
-      await open(page, '/english/signup');
-      await page.type('#signup-name', 'E2E Buyer');
-      await page.type('#signup-email', email);
-      await page.type('#signup-password', password);
-      await page.type('#signup-confirm', password);
-      await page.click('#signup-terms');
-      await page.click('form button[type="submit"]');
-      await page.waitForFunction(() => document.body.innerText.includes('Your account is ready'), { timeout: 30000 });
-      // Without a destination of its own, sign-up continues to the course it belongs to.
-      const afterSignUp = await page.$eval('#os-main a.os-btn--platform', (a) => a.getAttribute('href'));
-      expect(afterSignUp === '/courses/learn-english', `after sign-up, Continue went to ${afterSignUp}`);
 
-      // A new account holds no course yet, and My Learning says so.
-      step = 'A new account holds no course yet, and My Learning says so.';
-      await open(page, '/learning');
-      await page.waitForFunction(() => document.body.innerText.includes("You haven't enrolled in any courses yet."),
-        { timeout: 30000 });
-
-      // Signed in, but the course is locked: the server sends the learner to buy it.
-      step = 'Signed in, but the course is locked: the server sends the learner to buy it.';
-      await page.goto(`${BASE}/english/lessons`, { waitUntil: 'load' });
-      await page.waitForFunction(() => location.pathname === '/courses', { timeout: 30000 });
-      await page.waitForFunction(() => document.body.innerText.includes('does not include the English course yet'), { timeout: 30000 });
-      page.problems.length = 0;
-
-      // The welcome email carries the verification link (written to the outbox in tests).
-      step = 'The welcome email carries the verification link (written to the outbox in tests).';
-      let link = null;
-      for (let i = 0; i < 40 && !link; i += 1) {
-        const dir = path.join(TMP, 'outbox');
-        const files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
-        for (const file of files) {
-          // Saved as a real email: quoted-printable, so undo soft line breaks and =XX escapes.
-          const text = fs.readFileSync(path.join(dir, file), 'utf8')
-            .replace(/=\r?\n/g, '')
-            .replace(/=([0-9A-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
-          if (!text.includes(email)) continue;
-          const match = text.match(/\/english\/verify-email\?token=([A-Za-z0-9_-]+)/);
-          if (match) link = `/english/verify-email?token=${match[1]}`;
-        }
-        if (!link) await sleep(500);
-      }
-      expect(link, 'no verification email was written');
-      await open(page, link);
-      await page.waitForFunction(() => document.body.innerText.includes('verified'), { timeout: 30000 });
-      const afterVerify = await page.$eval('#os-main a.os-btn--platform', (a) => a.getAttribute('href'));
-      expect(afterVerify === '/courses/learn-english', `after verification, Continue went to ${afterVerify}`);
-
-      // Checkout: the price and the payment method, then the exact amount.
-      step = 'Checkout: the price and the payment method, then the exact amount.';
-      await open(page, '/checkout/englishpath');
-      await page.waitForFunction(() => document.body.innerText.includes('Continue to payment'), { timeout: 30000 });
-      const summary = await state(page);
-      expect(summary.text.includes('$300.00'), 'the checkout does not show the $300 price');
-      expect(summary.text.includes('TEST MODE'), 'test mode is not announced');
-      // What a buyer is agreeing to must be readable before they agree to it.
-      const beforePaying = await page.$$eval('#os-main a[href^="/legal"]',
-        (list) => list.map((a) => a.getAttribute('href')));
-      for (const policy of ['/legal/terms', '/legal/payments', '/legal/privacy']) {
-        expect(beforePaying.includes(policy), `checkout does not link to ${policy} before payment`);
-      }
-      await page.evaluate(() => [...document.querySelectorAll('button')]
-        .find((b) => b.textContent.includes('Continue to payment')).click());
-      await page.waitForSelector('[data-testid="pay-amount"]', { timeout: 30000 });
-      const pay = await page.evaluate(() => ({
-        amount: document.querySelector('[data-testid="pay-amount"]').textContent.trim(),
-        address: document.querySelector('[data-testid="pay-address"]').textContent.trim(),
-        network: document.querySelector('[data-testid="pay-network"]').textContent.trim(),
-        status: document.querySelector('[data-testid="purchase-status"]').textContent.trim(),
-        qr: Boolean(document.querySelector('.os-qr svg rect')),
-      }));
-      expect(/^300\.\d{1,3}$/.test(pay.amount) && pay.amount !== '300.00', `amount ${pay.amount} carries no identifier`);
-      expect(pay.address === 'TEST-ONLY-E2E-ADDRESS-NOT-A-WALLET', `address ${pay.address}`);
-      expect(pay.network.includes('TRC-20'), `network ${pay.network}`);
-      expect(pay.status === 'Waiting for payment', `status ${pay.status}`);
-      expect(pay.qr, 'no QR code');
-
-      // A deposit arrives (the simulated provider) and the server's worker finds it.
-      step = "A deposit arrives (the simulated provider) and the server's worker finds it.";
-      const adminToken = (await (await fetch(`${BASE}/api/programming/auth/login`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: ACCOUNTS.admin.email, password: ACCOUNTS.admin.password }),
-      })).json()).access_token;
-      const simulated = await fetch(`${BASE}/api/programming/admin/commerce/test/deposits`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
-        body: JSON.stringify({ amount: pay.amount }),
-      });
-      expect(simulated.status === 201, `simulating the deposit answered ${simulated.status}`);
-
-      await page.waitForFunction(
-        () => document.querySelector('[data-testid="purchase-status"]')?.textContent.includes('Payment confirmed'),
-        { timeout: 60000 },
-      );
-      await page.waitForFunction(() => document.body.innerText.includes('OS Academy English is unlocked'), { timeout: 30000 });
-
-      // The course opens — and stays open after a reload.
-      step = 'The course opens — and stays open after a reload.';
-      await open(page, '/english');
-      const opened = await state(page);
-      expect(opened.pathname.startsWith('/english'), `the course did not open (at ${opened.path})`);
-      await page.reload({ waitUntil: 'load' });
-      await page.waitForSelector('#os-main', { timeout: 30000 });
-      await sleep(500);
-      expect((await state(page)).pathname.startsWith('/english'), 'the course closed again after a reload');
-
-      // My Learning shows the course as purchased, and Profile the purchase.
-      step = 'My Learning shows the course as purchased, and Profile the purchase.';
-      await open(page, '/learning');
-      await page.waitForSelector('[data-testid="my-course-learn-english"]', { timeout: 30000 });
-      const card = await page.$eval('[data-testid="my-course-learn-english"]', (el) => el.innerText);
-      expect(card.includes('Purchased'), `My Learning does not show the course as purchased: ${card}`);
-      await open(page, '/profile');
-      await page.waitForFunction(() => document.body.innerText.includes('Payment confirmed'), { timeout: 30000 });
-      assertClean(page, 'buying a course');
-    } catch (error) {
-      throw new Error(`at step "${step}": ${error.message}`, { cause: error });
-    } finally {
-      await context.close();
-    }
-  });
-
-  await test('the administrator sees the sale in the payments console', async () => {
-    const context = await browser.createBrowserContext();
-    const page = await newPage(context);
-    try {
-      await signIn(page, 'admin', '/admin/payments');
-      // The stat labels are styled in capitals, which innerText reports as such.
-      await page.waitForFunction(() => document.body.innerText.toLowerCase().includes('gross confirmed sales'),
-        { timeout: 30000 });
-      const overview = await state(page);
-      // This run's sale, and the migrated learner's from before accounts were academy-wide.
-      expect(overview.text.includes('$600.00'), 'the confirmed sales are not in the overview');
-      expect(overview.text.includes('TEST ENVIRONMENT'), 'the test environment is not announced');
-      await page.evaluate(() => [...document.querySelectorAll('[role="tab"]')]
-        .find((t) => t.textContent === 'Purchases').click());
-      await page.waitForFunction(() => document.body.innerText.includes('OSA-'), { timeout: 30000 });
-      assertClean(page, 'payments console');
-    } catch (error) {
-      const seen = await page.evaluate(() => `${location.pathname} :: ${document.body.innerText.slice(0, 600)}`)
-        .catch(() => '(page closed)');
-      throw new Error(`${error.message}
-      page: ${seen.replace(/\s+/g, ' ')}
-      problems: ${page.problems.join(' | ')}`, { cause: error });
-    } finally {
-      await context.close();
-    }
-  });
 
   await test("the console's dropdowns are readable, and the keyboard can use them", async () => {
     const context = await browser.createBrowserContext();
@@ -2252,6 +1969,129 @@ try {
     }
   });
 
+  await test('the teacher creates a student, who sets their own password and signs in', async () => {
+    const studentContext = await browser.createBrowserContext();
+    const student = await newPage(studentContext);
+    const adminContext = await browser.createBrowserContext();
+    const admin = await newPage(adminContext);
+    const email = `e2e-onboard-${randomBytes(4).toString('hex')}@osacademy-qa.com`;
+    const chosen = 'E2E-Chosen-Password-7!q';
+    let step = 'start';
+    try {
+      // 1. The teacher makes the account with no password at all, which asks
+      //    the server to email a single-use setup link.
+      step = 'the teacher creates the account';
+      const made = await createStudent({
+        email, name: 'E2E Onboarded', site: 'english', courses: ['englishpath'],
+      });
+      expect(made.onboarding === 'outbox',
+        `development should have written the message out, not "${made.onboarding}"`);
+      // Nothing that could be used as a credential comes back from the API.
+      expect(!/token|reset-password/i.test(JSON.stringify(made)),
+        'the reply carried the setup link');
+
+      // 2. The link is in the message, and only in the message.
+      step = 'read the link out of the written message';
+      let link = null;
+      for (let i = 0; i < 40 && !link; i += 1) {
+        const dir = path.join(TMP, 'outbox');
+        const files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+        for (const file of files) {
+          if (!file.includes('account_ready')) continue;
+          const text = fs.readFileSync(path.join(dir, file), 'utf8')
+            .replace(/=\r?\n/g, '')
+            .replace(/=([0-9A-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+          if (!text.includes(email)) continue;
+          const found = text.match(/https?:\/\/[^\s"'<>]*reset-password\?token=[A-Za-z0-9_\-.]+/);
+          if (found) { link = found[0]; break; }
+        }
+        if (!link) await sleep(500);
+      }
+      expect(Boolean(link), 'no onboarding message with a setup link was written');
+
+      // 3. The student opens it and chooses a password.
+      step = 'the student chooses a password';
+      await student.goto(link, { waitUntil: 'load' });
+      await student.waitForSelector('#reset-new', { timeout: 30000 });
+      await student.type('#reset-new', chosen);
+      await student.type('#reset-confirm', chosen);
+      await student.click('form button[type="submit"]');
+      await student.waitForFunction(
+        () => /your password has been changed/i.test(document.body.innerText),
+        { timeout: 30000 });
+
+      // 4. The same link cannot be used twice. The page cannot know that from
+      //    the address alone — the token is spent when it is submitted — so
+      //    this fills the form again and expects the server to refuse it.
+      step = 'the link is single use';
+      await student.goto(link, { waitUntil: 'load' });
+      await student.waitForSelector('#reset-new', { timeout: 30000 });
+      await student.type('#reset-new', chosen);
+      await student.type('#reset-confirm', chosen);
+      await student.click('form button[type="submit"]');
+      await student.waitForFunction(
+        () => /invalid or has expired/i.test(document.body.innerText),
+        { timeout: 30000 });
+
+      // 5. They sign in with the password they chose, and their course is there.
+      step = 'the student signs in';
+      await signOut(student);
+      await open(student, '/english/login');
+      await student.type('#login-email', email);
+      await student.type('#login-password', chosen);
+      await student.click('form button[type="submit"]');
+      await student.waitForFunction(() => location.pathname !== '/english/login',
+        { timeout: 30000 });
+      expect(await landing(student, '/english') === '/english',
+        'the student cannot open the course they were given');
+
+      // 6. The teacher closes the account from the accounts console, and the
+      //    door shuts without touching what the student has done.
+      step = 'the teacher deactivates the account';
+      await signIn(admin, 'admin', '/admin/users');
+      await admin.waitForSelector('table', { timeout: 30000 });
+      const found = await admin.evaluate((wanted) => {
+        const row = [...document.querySelectorAll('tbody tr')]
+          .find((tr) => tr.innerText.includes(wanted));
+        const href = row?.querySelector('a[href^="/admin/users/"]')?.getAttribute('href');
+        return href ?? null;
+      }, email);
+      expect(Boolean(found), `the accounts console does not list ${email}`);
+      await open(admin, found);
+      // Deactivating is how an account is closed: it ends every session and
+      // refuses the next sign-in, and keeps courses, progress and exam history.
+      const deactivate = await admin.evaluateHandle(() => [...document.querySelectorAll('.adm-actions button')]
+        .find((b) => /deactivate/i.test(b.textContent ?? '')));
+      expect(Boolean(await deactivate.asElement()), 'the account page has no Deactivate button');
+      await (await deactivate.asElement()).click();
+      await admin.waitForFunction(
+        () => /deactivated/i.test(document.body.innerText), { timeout: 30000 });
+      assertClean(admin, 'deactivating an account');
+
+      step = 'the closed account reaches nothing';
+      expect(await landing(student, '/english') !== '/english',
+        'a deactivated account still opened its course');
+      const refused = await fetch(`${BASE}/api/english/auth/login`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: chosen }),
+      });
+      // 403 rather than 401 on purpose: the password was right, and the
+      // student is told the account is closed instead of being left to think
+      // they mistyped it.
+      expect(refused.status === 403, `a deactivated account answered ${refused.status}`);
+      const why = await refused.json();
+      expect(/deactivated/i.test(why.detail ?? ''),
+        `the refusal did not say why: ${JSON.stringify(why)}`);
+    } catch (error) {
+      error.message = `${step}: ${error.message}`;
+      throw error;
+    } finally {
+      await studentContext.close();
+      await adminContext.close();
+      lastPage = null;
+    }
+  });
+
   await test('an administrator creates an account, hands over its password, and ends it', async () => {
     const adminContext = await browser.createBrowserContext();
     const admin = await newPage(adminContext);
@@ -2274,7 +2114,11 @@ try {
           .find((input) => input.value === 'kurdishpath');
         box.click();
       });
-      // The password is generated in the browser from a cryptographic source.
+      // Emailing a link is the default; this test hands a password over, so
+      // it chooses that mode first. The password is generated in the browser
+      // from a cryptographic source.
+      await admin.click('[data-testid="onboard-generate"]');
+      await admin.waitForSelector('.os-modal button', { timeout: 10000 });
       await admin.evaluate(() => [...document.querySelectorAll('.os-modal button')]
         .find((b) => b.textContent.includes('Generate')).click());
       await admin.evaluate(() => [...document.querySelectorAll('.os-modal button')]
@@ -2522,7 +2366,8 @@ try {
       const courses = await myCourses(page);
       expect(courses.join() === 'learn-english,learn-turkish', `after migration My Learning listed: ${courses.join(', ')}`);
       const english = await page.$eval('[data-testid="my-course-learn-english"]', (el) => el.innerText);
-      expect(english.includes('Purchased'), `the paid course no longer shows its payment: ${english}`);
+      expect(/added to your account|granted/i.test(english),
+        `the migrated course does not say how it was granted: ${english}`);
 
       // 10. The progress saved to both old accounts arrives on this device unchanged.
       const kept = await page.waitForFunction(() => (
@@ -2534,7 +2379,11 @@ try {
       expect(await landing(page, '/english') === '/english', 'the paid English course did not open');
       expect(await landing(page, '/turkish') === '/turkish', 'the granted Turkish course did not open');
       await open(page, '/profile');
-      await page.waitForFunction(() => document.body.innerText.includes('OSA-E2ELEGACY1'), { timeout: 30000 });
+      // The Profile page no longer lists purchases -- nothing is bought -- so
+      // what matters is that the migrated account's own page still renders.
+      await page.waitForFunction(
+        () => document.body.innerText.includes('e2e-legacy@osacademy-qa.com'),
+        { timeout: 30000 });
       assertClean(page, 'migrated account');
     } finally {
       await context.close();
@@ -2690,9 +2539,8 @@ try {
     };
     // The sign-in pages, as a visitor sees them.
     await signOut(phone);
-    for (const url of ['/login', '/signup', '/programming/login', '/kurdish/login',
-      '/legal', '/legal/terms', '/legal/privacy', '/legal/courses', '/legal/payments',
-      '/legal/exams', '/legal/accounts', '/legal/cookies']) await measure(url);
+    for (const url of ['/login', '/programming/login', '/kurdish/login',
+      '/courses', '/how-it-works', '/about']) await measure(url);
     await signIn(phone, 'turkishLearner', '/turkish');
     for (const url of ['/', '/courses', '/courses/artificial-intelligence', '/courses/learn-kurdish', '/how-it-works',
       '/learning-paths', '/about', '/learning', '/profile', '/settings',

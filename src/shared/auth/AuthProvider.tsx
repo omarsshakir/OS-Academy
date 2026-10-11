@@ -3,7 +3,7 @@ import {
 } from 'react';
 import {
   ApiError, SITE_CLIENTS, isGlobalAccount, serverIsUp,
-  type AccountUser, type RegisterPayload, type SiteClient, type SiteId, type VerificationEmailState,
+  type AccountUser, type SiteClient, type SiteId,
 } from './api';
 
 /**
@@ -43,7 +43,6 @@ export interface SiteAuth {
   restoreTried: boolean;
   login: (email: string, password: string) => Promise<AccountUser>;
   /** Creates an academy account and signs it in. */
-  register: (payload: RegisterPayload) => Promise<{ user: AccountUser; verification: VerificationEmailState }>;
   logout: () => Promise<void>;
   /** Re-reads the account from the server: its verification and course access. */
   reloadUser: () => Promise<AccountUser | null>;
@@ -141,13 +140,6 @@ function useSiteSession(site: SiteId): SiteAuth {
     return signedIn;
   }, [adopt, client]);
 
-  const register = useCallback(async (payload: RegisterPayload) => {
-    const created = await client.register(payload);
-    adopt(created.user, 'authenticated');
-    setRestoreTried(true);
-    return created;
-  }, [adopt, client]);
-
   const reloadUser = useCallback(async () => {
     const me = await client.reloadUser();
     if (me) adopt(me, 'authenticated');
@@ -179,12 +171,11 @@ function useSiteSession(site: SiteId): SiteAuth {
     isGlobal: isGlobalAccount(user),
     restoreTried,
     login,
-    register,
     logout,
     reloadUser,
     recheck,
     changePassword,
-  }), [site, client, status, user, restoreTried, login, register, logout, reloadUser, recheck, changePassword]);
+  }), [site, client, status, user, restoreTried, login, logout, reloadUser, recheck, changePassword]);
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

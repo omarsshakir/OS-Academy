@@ -52,7 +52,7 @@ function matches(course: Course, query: string): boolean {
 
 export default function CoursesPage() {
   const [params, setParams] = useSearchParams();
-  const { catalogue, failed } = useCatalogue();
+  const { failed } = useCatalogue();
   useDocumentTitle('Courses');
 
   const query = params.get('q') ?? '';
@@ -185,7 +185,7 @@ export default function CoursesPage() {
             {open.length > 0 && (
               <div className="ac-grid">
                 {open.map((course) => (
-                  <CourseCard key={course.slug} course={course} catalogue={catalogue} headingLevel={2} />
+                  <CourseCard key={course.slug} course={course} headingLevel={2} />
                 ))}
               </div>
             )}
@@ -201,7 +201,7 @@ export default function CoursesPage() {
                 </SectionHead>
                 <div className="ac-grid">
                   {soon.map((course) => (
-                    <CourseCard key={course.slug} course={course} catalogue={catalogue} headingLevel={2} />
+                    <CourseCard key={course.slug} course={course} headingLevel={2} />
                   ))}
                 </div>
               </section>

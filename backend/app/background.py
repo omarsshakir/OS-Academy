@@ -81,11 +81,10 @@ def _probe_cloudflare() -> Optional[dict]:
 
 
 def jobs() -> list[Job]:
-    """The jobs, in the order they run: email, then payments (payments/jobs.py),
-    then the hourly check that the Cloudflare Workers accept the production origin."""
-    from .payments.jobs import payment_jobs
-    return ([Job("email.send", 5, _send_email)] + payment_jobs()
-            + [Job("health.cloudflare.probe", 3600, _probe_cloudflare)])
+    """The jobs, in the order they run: email, then the hourly check that the
+    Cloudflare Workers accept the configured origin."""
+    return [Job("email.send", 5, _send_email),
+            Job("health.cloudflare.probe", 3600, _probe_cloudflare)]
 
 
 def run_job(job: Job) -> None:

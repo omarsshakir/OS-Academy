@@ -6,9 +6,9 @@ import {
   COURSE_BY_SLUG, LANGUAGE_COURSES, TECHNOLOGY_COURSES, courseKicker, type Course,
 } from '@/shared/courses/catalog';
 import { CourseCard, CourseVisual, accentStyle, levelRange } from '@/shared/courses/components';
-import { formatCents, packageOf, useCatalogue } from '@/shared/courses/useCatalogue';
+import { packageOf, useCatalogue } from '@/shared/courses/useCatalogue';
 import { productArtworkFor } from '@/shared/courses/artwork';
-import { formatUsd, type Catalogue } from '@/shared/commerce/api';
+import { type Catalogue } from '@/shared/commerce/api';
 import {
   FinalCta, HowItWorks, LearningLevels, SectionHead, WhyAcademy,
 } from '@/app/academy/sections';
@@ -35,7 +35,7 @@ const FEATURED = ['artificial-intelligence', 'learn-turkish'];
 export default function HomePage() {
   useDocumentTitle(undefined);
   const signedIn = useSignedInSites();
-  const { catalogue, prices } = useCatalogue();
+  const { catalogue } = useCatalogue();
 
   const technology = TECHNOLOGY_COURSES.filter((course) => course.status === 'available');
   const upcomingTechnology = TECHNOLOGY_COURSES.filter((course) => course.status !== 'available');
@@ -84,8 +84,7 @@ export default function HomePage() {
             Three strong starting points — or browse every course.
           </SectionHead>
           <div className="ac-featured">
-            <FeaturedPackage catalogue={catalogue} prices={prices}
-              signedIn={signedIn.includes('programming')} />
+            <FeaturedPackage catalogue={catalogue} />
             {FEATURED.map((slug) => <FeaturedCourse key={slug} course={COURSE_BY_SLUG[slug]} />)}
           </div>
         </div>
@@ -104,7 +103,7 @@ export default function HomePage() {
             </Link>
           </div>
           <div className="ac-grid">
-            {technology.map((course) => <CourseCard key={course.slug} course={course} catalogue={catalogue} />)}
+            {technology.map((course) => <CourseCard key={course.slug} course={course} />)}
           </div>
           {upcomingTechnology.length > 0 && (
             <div className="ac-upcoming" aria-label="Technology courses in preparation">
@@ -134,7 +133,7 @@ export default function HomePage() {
             </Link>
           </div>
           <div className="ac-grid ac-grid--three">
-            {languages.map((course) => <CourseCard key={course.slug} course={course} catalogue={catalogue} />)}
+            {languages.map((course) => <CourseCard key={course.slug} course={course} />)}
           </div>
           {upcomingLanguages.length > 0 && (
             <div className="ac-upcoming" aria-label="Language courses in preparation">
@@ -194,26 +193,20 @@ export default function HomePage() {
  * Everything shown here comes from the server's own product record — the
  * price, the number of courses, the instalment terms. Nothing about the
  * package is written into this file, so a price change on the server changes
- * the card, and the card can never disagree with what checkout will charge.
+ * the card, so the card can never disagree with the catalogue.
  *
  * It renders nothing at all until the catalogue answers, and nothing if the
  * environment has no package: a card that guesses is worse than no card.
  */
-function FeaturedPackage({ catalogue, prices, signedIn }: {
-  catalogue: Catalogue | null; prices: Record<string, string>; signedIn: boolean;
-}) {
-  const offer = packageOf('programming', catalogue, prices);
+function FeaturedPackage({ catalogue }: { catalogue: Catalogue | null }) {
+  const offer = packageOf('programming', catalogue);
   if (!offer) return null;
 
-  const { product, courses, installments, individually, saving, availableNow } = offer;
+  const { product, courses, availableNow } = offer;
   const upcoming = courses.length - availableNow;
-  const open = Boolean(catalogue?.payments.enabled && product.on_sale);
-  const checkout = `/checkout/${product.slug}`;
-  // The same door the course pages use: signed in, straight to checkout;
-  // signed out, make the account first and come back to it.
-  const to = open
-    ? (signedIn ? checkout : `/signup?next=${encodeURIComponent(checkout)}`)
-    : '/courses?category=technology';
+  // Nothing is bought, so the card leads where a visitor can read about the
+  // programme rather than to a checkout.
+  const to = `/courses/${product.slug}`;
 
   return (
     <Link to={to} className="ac-feature ac-feature--package" style={accentStyle('python')}>
@@ -229,34 +222,14 @@ function FeaturedPackage({ catalogue, prices, signedIn }: {
         </span>
         <span className="ac-feature__title">{product.title}</span>
         <span className="ac-feature__text">
-          Enrol in the complete {courses.length}-course technology curriculum.
+          The complete {courses.length}-course technology curriculum, taught as one programme.
         </span>
-        <span className="ac-feature__price">
-          <b>{formatUsd(product.price_usd)}</b>
-          {installments && (
-            <span>
-              or {formatUsd(installments.installment_usd)}/day &times;{' '}
-              {installments.installments} payments
-            </span>
-          )}
-        </span>
-        {/* The comparison, drawn only when the server has published a price
-            for every course in the package — otherwise the total would be a
-            guess, and a saving nobody can check is a marketing claim. */}
-        {individually !== null && saving !== null && (
-          <span className="ac-feature__saving">
-            <s>{formatCents(individually)}</s> bought one at a time —{' '}
-            <strong>save {formatCents(saving)}</strong>
-          </span>
-        )}
         <span className="ac-feature__note">
-          {availableNow} of the {courses.length} are open now; the other {upcoming} are included in
-          your enrolment and open as they are released, with no second payment.
-          {installments ? ` Each payment is sent by you, nothing is charged automatically, and the
-            courses open once all ${formatCents(offer.together)} has been verified.` : ''}
+          {availableNow} of the {courses.length} are taught now; the other {upcoming} open as they
+          are released, and a student given this programme holds all of them.
         </span>
         <span className="ac-feature__cta ac-feature__cta--enroll">
-          {open ? 'Enroll Now' : 'See technology courses'}
+          See the curriculum
           <ArrowRight size={16} aria-hidden />
         </span>
       </span>

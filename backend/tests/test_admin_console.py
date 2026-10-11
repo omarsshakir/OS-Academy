@@ -45,7 +45,11 @@ def new_address(tag: str = "") -> str:
 
 
 def create(client, token, **overrides) -> dict:
-    body = {"email": new_address(), "password": STRONG, "full_name": "Console Learner",
+    # "password" rather than the default setup link: these tests sign in with
+    # the password straight afterwards, which is the path a teacher uses when
+    # email cannot be delivered.
+    body = {"email": new_address(), "onboarding": "password", "password": STRONG,
+            "full_name": "Console Learner",
             "role": "student", "site": "turkish", "must_change_password": True}
     body.update(overrides)
     return client.post(f"{CONSOLE}/users", headers=auth(token), json=body)

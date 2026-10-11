@@ -69,12 +69,9 @@ os.environ["ALGOPATH_SERVE_STATIC"] = "1"
 os.environ["ALGOPATH_PROGRESS_MAX_BYTES"] = "200000"
 # Background work runs when a test asks for it, never on its own mid-test.
 os.environ["ALGOPATH_IN_PROCESS_WORKER"] = "0"
-# Email goes to a throwaway folder; payments to the simulated provider only —
-# never a real OKX account or a real receiving address.
+# Email goes to a throwaway folder, never to a real SMTP server.
 os.environ["ALGOPATH_EMAIL_OUTBOX_DIR"] = str(_tmpdir / "outbox")
 os.environ["ALGOPATH_SMTP_HOST"] = ""
-os.environ["PAYMENT_ENVIRONMENT"] = "test"
-os.environ["PAYMENT_PROVIDER"] = "simulated"
 os.environ.setdefault("ALGOPATH_QUESTIONS", str(BACKEND_DIR / "questions.json"))
 
 import sys
@@ -126,7 +123,13 @@ def _seed():
                 if user is None:
                     user = User(site="all", email=email, email_display=email,
                                 full_name=f"Test {site} {role}", role=role,
-                                password_hash=hash_password(password))
+                                password_hash=hash_password(password),
+                                # These stand for accounts that existed before
+                                # administrator approval, which migration 0014
+                                # grandfathers as approved. The gate itself is
+                                # tested in test_approval.py, from `pending`.
+                                approval_status="approved",
+                                approval_decided_by="test seed")
                     db.add(user)
                     db.flush()
                 # These accounts stand for learners who had access before

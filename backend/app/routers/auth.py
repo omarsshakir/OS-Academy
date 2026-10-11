@@ -27,7 +27,9 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..database import get_db
-from ..deps import check_site, client_ip, get_current_user, record_audit, same_origin
+from ..deps import (
+    check_site, client_ip, get_account, get_current_user, record_audit, same_origin,
+)
 from ..models import RefreshToken, User, utcnow
 from ..pageguard import rotated_moments_ago
 from ..ratelimit import login_failures, per_user
@@ -273,7 +275,7 @@ def logout(site: str, request: Request, response: Response,
 
 
 @router.get("/me", response_model=UserOut)
-def me(site: str, user: User = Depends(get_current_user),
+def me(site: str, user: User = Depends(get_account),
        db: Session = Depends(get_db)) -> UserOut:
     return user_out(db, user, site)
 

@@ -23,24 +23,31 @@ from __future__ import annotations
 
 import datetime as dt
 
+import logging
+import secrets
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from .. import emailer
+from ..accountrules import issue_token
 from ..database import get_db
 from ..deps import check_site, client_ip, record_audit, require_admin
 from ..models import (
-    Answer, AuditLog, CourseEnrollment, Paper, PlatformProgress, Product, RefreshToken, Reveal,
-    User, utcnow,
+    APPROVAL_STATES, Answer, AuditLog, CourseEnrollment, Paper, PlatformProgress, Product,
+    RefreshToken, Reveal, User, utcnow,
 )
 from ..questions import BAND_RANK, get_bank
 from ..config import settings
 from ..schemas import (
-    AdminOverview, AdminPasswordReset, AdminUserCreate, AdminUserDetail,
-    AdminUserRow, AdminUserUpdate, AuditRow, SiteCount, TopicStat, as_utc,
+    AdminOverview, AdminPasswordReset, AdminUserCreate, AdminUserCreated, AdminUserDetail,
+    AdminUserRow, AdminUserUpdate, AuditRow, OnboardingResult, SiteCount, TopicStat, as_utc,
 )
 from ..enrollment import grant, grant_admin_created
 from ..security import hash_password, password_problems
+
+log = logging.getLogger("os_academy")
 
 router = APIRouter(prefix="/api/{site}/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
@@ -120,13 +127,32 @@ def _holds_course(site: str):
         .join(Product, Product.id == CourseEnrollment.product_id)
         .where(CourseEnrollment.status == "active", Product.site == site,
                or_(CourseEnrollment.source != "purchase",
-                   CourseEnrollment.environment == settings.PAYMENT_ENVIRONMENT)))
+                   )))
 
 
 def _require_exam_site(site: str) -> None:
     if site != EXAM_SITE:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                             detail="Exam results exist only on AIGoPath.")
+
+
+def _setup_token(db: Session, user: User) -> tuple[OnboardingResult, str | None]:
+    """Mint the single-use link a new student uses to choose their password.
+
+    It is the same kind of token the password-reset page already spends, so
+    there is one code path for "choose a password" and no second mechanism to
+    keep safe. It is never logged and never returned by the API.
+
+    Returns where the message will go and the token to put in it. When nothing
+    can be delivered the account is still made — the administrator sets a
+    password instead — so this answers "unavailable" rather than pretending.
+    """
+    where = emailer.delivery()
+    if where == "none":
+        return "unavailable", None
+    token = issue_token(db, user, "reset_password",
+                        dt.timedelta(minutes=settings.RESET_TOKEN_MINUTES))
+    return ("emailed" if where == "smtp" else "outbox"), token
 
 
 def _row(db: Session, user: User) -> AdminUserRow:
@@ -160,6 +186,10 @@ def _row(db: Session, user: User) -> AdminUserRow:
     return AdminUserRow(
         id=user.id, site=user.site, email=user.email_display, full_name=user.full_name,
         role=user.role, is_active=user.is_active, is_locked=user.is_locked,
+        approval_status=user.approval_status,
+        approval_decided_at=user.approval_decided_at,
+        approval_decided_by=user.approval_decided_by,
+        approval_note=user.approval_note,
         must_change_password=user.must_change_password,
         created_at=user.created_at, last_login_at=user.last_login_at,
         papers_sat=papers, answered=len(answers), correct=correct,
@@ -307,12 +337,12 @@ def list_users(site: str, db: Session = Depends(get_db)) -> list[AdminUserRow]:
     return [_row(db, u) for u in users]
 
 
-@router.post("/users", response_model=AdminUserRow, status_code=status.HTTP_201_CREATED)
+@router.post("/users", response_model=AdminUserCreated, status_code=status.HTTP_201_CREATED)
 def create_user(site: str, payload: AdminUserCreate, request: Request,
                 admin: User = Depends(require_admin),
-                db: Session = Depends(get_db)) -> AdminUserRow:
+                db: Session = Depends(get_db)) -> AdminUserCreated:
     site = check_site(site)
-    # Every account is academy-wide. For a learner, `site` names the course the
+    # Every account is academy-wide. For a student, `site` names the course the
     # account is made for — this console's own unless another is chosen.
     course_site = None if payload.role == "admin" else _target_site(payload.site, site)
     target = settings.ACADEMY_SITE
@@ -320,17 +350,34 @@ def create_user(site: str, payload: AdminUserCreate, request: Request,
     clash = _clashing_account(db, email, target)
     if clash is not None:
         raise _clash_error(clash)
-    problems = password_problems(payload.password)
-    if problems:
-        raise HTTPException(status_code=422,
-                            detail="Password " + "; ".join(problems) + ".")
+
+    by_link = payload.password is None
+    if by_link:
+        # A password nobody knows, replaced by whatever the student chooses
+        # through the link. It exists only so the column is never empty and
+        # the account is never reachable without the link.
+        initial = secrets.token_urlsafe(32)
+    else:
+        problems = password_problems(payload.password)
+        if problems:
+            raise HTTPException(status_code=422,
+                                detail="Password " + "; ".join(problems) + ".")
+        initial = payload.password
 
     user = User(
         site=target, email=email, email_display=payload.email.strip(),
         full_name=payload.full_name, role=payload.role,
-        password_hash=hash_password(payload.password),
-        must_change_password=payload.must_change_password,
+        password_hash=hash_password(initial),
+        # Someone who sets their own password through the link has already
+        # chosen it, so they are not asked to change it again.
+        must_change_password=False if by_link else payload.must_change_password,
         admin_note=payload.admin_note.strip(),
+        # Creating the account IS the approval: the queue exists for visitors
+        # who sign themselves up, not for accounts an administrator makes.
+        approval_status="approved",
+        approval_decided_at=utcnow(),
+        approval_decided_by=admin.email_display,
+        approval_note="Created by an administrator.",
     )
     db.add(user)
     db.flush()
@@ -359,9 +406,20 @@ def create_user(site: str, payload: AdminUserCreate, request: Request,
     elif payload.grant_access and course_site:
         grant_admin_created(db, user, admin, "accounts console", ip=client_ip(request),
                             site=course_site)
+    onboarding: OnboardingResult = "password_set"
+    setup_token: str | None = None
+    if by_link:
+        onboarding, setup_token = _setup_token(db, user)
     db.commit()
     db.refresh(user)
-    return _row(db, user)
+    # Queued only now: emailer.queue() commits in a transaction of its own, and
+    # starting one while this request still held an open write would deadlock.
+    if setup_token is not None:
+        emailer.send_account_ready(to=user.email_display, name=user.full_name or "there",
+                                   site=course_site or site, token=setup_token,
+                                   base=emailer.page_base(request))
+    log.info("account created: user=%s role=%s onboarding=%s", user.id, user.role, onboarding)
+    return AdminUserCreated(**_row(db, user).model_dump(), onboarding=onboarding)
 
 
 @router.get("/users/{user_id}", response_model=AdminUserDetail)
@@ -462,6 +520,26 @@ def update_user(site: str, user_id: int, payload: AdminUserUpdate, request: Requ
         # The note itself is not copied into the log; that it changed is enough.
         changes["admin_note"] = "set" if user.admin_note else "cleared"
 
+    if payload.approval_status is not None and payload.approval_status != user.approval_status:
+        # Suspending an account is what closes the door on a student who should
+        # not be studying for now; reinstating it opens the door again and
+        # their courses, progress and exam history are exactly as they were,
+        # because nothing was removed to begin with.
+        if user.id == admin.id:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                                detail="You cannot change your own account's status.")
+        if user.is_admin:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=(
+                "An administrator's access comes from their role, not from this status. "
+                "Change the role instead if that is what you mean."))
+        was = user.approval_status
+        user.approval_status = payload.approval_status
+        user.approval_decided_at = utcnow()
+        user.approval_decided_by = admin.email_display
+        if payload.approval_note is not None:
+            user.approval_note = payload.approval_note.strip()
+        changes["status"] = {"from": was, "to": payload.approval_status}
+
     if payload.role is not None and payload.role != user.role:
         if user.id == admin.id:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
@@ -532,6 +610,40 @@ def reset_password(site: str, user_id: int, payload: AdminPasswordReset, request
     db.commit()
     db.refresh(user)
     return _row(db, user)
+
+
+@router.post("/users/{user_id}/setup-link", response_model=AdminUserCreated)
+def send_setup_link(site: str, user_id: int, request: Request,
+                    admin: User = Depends(require_admin),
+                    db: Session = Depends(get_db)) -> AdminUserCreated:
+    """Send the student another single-use link for choosing their password.
+
+    For the ordinary cases: the first link expired before they opened it, or
+    they have forgotten their password and would rather the teacher sent a new
+    link than use the reset page themselves.
+
+    The reply says where the message actually went. It never contains the link:
+    that belongs in the student's inbox and nowhere else. If email cannot be
+    delivered, set a password with /users/{id}/password and pass it on instead.
+    """
+    site = check_site(site)
+    user = _get_user(db, user_id)
+    onboarding, token = _setup_token(db, user)
+    if token is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="This server cannot send email, so no link could be sent. Set a password "
+                   "for the account instead and pass it on yourself.")
+    record_audit(db, actor=admin, action="user.setup_link_sent",
+                 target_email=user.email_display, ip=client_ip(request),
+                 site=_audit_site(site, user))
+    db.commit()
+    db.refresh(user)
+    emailer.send_account_ready(to=user.email_display, name=user.full_name or "there",
+                               site=_audit_site(site, user), token=token,
+                               base=emailer.page_base(request))
+    log.info("setup link sent: user=%s by=%s", user.id, admin.id)
+    return AdminUserCreated(**_row(db, user).model_dump(), onboarding=onboarding)
 
 
 @router.post("/users/{user_id}/unlock", response_model=AdminUserRow)

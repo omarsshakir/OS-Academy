@@ -41,7 +41,7 @@ from backend.app.deps import record_audit                       # noqa: E402
 from backend.app.enrollment import (                             # noqa: E402
     grant, grant_admin_created, product_for_site,
 )
-from backend.app.models import User                              # noqa: E402
+from backend.app.models import User, utcnow                      # noqa: E402
 from backend.app.security import hash_password, password_problems  # noqa: E402
 
 
@@ -93,7 +93,14 @@ def create_user(db: Session, *, site: Optional[str] = None, email: str, password
         raise AccountError("Password " + "; ".join(problems) + ".")
     user = User(site=target, email=email.strip().lower(), email_display=email.strip(),
                 full_name=full_name.strip(), role=role, password_hash=hash_password(password),
-                must_change_password=must_change_password)
+                must_change_password=must_change_password,
+                # An account made here is usable at once: only someone with
+                # shell access to the server can make one, and nobody else can
+                # make one at all.
+                approval_status="approved",
+                approval_decided_at=utcnow(),
+                approval_decided_by="manage.py",
+                approval_note="Created with manage.py create-user.")
     db.add(user)
     db.flush()
     record_audit(db, actor=None, action="user.created",
@@ -204,35 +211,6 @@ def _migrate(*, skip_backup: bool) -> int:
     return 0
 
 
-def _payments_check() -> int:
-    """Run the same check the worker runs before any payment is accepted."""
-    from backend.app.payments.checks import run_configuration_check
-
-    create_all()
-    print(f"  environment : {settings.PAYMENT_ENVIRONMENT}")
-    print(f"  provider    : {settings.PAYMENT_PROVIDER}")
-    print(f"  network     : {settings.payment_chain}")
-    print(f"  address     : {settings.PAYMENT_RECEIVING_ADDRESS or '(not set)'}")
-    print(f"  enabled     : {settings.PAYMENTS_ENABLED}")
-    if settings.PAYMENT_PROVIDER == "okx":
-        print(f"  OKX domain  : {settings.OKX_API_BASE}")
-        print(f"  credentials : {'present' if settings.OKX_API_KEY and settings.OKX_API_SECRET and settings.OKX_API_PASSPHRASE else 'MISSING'}")
-    result = run_configuration_check()
-    for name in ("api_key_permissions", "api_key_ip_bound", "can_deposit", "min_deposit",
-                 "min_dep_arrival_confirm", "min_wd_unlock_confirm", "address_belongs_to_account"):
-        if name in result:
-            print(f"  {name:28}: {result[name]}")
-    if result["ok"]:
-        print("\n  PASSED - the account can receive payments as configured.")
-        if not settings.PAYMENTS_ENABLED:
-            print("  Payments stay OFF until PAYMENTS_ENABLED=true is set.")
-        return 0
-    print("\n  FAILED - payments must stay disabled:")
-    for problem in result["problems"]:
-        print(f"    - {problem}")
-    return 1
-
-
 def _health(probe: bool) -> int:
     from backend.app import health
 
@@ -290,7 +268,7 @@ def _outbox_check(send_to: Optional[str]) -> int:
 
 
 def _email_check(send_to: Optional[str]) -> int:
-    from backend.app.golive import smtp_probe
+    from backend.app.emailer import smtp_probe
 
     if not settings.email_configured:
         if not settings.is_production:
@@ -304,32 +282,6 @@ def _email_check(send_to: Optional[str]) -> int:
         return 1
     print(f"  PASSED - {detail}")
     return 0
-
-
-def _go_live_check() -> int:
-    from backend.app import golive
-
-    gates, ok = golive.run()
-    print("\n  OS Academy go-live gate\n")
-    for gate in gates:
-        print(f"  [{gate.status:7}] {gate.name}")
-        print(f"            {gate.detail}")
-    print("\n  To confirm by hand (not checkable by a program):")
-    for item in golive.MANUAL_GATES:
-        print(f"  [MANUAL ] {item}")
-    passed = sum(g.status == golive.PASS for g in gates)
-    only_purchase_left = not ok and [g.status for g in gates if g.status != golive.PASS] == [golive.PENDING]
-    if ok:
-        verdict = "All automatic gates pass; complete the manual ones before announcing the courses."
-    elif only_purchase_left:
-        verdict = ("Every gate passes except the controlled purchase. You may set PAYMENTS_ENABLED=true, "
-                   "without announcing the courses, for that one staff purchase "
-                   "(README.md, Production Deployment, steps 23-27). If it does not confirm end to end, set "
-                   "PAYMENTS_ENABLED=false again at once.")
-    else:
-        verdict = "NO-GO: leave PAYMENTS_ENABLED=false."
-    print(f"\n  {passed} of {len(gates)} automatic gates passed. {verdict}")
-    return 0 if ok else 3 if only_purchase_left else 1
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -372,13 +324,9 @@ def main(argv: Optional[list[str]] = None) -> int:
         "--no-backup", action="store_true",
         help="skip the backup (only when the host has already snapshotted the database)")
     commands.add_parser("db-status", help="show the schema revision the database is at")
-    commands.add_parser(
-        "payments-check",
-        help="verify the OKX account for payments (network, address, read-only key); "
-             "prints no secret")
     health = commands.add_parser(
-        "health", help="application, database, worker, OKX, SMTP and Cloudflare health, "
-                       "with backlog and review-queue signals (exit 1 degraded, 2 unavailable)")
+        "health", help="application, database, worker, SMTP and Cloudflare health "
+                       "(exit 1 degraded, 2 unavailable)")
     health.add_argument("--probe", action="store_true",
                         help="also ask the Cloudflare Workers now whether they accept the domain")
     email = commands.add_parser(
@@ -386,10 +334,6 @@ def main(argv: Optional[list[str]] = None) -> int:
         help="check email delivery: the SMTP server, or in development the outbox the "
              "messages are written to; --send-to also sends a test")
     email.add_argument("--send-to", default=None, help="an address to send one test message to")
-    commands.add_parser(
-        "go-live-check",
-        help="every automatic go-live gate against the real system; exit 0 only if all pass, "
-             "3 if only the controlled staff purchase is left, 1 otherwise")
 
     args = parser.parse_args(argv)
 
@@ -402,14 +346,10 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 0 if current == head else 2
     if args.command == "migrate":
         return _migrate(skip_backup=args.no_backup)
-    if args.command == "payments-check":
-        return _payments_check()
     if args.command == "health":
         return _health(args.probe)
     if args.command == "email-check":
         return _email_check(args.send_to)
-    if args.command == "go-live-check":
-        return _go_live_check()
 
     create_all()
     db = SessionLocal()

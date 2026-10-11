@@ -57,7 +57,8 @@ export interface AccountUser {
   must_change_password: boolean;
   created_at: string;
   last_login_at: string | null;
-  /** 'admin' when an administrator created the account, 'self' for the sign-up page. */
+  /** How the account was made. Everything new is 'admin'; 'self' is an
+   *  account from when this academy had a sign-up page. */
   signup_source?: 'admin' | 'self' | string;
   email_verified_at?: string | null;
   /** Whether this account opens this site's course (an enrollment, or an administrator). */
@@ -66,16 +67,7 @@ export interface AccountUser {
   course_access?: Partial<Record<SiteId, boolean>>;
 }
 
-export interface RegisterPayload {
-  full_name: string;
-  email: string;
-  password: string;
-  password_confirmation: string;
-  accept_terms: boolean;
-}
-
 /** 'queued': the verification email is on its way; 'unavailable': this server cannot send email. */
-export type VerificationEmailState = 'queued' | 'unavailable' | 'not_required';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -227,7 +219,6 @@ export interface SiteClient {
   request: <T = unknown>(path: string, options?: RequestOptions) => Promise<T>;
   login: (email: string, password: string) => Promise<AccountUser>;
   /** Creates a learner account on this site and signs it in, exactly as signing in does. */
-  register: (payload: RegisterPayload) => Promise<{ user: AccountUser; verification: VerificationEmailState }>;
   logout: () => Promise<void>;
   /** Re-reads the signed-in account from the server (e.g. after a course was unlocked). */
   reloadUser: () => Promise<AccountUser | null>;
@@ -366,15 +357,6 @@ function createSiteClient(site: SiteId): SiteClient {
     return forThisSite(session.user) ?? session.user;
   };
 
-  const register = async (payload: RegisterPayload) => {
-    const response = await send(`${base}/auth/register`, { method: 'POST', body: payload }, null);
-    const data = await parse(response);
-    if (!response.ok) throw new ApiError(response.status, detailOf(data));
-    const session = data as { access_token: string; user: AccountUser; verification_email: VerificationEmailState };
-    adopt(session.access_token, session.user);
-    return { user: forThisSite(session.user) ?? session.user, verification: session.verification_email };
-  };
-
   const reloadUser = async (): Promise<AccountUser | null> => {
     if (!sessionToken()) return null;
     const me = await request<AccountUser>(`${base}/auth/me`);
@@ -432,7 +414,6 @@ function createSiteClient(site: SiteId): SiteClient {
     site,
     request,
     login,
-    register,
     reloadUser,
     logout,
     ensureSession,

@@ -7,7 +7,6 @@ import { AppShell } from '@/shared/layout/AppShell';
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary';
 import { LoadingState } from '@/shared/components/States';
 import { PLATFORMS } from '@/shared/platforms';
-import { LEGACY_LEGAL_PATHS } from '@/shared/legal/registry';
 import { ProgressSyncProvider } from '@/shared/progress/sync';
 import HomePage from '@/app/pages/HomePage';
 import { legacyRedirectRoutes } from './legacyRedirects';
@@ -17,27 +16,22 @@ import { legacyRedirectRoutes } from './legacyRedirects';
  * first screen is fast; each site — and the account pages — is a separate
  * chunk loaded only when its route is visited.
  *
- * One OS Academy account holds every course the learner is enrolled in. It
- * signs in at /login (or a course's own /<site>/login, which returns there),
- * and a course's pages open only when the account holds that course — which
- * the server checks for every page, file and API call.
+ * One OS Academy account holds every course it has been given. It signs in at
+ * /login (or a course's own /<site>/login, which returns there), and a
+ * course's pages open only when the account holds that course — which the
+ * server checks for every page, file and API call. Accounts are made by the
+ * administrator; there is no sign-up page.
  */
 const LoginPage = lazy(() => import('@/app/pages/LoginPage'));
 const SiteLoginPage = lazy(() => import('@/app/pages/SiteLoginPage'));
-const SignUpPage = lazy(() => import('@/app/pages/SignUpPage'));
 const ForgotPasswordPage = lazy(() => import('@/app/pages/PasswordResetPages').then((m) => ({ default: m.ForgotPasswordPage })));
 const ResetPasswordPage = lazy(() => import('@/app/pages/PasswordResetPages').then((m) => ({ default: m.ResetPasswordPage })));
 const VerifyEmailPage = lazy(() => import('@/app/pages/VerifyEmailPage'));
-const LegalCenterPage = lazy(() => import('@/app/pages/legal/LegalCenterPage'));
-const LegalDocumentPage = lazy(() => import('@/app/pages/legal/LegalDocumentPage'));
 const CoursesPage = lazy(() => import('@/app/pages/CoursesPage'));
 const CourseDetailPage = lazy(() => import('@/app/pages/CourseDetailPage'));
 const HowItWorksPage = lazy(() => import('@/app/pages/AcademyPages').then((m) => ({ default: m.HowItWorksPage })));
 const LearningPathsPage = lazy(() => import('@/app/pages/AcademyPages').then((m) => ({ default: m.LearningPathsPage })));
 const AboutPage = lazy(() => import('@/app/pages/AcademyPages').then((m) => ({ default: m.AboutPage })));
-const CheckoutPage = lazy(() => import('@/app/pages/CheckoutPages').then((m) => ({ default: m.CheckoutPage })));
-const PurchasePage = lazy(() => import('@/app/pages/CheckoutPages').then((m) => ({ default: m.PurchasePage })));
-const AdminPaymentsPage = lazy(() => import('@/app/pages/AdminPaymentsPage'));
 const AdminDashboardPage = lazy(() => import('@/app/pages/admin/AdminDashboardPage'));
 const AdminUsersPage = lazy(() => import('@/app/pages/admin/AdminUsersPage'));
 const AdminUserPage = lazy(() => import('@/app/pages/admin/AdminUserPage'));
@@ -73,7 +67,6 @@ export default function App() {
               <Route index element={<HomePage />} />
 
               <Route path="login" element={<Page area="login"><LoginPage /></Page>} />
-              <Route path="signup" element={<Page area="signup"><SignUpPage /></Page>} />
               <Route path="learning" element={<Page area="learning"><LearningPage /></Page>} />
               <Route path="dashboard" element={<Navigate to="/learning" replace />} />
               <Route path="profile" element={<Page area="profile"><ProfilePage /></Page>} />
@@ -85,9 +78,6 @@ export default function App() {
               <Route path="learning-paths" element={<Page area="learning-paths"><LearningPathsPage /></Page>} />
               <Route path="about" element={<Page area="about"><AboutPage /></Page>} />
               <Route path="languages" element={<Navigate to="/courses?category=languages" replace />} />
-              <Route path="checkout/:slug" element={<Page area="checkout"><CheckoutPage /></Page>} />
-              <Route path="checkout/:slug/:purchaseId" element={<Page area="checkout"><PurchasePage /></Page>} />
-              {/* My courses became My Learning (courses) and Profile (purchases). */}
               <Route path="my-courses" element={<Navigate to="/learning" replace />} />
               <Route path="security" element={<Navigate to="/settings#security" replace />} />
 
@@ -99,15 +89,6 @@ export default function App() {
               <Route path="admin/courses/:slug" element={<Page area="admin-course"><AdminCoursePage /></Page>} />
               <Route path="admin/enrollments" element={<Page area="admin-enrollments"><AdminEnrollmentsPage /></Page>} />
               <Route path="admin/audit" element={<Page area="admin-audit"><AdminAuditPage /></Page>} />
-              <Route path="admin/payments" element={<Page area="admin-payments"><AdminPaymentsPage /></Page>} />
-              {/* The Legal Center. One document per policy, all of them under /legal;
-                  the three paths it replaced redirect, because they are linked
-                  from outside the application. */}
-              <Route path="legal" element={<Page area="legal"><LegalCenterPage /></Page>} />
-              <Route path="legal/:slug" element={<Page area="legal"><LegalDocumentPage /></Page>} />
-              {LEGACY_LEGAL_PATHS.map(([from, to]) => (
-                <Route key={from} path={from.slice(1)} element={<Navigate to={to} replace />} />
-              ))}
 
               {/* Each course's account pages, reachable without a session: the same account, in the course's colours. */}
               {PLATFORMS.flatMap((platform) => [
@@ -115,11 +96,6 @@ export default function App() {
                   key={`${platform.id}-login`}
                   path={`${platform.id}/login`}
                   element={<Page area={`${platform.id}-login`}><SiteLoginPage site={platform.id} /></Page>}
-                />,
-                <Route
-                  key={`${platform.id}-signup`}
-                  path={`${platform.id}/signup`}
-                  element={<Page area={`${platform.id}-signup`}><SignUpPage site={platform.id} /></Page>}
                 />,
                 <Route
                   key={`${platform.id}-forgot`}

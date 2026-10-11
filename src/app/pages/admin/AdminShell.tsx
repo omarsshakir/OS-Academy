@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import {
-  ChevronLeft, ChevronRight, GraduationCap, LayoutDashboard, ListChecks, ScrollText, Users, Wallet,
+  ChevronLeft, ChevronRight, GraduationCap, LayoutDashboard, ListChecks, ScrollText, Users,
 } from 'lucide-react';
 import { useSiteAuth } from '@/shared/auth/AuthProvider';
 import { ApiError } from '@/shared/auth/api';
@@ -25,7 +25,6 @@ const NAV = [
   { to: '/admin/courses', label: 'Courses', icon: GraduationCap, end: false },
   { to: '/admin/enrollments', label: 'Enrollments', icon: ListChecks, end: false },
   { to: '/admin/audit', label: 'Audit', icon: ScrollText, end: false },
-  { to: '/admin/payments', label: 'Payments', icon: Wallet, end: false },
 ] as const;
 
 export function AdminNav() {

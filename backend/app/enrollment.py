@@ -69,7 +69,7 @@ def product_for_site(db: Session, site: str) -> Optional[Product]:
 def _counts_here() -> object:
     """An enrollment from the other payment environment opens nothing here."""
     return or_(CourseEnrollment.source != "purchase",
-               CourseEnrollment.environment == settings.PAYMENT_ENVIRONMENT)
+               )
 
 
 def active_enrollment(db: Session, user: User, site: str) -> Optional[CourseEnrollment]:
@@ -219,7 +219,7 @@ def grant(db: Session, *, user: User, product: Product, source: str, reason: str
                     .execution_options(populate_existing=True))
     # A purchase-granted enrollment from the other payment environment does
     # not open anything here, so it is replaced like a revoked one.
-    counts_here = row.source != "purchase" or row.environment == settings.PAYMENT_ENVIRONMENT
+    counts_here = True
     if row.status == "active" and counts_here:
         return row, False
 

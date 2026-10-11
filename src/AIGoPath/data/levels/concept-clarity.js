@@ -3537,7 +3537,7 @@ Product(name='Mouse', price=19.99, in_stock=True)`,
   concepts: ["re module","re.findall()","re.search()"],
   codeExample: `import re
 
-text = "Contact us at support@algopath.com or sales@algopath.com"
+text = "Contact us at support@example.com or sales@example.com"
 
 emails = re.findall(r"[\\w.]+@[\\w.]+", text)
 print(emails)
@@ -3553,7 +3553,7 @@ print(result is not None)
 
 result2 = re.match(r"world", "Hello, world")
 print(result2 is not None)`,
-  output: `['support@algopath.com', 'sales@algopath.com']
+  output: `['support@example.com', 'sales@example.com']
 4821
 too many spaces
 True

@@ -1,45 +1,39 @@
 # -*- coding: utf-8 -*-
-"""Self-service accounts: sign up, verify an email address, reset a password.
+"""What the holder of an account can do with it: confirm their address, set or
+reset their password.
 
-Routes live beside sign-in, under /api/{site}/auth, and create exactly the
-account an administrator creates in the console: one learner account on that
-site, its password hashed with the same argon2id, signed in with the same
-refresh cookie and access token. There is no second account system.
+Nobody can create an account here. Accounts are made by the administrator, in
+the console or with manage.py; there is no public registration route at all,
+not even a disabled one. These routes only let someone who already has an
+account look after it.
 
-A self-registered account opens nothing it has not paid for: course access is
-an enrollment (see enrollment.py), which the sign-up page does not create.
-
-Enumeration. Signing up with an address that already has an account on the
-site says so — the learner needs to know to sign in instead, and the answer
-("that address is taken") is the same one any sign-up form gives. A password
-reset request answers identically whether or not the address exists.
+Enumeration. A password reset request answers identically whether or not the
+address exists, so the response reveals nothing about who holds an account.
 """
 from __future__ import annotations
 
 import datetime as dt
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import emailer
-from ..accountrules import clashing_account, issue_token, spend_token, token_was_used
+from ..accountrules import issue_token, spend_token, token_was_used
 from ..config import settings
 from ..database import get_db
-from ..deps import check_site, client_ip, get_current_user, record_audit, same_origin
+from ..deps import (
+    check_site, client_ip, get_account, record_audit, same_origin,
+)
 from ..models import RefreshToken, User, utcnow
 from ..ratelimit import per_account
-from ..schemas import (
-    PasswordResetConfirm, PasswordResetRequest, RegisterRequest, RegisterResponse, TokenRequest,
-)
+from ..schemas import PasswordResetConfirm, PasswordResetRequest, TokenRequest
 from ..security import hash_password, password_problems
-from .auth import issue_session
 
 router = APIRouter(prefix="/api/{site}/auth", tags=["accounts"])
 log = logging.getLogger("os_academy.accounts")
 
-BRAND = emailer.BRAND
 GENERIC_RESET = ("If an account exists for that address, we've sent it a link to reset the "
                  "password. The link works for {minutes} minutes.")
 
@@ -56,63 +50,6 @@ def _password_errors(password: str, confirmation: str) -> None:
     problems = password_problems(password)
     if problems:
         raise HTTPException(status_code=422, detail="Password " + "; ".join(problems) + ".")
-
-
-# --------------------------------------------------------------------------
-# sign up
-# --------------------------------------------------------------------------
-@router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED,
-             dependencies=[Depends(same_origin)])
-def register(site: str, payload: RegisterRequest, request: Request, response: Response,
-             db: Session = Depends(get_db)) -> RegisterResponse:
-    site = check_site(site)
-    if not settings.SIGNUP_ENABLED:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
-                            detail="New accounts cannot be created right now.")
-    ip = client_ip(request)
-    _limit(f"signup:{ip}", settings.SIGNUP_LIMIT, 3600,
-           "Too many accounts have been created from this network. Try again later.")
-    if not payload.accept_terms:
-        raise HTTPException(status_code=422,
-                            detail="Please accept the Terms of Service and Privacy Policy.")
-    _password_errors(payload.password, payload.password_confirmation)
-
-    email = str(payload.email).strip().lower()
-    # One account per person for the whole academy, whichever course page they
-    # signed up from: the address must be free everywhere.
-    if clashing_account(db, email, settings.ACADEMY_SITE) is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="An OS Academy account with this email address already exists. "
-                   "Sign in, or reset your password.")
-
-    now = utcnow()
-    # The account opens no course by itself: an enrollment does, through a
-    # payment or an administrator.
-    user = User(site=settings.ACADEMY_SITE, email=email, email_display=str(payload.email).strip(),
-                full_name=payload.full_name, role="student",
-                password_hash=hash_password(payload.password), must_change_password=False,
-                signup_source="self", terms_accepted_at=now)
-    db.add(user)
-    db.flush()
-    record_audit(db, actor=user, action="account.registered", site=site,
-                 target_email=user.email_display, ip=ip)
-    token = issue_token(db, user, "verify_email",
-                        dt.timedelta(hours=settings.VERIFY_TOKEN_HOURS))
-    session = issue_session(db, user, request, response, site)
-    db.commit()
-    log.info("account registered: user=%s site=%s", user.id, site)
-
-    if not settings.EMAIL_VERIFICATION_REQUIRED:
-        state = "not_required"
-    elif emailer.email_available():
-        emailer.send_welcome_and_verify(to=user.email_display, name=user.full_name,
-                                        site=site, token=token,
-                                        base=emailer.page_base(request))
-        state = "queued"
-    else:
-        state = "unavailable"
-    return RegisterResponse(**session.model_dump(), verification_email=state)
 
 
 # --------------------------------------------------------------------------
@@ -146,7 +83,7 @@ def verify_email(site: str, payload: TokenRequest, db: Session = Depends(get_db)
 
 
 @router.post("/verify-email/resend", status_code=status.HTTP_202_ACCEPTED)
-def resend_verification(site: str, request: Request, user: User = Depends(get_current_user),
+def resend_verification(site: str, request: Request, user: User = Depends(get_account),
                         db: Session = Depends(get_db)) -> dict:
     check_site(site)
     if user.email_verified_at is not None:

@@ -252,17 +252,11 @@ class Settings:
     # The address learners reach the academy at, for links in emails
     # (verification, password reset, payment status). Required in production.
     PUBLIC_URL: str = os.environ.get("ALGOPATH_PUBLIC_URL", "").strip().rstrip("/")
-    # Learners may create their own account on a site's sign-up page. The
-    # account is the same kind an administrator creates; it simply has no
-    # course access until the course is bought.
-    SIGNUP_ENABLED: bool = _flag("ALGOPATH_SIGNUP_ENABLED") is not False
-    # A self-registered learner must confirm their address before checkout, so
-    # the payment emails reach them and throwaway addresses cannot buy.
-    EMAIL_VERIFICATION_REQUIRED: bool = _flag("ALGOPATH_EMAIL_VERIFICATION_REQUIRED") is not False
+    # How long the links in account email stay valid. A student's first link
+    # sets their password; the same machinery issues a reset link later.
     VERIFY_TOKEN_HOURS: int = _int("ALGOPATH_VERIFY_TOKEN_HOURS", 48)
     RESET_TOKEN_MINUTES: int = _int("ALGOPATH_RESET_TOKEN_MINUTES", 60)
-    # Per client address per hour, and per address per hour.
-    SIGNUP_LIMIT: int = _int("ALGOPATH_SIGNUP_LIMIT", 10)
+    # Password reset requests per client address per hour, and per address.
     RESET_LIMIT: int = _int("ALGOPATH_RESET_LIMIT", 5)
 
     # ---- email (SMTP) ---------------------------------------------------
@@ -283,56 +277,7 @@ class Settings:
     EMAIL_OUTBOX_DIR: Path = Path(os.environ.get("ALGOPATH_EMAIL_OUTBOX_DIR",
                                                  str(BACKEND_DIR / "outbox")))
 
-    # ---- payments (USDT to the academy's own OKX deposit address) --------
-    # OFF by default, and off it stays until every production check in
-    # README.md ("Production Go-Live Checklist") has passed. Off means: no payment instructions
-    # are shown, no checkout is created, nothing is granted from a payment.
-    # PAYMENTS_ENABLED (ALGOPATH_PAYMENTS_ENABLED is accepted too).
-    PAYMENTS_ENABLED: bool = bool(_flag("PAYMENTS_ENABLED") or _flag("ALGOPATH_PAYMENTS_ENABLED"))
-    # test | production. Every purchase, payment and payment-granted enrollment
-    # carries the environment it was made in, and an enrollment granted by a
-    # test payment never opens a course while the server runs in production.
-    PAYMENT_ENVIRONMENT: str = os.environ.get("PAYMENT_ENVIRONMENT", "test").strip().lower()
-    # okx | simulated. "simulated" reads deposits from the test_deposits table
-    # and exists for the test environment only.
-    PAYMENT_PROVIDER: str = os.environ.get(
-        "PAYMENT_PROVIDER",
-        "okx" if os.environ.get("PAYMENT_ENVIRONMENT", "test").strip().lower() == "production"
-        else "simulated").strip().lower()
-    PAYMENT_TOKEN: str = os.environ.get("PAYMENT_TOKEN", "USDT").strip().upper()
-    # The chain, as OKX names it after the token: TRC20 -> "USDT-TRC20". One
-    # network, explicitly configured; the application never picks another.
-    PAYMENT_NETWORK: str = os.environ.get("PAYMENT_NETWORK", "TRC20").strip()
-    # A public deposit address of the academy's own OKX account. Never a
-    # private key: the application cannot and must not move funds.
-    PAYMENT_RECEIVING_ADDRESS: str = os.environ.get("PAYMENT_RECEIVING_ADDRESS", "").strip()
-    PAYMENT_WINDOW_HOURS: int = _int("PAYMENT_WINDOW_HOURS", 24)
-    # How long a checkout's exact amount stays reserved after its window has
-    # closed, so a late payment cannot be mistaken for a newer checkout's.
-    PAYMENT_RESERVATION_HOURS: int = _int("PAYMENT_RESERVATION_HOURS", 24)
-    PAYMENT_POLL_INTERVAL_S: int = _int("PAYMENT_POLL_INTERVAL_S", 20)
-    # Minimum blockchain confirmations, on top of OKX's own "successful"
-    # state. 0 means "OKX's figure for this chain" (minWdUnlockConfirm, read
-    # from the account); a larger number here raises it, never lowers it.
-    PAYMENT_CONFIRMATIONS_REQUIRED: int = _int("PAYMENT_CONFIRMATIONS_REQUIRED", 0)
-    # How long past a checkout's deadline the server waits, with OKX answering,
-    # before calling it expired — so a deposit made in the last minute is seen.
-    PAYMENT_EXPIRY_GRACE_MIN: int = _int("PAYMENT_EXPIRY_GRACE_MIN", 30)
-    # Per learner per minute.
-    CHECKOUT_LIMIT: int = _int("ALGOPATH_CHECKOUT_LIMIT", 10)
-    PURCHASE_READ_LIMIT: int = _int("ALGOPATH_PURCHASE_READ_LIMIT", 120)
-
-    # OKX API: a key with READ permission only (the server refuses one that can
-    # trade or withdraw), bound to the server's IP address. The domain depends
-    # on where the account was registered (see the OKX API documentation):
-    # https://openapi.okx.com, https://us.okx.com (US & AU), https://eea.okx.com (EEA).
-    OKX_API_BASE: str = os.environ.get("OKX_API_BASE", "https://openapi.okx.com").strip().rstrip("/")
-    OKX_API_KEY: str = os.environ.get("OKX_API_KEY", "").strip()
-    OKX_API_SECRET: str = os.environ.get("OKX_API_SECRET", "").strip()
-    OKX_API_PASSPHRASE: str = os.environ.get("OKX_API_PASSPHRASE", "")
-    OKX_TIMEOUT_S: int = _int("OKX_TIMEOUT_S", 15)
-
-    # Background work (payment checks, email) runs in backend/worker.py. In
+    # Background work (sending email) runs in backend/worker.py. In
     # development it also runs inside the server process, so `npm run dev`
     # needs nothing else; production runs the worker as its own service.
     IN_PROCESS_WORKER: bool = (
@@ -340,12 +285,6 @@ class Settings:
         if _flag("ALGOPATH_IN_PROCESS_WORKER") is not None
         else os.environ.get("ALGOPATH_ENV", "development") != "production"
     )
-
-    @property
-    def payment_chain(self) -> str:
-        """The network as OKX names it, e.g. USDT-TRC20."""
-        return f"{self.PAYMENT_TOKEN}-{self.PAYMENT_NETWORK}"
-
     @property
     def email_configured(self) -> bool:
         return bool(self.SMTP_HOST and self.EMAIL_FROM)
@@ -369,7 +308,6 @@ class Settings:
         if self.ENV not in ("development", "production"):
             raise RuntimeError(
                 f"ALGOPATH_ENV must be 'development' or 'production', not {self.ENV!r}.")
-        self._check_payments()
         if self.ENV == "production":
             self._check_production()
         if not self.SECRET_KEY:
@@ -417,56 +355,17 @@ class Settings:
             ("ALGOPATH_PUBLIC_URL", self.PUBLIC_URL), ("ALGOPATH_SMTP_HOST", self.SMTP_HOST),
             ("ALGOPATH_SMTP_USERNAME", self.SMTP_USERNAME), ("ALGOPATH_SMTP_PASSWORD", self.SMTP_PASSWORD),
             ("ALGOPATH_EMAIL_FROM", self.EMAIL_FROM), ("ALGOPATH_EMAIL_REPLY_TO", self.EMAIL_REPLY_TO),
-            ("OKX_API_BASE", self.OKX_API_BASE), ("OKX_API_KEY", self.OKX_API_KEY),
-            ("OKX_API_SECRET", self.OKX_API_SECRET), ("OKX_API_PASSPHRASE", self.OKX_API_PASSPHRASE),
-            ("PAYMENT_RECEIVING_ADDRESS", self.PAYMENT_RECEIVING_ADDRESS),
         ) if value and _DOC_PLACEHOLDER.search(value)]
         if unfilled:
             # Names only: the values may be half-filled secrets.
             problems.append(
                 "still a documentation placeholder (YOUR_...): " + ", ".join(unfilled) + ". Put in "
                 "the real value, or leave the line empty until you have it.")
-        if self.PAYMENTS_ENABLED:
-            # Payments in production are real money: every one of these must hold.
-            if self.PAYMENT_ENVIRONMENT != "production":
-                problems.append("PAYMENTS_ENABLED in production requires PAYMENT_ENVIRONMENT=production.")
-            if self.PAYMENT_PROVIDER != "okx":
-                problems.append("PAYMENTS_ENABLED in production requires PAYMENT_PROVIDER=okx.")
-            missing = [name for name, value in (
-                ("PAYMENT_RECEIVING_ADDRESS", self.PAYMENT_RECEIVING_ADDRESS),
-                ("OKX_API_KEY", self.OKX_API_KEY), ("OKX_API_SECRET", self.OKX_API_SECRET),
-                ("OKX_API_PASSPHRASE", self.OKX_API_PASSPHRASE),
-                ("ALGOPATH_PUBLIC_URL", self.PUBLIC_URL)) if not value]
-            if missing:
-                problems.append("PAYMENTS_ENABLED needs " + ", ".join(missing) + ".")
         if problems:
             bullet = "\n  - "
             raise RuntimeError("Unsafe production configuration:" + bullet + bullet.join(problems))
         # Always secure in production, whether or not it was asked for.
         self.COOKIE_SECURE = True
-
-    def _check_payments(self) -> None:
-        """Payment settings that are wrong in any environment."""
-        problems = []
-        if self.PAYMENT_ENVIRONMENT not in ("test", "production"):
-            problems.append(f"PAYMENT_ENVIRONMENT must be 'test' or 'production', not "
-                            f"{self.PAYMENT_ENVIRONMENT!r}.")
-        if self.PAYMENT_PROVIDER not in ("okx", "simulated"):
-            problems.append(f"PAYMENT_PROVIDER must be 'okx' or 'simulated', not "
-                            f"{self.PAYMENT_PROVIDER!r}.")
-        if self.PAYMENT_PROVIDER == "simulated" and self.PAYMENT_ENVIRONMENT == "production":
-            problems.append("The simulated payment provider exists for PAYMENT_ENVIRONMENT=test only.")
-        if self.PAYMENT_TOKEN != "USDT":
-            problems.append("Only PAYMENT_TOKEN=USDT is supported.")
-        if not self.PAYMENT_NETWORK or not self.PAYMENT_NETWORK.replace("-", "").isalnum():
-            problems.append("PAYMENT_NETWORK must name one network explicitly, e.g. TRC20.")
-        if self.OKX_API_BASE and not self.OKX_API_BASE.startswith("https://"):
-            problems.append("OKX_API_BASE must be an https:// address.")
-        if self.PAYMENT_WINDOW_HOURS < 1 or self.PAYMENT_RESERVATION_HOURS < 1:
-            problems.append("PAYMENT_WINDOW_HOURS and PAYMENT_RESERVATION_HOURS must be at least 1.")
-        if problems:
-            bullet = "\n  - "
-            raise RuntimeError("Unsafe payment configuration:" + bullet + bullet.join(problems))
 
     @property
     def is_production(self) -> bool:

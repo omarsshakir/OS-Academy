@@ -2,14 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight, Bell, ChevronDown, Compass, Home, Info, KeyRound, Languages, LayoutDashboard, LogIn, LogOut, Map,
-  Menu, PanelLeftClose, PanelLeftOpen, Settings, GraduationCap, Sparkles, User, UserPlus, UserRound, Wallet, X,
+  Menu, PanelLeftClose, PanelLeftOpen, Settings, GraduationCap, Sparkles, User, UserRound, X,
 } from 'lucide-react';
 import { LogoMark, PlatformGlyph } from '@/shared/icons/Logo';
 import { ThemeToggle } from '@/shared/components/ThemeToggle';
 import { useAccount, useSignedInSites } from '@/shared/auth/AuthProvider';
 import { AVAILABLE } from '@/shared/courses/catalog';
 import { PLATFORM_BY_ID, areaFromPath, type PlatformId } from '@/shared/platforms';
-import { LEGAL_DOCUMENTS, LEGAL_ROOT, legalPath } from '@/shared/legal/registry';
 import { useNotifications } from '@/shared/progress/notifications';
 import { cx, initials } from '@/shared/utilities/format';
 import { readRaw, writeRaw } from '@/shared/utilities/storage';
@@ -342,7 +341,6 @@ function Drawer({ area, onClose, slotRef }: {
         {account.isAdmin && (
           <NavGroup title="Administration">
             <NavItem to="/admin" label="Admin Dashboard" icon={<LayoutDashboard size={17} />} onNavigate={onClose} />
-            <NavItem to="/admin/payments" label="Payments" icon={<Wallet size={17} />} onNavigate={onClose} />
           </NavGroup>
         )}
 
@@ -361,15 +359,12 @@ function Drawer({ area, onClose, slotRef }: {
               <span className="os-nav-link__label text-left">Sign out</span>
             </button>
           ) : (
-            <>
-              <NavItem
-                to={`/login?next=${encodeURIComponent(signInReturn(area, location.pathname, location.search))}`}
-                label="Sign in"
-                icon={<LogIn size={17} />}
-                onNavigate={onClose}
-              />
-              <NavItem to="/signup" label="Create an account" icon={<UserPlus size={17} />} onNavigate={onClose} />
-            </>
+            <NavItem
+              to={`/login?next=${encodeURIComponent(signInReturn(area, location.pathname, location.search))}`}
+              label="Sign in"
+              icon={<LogIn size={17} />}
+              onNavigate={onClose}
+            />
           )}
         </NavGroup>
       </div>
@@ -384,8 +379,8 @@ function Drawer({ area, onClose, slotRef }: {
  * account page (signing in from the sign-in page returns to My Learning).
  */
 function signInReturn(area: string, pathname: string, search: string): string {
-  if (area === 'account' && /^\/(login|signup|forgot-password|reset-password|verify-email)\b/.test(pathname)) return '/learning';
-  if (/^\/[a-z]+\/(login|signup|forgot-password|reset-password|verify-email)\b/.test(pathname)) return '/learning';
+  if (area === 'account' && /^\/(login|forgot-password|reset-password|verify-email)\b/.test(pathname)) return '/learning';
+  if (/^\/[a-z]+\/(login|forgot-password|reset-password|verify-email)\b/.test(pathname)) return '/learning';
   return `${pathname}${search}`;
 }
 
@@ -495,10 +490,6 @@ function AccountMenu() {
               >
                 <LogIn size={16} aria-hidden />
                 Sign in
-              </Link>
-              <Link role="menuitem" className="os-menu__item" to="/signup" onClick={close}>
-                <UserPlus size={16} aria-hidden />
-                Create an account
               </Link>
               <div className="os-menu__sep" />
               <Link role="menuitem" className="os-menu__item" to="/settings" onClick={close}>
@@ -678,13 +669,6 @@ function Footer({ compact }: { compact: boolean }) {
       links: [['English', '/courses/learn-english'], ['Turkish', '/courses/learn-turkish'], ['Kurdish', '/courses/learn-kurdish'], ['Coming soon', '/courses?category=languages']],
     },
     { title: 'Account', links: [['Sign in', '/login'], ['My Learning', '/learning'], ['Profile', '/profile'], ['Settings', '/settings']] },
-    {
-      title: 'Legal',
-      links: [
-        ['Legal Center', LEGAL_ROOT],
-        ...LEGAL_DOCUMENTS.map((doc) => [doc.shortTitle, legalPath(doc.slug)] as [string, string]),
-      ],
-    },
   ];
 
   return (

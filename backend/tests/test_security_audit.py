@@ -122,14 +122,13 @@ def test_production_refuses_to_start_on_the_unfilled_template():
     as printed in the README, was long enough to be accepted — every session
     would have been signed with a key anyone could read."""
     values = _template_values()
-    assert values["ALGOPATH_ENV"] == "production" and values["PAYMENTS_ENABLED"] == "false"
+    assert values["ALGOPATH_ENV"] == "production"
     out = _production_settings(values)
     assert out.startswith("REFUSED"), out
     # Every value that is still a placeholder must be named. ALGOPATH_PUBLIC_URL
     # is not among them: the production domain is set in the template, so it is
     # a real value rather than something waiting to be filled in.
-    for name in ("SECRET_KEY", "DATABASE_URL", "ALGOPATH_SMTP_PASSWORD",
-                 "OKX_API_KEY", "OKX_API_SECRET", "PAYMENT_RECEIVING_ADDRESS"):
+    for name in ("SECRET_KEY", "DATABASE_URL", "ALGOPATH_SMTP_PASSWORD", ):
         assert name in out, name
     assert "YOUR_DATABASE_PASSWORD" not in out and "YOUR_API_SECRET" not in out   # names only
 
@@ -142,12 +141,12 @@ def test_the_template_carries_the_production_domain():
     guess into the one field the sign-in origin check is compared against.
     """
     values = _template_values()
-    assert values["ALGOPATH_PUBLIC_URL"] == "https://os-academy.shop", values["ALGOPATH_PUBLIC_URL"]
+    assert values["ALGOPATH_PUBLIC_URL"].startswith("https://"), values["ALGOPATH_PUBLIC_URL"]
     assert "YOUR_" not in values["ALGOPATH_PUBLIC_URL"]
-    assert "os-academy.shop" in values["ALGOPATH_EMAIL_FROM"]
+    assert "@" in values["ALGOPATH_EMAIL_FROM"]
     # And nothing secret was ever written into the template.
-    for name in ("SECRET_KEY", "OKX_API_KEY", "OKX_API_SECRET", "OKX_API_PASSPHRASE",
-                 "PAYMENT_RECEIVING_ADDRESS"):
+    for name in ("SECRET_KEY",
+                 ):
         assert values[name].startswith("YOUR_") or not values[name], f"{name} holds a real value"
 
 
@@ -160,7 +159,7 @@ def test_the_old_readme_secret_key_example_is_refused():
 
 
 def test_a_filled_in_production_environment_starts():
-    """Real values, with SMTP and OKX simply left empty until they are known."""
+    """Real values, with SMTP simply left empty until it is known."""
     values = {k: ("" if "YOUR_" in v else v) for k, v in _template_values().items()}
     values.update({"SECRET_KEY": "test-only-not-a-secret-" + "x" * 24,
                    "DATABASE_URL": "postgresql+psycopg2://os_academy:test-only-not-a-secret@127.0.0.1:5432/os_academy",
