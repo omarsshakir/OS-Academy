@@ -4,13 +4,13 @@ export const CONFIG = {
   // kurdishtts.com's API only sends Access-Control-Allow-Origin:
   // https://kurdishtts.com, so browsers block calling it directly from any
   // other site — routed instead through a Cloudflare Worker relay
-  // (workers/kurdish-tts/tts-proxy.js, deployed as "kurdish-tts-proxy" on the
-  // omar-algopath.workers.dev subdomain) which calls kurdishtts.com
+  // ("kurdish-tts-proxy" on the omar-algopath.workers.dev subdomain; its
+  // source is kept outside this repository) which calls kurdishtts.com
   // server-to-server and returns the audio with permissive CORS headers.
   TTS_API_URL: "https://kurdish-tts-proxy.omar-algopath.workers.dev",
   // The real kurdishtts.com API key lives only in the Cloudflare Worker's
-  // secret store now (README.md, "Cloudflare Workers") — never put it here,
-  // it would be visible to anyone who views source on the deployed site.
+  // secret store — never put it here, it would be visible to anyone who
+  // views source on the deployed site.
   TTS_VOICE: "sorani_85",
   ENABLE_REMOTE_TTS: true,
 };

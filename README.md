@@ -44,10 +44,9 @@ Licensed under the [MIT License](LICENSE).
                                      sends email
 ```
 
-Two optional Cloudflare Workers sit outside the application: an AI tutor relay and a Kurdish
-speech relay. Both are off unless you deploy them, and both refuse every origin until you set
-`ALLOWED_ORIGIN`. Neither `wrangler.toml` names a Cloudflare account; set `CLOUDFLARE_ACCOUNT_ID`
-in your environment before `wrangler deploy` so the Workers go to yours.
+Two Cloudflare Workers sit outside the application: an AI tutor relay and a Kurdish speech relay.
+The site calls them by URL. Their source is not in this repository; it is kept and deployed
+separately, with `wrangler deploy`.
 
 **How access works.** Signing in proves who you are. Which courses you may open is an enrollment
 (`course_enrollments`) — one row per course, created when the teacher assigns it. Every page,

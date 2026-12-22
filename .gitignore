@@ -47,6 +47,13 @@ backend/questions.json
 #   node scripts/exams/generate-banks.mjs && python backend/seed_exams.py
 backend/exam-banks/
 
+# Kept on the developer's machine, not in the repository: the source of the
+# two Cloudflare Workers (deployed separately with wrangler; the site calls
+# them by URL) and the image-generation prompts behind the course artwork.
+# Neither is used to build, run or test the academy.
+workers/
+prompts/
+
 # The pre-merge originals of AIGoPath, TurkishPath and KurdishPath, kept as the
 # backup of the three source projects. Each carries its own .git history, so
 # this repository holds the merged application only.
