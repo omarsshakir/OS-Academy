@@ -8,6 +8,7 @@ commercial system existed keep it.
 """
 from __future__ import annotations
 
+import re
 import secrets
 
 import pytest
@@ -89,6 +90,20 @@ def test_each_technology_course_is_sold_on_its_own_at_its_own_price(client):
     # The catalogue never shows a receiving address: that belongs to a checkout.
     assert "receiving_address" not in r.text
 
+
+def test_no_catalogue_description_talks_about_paying(client):
+    """Nothing is paid for: the administrator provides student accounts and
+    assigns their courses. The descriptions are public — this endpoint returns
+    them, and the GitHub Pages showcase publishes them — so none may describe a
+    payment. Revision 0015 took the instalment plan out of the bundle's."""
+    paying = re.compile(r"\$\s?\d|\b(?:pay|paid|payments?|instal+ments?|checkout|purchas\w*)\b",
+                        re.IGNORECASE)
+    products = client.get("/api/commerce/products").json()["products"]
+    described = [(p["slug"], p["description"]) for p in products]
+    described += [(c["slug"], c["description"]) for p in products for c in p["courses"]]
+    assert described
+    for slug, description in described:
+        assert not paying.search(description), f"{slug}: {description}"
 
 
 

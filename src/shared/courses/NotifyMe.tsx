@@ -8,15 +8,11 @@ import { SHOWCASE } from '@/shared/showcase';
 import type { Course } from './catalog';
 
 /**
- * "Tell me when this opens" for a course that is announced but not on sale.
+ * "Tell me when this opens" for a course that is announced but not taught yet.
  *
- * A Coming Soon course has no product, so there is no checkout to reach and
- * nothing here takes money. This asks the academy to remember the learner's
- * interest and nothing else: no entitlement, no queue position, no date.
- *
- * It says so plainly rather than implying a purchase, because a button that
- * looks like a pre-order on a course with no release date is a promise the
- * academy cannot keep.
+ * A Coming Soon course has no product, so there is nothing to assign. This
+ * asks the academy to remember the learner's interest and nothing else: no
+ * access, no queue position, no date.
  *
  * Signed out, it invites the learner to sign in — the list belongs to an
  * account, and collecting addresses from anonymous visitors would be a second

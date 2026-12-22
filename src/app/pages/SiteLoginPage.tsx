@@ -246,8 +246,8 @@ export default function SiteLoginPage({ site }: { site?: SiteId }) {
         </form>
 
         <p className="os-auth__foot">
-          Accounts are created by your teacher. If you do not have one yet, or cannot get in,
-          ask them.
+          Student accounts are provided by the academy administrator. If you do not have one yet,
+          or cannot get in, ask them.
         </p>
       </div>
     </main>

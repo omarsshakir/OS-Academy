@@ -16,8 +16,8 @@ import {
 /**
  * The OS Academy home page: an academy of courses, not a list of sites.
  *
- * Course-first: what you can learn, what each course contains, what it costs
- * (from the server), and how to start. The four learning environments behind
+ * Course-first: what you can learn, what each course contains, and how to
+ * start. The four learning environments behind
  * the courses are never named here, and neither are the catalogue's own
  * counts: what a course contains belongs on the course, not in a scoreboard.
  */
@@ -190,10 +190,9 @@ export default function HomePage() {
 /**
  * The technology package, as a starting point.
  *
- * Everything shown here comes from the server's own product record — the
- * price, the number of courses, the instalment terms. Nothing about the
- * package is written into this file, so a price change on the server changes
- * the card, so the card can never disagree with the catalogue.
+ * Everything shown here comes from the server's own product record — its
+ * title and the courses it opens. Nothing about the package is written into
+ * this file, so the card can never disagree with the catalogue.
  *
  * It renders nothing at all until the catalogue answers, and nothing if the
  * environment has no package: a card that guesses is worse than no card.
@@ -204,8 +203,7 @@ function FeaturedPackage({ catalogue }: { catalogue: Catalogue | null }) {
 
   const { product, courses, availableNow } = offer;
   const upcoming = courses.length - availableNow;
-  // Nothing is bought, so the card leads where a visitor can read about the
-  // programme rather than to a checkout.
+  // The card leads where a visitor can read about the programme.
   const to = `/courses/${product.slug}`;
 
   return (

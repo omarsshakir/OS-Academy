@@ -17,7 +17,7 @@ export default function StudentAreaPage() {
         headingLevel={1}
         icon={<GraduationCap size={26} />}
         title="The student area isn't part of this site"
-        message="This is OS Academy's public showcase. Signing in, lessons, examinations and progress run on the academy's own server, and each student's account is created by their teacher."
+        message="This is OS Academy's public showcase. Signing in, lessons, examinations and progress run on the academy's own server, where the academy administrator provides each student's account and assigns their courses."
         action={(
           <>
             <Link to="/courses" className="os-btn os-btn--primary">Browse the courses</Link>

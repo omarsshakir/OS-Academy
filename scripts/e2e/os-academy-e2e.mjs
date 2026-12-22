@@ -662,15 +662,17 @@ try {
       expect(now.text.toUpperCase().includes(text.toUpperCase()), `the course page is missing "${text}"`);
     }
     // There is nothing to buy: a visitor is offered a way to sign in, and
-    // told that courses come from their teacher.
+    // told that accounts and courses come from the academy administrator.
     const enroll = await guest.$eval('.ac-enroll .os-btn--primary', (el) => el.getAttribute('href') ?? el.textContent.trim());
     expect(
       enroll === `/login?next=${encodeURIComponent('/courses/artificial-intelligence')}`,
       `the course page's button leads to ${enroll}`,
     );
     const panel = await guest.$eval('.ac-enroll', (el) => el.innerText.replace(/\s+/g, ' '));
-    expect(/created by the teacher/i.test(panel),
+    expect(/academy administrator provides your account and assigns your courses/i.test(panel),
       `the course page does not say where access comes from: "${panel}"`);
+    expect(!/\bpa(?:y|id|yment)s?\b|\bverified\b/i.test(panel),
+      `the course page still talks about paying: "${panel}"`);
 
     await open(guest, '/courses/web-development');
     expect((await state(guest)).text.toUpperCase().includes('COMING SOON'), 'an upcoming course is not marked as coming soon');
@@ -946,7 +948,7 @@ try {
     expect(!await guest.$('#os-main a[href="/signup"]'),
       'the sign-in page still offers to create an account');
     const foot = await guest.$eval('.os-auth__foot', (el) => el.innerText.replace(/\s+/g, ' ').trim());
-    expect(/created by your teacher/i.test(foot),
+    expect(/provided by the academy administrator/i.test(foot),
       `the sign-in page does not say where an account comes from: "${foot}"`);
     await open(guest, '/signup', { heading: false });
     const signupText = await guest.evaluate(() => document.body.innerText);

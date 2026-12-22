@@ -74,7 +74,7 @@ export function packageFor(course: Course, catalogue: Catalogue | null): Package
 }
 
 /**
- * The multi-course package sold for one learning environment, if there is one.
+ * The multi-course package for one learning environment, if there is one.
  *
  * Found by shape rather than by slug — a product that opens more than one
  * course is a package — so nothing in the browser has to know what the

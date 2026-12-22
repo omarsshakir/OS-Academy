@@ -31,7 +31,7 @@ export function SectionHead({ id, eyebrow, title, children, align = 'left' }: {
 
 const STEPS = [
   { icon: Compass, title: 'Choose a course', text: 'Explore the academy and find the skill you want to learn — every course page shows its curriculum and level.' },
-  { icon: UserPlus, title: 'Get your account', text: 'Your teacher creates your account and gives you the courses you will study, then emails you a link to choose your password.' },
+  { icon: UserPlus, title: 'Get your account', text: 'The academy administrator provides your student account and assigns the courses you will study, then emails you a link to choose your password.' },
   { icon: BookOpenCheck, title: 'Learn', text: 'Follow structured lessons, hands-on exercises, projects and assessments, at your own pace.' },
   { icon: GraduationCap, title: 'Master', text: 'Track your progress in My Learning, test yourself, and complete the course level by level.' },
 ];
@@ -55,7 +55,7 @@ export function HowItWorks() {
 export function EnrollmentJourney() {
   const stages = [
     { icon: Compass, label: 'Choose a course' },
-    { icon: UserPlus, label: 'Your teacher makes your account' },
+    { icon: UserPlus, label: 'The administrator sets up your account' },
     { icon: KeyRound, label: 'Choose your password' },
     { icon: PlayCircle, label: 'Start learning' },
   ];

@@ -9,8 +9,8 @@
  * The checks are the ones that broke, or could break, on the real site:
  * nothing may call /api/ (there is no server), every file the pages ask for
  * must exist under the sub-path, the catalogue must load, a page opened
- * directly must draw, and every route that needs an account must say where
- * it lives rather than fail.
+ * directly must draw, every route that needs an account must say where it
+ * lives rather than fail, and no public page may talk about paying.
  */
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -54,6 +54,20 @@ const ORIGIN = `http://127.0.0.1:${server.address().port}`;
 const SITE = `${ORIGIN}${BASE}`;
 
 const STUDENT_AREA = "The student area isn't part of this site";
+
+// Nothing is paid for at OS Academy: the academy administrator provides
+// student accounts and assigns their courses. No public page may say
+// otherwise. A course's own curriculum may still teach the words — the
+// Kurdish course has a lesson on prices — so those exact phrases are allowed.
+const PAYING = /\$\s?\d|\b(?:pay|pays|paid|paying|payments?|prices?|priced|pricing|purchas\w*|buy|buying|bought|checkout|instal+ments?|refunds?|invoices?|receipts?)\b/i;
+const CURRICULUM = ['Counting, dates, prices and time'];
+const PRICE_FIELDS = ['price_usd', 'currency', 'list_price_usd'];
+
+function payingIn(text) {
+  const visible = CURRICULUM.reduce((rest, phrase) => rest.split(phrase).join(' '), text);
+  return visible.split('\n').map((line) => line.trim()).filter((line) => PAYING.test(line));
+}
+
 const failures = [];
 let passed = 0;
 
@@ -151,11 +165,45 @@ try {
   });
 
   await test('a course page opened directly draws (GitHub Pages serves it from 404.html)', async () => {
-    const { page, state, problems } = await open(browser, '/courses/learn-turkish');
+    const { page, state, problems } = await open(browser, '/courses/learn-turkish', { waitFor: '.ac-enroll .os-btn' });
     expect(state.h1 && state.h1 !== 'Page not found', `heading was "${state.h1}"`);
     expect(state.path === `${BASE}courses/learn-turkish`, `the address became ${state.path}`);
+    expect(state.text.includes('Assigned by the academy administrator'),
+      'the course panel does not say who assigns the course');
     clean(problems);
     await page.close();
+  });
+
+  await test('the published catalogue carries no prices and no payment text', async () => {
+    const response = await fetch(`${SITE}catalogue.json`);
+    expect(response.ok, `catalogue.json answered ${response.status}`);
+    const body = await response.text();
+    const catalogue = JSON.parse(body);
+    expect(catalogue.products?.length > 0, 'the catalogue has no products');
+    for (const field of PRICE_FIELDS) expect(!body.includes(`"${field}"`), `catalogue.json still has "${field}"`);
+    const paying = payingIn(body);
+    expect(paying.length === 0, `catalogue.json talks about paying:\n      ${paying.join('\n      ')}`);
+  });
+
+  await test('no public page, and no course page, talks about paying', async () => {
+    const listing = await open(browser, '/courses', { waitFor: '.ac-card' });
+    const courses = await listing.page.$$eval('.ac-card__link', (links) => links.map((a) => a.getAttribute('href')));
+    await listing.page.close();
+    expect(courses.length >= 10, `only ${courses.length} course links on /courses`);
+    const routes = ['/', '/courses', '/how-it-works', '/learning-paths', '/about',
+      ...courses.map((href) => href.slice(BASE.length - 1))];
+    const found = [];
+    for (const route of routes) {
+      // A course page's panel fills in once the catalogue has loaded.
+      const waitFor = route.startsWith('/courses/') ? 'main h1' : 'h1';
+      const { page, state, problems } = await open(browser, route, { waitFor });
+      await page.waitForFunction(() => !document.body.innerText.includes('Loading…'), { timeout: 15000 });
+      const text = await page.evaluate(() => document.body.innerText);
+      found.push(...payingIn(text).map((line) => `${route}: ${line}`), ...problems.map((p) => `${route}: ${p}`));
+      expect(state.h1 !== 'Page not found', `${route} is "Page not found"`);
+      await page.close();
+    }
+    expect(found.length === 0, found.join('\n      '));
   });
 
   for (const route of ['/about', '/how-it-works', '/learning-paths']) {

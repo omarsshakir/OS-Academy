@@ -244,11 +244,13 @@ travels compressed across a few secrets:
 node scripts/ci/question-bank-secret.mjs encode
 ```
 
-This writes one file per secret (`EXAM_HALL_QUESTIONS_1`, `EXAM_HALL_QUESTIONS_2`, …) to a new
-folder outside the repository and prints the paths. Add each as a repository secret under
-**Settings → Secrets and variables → Actions**, pasting the file's whole contents as the value,
-then delete the folder. Run it again and replace every part whenever `questions.json` changes. If
-a part is missing, stale or cut short, the workflow stops at its answer-bank step and names it.
+This writes one file per secret (`EXAM_HALL_QUESTIONS_1`, `EXAM_HALL_QUESTIONS_2`, …; the
+current bank needs two) to a new folder outside the repository and prints the paths. Add each as
+a repository secret under **Settings → Secrets and variables → Actions → New repository secret**,
+with the name printed beside it and the file's whole contents as the value, then delete the
+folder: it holds the answer keys. Run it again and replace every part whenever `questions.json`
+changes. If a part is missing, stale or cut short, the workflow stops at its answer-bank step and
+names it; it never prints the bank.
 
 Three suites are worth knowing by name:
 
@@ -299,7 +301,15 @@ none of the course applications or their data.
 
 `.github/workflows/pages.yml` builds it, checks it in a browser and publishes it on every push to
 `main`. It needs a one-time setting in the repository: **Settings → Pages → Build and deployment →
-Source: GitHub Actions**.
+Source: GitHub Actions**. No workflow in the repository publishes from a branch, but until that
+setting is changed GitHub runs its own "pages build and deployment" on every push as well, which
+publishes the raw source files (a blank, dark page). Whichever of the two finishes last is what
+the site shows, so change the setting once and the showcase is the only thing published.
+
+Nothing is paid for at OS Academy: the academy administrator provides student accounts and
+assigns their courses. The showcase says so, and publishes no prices: the catalogue export leaves
+the server's price fields out and fails if any text in it talks about paying, and
+`npm run test:pages` fails if any public page or course page does.
 
 To build and check it on your own machine:
 

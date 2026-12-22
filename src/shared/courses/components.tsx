@@ -244,15 +244,14 @@ export function LevelTrack({ course }: { course: Course }) {
 }
 
 /* ------------------------------------------------------------------------ */
-/* Price                                                                     */
+/* Availability                                                              */
 /* ------------------------------------------------------------------------ */
 
 /**
  * Whether a course is taught now, or still being prepared.
  *
- * This is where a price used to be. Nothing is sold here, so a figure beside
- * a course would describe a transaction that cannot happen; what a visitor
- * needs is whether the course exists yet.
+ * Access to a course is assigned by the academy administrator, so the only
+ * thing a visitor needs to know beside a course is whether it exists yet.
  */
 export function AvailabilityTag({ course }: { course: Course }) {
   if (course.status !== 'available') {
@@ -298,8 +297,8 @@ export function CourseCard({ course, headingLevel = 3 }: {
             {soon ? 'Learn more' : 'View course'} <ArrowRight size={16} />
           </span>
         </div>
-        {/* A course that is not open cannot be bought, so it offers the one
-            thing it honestly can: to tell the learner when it is. */}
+        {/* A course that is not open yet offers the one thing it honestly
+            can: to tell the learner when it is. */}
         {soon && <NotifyMe course={course} />}
       </div>
     </article>
@@ -317,11 +316,10 @@ export function CourseCard({ course, headingLevel = 3 }: {
  *   Continue Learning    the account holds the course (or is an administrator)
  *   Access unavailable   the account's enrollment was withdrawn
  *   Sign in              the visitor has no session
- *   Enrollment opens…    it is not on sale yet
+ *   Not taught yet       the course is not open yet
  *
- * Every button only navigates: enrollment itself is decided by the server,
- * and access only ever follows a payment verified there (or an
- * administrator's grant).
+ * Every button only navigates. The academy administrator provides student
+ * accounts and assigns the courses on them; the server enforces that.
  */
 export function EnrollPanel({ course, catalogue }: { course: Course; catalogue: Catalogue | null }) {
   const site = course.site ?? 'programming';
@@ -354,19 +352,19 @@ export function EnrollPanel({ course, catalogue }: { course: Course; catalogue: 
         </button>
         <p id={`withdrawn-${course.slug}`} className="os-hint">
           Your access to this course has been withdrawn. Your progress is kept and returns if access
-          is restored — ask your teacher if you think this is a mistake.
+          is restored — ask the academy administrator if you think this is a mistake.
         </p>
       </>
     );
   } else if (!product) {
     actions = <p className="os-hint">{catalogue ? 'This course is not taught yet.' : 'Loading…'}</p>;
   } else if (open) {
-    // Nothing is bought here. A course opens when the teacher assigns it, so
-    // the only thing to offer is a way in for someone who already has an
-    // account, and an explanation for everyone else.
+    // A course opens when the academy administrator assigns it, so the only
+    // thing to offer is a way in for someone who already has an account, and
+    // an explanation for everyone else.
     actions = signedIn ? (
       <p className="os-hint">
-        This course has not been assigned to your account. Ask your teacher to add it.
+        This course has not been assigned to your account. Ask the academy administrator to add it.
       </p>
     ) : (
       <>
@@ -374,7 +372,7 @@ export function EnrollPanel({ course, catalogue }: { course: Course; catalogue: 
           <LogIn size={16} aria-hidden /> Sign in
         </Link>
         <p className="os-hint">
-          Accounts are created by the teacher, who assigns the courses you will study.
+          Sign in with the student account the academy administrator gave you.
         </p>
       </>
     );
@@ -402,11 +400,11 @@ export function EnrollPanel({ course, catalogue }: { course: Course; catalogue: 
     <aside className="ac-enroll" aria-labelledby={`enroll-${course.slug}`} style={accentStyle(course.visual)}>
       <h2 id={`enroll-${course.slug}`} className="sr-only">Enrollment</h2>
       <AvailabilityTag course={course} />
-      <p className="ac-enroll__terms">Assigned by your teacher</p>
+      <p className="ac-enroll__terms">Assigned by the academy administrator</p>
       <div className="ac-enroll__actions">{actions}</div>
       {/* The technology courses are taught as one programme, and a student
           given it holds all of them. The list is worth showing so a visitor
-          can see what that covers; there is nothing to price. */}
+          can see what that covers. */}
       {pack && (
         <div className="ac-enroll__bundle">
           <p className="ac-enroll__bundle-title">
@@ -423,15 +421,15 @@ export function EnrollPanel({ course, catalogue }: { course: Course; catalogue: 
             ))}
           </ul>
           {open && (
-            <Link to={`/courses/${pack.product.slug}`} className="os-btn os-btn--outline os-btn--block os-btn--sm">
-              Get the complete bundle{' '}
+            <Link to={`/courses?category=${course.category}`} className="os-btn os-btn--outline os-btn--block os-btn--sm">
+              See all the technology courses{' '}
               <ArrowRight size={15} aria-hidden />
             </Link>
           )}
         </div>
       )}
       <ul className="ac-enroll__assurances">
-        <li><ShieldCheck size={16} aria-hidden /> Access opens after your payment is verified</li>
+        <li><ShieldCheck size={16} aria-hidden /> The academy administrator provides your account and assigns your courses</li>
         <li><BookOpen size={16} aria-hidden /> Every lesson, exercise and assessment in the course</li>
         <li><Clock3 size={16} aria-hidden /> Learn at your own pace</li>
       </ul>

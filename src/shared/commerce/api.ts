@@ -18,12 +18,6 @@ export interface ProductCourse {
   description: string;
   category: string;
   status: 'available' | 'coming_soon' | string;
-  /**
-   * What this course costs on its own, as a decimal string — "" when the
-   * academy has not priced it. A price is not a product: an announced course
-   * has one and still cannot be bought, because nothing sells it.
-   */
-  list_price_usd?: string;
 }
 
 
@@ -34,9 +28,7 @@ export interface Product {
   description: string;
   language: string;
   level: string;
-  /** Decimal string, e.g. "300.00" — money never travels as a float. */
-  price_usd: string;
-  currency: string;
+  /** Whether the product is open, so an administrator can assign it. */
   on_sale: boolean;
   /**
    * The courses this product opens — one for an individual course, six for
@@ -44,10 +36,6 @@ export interface Product {
    * the browser works it out from a slug.
    */
   courses?: ProductCourse[];
-  /**
-   * anything until the whole total is verified; the server enforces that
-   * regardless of what the browser believes.
-   */
 }
 
 

@@ -7,13 +7,14 @@ import type { PlatformId } from '@/shared/platforms';
 /**
  * The OS Academy course catalogue, as learners see it.
  *
- * The academy SELLS four products (the `products` table): one opens every
- * technology course, and one each opens Turkish, English and Kurdish. Behind
- * them are four learning environments. This file is the public layer on top:
- * each course a learner can choose, described from the real content — every
- * count below is read from the generated catalogues, and every curriculum
- * module is a group of real lesson topics. Prices and availability come from
- * the server at run time (/api/commerce/products), never from here.
+ * The academy's courses are grouped into products (the `products` table),
+ * which are what the administrator assigns: one opens every technology
+ * course, and one each opens Turkish, English and Kurdish. Behind them are
+ * four learning environments. This file is the public layer on top: each
+ * course a learner can choose, described from the real content — every count
+ * below is read from the generated catalogues, and every curriculum module is
+ * a group of real lesson topics. Availability comes from the server at run
+ * time (/api/commerce/products), never from here.
  *
  * A future course is added here with `status: 'coming-soon'` and no product;
  * nothing else in the site needs to change. A course that is withdrawn is
@@ -73,12 +74,12 @@ export interface CourseFact {
 }
 
 /**
- * The product that sells a course. Six technology courses are sold
- * individually (the slug is the course's own), the Technology Complete Bundle
- * sells all six under `aigopath`, and each language has its own product.
+ * The product that opens a course. Six technology courses have a product
+ * each (the slug is the course's own), the Full Technology Courses product
+ * opens all of them under `aigopath`, and each language has its own product.
  *
- * The server decides prices and what each product opens; this type only says
- * which product a course belongs to.
+ * The server decides what each product opens; this type only says which
+ * product a course belongs to.
  */
 export type ProductSlug =
   | 'python-programming' | 'artificial-intelligence' | 'cybersecurity'
@@ -750,9 +751,9 @@ const languages: Course[] = [
 /**
  * The roadmap: subjects OS Academy has announced and is not yet teaching.
  *
- * Every one of these is `status: 'coming-soon'` and has NO productSlug, which
- * is what makes it unbuyable — there is no product behind it, so there is no
- * checkout to reach. The catalogue offers the waitlist instead.
+ * Every one of these is `status: 'coming-soon'` and has NO productSlug, so
+ * there is nothing an administrator could assign yet. The catalogue offers
+ * the waitlist instead.
  *
  * They carry a description and nothing more. No level range, no module list,
  * no lesson counts: that material does not exist, and a card claiming it would
@@ -856,19 +857,17 @@ export const COURSE_FOR_PRODUCT: Record<string, string> = {
 };
 
 /**
- * How a product is presented to learners at checkout and in their purchase
- * history: its public name, what it opens, and the page describing it. The
- * price always comes from the server; a product this file does not know keeps
- * the server's own title.
+ * How a product is presented to learners in their list of courses: its
+ * public name, what it opens, and the page describing it. A product this
+ * file does not know keeps the server's own title.
  */
 export function productListing(product: { slug: string; site: PlatformId; title: string; description: string }) {
   const courses = coursesOfProduct(product.slug);
   if (courses.length === 0) return { title: product.title, description: product.description, page: '/courses' };
   if (courses.length > 1) {
-    // A package is named by the product, not by a label built here: it is what
-    // the learner chose, what checkout charges for and what their receipt
-    // says, so the three must agree. Renaming it on the server renames it
-    // everywhere.
+    // A package is named by the product, not by a label built here, so it
+    // reads the same in the administration console and on the learner's
+    // profile. Renaming it on the server renames it everywhere.
     return {
       title: product.title,
       description: `Opens all ${courses.length}: ${courses.map((c) => c.title).join(', ')}.`,

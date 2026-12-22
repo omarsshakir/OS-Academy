@@ -50,9 +50,9 @@ export function HowItWorksPage() {
           <div>
             <EnrollmentJourney />
             <ul className="ac-ticks mt-6">
-              <li>Your teacher creates your account and gives you the courses you will study.</li>
+              <li>The academy administrator provides your student account and assigns the courses you will study.</li>
               <li>You are emailed a link to choose your own password, then you sign in.</li>
-              <li>Your courses are waiting in My Learning — there is nothing to pay.</li>
+              <li>Your courses are waiting in My Learning the first time you sign in.</li>
               <li>One technology enrollment opens every technology course.</li>
             </ul>
           </div>

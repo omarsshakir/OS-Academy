@@ -10,6 +10,7 @@ import { useCatalogue } from '@/shared/courses/useCatalogue';
 import type { PlatformId } from '@/shared/platforms';
 import { enrollmentFor, useMyEnrollments } from '@/shared/commerce/enrollments';
 import { EnrollmentJourney, SectionHead } from '@/app/academy/sections';
+import { SHOWCASE } from '@/shared/showcase';
 
 /**
  * /courses — the catalogue: search and filter every course.
@@ -98,8 +99,8 @@ export default function CoursesPage() {
           <p className="ac-eyebrow">Courses</p>
           <h1 className="ac-page-hero__title">Explore our courses</h1>
           <p className="ac-page-hero__lead">
-            Every course the academy teaches, with its curriculum, level and price — and the subjects
-            being prepared next.
+            Every course the academy teaches, with its curriculum and level — and the subjects being
+            prepared next.
           </p>
 
           <form className="ac-search" role="search" onSubmit={(event) => event.preventDefault()}>
@@ -177,7 +178,7 @@ export default function CoursesPage() {
         </div>
 
         {failed && (
-          <p className="os-hint mb-4" role="note">Prices could not be loaded right now — course details are still available.</p>
+          <p className="os-hint mb-4" role="note">Course availability could not be loaded right now — course details are still available.</p>
         )}
 
         {results.length > 0 ? (
@@ -196,8 +197,10 @@ export default function CoursesPage() {
             {soon.length > 0 && (
               <section className="ac-section ac-section--compact ac-soon" aria-labelledby="soon-title">
                 <SectionHead id="soon-title" eyebrow="In preparation" title="Coming soon">
-                  These courses are being written now. They cannot be enrolled in yet — ask to be
-                  told when one opens and we will write to you once it does.
+                  {/* The showcase has no accounts, so no way to ask to be told. */}
+                  {SHOWCASE
+                    ? 'These courses are being written now and are not taught yet.'
+                    : 'These courses are being written now and are not taught yet — ask to be told when one opens and we will write to you once it does.'}
                 </SectionHead>
                 <div className="ac-grid">
                   {soon.map((course) => (
@@ -217,8 +220,9 @@ export default function CoursesPage() {
 
         <section className="ac-section ac-section--compact" aria-labelledby="journey-title">
           <SectionHead id="journey-title" eyebrow="Enrollment" title="From choosing to learning">
-            Enroll once and the course opens in your personal learning space as soon as your payment is
-            verified. <Link className="os-link" to="/how-it-works">How enrollment works</Link>
+            The academy administrator provides your student account and assigns your courses to it;
+            they are waiting in My Learning when you first sign in.{' '}
+            <Link className="os-link" to="/how-it-works">How enrollment works</Link>
           </SectionHead>
           <EnrollmentJourney />
         </section>
@@ -240,14 +244,14 @@ function LockedNotice({ site, noun, to }: { site: PlatformId; noun: string; to: 
           <p className="os-alert__title">Access to {noun} is unavailable</p>
           <p>
             Your access to {noun} has been withdrawn. Your progress is kept and returns if access is restored —
-            contact OS Academy if you think this is a mistake.
+            ask the academy administrator if you think this is a mistake.
           </p>
         </div>
       ) : (
         <div>
           <p className="os-alert__title">Your account does not include {noun} yet</p>
           <p>
-            Enroll to open it — you stay signed in while you do.{' '}
+            Ask the academy administrator to assign it to your account.{' '}
             <Link className="os-link" to={to}>See what&apos;s included</Link>
           </p>
         </div>

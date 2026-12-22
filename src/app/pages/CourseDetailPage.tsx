@@ -14,7 +14,7 @@ import { EnrollmentJourney } from '@/app/academy/sections';
 
 /**
  * /courses/:slug — one course: what it is, who it is for, the curriculum,
- * what is included, the price (from the server) and how to enroll.
+ * what is included and how a student is given it.
  *
  * The product URLs of the earlier shop (/courses/turkishpath, …) redirect to
  * their course, so old links keep working.
@@ -150,8 +150,8 @@ function AvailableCourse({ course }: { course: Course }) {
           <section aria-labelledby="enrol-steps-title" className="ac-course__block">
             <h2 id="enrol-steps-title" className="ac-course__h2">How you get this course</h2>
             <p className="ac-course__p ac-muted">
-              Your teacher creates your account and gives you this course. It is waiting in My
-              Learning the first time you sign in — there is nothing to pay.
+              The academy administrator provides your student account and assigns this course to
+              it. It is waiting in My Learning the first time you sign in.
             </p>
             <EnrollmentJourney />
           </section>
@@ -196,9 +196,6 @@ function UpcomingCourse({ course }: { course: Course }) {
               <h1 className="ac-course__title">{course.title}</h1>
               <p className="ac-course__tagline">{course.tagline}</p>
               {course.overview.map((paragraph) => <p key={paragraph} className="ac-course__p">{paragraph}</p>)}
-              {/* What it will cost, which the academy has decided, next to the
-                  fact that it cannot be bought, which is what the absence of a
-                  product means. Saying the price is not offering the course. */}
               <AvailabilityTag course={course} />
               {/* The one thing this page can honestly offer: to say when the
                   course opens. It is not taught yet, so there is nothing to
