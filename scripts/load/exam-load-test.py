@@ -107,11 +107,15 @@ h = hash_password(os.environ["LOAD_PW"])
 for site in ("english", "turkish", "kurdish"):
     for i in range(int(os.environ["LOAD_N"])):
         e = f"load{i:04d}@{site}-load-qa.com"
+        # Made the way an administrator makes an account (manage.py
+        # create-user): approved, and holding the course it was made for. An
+        # unapproved account is refused every protected route, examinations
+        # included, so without this every start below would be a 403.
         user = User(site=site, email=e, email_display=e, full_name=f"Load {i}", role="student",
-                    password_hash=h)
+                    password_hash=h, approval_status="approved",
+                    approval_decided_by="load test")
         db.add(user)
         db.flush()
-        # The examinations are part of the paid course: these learners hold it.
         grant_admin_created(db, user, None, "load test")
     for row in json.load(open(f"backend/exam-banks/{site}.json", encoding="utf8")):
         db.add(ExamQuestion(**{k: row[k] for k in ("site", "qid", "level", "kind", "category",

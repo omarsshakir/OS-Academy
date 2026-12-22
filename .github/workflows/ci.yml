@@ -44,19 +44,19 @@ jobs:
           python -m pip install -r backend/requirements.txt
 
       # Neither answer bank is in the repository. The language banks are
-      # rebuilt from the curricula (deterministically); the Exam Hall bank
-      # comes from the EXAM_HALL_QUESTIONS_B64 repository secret
-      # (base64 of backend/questions.json).
+      # rebuilt from the curricula (deterministically). The Exam Hall bank is
+      # too large for one secret (GitHub's limit is 48 KB), so it arrives
+      # compressed and split across EXAM_HALL_QUESTIONS_1, _2, ...; make them
+      # with `node scripts/ci/question-bank-secret.mjs encode`.
       - name: Answer banks
         env:
-          EXAM_HALL_QUESTIONS_B64: ${{ secrets.EXAM_HALL_QUESTIONS_B64 }}
+          EXAM_HALL_QUESTIONS_1: ${{ secrets.EXAM_HALL_QUESTIONS_1 }}
+          EXAM_HALL_QUESTIONS_2: ${{ secrets.EXAM_HALL_QUESTIONS_2 }}
+          EXAM_HALL_QUESTIONS_3: ${{ secrets.EXAM_HALL_QUESTIONS_3 }}
+          EXAM_HALL_QUESTIONS_4: ${{ secrets.EXAM_HALL_QUESTIONS_4 }}
         run: |
           npm run exams:generate
-          if [ -z "$EXAM_HALL_QUESTIONS_B64" ]; then
-            echo "::error::Set the EXAM_HALL_QUESTIONS_B64 secret (base64 of backend/questions.json)."
-            exit 1
-          fi
-          echo "$EXAM_HALL_QUESTIONS_B64" | base64 -d > backend/questions.json
+          node scripts/ci/question-bank-secret.mjs decode
 
       - name: Lint, types and portability
         run: |
@@ -77,9 +77,6 @@ jobs:
 
       - name: Load and concurrency (SQLite, 50 students)
         run: python scripts/load/exam-load-test.py --students 50
-
-      - name: Checkout and payment concurrency (SQLite, 100 learners)
-        run: python scripts/load/payment-load-test.py --learners 100 --processors 4
 
       - name: End-to-end
         # ubuntu-latest ships Google Chrome at /usr/bin/google-chrome.

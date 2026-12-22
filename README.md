@@ -26,7 +26,7 @@ Licensed under the [MIT License](LICENSE).
 ## Architecture
 
 ```
-                         browser (React 19 + TypeScript + Vite)
+                         browser (React 18 + TypeScript + Vite)
                                         |
                                     HTTP/JSON
                                         |
@@ -76,8 +76,8 @@ Administrators open everything, from their role.
 ## Quick start
 
 ```bash
-git clone <your fork or this repository>
-cd os-academy
+git clone https://github.com/omarsshakir/OS-Academy.git
+cd OS-Academy
 
 # 1. Python dependencies
 python -m venv .venv
@@ -233,6 +233,22 @@ npm run check:portability             # case-exact imports (Windows -> Linux)
 npm run test:e2e                      # browser end-to-end (needs Chrome)
 npm run test:load                     # examination concurrency
 ```
+
+The API, load and end-to-end suites expect the real 300-question Exam Hall bank; seven API tests
+fail against the ten-question sample. GitHub Actions (`.github/workflows/ci.yml`) runs every suite
+above on each push to `main` and on each pull request, so it needs the bank too. The bank never
+goes into the repository, and it is too large for one GitHub secret (the limit is 48 KB), so it
+travels compressed across a few secrets:
+
+```bash
+node scripts/ci/question-bank-secret.mjs encode
+```
+
+This writes one file per secret (`EXAM_HALL_QUESTIONS_1`, `EXAM_HALL_QUESTIONS_2`, …) to a new
+folder outside the repository and prints the paths. Add each as a repository secret under
+**Settings → Secrets and variables → Actions**, pasting the file's whole contents as the value,
+then delete the folder. Run it again and replace every part whenever `questions.json` changes. If
+a part is missing, stale or cut short, the workflow stops at its answer-bank step and names it.
 
 Three suites are worth knowing by name:
 
