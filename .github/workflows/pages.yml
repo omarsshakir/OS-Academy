@@ -1,0 +1,78 @@
+name: Pages
+
+# Publishes the public showcase (npm run build:pages) to GitHub Pages on every
+# push to main. GitHub Pages serves files only, so this is the public half of
+# the academy: the home page, the catalogue, the course pages and the academy
+# pages. Accounts, lessons and examinations need the academy's own server.
+#
+# One-time setup in the repository: Settings > Pages > Build and deployment >
+# Source: "GitHub Actions".
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time. A deployment already running is left to finish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      # The catalogue is written by the server's own code (no server runs).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Install
+        run: |
+          npm ci
+          python -m pip install -r backend/requirements.txt
+
+      # base_path is the site's sub-path, /OS-Academy here, or empty with a
+      # custom domain.
+      - name: Build the showcase
+        env:
+          OS_ACADEMY_BASE: ${{ steps.pages.outputs.base_path }}
+        run: npm run build:pages
+
+      # ubuntu-latest ships Google Chrome at /usr/bin/google-chrome.
+      - name: Check it in a browser
+        env:
+          OS_ACADEMY_BASE: ${{ steps.pages.outputs.base_path }}
+        run: npm run test:pages
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

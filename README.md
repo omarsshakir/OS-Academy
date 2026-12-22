@@ -19,7 +19,8 @@ Licensed under the [MIT License](LICENSE).
 [Quick start](#quick-start) · [Configuration](#configuration) · [Email](#email) ·
 [Student accounts](#student-accounts) · [Course access](#course-access) ·
 [Examinations](#examinations) · [Testing](#testing) · [Deployment](#deployment) ·
-[Operations](#operations) · [Data you hold](#data-you-hold) · [Contributing](#contributing)
+[The GitHub Pages showcase](#the-github-pages-showcase) · [Operations](#operations) ·
+[Data you hold](#data-you-hold) · [Contributing](#contributing)
 
 ---
 
@@ -286,6 +287,31 @@ The shape of a deployment:
 7. Create the first administrator with `manage.py create-user --role admin`.
 
 Keep PostgreSQL bound to localhost. Expose only the ports you need.
+
+## The GitHub Pages showcase
+
+GitHub Pages serves files only, so it cannot run the server, and the academy itself cannot be
+hosted there. What the repository publishes there instead is the public half of the site: the home
+page, the course catalogue, each course's page, How It Works, Learning Paths and About. Every page
+that needs an account (signing in, a course's lessons, My Learning, the console) says that the
+student area runs on the academy's own server. The showcase never calls the API, and it contains
+none of the course applications or their data.
+
+`.github/workflows/pages.yml` builds it, checks it in a browser and publishes it on every push to
+`main`. It needs a one-time setting in the repository: **Settings → Pages → Build and deployment →
+Source: GitHub Actions**.
+
+To build and check it on your own machine:
+
+```bash
+npm run build:pages     # into dist/, for the sub-path /OS-Academy/
+npm run test:pages      # opens it in Chrome, served the way GitHub Pages serves it
+```
+
+The catalogue it lists is written at build time by the server's own code
+(`scripts/pages/export-catalogue.py`, against a throwaway database), so the build needs the Python
+dependencies too. `dist/` is the normal build's folder as well, so run `npm run build` again before
+serving the full academy from it.
 
 ## Operations
 

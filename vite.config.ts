@@ -12,6 +12,11 @@ import path from 'node:path';
  * The FastAPI backend (backend/) owns accounts, the Exam Hall and progress
  * sync. In development Vite proxies /api to it; in production the backend
  * serves the built `dist/` folder itself, so pages and API share one origin.
+ *
+ * `--mode pages` builds the public showcase for GitHub Pages instead (see
+ * src/shared/showcase.ts), served from the repository's sub-path: whatever
+ * OS_ACADEMY_BASE says (the Pages workflow sets it; empty means the domain's
+ * root, as with a custom domain), else /OS-Academy/.
  */
 
 const API_TARGET = process.env.OS_ACADEMY_API ?? 'http://127.0.0.1:8000';
@@ -35,8 +40,14 @@ const SITE_MODULES: Array<[site: string, owns: (normalisedId: string) => boolean
   ['english', (n) => n.includes('/src/EnglishPath/')],
 ];
 
-export default defineConfig({
-  base: '/',
+/** The showcase's sub-path, with the leading and trailing slash Vite wants. */
+function pagesBase(): string {
+  const trimmed = (process.env.OS_ACADEMY_BASE ?? '/OS-Academy').replace(/^\/+|\/+$/g, '');
+  return trimmed ? `/${trimmed}/` : '/';
+}
+
+export default defineConfig(({ mode }) => ({
+  base: mode === 'pages' ? pagesBase() : '/',
   plugins: [react()],
   resolve: {
     alias: {
@@ -78,15 +89,17 @@ export default defineConfig({
         },
         manualChunks(id) {
           const n = normalise(id);
+          if (/\/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler|@remix-run)\//.test(n)) return 'react';
+          if (n.includes('/node_modules/lucide-react/')) return 'icons';
+          // The showcase has no course applications, so these would be empty.
+          if (mode === 'pages') return undefined;
           if (n.includes('/src/TurkishPath/content/')) return 'turkish-curriculum';
           if (n.includes('/src/EnglishPath/content/')) return 'english-curriculum';
           if (n.includes('/node_modules/codemirror/')) return 'programming-codemirror';
-          if (/\/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler|@remix-run)\//.test(n)) return 'react';
-          if (n.includes('/node_modules/lucide-react/')) return 'icons';
           if (n.includes('/node_modules/')) return 'vendor';
           return undefined;
         },
       },
     },
   },
-});
+}));

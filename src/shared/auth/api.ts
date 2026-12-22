@@ -1,4 +1,5 @@
 import type { PlatformId } from '@/shared/platforms';
+import { SHOWCASE } from '@/shared/showcase';
 
 /**
  * OS Academy API clients — one per course site (programming, turkish, kurdish,
@@ -450,6 +451,8 @@ let lastHealthCheck: { at: number; result: Promise<boolean> } | null = null;
  * seconds unless `fresh` is asked for.
  */
 export function serverIsUp({ fresh = false }: { fresh?: boolean } = {}): Promise<boolean> {
+  // The GitHub Pages showcase has no server, and asking would only fetch a 404.
+  if (SHOWCASE) return Promise.resolve(false);
   if (!fresh && lastHealthCheck && Date.now() - lastHealthCheck.at < 5000) return lastHealthCheck.result;
   const result = (async () => {
     try {

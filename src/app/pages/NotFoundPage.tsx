@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Compass } from 'lucide-react';
 import { EmptyState } from '@/shared/components/States';
+import { SHOWCASE } from '@/shared/showcase';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
 
 export default function NotFoundPage() {
@@ -15,7 +16,9 @@ export default function NotFoundPage() {
         action={(
           <>
             <Link to="/" className="os-btn os-btn--primary">Go to OS Academy</Link>
-            <Link to="/learning" className="os-btn os-btn--outline">My learning</Link>
+            {SHOWCASE
+              ? <Link to="/courses" className="os-btn os-btn--outline">Browse the courses</Link>
+              : <Link to="/learning" className="os-btn os-btn--outline">My learning</Link>}
           </>
         )}
       />

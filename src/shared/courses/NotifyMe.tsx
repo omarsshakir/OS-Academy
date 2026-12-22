@@ -4,6 +4,7 @@ import { BellPlus, BellRing, LogIn } from 'lucide-react';
 import { useSiteAuth } from '@/shared/auth/AuthProvider';
 import { ApiError } from '@/shared/auth/api';
 import { getWaitlist, joinWaitlist, leaveWaitlist } from '@/shared/commerce/api';
+import { SHOWCASE } from '@/shared/showcase';
 import type { Course } from './catalog';
 
 /**
@@ -44,7 +45,15 @@ function loadWaiting(): Promise<Set<string>> {
   return pending;
 }
 
+/**
+ * Nothing in the GitHub Pages showcase: the waitlist belongs to an account,
+ * and the showcase has no accounts to offer.
+ */
 export function NotifyMe({ course }: { course: Course }) {
+  return SHOWCASE ? null : <NotifyMeButton course={course} />;
+}
+
+function NotifyMeButton({ course }: { course: Course }) {
   const { status } = useSiteAuth(DOOR);
   const signedIn = status === 'authenticated';
   const [waiting, setWaiting] = useState<boolean | null>(null);

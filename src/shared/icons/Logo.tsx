@@ -1,4 +1,5 @@
 import type { PlatformId } from '@/shared/platforms';
+import { publicUrl } from '@/shared/showcase';
 
 /**
  * The OS Academy logo: the graduation cap, code brackets and open book on the
@@ -8,7 +9,7 @@ import type { PlatformId } from '@/shared/platforms';
 export function LogoMark({ size = 40, className }: { size?: number; className?: string }) {
   return (
     <img
-      src="/brand/os-academy.png"
+      src={publicUrl('brand/os-academy.png')}
       width={size}
       height={size}
       className={className}
@@ -27,10 +28,10 @@ export function LogoMark({ size = 40, className }: { size?: number; className?: 
  * background for them.
  */
 const BADGE_FILE: Record<PlatformId, string> = {
-  programming: '/brand/programming.png',
-  turkish: '/brand/turkish.png',
-  kurdish: '/brand/kurdish.png',
-  english: '/brand/english.svg',
+  programming: publicUrl('brand/programming.png'),
+  turkish: publicUrl('brand/turkish.png'),
+  kurdish: publicUrl('brand/kurdish.png'),
+  english: publicUrl('brand/english.svg'),
 };
 
 export function PlatformGlyph({ platform, size = 24 }: { platform: PlatformId; size?: number }) {

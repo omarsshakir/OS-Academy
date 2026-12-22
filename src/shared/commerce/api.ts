@@ -1,4 +1,5 @@
 import { ApiError, SITE_CLIENTS, type SiteId } from '@/shared/auth/api';
+import { SHOWCASE, publicUrl } from '@/shared/showcase';
 
 /**
  * Courses and the learner's access.
@@ -84,7 +85,14 @@ async function publicGet<T>(path: string): Promise<T> {
   return body as T;
 }
 
-export const getCatalogue = () => publicGet<Catalogue>('/api/commerce/products');
+/**
+ * The GitHub Pages showcase reads the same catalogue from a file instead:
+ * scripts/pages/export-catalogue.py writes it at build time by calling the
+ * server's own catalogue code against a freshly migrated database.
+ */
+export const getCatalogue = () => publicGet<Catalogue>(
+  SHOWCASE ? publicUrl('catalogue.json') : '/api/commerce/products',
+);
 
 
 const client = (site: SiteId) => SITE_CLIENTS[site];

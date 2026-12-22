@@ -19,8 +19,9 @@
  * no course-specific crop, because the containers crop.
  */
 import type { Course } from './catalog';
+import { publicUrl } from '@/shared/showcase';
 
-const DIR = '/course-art';
+const DIR = publicUrl('course-art');
 
 /**
  * Course slug -> its artwork file.

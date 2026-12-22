@@ -5,6 +5,7 @@ import {
   ApiError, SITE_CLIENTS, isGlobalAccount, serverIsUp,
   type AccountUser, type SiteClient, type SiteId,
 } from './api';
+import { SHOWCASE } from '@/shared/showcase';
 
 /**
  * The OS Academy account, as each course site sees it.
@@ -82,6 +83,12 @@ function useSiteSession(site: SiteId): SiteAuth {
   }, []);
 
   const check = useCallback(async (force: boolean) => {
+    // The GitHub Pages showcase has no server to ask: everyone is a visitor.
+    // Signed out rather than offline, so nothing warns that a server is down.
+    if (SHOWCASE) {
+      adopt(null, 'anonymous');
+      return;
+    }
     const hinted = client.hasSessionHint();
     try {
       const restored = await client.ensureSession({ force });

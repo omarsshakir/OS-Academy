@@ -8,8 +8,9 @@ import { LogoMark, PlatformGlyph } from '@/shared/icons/Logo';
 import { ThemeToggle } from '@/shared/components/ThemeToggle';
 import { useAccount, useSignedInSites } from '@/shared/auth/AuthProvider';
 import { AVAILABLE } from '@/shared/courses/catalog';
-import { PLATFORM_BY_ID, areaFromPath, type PlatformId } from '@/shared/platforms';
+import { PLATFORM_BY_ID, areaFromPath, type AreaId, type PlatformId } from '@/shared/platforms';
 import { useNotifications } from '@/shared/progress/notifications';
+import { SHOWCASE } from '@/shared/showcase';
 import { cx, initials } from '@/shared/utilities/format';
 import { readRaw, writeRaw } from '@/shared/utilities/storage';
 import { useDismiss } from '@/shared/utilities/hooks';
@@ -28,6 +29,16 @@ const ACADEMY_NAV = [
 ] as const;
 
 /** Whether an academy nav item is the current page (Courses and Languages share /courses). */
+/**
+ * Which part of the academy a path belongs to, as the shell draws it. The
+ * GitHub Pages showcase has no course environments: a course's address shows
+ * the student-area page, which belongs under the academy's own header.
+ */
+function shellArea(pathname: string): AreaId {
+  const area = areaFromPath(pathname);
+  return SHOWCASE && area in PLATFORM_BY_ID ? 'account' : area;
+}
+
 function isCurrent(to: string, pathname: string, search: string): boolean {
   const [path, query] = to.split('?');
   if (path === '/courses') {
@@ -133,7 +144,7 @@ function CourseNav() {
  */
 export function AppShell() {
   const location = useLocation();
-  const area = areaFromPath(location.pathname);
+  const area = shellArea(location.pathname);
   const isPlatform = area === 'programming' || area === 'turkish' || area === 'kurdish';
   // Inside a course's learning environment the header switches between courses;
   // everywhere else it is the academy's navigation.
@@ -249,6 +260,15 @@ export function AppShell() {
         </header>
 
         <div className="os-body">
+          {SHOWCASE && (
+            <p className="os-showcase-bar" role="note" lang="en">
+              <Info size={15} aria-hidden />
+              <span>
+                This is the OS Academy showcase. Student sign-in, lessons and examinations run on the
+                academy&apos;s own server.
+              </span>
+            </p>
+          )}
           <Outlet />
         </div>
 
@@ -389,7 +409,7 @@ function AccountMenu() {
   const account = useAccount();
   const navigate = useNavigate();
   const location = useLocation();
-  const area = areaFromPath(location.pathname);
+  const area = shellArea(location.pathname);
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -592,7 +612,7 @@ function NotificationsMenu() {
 
 function MobileTabBar() {
   const location = useLocation();
-  const area = areaFromPath(location.pathname);
+  const area = shellArea(location.pathname);
   const here = area in PLATFORM_BY_ID ? PLATFORM_BY_ID[area as PlatformId] : null;
   const languages = location.pathname === '/courses' && new URLSearchParams(location.search).get('category') === 'languages';
   return (

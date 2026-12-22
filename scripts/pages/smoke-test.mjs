@@ -1,0 +1,218 @@
+/**
+ * Opens the built GitHub Pages showcase in Chrome, served the way GitHub
+ * Pages serves it, and checks every kind of page.
+ *
+ *   npm run build:pages && npm run test:pages
+ *
+ * The server below mimics GitHub Pages: dist/ under the repository's
+ * sub-path, and 404.html (with status 404) for any address that has no file.
+ * The checks are the ones that broke, or could break, on the real site:
+ * nothing may call /api/ (there is no server), every file the pages ask for
+ * must exist under the sub-path, the catalogue must load, a page opened
+ * directly must draw, and every route that needs an account must say where
+ * it lives rather than fail.
+ */
+import { createServer } from 'node:http';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import puppeteer from 'puppeteer-core';
+import { findChrome } from '../lib/chrome.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const DIST = path.join(ROOT, 'dist');
+// The same sub-path rule as vite.config.ts.
+const trimmed = (process.env.OS_ACADEMY_BASE ?? '/OS-Academy').replace(/^\/+|\/+$/g, '');
+const BASE = trimmed ? `/${trimmed}/` : '/';
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
+  '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml',
+  '.webp': 'image/webp', '.ico': 'image/x-icon', '.txt': 'text/plain',
+};
+
+if (!existsSync(path.join(DIST, '404.html'))) {
+  console.error('\n  dist/ is not a showcase build. Run `npm run build:pages` first.\n');
+  process.exit(1);
+}
+
+const server = createServer((req, res) => {
+  const pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (!pathname.startsWith(BASE)) {
+    res.writeHead(404, { 'content-type': 'text/plain' }).end('Not under the site path');
+    return;
+  }
+  let file = path.resolve(DIST, `.${path.sep}${pathname.slice(BASE.length)}`);
+  if (file.startsWith(DIST) && existsSync(file) && statSync(file).isDirectory()) file = path.join(file, 'index.html');
+  const found = file.startsWith(DIST) && existsSync(file) && statSync(file).isFile();
+  const served = found ? file : path.join(DIST, '404.html');
+  res.writeHead(found ? 200 : 404, { 'content-type': TYPES[path.extname(served)] ?? 'application/octet-stream' });
+  res.end(readFileSync(served));
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const ORIGIN = `http://127.0.0.1:${server.address().port}`;
+const SITE = `${ORIGIN}${BASE}`;
+
+const STUDENT_AREA = "The student area isn't part of this site";
+const failures = [];
+let passed = 0;
+
+async function test(name, run) {
+  try {
+    await run();
+    passed += 1;
+    console.log(`  \u2713 ${name}`);
+  } catch (error) {
+    failures.push(name);
+    console.log(`  \u2717 ${name}\n      ${error.message}`);
+  }
+}
+
+function expect(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+/** Opens a page and reports what went wrong while it loaded. */
+async function open(browser, route, { waitFor = 'h1' } = {}) {
+  const page = await browser.newPage();
+  const problems = [];
+  page.on('pageerror', (error) => problems.push(`script error: ${error.message}`));
+  page.on('console', (message) => {
+    // The document of an address with no file is 404.html, answered with 404
+    // as GitHub Pages does; Chrome logs that, and it is expected.
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+      problems.push(`console error: ${message.text()}`);
+    }
+  });
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.includes('/api/')) problems.push(`called the API: ${request.url()}`);
+  });
+  page.on('requestfailed', (request) => {
+    if (request.url().startsWith(ORIGIN)) problems.push(`request failed: ${request.url()}`);
+  });
+  page.on('response', (response) => {
+    const request = response.request();
+    if (response.url().startsWith(ORIGIN) && request.resourceType() !== 'document' && response.status() >= 400) {
+      problems.push(`${response.status()} for ${response.url()}`);
+    }
+  });
+  await page.goto(`${SITE}${route.replace(/^\//, '')}`, { waitUntil: 'networkidle0', timeout: 30000 });
+  await page.waitForSelector(waitFor, { timeout: 15000 });
+  const state = await page.evaluate(() => ({
+    h1: document.querySelector('h1')?.textContent?.trim() ?? '',
+    text: document.body.innerText,
+    path: window.location.pathname,
+    brokenImages: [...document.images].filter((img) => img.complete && img.naturalWidth === 0).map((img) => img.src),
+    showcaseBar: Boolean(document.querySelector('.os-showcase-bar')),
+  }));
+  problems.push(...state.brokenImages.map((src) => `image did not load: ${src}`));
+  return { page, state, problems };
+}
+
+function clean(problems) {
+  expect(problems.length === 0, problems.join('\n      '));
+}
+
+const browser = await puppeteer.launch({
+  executablePath: findChrome(),
+  headless: true,
+  args: ['--no-sandbox', '--disable-dev-shm-usage'],
+  // A desktop window: below about 1000px the header's links move into the menu.
+  defaultViewport: { width: 1366, height: 900 },
+});
+console.log(`\n  OS Academy showcase \u2014 ${SITE}\n`);
+
+try {
+  await test('the home page draws, with the catalogue, the artwork and the showcase notice', async () => {
+    const { page, state, problems } = await open(browser, '/', { waitFor: '.ac-feature__title' });
+    expect(state.h1 === 'Learn skills that build your future', `hero heading was "${state.h1}"`);
+    for (const text of ['Python Programming Basics', 'Learn Turkish', 'Learn English', 'Learn Kurdish']) {
+      expect(state.text.includes(text), `the home page is missing "${text}"`);
+    }
+    expect(state.showcaseBar, 'the showcase notice is missing');
+    const links = await page.$$eval('#os-main a', (items) => items.map((a) => a.getAttribute('href')));
+    expect(links.includes(`${BASE}courses/python-programming`),
+      `course links do not carry the site path ${BASE} (found ${links.filter(Boolean).slice(0, 5).join(', ')})`);
+    const logo = await page.$eval('.os-brand__mark', (img) => ({ src: img.getAttribute('src'), width: img.naturalWidth }));
+    expect(logo.src === `${BASE}brand/os-academy.png` && logo.width > 0, `the logo did not load from ${logo.src}`);
+    clean(problems);
+    await page.close();
+  });
+
+  await test('the catalogue lists every course, with nothing that needs an account', async () => {
+    const { page, state, problems } = await open(browser, '/courses', { waitFor: '.ac-card' });
+    expect(state.h1 === 'Explore our courses', `heading was "${state.h1}"`);
+    const cards = await page.$$eval('.ac-card', (items) => items.length);
+    expect(cards >= 10, `only ${cards} course cards`);
+    expect(!state.text.includes('could not be loaded'), 'the page says the catalogue could not be loaded');
+    expect(!state.text.includes('Sign in to be notified'), 'a waitlist button asks the visitor to sign in');
+    clean(problems);
+    await page.close();
+  });
+
+  await test('a course page opened directly draws (GitHub Pages serves it from 404.html)', async () => {
+    const { page, state, problems } = await open(browser, '/courses/learn-turkish');
+    expect(state.h1 && state.h1 !== 'Page not found', `heading was "${state.h1}"`);
+    expect(state.path === `${BASE}courses/learn-turkish`, `the address became ${state.path}`);
+    clean(problems);
+    await page.close();
+  });
+
+  for (const route of ['/about', '/how-it-works', '/learning-paths']) {
+    await test(`${route} draws`, async () => {
+      const { page, state, problems } = await open(browser, route);
+      expect(state.h1, 'the page has no heading');
+      expect(state.h1 !== 'Page not found' && !state.h1.includes('student area'), `heading was "${state.h1}"`);
+      clean(problems);
+      await page.close();
+    });
+  }
+
+  for (const route of ['/login', '/learning', '/settings', '/admin', '/admin/users',
+    '/programming/python-basics', '/turkish/login', '/kurdish', '/english/forgot-password']) {
+    await test(`${route} says the student area lives on the academy's server`, async () => {
+      const { page, state, problems } = await open(browser, route);
+      expect(state.h1 === STUDENT_AREA, `heading was "${state.h1}"`);
+      clean(problems);
+      await page.close();
+    });
+  }
+
+  await test('an address that does not exist is "Page not found"', async () => {
+    const { page, state, problems } = await open(browser, '/no-such-page');
+    expect(state.h1 === 'Page not found', `heading was "${state.h1}"`);
+    clean(problems);
+    await page.close();
+  });
+
+  await test('the header navigates inside the site path', async () => {
+    const { page, problems } = await open(browser, '/', { waitFor: '.ac-feature__title' });
+    await Promise.all([
+      page.waitForFunction(() => document.querySelector('h1')?.textContent?.trim() === 'Explore our courses', { timeout: 15000 }),
+      page.click(`header a[href="${BASE}courses"]`),
+    ]);
+    const where = await page.evaluate(() => window.location.pathname);
+    expect(where === `${BASE}courses`, `the header link went to ${where}`);
+    clean(problems);
+    await page.close();
+  });
+
+  await test('on a phone, the home page draws and does not scroll sideways', async () => {
+    const page = await browser.newPage();
+    await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(SITE, { waitUntil: 'networkidle0', timeout: 30000 });
+    await page.waitForSelector('.ac-feature__title', { timeout: 15000 });
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(wide <= 1, `the page is ${wide}px wider than the phone`);
+    expect(errors.length === 0, errors.join('; '));
+    await page.close();
+  });
+} finally {
+  await browser.close();
+  server.close();
+}
+
+console.log(`\n  ${passed} passed, ${failures.length} failed\n`);
+process.exit(failures.length > 0 ? 1 : 0);
