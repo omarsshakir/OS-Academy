@@ -1,4 +1,6 @@
-const DATA_ROOT = `${import.meta.env.BASE_URL}kurdish/data/`;
+// Not kurdish/data/: a folder named like the /kurdish page would make GitHub
+// Pages redirect that page's address to the folder.
+const DATA_ROOT = `${import.meta.env.BASE_URL}course-files/kurdish/data/`;
 
 const cache = new Map();
 

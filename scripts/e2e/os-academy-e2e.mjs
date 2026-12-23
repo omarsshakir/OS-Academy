@@ -8,8 +8,8 @@
  * account and no database. Lessons, progress and examinations all run in the
  * visitor's browser, and progress stays in that browser. This serves the
  * finished dist/ exactly as GitHub Pages does (scripts/lib/pages-server.mjs:
- * the repository's sub-path, 404.html for addresses with no file) and drives
- * Chrome through:
+ * the repository's sub-path, a redirect for a folder's address without its
+ * slash, 404.html for addresses with no file) and drives Chrome through:
  *
  *   - the home page, the catalogue and every course page, with nothing that
  *     asks for an account and every link inside the site's sub-path;
@@ -22,14 +22,17 @@
  *   - progress and results surviving a reload, and a browser that is closed
  *     and opened again with the same profile; another browser starting fresh;
  *   - the removed account and administration pages answering "not found";
- *   - addresses opened directly and refreshed, and phone layouts.
+ *   - addresses opened directly and refreshed, each course's address with and
+ *     without a trailing slash, and phone layouts.
  *
  * A test fails on an uncaught exception, a console error, a request for a
- * file of the site that is not there, any request for /api/, or any request
- * to a host other than the ones the site is known to use (Google Fonts and
- * the Pyodide CDN). Those are answered here, not on the network: fonts are
- * refused, and Pyodide is replaced by a small stand-in so the Exam Hall can
- * start without downloading 7 MB. E2E_PYODIDE=1 lets the real one through.
+ * file of the site that is not there, a page reached through a server
+ * redirect (a folder of the build with that page's address), any request for
+ * /api/, or any request to a host other than the ones the site is known to
+ * use (Google Fonts and the Pyodide CDN). Those are answered here, not on the
+ * network: fonts are refused, and Pyodide is replaced by a small stand-in so
+ * the Exam Hall can start without downloading 7 MB. E2E_PYODIDE=1 lets the
+ * real one through.
  *
  * The examinations are sat with the site's real banks: the right answers are
  * read from the paper the site keeps in the browser's storage, which a static
@@ -224,7 +227,17 @@ async function newPage(context, { mobile = false } = {}) {
   });
   page.on('response', (response) => {
     const url = response.url();
-    if (!ownOrigin(url) || response.status() < 400) return;
+    if (!ownOrigin(url)) return;
+    // Pages redirects a folder's address to the folder, so a page reached
+    // through a redirect shares its address with a folder of the build. (The
+    // site's root without its slash is the one folder that is meant to.)
+    const { pathname } = new URL(url);
+    if (response.status() >= 300 && response.status() < 400
+      && response.request().resourceType() === 'document' && `${pathname}/` !== BASE) {
+      page.problems.push(`the server redirected ${local(pathname) ?? pathname} to ${response.headers().location ?? '(nowhere)'}: a folder of the build has this page's address`);
+      return;
+    }
+    if (response.status() < 400) return;
     // An address with no file is answered with 404.html, as on GitHub Pages.
     if (response.request().resourceType() === 'document') {
       page.lastDocument404 = url;
@@ -370,6 +383,32 @@ async function landing(page, route) {
   await page.waitForSelector('#os-main', { timeout: 30000 });
   await sleep(400);
   return local(await page.evaluate(() => location.pathname));
+}
+
+/**
+ * Clicks an element once the page has stopped moving it. The Exam Hall
+ * scrolls smoothly to the top of the paper at each question; a click aimed
+ * while that scroll is still running lands where the element was, not where
+ * it is.
+ */
+async function clickSteady(page, selector) {
+  await page.waitForSelector(selector, { timeout: 15000 });
+  await page.evaluate((selector) => new Promise((resolve) => {
+    let last = null;
+    let still = 0;
+    let frames = 0;
+    const tick = () => {
+      const top = document.querySelector(selector)?.getBoundingClientRect().top ?? null;
+      still = top === last ? still + 1 : 0;
+      last = top;
+      frames += 1;
+      // Three frames in the same place, or give up waiting after ~5 s.
+      if (still >= 3 || frames > 300) resolve();
+      else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }), selector);
+  await page.click(selector);
 }
 
 /** This browser's stored examination record for a course. */
@@ -607,6 +646,48 @@ try {
       expect(access.length === 0, `/${site}: ${access.join(' | ')}`);
     }
     assertClean(visitor, 'course home pages');
+  });
+
+  await test('a course address is served as it is, with or without a trailing slash, opened or refreshed', async () => {
+    // GitHub Pages redirects a folder's address to the folder: while the
+    // build had programming/, turkish/ and kurdish/ folders, those three
+    // courses opened as "/programming/", and the sidebar lost its place.
+    const failures = [];
+    for (const site of SITES) {
+      for (const typed of [`/${site}`, `/${site}/`]) {
+        const fresh = await browser.createBrowserContext();
+        const page = await newPage(fresh);
+        try {
+          for (const how of ['opened', 'refreshed']) {
+            const response = how === 'opened'
+              ? await page.goto(href(typed), { waitUntil: 'load', timeout: 60000 })
+              : await page.reload({ waitUntil: 'load', timeout: 60000 });
+            await page.waitForSelector('aside.os-sidebar', { timeout: 30000 });
+            await sleep(300);
+            const label = `${typed} ${how}`;
+            const hops = response.request().redirectChain()
+              .map((hop) => `${hop.response()?.status()} ${local(new URL(hop.url()).pathname)}`);
+            const now = await page.evaluate(() => ({
+              pathname: location.pathname,
+              current: [...document.querySelectorAll('aside.os-sidebar a[aria-current="page"]')]
+                .map((a) => a.getAttribute('href')),
+              text: document.body.innerText,
+            }));
+            if (hops.length) failures.push(`${label}: the server redirected it (${hops.join(', ')})`);
+            if (local(now.pathname) !== `/${site}`) failures.push(`${label}: the address is ${local(now.pathname)}, not /${site}`);
+            if (notFoundIn(now.text)) failures.push(`${label}: is "not found"`);
+            if (now.current.length !== 1 || now.current[0] !== `${BASE}${site}`) {
+              failures.push(`${label}: the sidebar marks [${now.current.join(', ')}] as the current page, not ${BASE}${site}`);
+            }
+          }
+          failures.push(...[...new Set(page.problems)].map((problem) => `${typed}: ${problem}`));
+        } finally {
+          await fresh.close();
+        }
+      }
+    }
+    lastPage = visitor;
+    expect(failures.length === 0, failures.join('\n'));
   });
 
   await test('the academy\'s own pages draw, and say nothing about accounts, payments or a server', async () => {
@@ -887,7 +968,7 @@ try {
       expect(/kept in this browser/i.test(kept) && /another browser or device/i.test(kept),
         'the Exam Hall does not say where the paper is kept');
 
-      await page.click('#ex-start-btn');
+      await clickSteady(page, '#ex-start-btn');
       await page.waitForFunction(() => {
         const exam = document.getElementById('exam');
         const failed = document.getElementById('ex-load-error');
@@ -917,14 +998,14 @@ try {
           { timeout: 15000 }, question.title);
         if (i === 0) {
           // Running the program first costs the point, and says so.
-          await page.click('#ex-reveal-btn');
+          await clickSteady(page, '#ex-reveal-btn');
           await page.waitForFunction((key) => (JSON.parse(localStorage.getItem(key)).reveals ?? []).length === 1,
             { timeout: 15000 }, HALL_STORE);
         }
         const correct = i % 3 !== 2;
         const choice = correct ? question.answer : (question.answer + 1) % question.options.length;
-        await page.click(`#ex-options .ex-option[data-index="${choice}"]`);
-        await page.click('#ex-submit-btn');
+        await clickSteady(page, `#ex-options .ex-option[data-index="${choice}"]`);
+        await clickSteady(page, '#ex-submit-btn');
         await page.waitForSelector('#ex-verdict.is-visible', { timeout: 15000 });
         const marked = await page.evaluate(() => ({
           right: [...document.querySelectorAll('#ex-options .ex-option.is-correct')].map((o) => Number(o.dataset.index)),
@@ -937,7 +1018,7 @@ try {
         expect(marked.body === question.explanation.trim(), `question ${i + 1} did not show its explanation`);
         expect(marked.locked, `question ${i + 1} can still be answered again`);
         if (correct) right += 1;
-        if (i < size - 1) await page.click('#ex-next-btn');
+        if (i < size - 1) await clickSteady(page, '#ex-next-btn');
       }
 
       hall = await store();
@@ -969,7 +1050,7 @@ try {
       // A new paper sets the old one aside and starts from nothing.
       await open(page, '/programming/exam');
       await page.waitForFunction(() => !document.getElementById('exam')?.classList.contains('bb-hidden'), { timeout: 120000 });
-      await page.click('#ex-new-paper-btn');
+      await clickSteady(page, '#ex-new-paper-btn');
       await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key)).papers.length === 2, { timeout: 15000 }, HALL_STORE);
       await page.waitForFunction(() => document.querySelectorAll('.ex-card.is-todo').length > 0, { timeout: 15000 });
       hall = await store();

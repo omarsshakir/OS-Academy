@@ -60,7 +60,7 @@ async function loadContent(entry) {
 
 /** KurdishPath's content is JSON on disk rather than TypeScript. */
 function loadKurdishData() {
-  const base = path.join(ROOT, 'public', 'kurdish', 'data');
+  const base = path.join(ROOT, 'public', 'course-files', 'kurdish', 'data');
   const json = (...parts) => JSON.parse(readFileSync(path.join(base, ...parts), 'utf8'));
   const readDir = (folder) => {
     const dir = path.join(base, folder);

@@ -21,8 +21,8 @@ export function mountChatTutor(root, ctx) {
   if (!WORKER_URL) return;
 
   /* ====== Bot avatar: an image to replace the 🤖 emoji.
-     `assets` is the Programming platform's public folder (public/programming/),
-     so a file at public/programming/images/robot.png is "images/robot.png".
+     `assets` is the Programming platform's public folder (public/course-files/programming/),
+     so a file at public/course-files/programming/images/robot.png is "images/robot.png".
      Set BOT_AVATAR to "" to show the emoji instead. ====== */
   const BOT_AVATAR = assets + "images/robot.png";
   /* =========================================================== */

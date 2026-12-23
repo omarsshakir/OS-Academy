@@ -194,7 +194,7 @@ export function AudioCoverage() {
             <p className="mt-1 max-w-2xl text-sm text-ink-500 dark:text-ink-400">
               Ses sistemi önce{' '}
               <code className="rounded bg-ink-100 px-1 font-mono text-xs dark:bg-ink-800">
-                /public/turkish/audio/manifest.json
+                /public/course-files/turkish/audio/manifest.json
               </code>{' '}
               dosyasına bakar, bulamazsa tarayıcının Türkçe sentezleyicisine düşer. Aşağıdaki
               oran, kayıtla değiştirilmiş içeriğin yüzdesini gösterir.
@@ -246,7 +246,7 @@ export function AudioCoverage() {
             <p className="mt-1 text-sm text-ink-600 dark:text-ink-300">
               Tüm ses şu anda tarayıcı sentezinden geliyor. Kayıt eklemek için MP3 dosyalarını{' '}
               <code className="rounded bg-ink-100 px-1 font-mono text-xs dark:bg-ink-800">
-                public/turkish/audio/
+                public/course-files/turkish/audio/
               </code>{' '}
               klasörüne koy ve manifest.json içinde listele. Tek kelime bile eklesen o kelime
               anında kayıttan çalınmaya başlar — kod değişikliği gerekmez.

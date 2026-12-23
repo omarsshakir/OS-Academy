@@ -124,7 +124,7 @@ writeIfChanged('src/AIGoPath/generated/level-titles.json', titles);
 /* Kurdish (KurdishPath)                                                     */
 /* ------------------------------------------------------------------------ */
 
-const KU = path.join(ROOT, 'public', 'kurdish', 'data');
+const KU = path.join(ROOT, 'public', 'course-files', 'kurdish', 'data');
 const readKu = (relative) => JSON.parse(readFileSync(path.join(KU, relative), 'utf8'));
 const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
 

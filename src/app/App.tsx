@@ -39,7 +39,31 @@ function Page({ children, area }: { children: ReactNode; area: string }) {
   );
 }
 
+/**
+ * The site's addresses have no trailing slash: "/programming", not
+ * "/programming/". One that arrives with it (an old bookmark, a typed
+ * address, a link from elsewhere) is replaced by the same address without
+ * it, so the page, the highlighted link and the recorded visit are the same
+ * either way. Returns null for an address that is already right.
+ */
+function withoutTrailingSlash(pathname: string): string | null {
+  if (pathname === '/' || !pathname.endsWith('/')) return null;
+  return pathname.replace(/\/+$/, '') || '/';
+}
+
 export default function App() {
+  const location = useLocation();
+  const canonical = withoutTrailingSlash(location.pathname);
+  if (canonical !== null) {
+    return (
+      <Navigate
+        replace
+        to={{ pathname: canonical, search: location.search, hash: location.hash }}
+        state={location.state}
+      />
+    );
+  }
+
   return (
     <ThemeProvider>
       <Routes>

@@ -13,8 +13,9 @@
  *
  * The files live in `public/course-art/`, beside `public/brand/`, so they are
  * served as they are and are reachable by a signed-out visitor: the catalogue
- * is public, and the guard's private list (`/assets/{site}/`, `/kurdish/data/`,
- * `/turkish/audio/`) deliberately does not include them. They are WebP, capped
+ * is public, and the guard's private list (`/assets/{site}/`,
+ * `/course-files/kurdish/data/`, `/course-files/turkish/audio/`) deliberately
+ * does not include them. They are WebP, capped
  * at 1600px wide — twice the widest slot any of them is drawn in — and carry
  * no course-specific crop, because the containers crop.
  */

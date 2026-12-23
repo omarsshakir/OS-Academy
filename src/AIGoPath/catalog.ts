@@ -257,7 +257,7 @@ export function categoryOfLevel(levelId: number): ProgrammingCategoryId | undefi
     .find((id) => PROGRAMMING_CATALOG.categories[id].includes(levelId));
 }
 
-/** URL of a Programming image in public/programming/images. */
+/** URL of a Programming image in public/course-files/programming/images. */
 export function programmingAsset(name: string): string {
-  return `${import.meta.env.BASE_URL}programming/images/${name}`;
+  return `${import.meta.env.BASE_URL}course-files/programming/images/${name}`;
 }

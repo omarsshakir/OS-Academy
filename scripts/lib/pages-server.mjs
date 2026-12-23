@@ -3,9 +3,14 @@
  *
  *   - everything under the repository's sub-path (OS_ACADEMY_BASE, default
  *     /OS-Academy/), and nothing outside it;
+ *   - a folder's address without its trailing slash is redirected (301) to
+ *     the folder, query kept: /OS-Academy/kurdish becomes /OS-Academy/kurdish/
+ *     when the build has a kurdish/ folder, so a page must never share its
+ *     address with a folder of the build;
  *   - a folder's index.html for a folder's address;
- *   - 404.html, with status 404, for any address that has no file, which is
- *     how a page opened directly or refreshed reaches the app's router.
+ *   - 404.html, with status 404, for any address that has no file (a file's
+ *     address with a slash after it included), which is how a page opened
+ *     directly or refreshed reaches the app's router.
  *
  * Nothing else: no API, no rewrites, no headers a real Pages site lacks.
  */
@@ -39,16 +44,20 @@ export async function servePages(dist, { port = 0 } = {}) {
   if (!existsSync(notFound)) throw new Error(`${root} has no 404.html. Run \`npm run build\` first.`);
 
   const server = createServer((req, res) => {
+    let url;
     let pathname;
     try {
-      pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+      url = new URL(req.url, 'http://x');
+      pathname = decodeURIComponent(url.pathname);
     } catch {
       res.writeHead(400).end();
       return;
     }
-    // The site's own root without its slash is a folder: Pages redirects it.
+    // A folder's address without its slash, as Pages answers it.
+    const toFolder = () => res.writeHead(301, { location: `${url.pathname}/${url.search}` }).end();
+    // The site's own root is a folder too.
     if (`${pathname}/` === base) {
-      res.writeHead(301, { location: base }).end();
+      toFolder();
       return;
     }
     if (!pathname.startsWith(base)) {
@@ -57,8 +66,14 @@ export async function servePages(dist, { port = 0 } = {}) {
     }
     let file = path.resolve(root, `.${path.sep}${pathname.slice(base.length)}`);
     const inside = file === root || file.startsWith(root + path.sep);
-    if (inside && existsSync(file) && statSync(file).isDirectory()) file = path.join(file, 'index.html');
-    const found = inside && existsSync(file) && statSync(file).isFile();
+    const folder = inside && existsSync(file) && statSync(file).isDirectory();
+    if (folder && !pathname.endsWith('/')) {
+      toFolder();
+      return;
+    }
+    if (folder) file = path.join(file, 'index.html');
+    // path.resolve drops a trailing slash; Pages does not serve "favicon.png/".
+    const found = inside && (folder || !pathname.endsWith('/')) && existsSync(file) && statSync(file).isFile();
     const served = found ? file : notFound;
     res.writeHead(found ? 200 : 404, { 'content-type': TYPES[path.extname(served).toLowerCase()] ?? 'application/octet-stream' });
     res.end(req.method === 'HEAD' ? undefined : readFileSync(served));

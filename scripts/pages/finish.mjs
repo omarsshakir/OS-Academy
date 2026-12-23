@@ -34,13 +34,15 @@ writeFileSync(path.join(DIST, '.nojekyll'), '');
 
 const problems = [];
 
-// Data the course applications fetch at run time, from public/.
+// Data the course applications fetch at run time, from public/. The courses'
+// own files are under course-files/: GitHub Pages redirects a folder's address
+// to the folder, so a folder named like a page (/programming) would redirect it.
 const REQUIRED = [
   'favicon.png',
-  'kurdish/data',
-  'programming/images',
-  'programming/workers/pyodide-worker.js',
-  'turkish',
+  'course-files/kurdish/data',
+  'course-files/programming/images',
+  'course-files/programming/workers/pyodide-worker.js',
+  'course-files/turkish',
   'course-art',
   'brand',
 ];

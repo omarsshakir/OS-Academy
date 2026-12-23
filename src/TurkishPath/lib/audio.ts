@@ -10,8 +10,9 @@
  *
  *   1. RecordingProvider - looks the text up in a manifest of real recordings.
  *      Ships empty, so it always declines. When the teacher records native
- *      audio, dropping files into /public/turkish/audio and listing them in
- *      /public/turkish/audio/manifest.json is enough to make it win.
+ *      audio, dropping files into /public/course-files/turkish/audio and listing
+ *      them in /public/course-files/turkish/audio/manifest.json is enough to
+ *      make it win.
  *   2. WebSpeechProvider - the browser's built-in tr-TR speech synthesis.
  *
  * Adding a third provider (a cloud TTS, a generated-audio CDN) means writing
@@ -70,8 +71,9 @@ class RecordingProvider implements AudioProvider {
   private inflight: Promise<void> | null = null;
 
   /**
-   * Loads /turkish/audio/manifest.json if it exists. The manifest maps a normalised
-   * Turkish string to a file path, e.g. { "merhaba": "/turkish/audio/merhaba.mp3" }.
+   * Loads /course-files/turkish/audio/manifest.json if it exists. The manifest maps
+   * a normalised Turkish string to a file path, e.g.
+   * { "merhaba": "/course-files/turkish/audio/merhaba.mp3" }.
    * A missing manifest is not an error - it just means no recordings yet.
    *
    * Concurrent callers share one request, and `force` re-reads the file so the
@@ -85,7 +87,9 @@ class RecordingProvider implements AudioProvider {
       try {
         // Relative to the deployment base, and inside the Turkish platform's
         // own public folder so recordings never collide with other platforms.
-        const res = await fetch(`${import.meta.env.BASE_URL}turkish/audio/manifest.json`, {
+        // (Under course-files/: a turkish/ folder would make GitHub Pages
+        // redirect the /turkish page's address to it.)
+        const res = await fetch(`${import.meta.env.BASE_URL}course-files/turkish/audio/manifest.json`, {
           cache: force ? 'reload' : 'force-cache',
         });
         // A single-page-app host answers unknown paths with index.html and a

@@ -66,7 +66,7 @@ const FORBIDDEN_NAMES = [
   [/\.(?:pem|key|p12|pfx|crt)$/i, 'a key or certificate'],
   [/(?:^|\/)questions\.json$/i, 'an Exam Hall bank file'],
   // The repository's own private folders, at the root of the build.
-  // (programming/workers/ is the public Pyodide worker, and is meant to be there.)
+  // (course-files/programming/workers/ is the public Pyodide worker, and is meant to be there.)
   [/^(?:backend|workers|prompts|backups|outbox)\//i, 'a private folder'],
   [/(?:^|\/)seed_accounts/i, 'an accounts seed file'],
 ];

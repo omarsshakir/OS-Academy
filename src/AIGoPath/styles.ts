@@ -12,7 +12,12 @@ import './legacy/styles/category-themes.scoped.css';
 import './legacy/styles/defaults.scoped.css';
 import './legacy/styles/overrides.scoped.css';
 
-export const PROGRAMMING_ASSETS = `${import.meta.env.BASE_URL}programming/`;
+/*
+ * public/course-files/programming/, not public/programming/: GitHub Pages
+ * redirects a folder's address to the folder, so a folder of the build must
+ * never share its name with a page of the site (here, /programming).
+ */
+export const PROGRAMMING_ASSETS = `${import.meta.env.BASE_URL}course-files/programming/`;
 
 /** Resolves the `{{assets}}` placeholder the migrated fragments use for images. */
 export const withAssets = (html: string) => html.split('{{assets}}').join(PROGRAMMING_ASSETS);
