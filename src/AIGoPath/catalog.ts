@@ -192,13 +192,13 @@ export const CURRICULUM_CATEGORIES = PROGRAMMING_CATEGORIES.filter((c) => c.mode
 export const CLARITY_CATEGORIES = PROGRAMMING_CATEGORIES.filter((c) => c.mode === 'clarity');
 
 /**
- * The standalone courses a learner enrols in and works through — Python,
- * Artificial Intelligence, Cybersecurity, Data Analysis, Application
- * Development, User Interface Development.
+ * The standalone courses a learner works through — Python, Artificial
+ * Intelligence, Cybersecurity, Data Analysis, Application Development, User
+ * Interface Development. Every one is open to every visitor.
  *
- * One enrolment opens all of them, but that is an entitlement, not a course:
- * each one has its own curriculum, its own Concept Clarity, its own progress
- * and its own navigation, and none of them is a section of the others.
+ * They share one learning environment, but each one has its own curriculum,
+ * its own Concept Clarity, its own progress and its own navigation, and none
+ * of them is a section of the others.
  */
 export const COURSE_CATEGORIES = CURRICULUM_CATEGORIES.filter((c) => !c.partOf);
 
@@ -247,7 +247,7 @@ export const PROGRAMMING_CATALOG = catalog as {
   bugBounty: number[];
 };
 
-/** A track's level ids in lesson order, the order AIGoPath unlocks them (the generator lists them that way). */
+/** A track's level ids in lesson order, the order AIGoPath recommends them (the generator lists them that way). */
 export function categoryLevelIds(category: ProgrammingCategoryId): number[] {
   return [...(PROGRAMMING_CATALOG.categories[category] ?? [])];
 }

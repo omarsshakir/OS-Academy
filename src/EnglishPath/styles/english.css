@@ -8,6 +8,18 @@
    ========================================================================== */
 
 @layer components {
+  /* ---- one-column grids -------------------------------------------------- */
+  /* The pages stack their sections with Tailwind's bare `grid`, which makes one
+     implicit column sized to fit its widest content. A table or a long line
+     then pushes that column, and the whole page, wider than a phone. A grid
+     that names no columns at its base size (`sm:grid-cols-2` names them only
+     from the sm breakpoint up) gets one column that can shrink instead, and a
+     wide table scrolls inside its own .ep-table-wrap. :where() keeps this at
+     zero specificity, so any grid-cols-* utility still wins where it applies. */
+  :where(.os-app[data-platform="english"] #os-main .grid:not([class^="grid-cols-"]):not([class*=" grid-cols-"])) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   /* ---- toolbar search ---------------------------------------------------- */
   .ep-search {
     position: relative;
@@ -123,11 +135,6 @@
     transform: translateY(-2px);
     border-color: color-mix(in srgb, var(--platform-accent) 45%, transparent);
     box-shadow: var(--os-shadow-lg);
-  }
-
-  .ep-level-card[data-locked="true"] {
-    opacity: 0.62;
-    pointer-events: none;
   }
 
   .ep-level-card__code {

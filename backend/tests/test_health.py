@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Production health and monitoring: what an operator sees when things go wrong.
 
-The dashboard must say plainly that the worker has stopped, that the database
-is unreachable or that email is failing — and none of it may ever open a course.
+`manage.py health` must say plainly that the database is behind or that a
+Cloudflare Worker refuses the academy's domain — and never show a learner key.
 """
 from __future__ import annotations
 
@@ -10,14 +10,12 @@ import datetime as dt
 
 import pytest
 
-from .test_api import ADMIN, TURKISH_LEARNER, auth, client, signin, _seed  # noqa: F401
-from .helpers import access, buyer  # noqa: F401
+from backend.app import health
+from backend.app.config import settings
+from backend.app.database import SessionLocal
+from backend.app.models import ServiceStatus, utcnow
 
-from backend.app import health  # noqa: E402
-from backend.app.background import record_status  # noqa: E402
-from backend.app.config import settings  # noqa: E402
-from backend.app.database import SessionLocal  # noqa: E402
-from backend.app.models import ServiceStatus, utcnow  # noqa: E402
+from .helpers import visitor
 
 
 def set_status(key: str, ok: bool, *, ran_ago: dt.timedelta, ok_ago: dt.timedelta | None = None,
@@ -35,39 +33,37 @@ def component(name: str) -> dict:
     return next(c for c in health.report(include_cloudflare=True)["components"] if c["name"] == name)
 
 
-def test_a_stopped_worker_is_reported_unavailable():
-    for key in health.WORKER_JOBS:
-        set_status(key, True, ran_ago=dt.timedelta(minutes=30), ok_ago=dt.timedelta(minutes=30))
-    c = component("worker")
-    assert c["status"] == health.UNAVAILABLE and "stopped" in c["summary"]
-    for key in health.WORKER_JOBS:
-        set_status(key, True, ran_ago=dt.timedelta(seconds=5), ok_ago=dt.timedelta(seconds=5))
-    assert component("worker")["status"] == health.HEALTHY
+def test_the_report_has_no_worker_or_email_any_more():
+    names = [c["name"] for c in health.report(include_cloudflare=True)["components"]]
+    assert names == ["application", "database", "cloudflare"]
 
 
+def test_the_signals_count_sittings_and_say_nothing_about_who(client):
+    me = visitor()
+    client.get("/api/programming/exam/paper", headers=me)
+    report = health.report()
+    signals = report["signals"]
+    assert signals["exam_hall_papers_last_24h"] >= 1
+    assert set(signals) == {"exams_in_progress", "exams_started_last_24h",
+                            "exam_hall_papers_last_24h", "exam_attempts_stored",
+                            "exam_hall_papers_stored"}
+    assert me["X-OS-Learner"] not in str(report)
 
 
+def test_an_unreachable_cloudflare_worker_is_an_alert(monkeypatch):
+    import httpx
+    monkeypatch.setattr(settings, "PUBLIC_URL", "https://academy.omar.dev")
 
+    def options(url, timeout, headers):
+        raise httpx.ConnectError("down")
 
-
-
-
-
-
-
-def test_email_problems_are_reported(monkeypatch):
-    monkeypatch.setattr(settings, "SMTP_HOST", "smtp.example.test")
-    monkeypatch.setattr(settings, "EMAIL_FROM", "OS Academy <no-reply@example.test>")
-    record_status("email.send", False, "SMTPAuthenticationError: 535")
-    c = component("smtp")
-    assert c["status"] == health.UNAVAILABLE
-    assert "535" in c["summary"]
-    record_status("email.send", True)
-
-
-def test_email_not_configured_is_said_plainly(monkeypatch):
-    monkeypatch.setattr(settings, "SMTP_HOST", "")
-    assert component("smtp")["status"] == health.NOT_CONFIGURED
+    monkeypatch.setattr(httpx, "options", options)
+    assert health.probe_cloudflare().status == health.UNAVAILABLE
+    report = health.report()
+    assert report["overall"] == health.UNAVAILABLE
+    assert any(alert.startswith("cloudflare:") for alert in report["alerts"])
+    health.record_status(health.CLOUDFLARE_KEY, True, detail={"status": health.HEALTHY,
+                                                              "summary": "restored"})
 
 
 def test_the_database_is_reported():

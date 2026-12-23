@@ -26,7 +26,7 @@ const TITLES: Record<string, string> = {
   favorites: 'Favoriler · Turkish',
   settings: 'Ayarlar · Turkish',
   search: 'Arama · Turkish',
-  admin: 'Yönetim Paneli · Turkish',
+  teacher: 'Öğretmen Araçları · Turkish',
 };
 
 /**

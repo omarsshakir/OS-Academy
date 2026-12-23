@@ -12,7 +12,6 @@
  */
 import puppeteer from 'puppeteer-core';
 import { findChrome } from '../lib/chrome.mjs';
-import { signInToSite } from '../lib/site-signin.mjs';
 
 const BASE = process.env.SMOKE_URL ?? 'http://localhost:5173/turkish';
 const CHROME = findChrome();
@@ -35,8 +34,6 @@ const browser = await puppeteer.launch({
 });
 
 const page = await browser.newPage();
-// TurkishPath has its own accounts; sign in before listening for errors.
-await signInToSite(page, BASE);
 await page.setViewport({ width: 1360, height: 900 });
 
 const consoleErrors = [];
@@ -225,21 +222,21 @@ try {
   check('Switching to Kurdish changes translations', /پیت|ئەلفوبێ|کلیک/.test(body));
   check('Turkish content unchanged after switch', has(body, 'Türk Alfabesi'));
 
-  /* -------- Levels + locking -------- */
+  /* -------- Levels: every one is open -------- */
   await goto('/levels');
   body = await textOf();
   check('Levels page lists all six levels',
     ['A1', 'A2', 'B1', 'B2', 'C1', 'C1+'].every((c) => has(body, c)));
-  check('Higher levels are locked by default', has(body, 'Kilitli'));
+  check('No level is locked', !has(body, 'kilitli'));
 
   await goto('/levels/b2');
   body = await textOf();
-  check('Locked level shows the lock screen', has(body, 'kilitli'));
+  check('A higher level opens for a new visitor', has(body, 'Tüm seviyeler') && !has(body, 'kilitli'));
 
-  /* -------- Teacher mode + admin -------- */
-  await goto('/admin');
+  /* -------- Teacher tools -------- */
+  await goto('/teacher');
   body = await textOf();
-  check('Admin is gated behind teacher mode', has(body, 'Öğretmen modu kapalı'));
+  check('Teacher tools wait for teacher mode', has(body, 'Öğretmen modu kapalı'));
 
   await goto('/settings');
   await page.evaluate(() => {
@@ -248,10 +245,10 @@ try {
     toggle?.querySelector('input[type="checkbox"]')?.click();
   });
   await new Promise((r) => setTimeout(r, 400));
-  await goto('/admin');
+  await goto('/teacher');
   body = await textOf();
-  check('Teacher mode unlocks the admin panel', has(body, 'Yönetim Paneli'));
-  check('Admin shows content statistics', has(body, 'Toplam ders'));
+  check('Teacher mode shows the teacher tools', has(body, 'Öğretmen Araçları'));
+  check('Teacher tools show content statistics', has(body, 'Toplam ders'));
 
   /* -------- Persistence -------- */
   const stored = await page.evaluate(() => Object.keys(localStorage)
@@ -402,7 +399,7 @@ try {
     settings.teacherMode = true;
     localStorage.setItem('turkishpath:v1:settings', JSON.stringify(settings));
   });
-  await goto('/admin');
+  await goto('/teacher');
 
   await page.evaluate(() => {
     [...document.querySelectorAll('button')]
@@ -410,7 +407,7 @@ try {
   });
   await new Promise((r) => setTimeout(r, 900));
   body = await textOf();
-  check('Admin content validation runs in-browser',
+  check('Teacher content validation runs in-browser',
     has(body, 'içerik denetimlerinden geçti') || has(body, 'hata bulundu'));
 
   await page.evaluate(() => {
@@ -419,7 +416,7 @@ try {
   });
   await new Promise((r) => setTimeout(r, 700));
   body = await textOf();
-  check('Admin shows native-audio coverage', has(body, 'Yerli konuşmacı ses kapsamı'));
+  check('Teacher tools show native-audio coverage', has(body, 'Yerli konuşmacı ses kapsamı'));
   check('Audio coverage is honest about having no recordings yet',
     has(body, 'Henüz hiç kayıt yok'));
 
@@ -431,14 +428,7 @@ try {
   body = await textOf();
   check('Student data is labelled local-only, not fabricated',
     has(body, 'Yalnızca yerel veri'));
-
-  await page.evaluate(() => {
-    [...document.querySelectorAll('button')]
-      .find((b) => b.innerText.includes('Seviye yönetimi'))?.click();
-  });
-  await new Promise((r) => setTimeout(r, 700));
-  body = await textOf();
-  check('Admin level management present', has(body, 'Kilitler yalnızca'));
+  check('Teacher tools manage no access', !has(body, 'Seviye yönetimi') && !has(body, 'Hesap'));
 
   /* -------- Phase 2: progress schema + sync metadata -------- */
   const schema = await page.evaluate(() => {

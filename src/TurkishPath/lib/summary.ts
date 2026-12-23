@@ -50,7 +50,6 @@ const group = <T extends { level: LevelId }>(items: T[]) => {
 export function computeTurkishSummary(
   progress: ProgressState,
   input: CurriculumInput,
-  teacherMode = false,
 ): TurkishSummary {
   const lessons = group(input.visibleLessons);
   for (const id of LEVEL_ORDER) lessons[id].sort((a, b) => a.order - b.order);
@@ -78,10 +77,8 @@ export function computeTurkishSummary(
     levels[id] = weightSum === 0 ? 0 : percent(weighted, weightSum);
   }
 
-  const unlocked = (id: LevelId) => teacherMode || id === 'a1' || progress.unlockedLevels.includes(id);
   let currentLevel: LevelId = LEVEL_ORDER[LEVEL_ORDER.length - 1];
   for (const id of LEVEL_ORDER) {
-    if (!unlocked(id)) break;
     if (levels[id] < 100) {
       currentLevel = id;
       break;
@@ -121,7 +118,7 @@ interface LessonOverride {
 /**
  * Recomputes the summary straight from storage, merging teacher-authored
  * lessons the way ContentContext does. Used when the Turkish platform has not
- * been opened since the progress last changed (for example after a sync).
+ * been opened since the progress last changed.
  */
 export function refreshTurkishSummaryFromStorage(): TurkishSummary | null {
   const stored = readStore<Partial<ProgressState> | null>(STORAGE_KEYS.progress, null);
@@ -131,7 +128,6 @@ export function refreshTurkishSummaryFromStorage(): TurkishSummary | null {
   const custom = readStore<Lesson[]>(STORAGE_KEYS.customLessons, []);
   const overrides = readStore<Record<string, LessonOverride>>(STORAGE_KEYS.lessonOverrides, {});
   const customVocab = readStore<VocabItem[]>(STORAGE_KEYS.customVocab, []);
-  const settings = readStore<{ teacherMode?: boolean }>(STORAGE_KEYS.settings, {});
 
   const visibleLessons = [...LESSONS, ...custom]
     .map((lesson) => (overrides[lesson.id] ? { ...lesson, ...overrides[lesson.id] } : lesson))
@@ -141,7 +137,7 @@ export function refreshTurkishSummaryFromStorage(): TurkishSummary | null {
     visibleLessons,
     vocabulary: [...VOCABULARY, ...customVocab],
     sentencePacks: SENTENCE_PACKS,
-  }, settings.teacherMode === true);
+  });
   writeStore(SUMMARY_STORAGE_KEY, summary);
   return summary;
 }

@@ -2,7 +2,7 @@
  * Typed, namespaced localStorage with graceful degradation.
  *
  * Everything a student does lives here: progress, favourites, settings, and
- * any lessons the teacher authors in the admin area. If storage is blocked
+ * any lessons the teacher authors in the teacher tools. If storage is blocked
  * (private mode, cleared site data) reads return the fallback and writes are
  * dropped silently - the app keeps working, it just forgets.
  */

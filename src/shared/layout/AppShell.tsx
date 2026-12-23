@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
-  ArrowRight, Bell, ChevronDown, Compass, Home, Info, KeyRound, Languages, LayoutDashboard, LogIn, LogOut, Map,
-  Menu, PanelLeftClose, PanelLeftOpen, Settings, GraduationCap, Sparkles, User, UserRound, X,
+  ArrowRight, Bell, Compass, Home, Info, Languages, Map,
+  Menu, PanelLeftClose, PanelLeftOpen, Settings, GraduationCap, Sparkles, X,
 } from 'lucide-react';
 import { LogoMark, PlatformGlyph } from '@/shared/icons/Logo';
 import { ThemeToggle } from '@/shared/components/ThemeToggle';
-import { useAccount, useSignedInSites } from '@/shared/auth/AuthProvider';
 import { AVAILABLE } from '@/shared/courses/catalog';
 import { PLATFORM_BY_ID, areaFromPath, type AreaId, type PlatformId } from '@/shared/platforms';
 import { useNotifications } from '@/shared/progress/notifications';
-import { SHOWCASE } from '@/shared/showcase';
-import { cx, initials } from '@/shared/utilities/format';
+import { SHOWCASE, fullPlatformUrl } from '@/shared/showcase';
+import { cx } from '@/shared/utilities/format';
 import { readRaw, writeRaw } from '@/shared/utilities/storage';
 import { useDismiss } from '@/shared/utilities/hooks';
 import { ShellContext, type ShellValue } from './ShellContext';
@@ -32,11 +31,11 @@ const ACADEMY_NAV = [
 /**
  * Which part of the academy a path belongs to, as the shell draws it. The
  * GitHub Pages showcase has no course environments: a course's address shows
- * the student-area page, which belongs under the academy's own header.
+ * the full-platform page, which belongs under the academy's own header.
  */
 function shellArea(pathname: string): AreaId {
   const area = areaFromPath(pathname);
-  return SHOWCASE && area in PLATFORM_BY_ID ? 'account' : area;
+  return SHOWCASE && area in PLATFORM_BY_ID ? 'academy' : area;
 }
 
 function isCurrent(to: string, pathname: string, search: string): boolean {
@@ -69,7 +68,7 @@ function AcademyNav() {
   );
 }
 
-interface MyCourse {
+interface OpenCourse {
   slug: string;
   title: string;
   to: string;
@@ -77,34 +76,25 @@ interface MyCourse {
 }
 
 /**
- * The courses this account may open, one entry per course.
- *
- * Access is an entitlement over a learning area — one technology enrolment
- * opens six technology courses — but a learner navigates to a course, not to
- * an entitlement, so this expands the areas the account holds into the
- * individual courses inside them. Python and Cybersecurity are two courses
- * here, and the learner never meets the thing that opened both.
+ * Every course a visitor can open — which is every course the academy
+ * teaches. A learner navigates to a course, not to the learning environment
+ * behind it, so Python and Cybersecurity are two entries here.
  */
-function useMyCourses(): MyCourse[] {
-  const { courseAccess } = useAccount();
-  return useMemo(() => AVAILABLE
-    .filter((course) => course.site && courseAccess[course.site])
-    .map((course) => ({
-      slug: course.slug,
-      title: course.title,
-      to: course.entryPath ?? `/${course.site}`,
-      site: course.site as PlatformId,
-    })), [courseAccess]);
-}
+const OPEN_COURSES: OpenCourse[] = AVAILABLE
+  .filter((course) => course.site)
+  .map((course) => ({
+    slug: course.slug,
+    title: course.title,
+    to: course.entryPath ?? `/${course.site}`,
+    site: course.site as PlatformId,
+  }));
 
 /**
- * Inside a course: the way back to My Learning, and the learner's own other
- * courses by name — never the whole catalogue, and never one entry standing
- * for six. A course the account does not hold is not a place it can go, so it
- * is not in the navigation.
+ * Inside a course: the way back to My Learning, and the other courses by
+ * name — never one entry standing for six.
  */
 function CourseNav() {
-  const mine = useMyCourses();
+  const mine = OPEN_COURSES;
   const list = useRef<HTMLUListElement>(null);
   const { pathname } = useLocation();
 
@@ -117,10 +107,10 @@ function CourseNav() {
   }, [pathname, mine.length]);
 
   return (
-    <nav className="os-platform-nav" aria-label="Your courses">
+    <nav className="os-platform-nav" aria-label="Courses">
       <ul className="os-platform-nav__list" ref={list}>
         <li>
-          <NavLink to="/learning" className="os-platform-link" data-platform="account">
+          <NavLink to="/learning" className="os-platform-link" data-platform="academy">
             <Sparkles size={15} aria-hidden />
             My Learning
           </NavLink>
@@ -140,7 +130,8 @@ function CourseNav() {
 
 /**
  * The OS Academy application shell: one header, one course switcher, one
- * account menu, one drawer and one tab bar for every learning area.
+ * drawer and one tab bar for every learning area. There is no account menu:
+ * there are no accounts.
  */
 export function AppShell() {
   const location = useLocation();
@@ -149,9 +140,7 @@ export function AppShell() {
   // Inside a course's learning environment the header switches between courses;
   // everywhere else it is the academy's navigation.
   const inCourse = area in PLATFORM_BY_ID;
-  const signedIn = useSignedInSites();
-  // A site's sign-in page wears the site's colours but has no sidebar.
-  const onSitePages = isPlatform && !/^\/(programming|turkish|kurdish)\/login\/?$/.test(location.pathname);
+  const onSitePages = isPlatform;
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerSlot, setDrawerSlot] = useState<HTMLElement | null>(null);
@@ -241,34 +230,29 @@ export function AppShell() {
             {inCourse ? <CourseNav /> : <AcademyNav />}
 
             <div className="os-header__actions">
-              {signedIn.length > 0 ? (
+              {!inCourse && (
+                <Link to="/courses" className="os-btn os-btn--primary os-btn--sm ac-header-cta">
+                  Explore courses
+                </Link>
+              )}
+              {!SHOWCASE && (
                 <Link to="/learning" className="ac-header-link">
                   <Sparkles size={16} aria-hidden /> My Learning
                 </Link>
-              ) : (
-                !inCourse && (
-                  <Link to="/courses" className="os-btn os-btn--primary os-btn--sm ac-header-cta">
-                    Explore courses
-                  </Link>
-                )
               )}
-              <NotificationsMenu />
+              {!SHOWCASE && <NotificationsMenu />}
               <ThemeToggle />
-              <AccountMenu />
+              {!SHOWCASE && (
+                <Link to="/settings" className="os-icon-btn" aria-label="Settings" title="Settings">
+                  <Settings size={18} aria-hidden />
+                </Link>
+              )}
             </div>
           </div>
         </header>
 
         <div className="os-body">
-          {SHOWCASE && (
-            <p className="os-showcase-bar" role="note" lang="en">
-              <Info size={15} aria-hidden />
-              <span>
-                This is the OS Academy showcase. Student sign-in, lessons and examinations run on the
-                academy&apos;s own server.
-              </span>
-            </p>
-          )}
+          {SHOWCASE && <ShowcaseBar />}
           <Outlet />
         </div>
 
@@ -288,16 +272,29 @@ export function AppShell() {
 
 /* -------------------------------------------------------------------------- */
 
+/** The showcase's honest note: what this site is, and where the platform itself runs. */
+function ShowcaseBar() {
+  const app = fullPlatformUrl('/');
+  return (
+    <p className="os-showcase-bar" role="note" lang="en">
+      <Info size={15} aria-hidden />
+      <span>
+        This is the OS Academy showcase. The lessons and examinations run on the OS Academy server,
+        which this site cannot host.{' '}
+        {app
+          ? <a href={app} className="os-link">Open the full platform</a>
+          : 'The full platform is not published at a public address yet.'}
+      </span>
+    </p>
+  );
+}
+
 function Drawer({ area, onClose, slotRef }: {
   area: string;
   onClose: () => void;
   slotRef: (node: HTMLElement | null) => void;
 }) {
   const closeButton = useRef<HTMLButtonElement>(null);
-  const account = useAccount();
-  const mine = useMyCourses();
-  const navigate = useNavigate();
-  const location = useLocation();
 
   useEffect(() => {
     closeButton.current?.focus();
@@ -325,10 +322,14 @@ function Drawer({ area, onClose, slotRef }: {
           ))}
         </NavGroup>
 
-        <NavGroup title="Your courses">
-          {mine.length > 0 ? (
+        {SHOWCASE ? (
+          <NavGroup title="Courses">
+            <NavItem to="/courses" label="Find a course" icon={<Compass size={17} />} onNavigate={onClose} />
+          </NavGroup>
+        ) : (
+          <NavGroup title="Courses">
             <div className="os-drawer__platforms">
-              {mine.map((course) => (
+              {OPEN_COURSES.map((course) => (
                 <NavLink
                   key={course.slug}
                   to={course.to}
@@ -343,183 +344,19 @@ function Drawer({ area, onClose, slotRef }: {
                 </NavLink>
               ))}
             </div>
-          ) : (
-            <NavItem to="/courses" label="Find a course" icon={<Compass size={17} />} onNavigate={onClose} />
-          )}
-        </NavGroup>
+          </NavGroup>
+        )}
 
         {/* The current platform portals its navigation here. */}
         <div ref={slotRef} />
 
-        <NavGroup title="You">
-          <NavItem to="/learning" label="My Learning" icon={<Sparkles size={17} />} onNavigate={onClose} />
-          <NavItem to="/profile" label="Profile" icon={<User size={17} />} onNavigate={onClose} />
-          <NavItem to="/settings#security" label="Security" icon={<KeyRound size={17} />} onNavigate={onClose} />
-          <NavItem to="/settings" label="Settings" icon={<Settings size={17} />} onNavigate={onClose} />
-        </NavGroup>
-
-        {account.isAdmin && (
-          <NavGroup title="Administration">
-            <NavItem to="/admin" label="Admin Dashboard" icon={<LayoutDashboard size={17} />} onNavigate={onClose} />
+        {!SHOWCASE && (
+          <NavGroup title="You">
+            <NavItem to="/learning" label="My Learning" icon={<Sparkles size={17} />} onNavigate={onClose} />
+            <NavItem to="/settings" label="Settings" icon={<Settings size={17} />} onNavigate={onClose} />
           </NavGroup>
         )}
-
-        <NavGroup title="Account">
-          {account.user ? (
-            <button
-              type="button"
-              className="os-nav-link w-full"
-              onClick={async () => {
-                onClose();
-                await account.signOut();
-                navigate('/');
-              }}
-            >
-              <span className="os-nav-link__icon" aria-hidden><LogOut size={17} /></span>
-              <span className="os-nav-link__label text-left">Sign out</span>
-            </button>
-          ) : (
-            <NavItem
-              to={`/login?next=${encodeURIComponent(signInReturn(area, location.pathname, location.search))}`}
-              label="Sign in"
-              icon={<LogIn size={17} />}
-              onNavigate={onClose}
-            />
-          )}
-        </NavGroup>
       </div>
-    </div>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-
-/**
- * Where signing in returns to: the page the visitor is on, unless it is an
- * account page (signing in from the sign-in page returns to My Learning).
- */
-function signInReturn(area: string, pathname: string, search: string): string {
-  if (area === 'account' && /^\/(login|forgot-password|reset-password|verify-email)\b/.test(pathname)) return '/learning';
-  if (/^\/[a-z]+\/(login|forgot-password|reset-password|verify-email)\b/.test(pathname)) return '/learning';
-  return `${pathname}${search}`;
-}
-
-/** The account menu: one account for every course, and its pages. */
-function AccountMenu() {
-  const account = useAccount();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const area = shellArea(location.pathname);
-  const [open, setOpen] = useState(false);
-  const container = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => setOpen(false), []);
-  useDismiss(container, open, close);
-
-  useEffect(() => {
-    setOpen(false);
-  }, [location.pathname]);
-
-  const user = account.user;
-  const name = user ? (user.full_name || user.email) : null;
-  const headline = name ?? (account.status === 'loading' ? 'Checking…' : 'Not signed in');
-  const detail = user
-    ? `${account.isAdmin ? 'Administrator · ' : ''}${user.email}`
-    : 'One account for every OS Academy course';
-
-  return (
-    <div className="os-popover" ref={container}>
-      <button
-        type="button"
-        className="os-user__button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={name ? `Account menu for ${name}` : 'Account menu'}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <span className="os-avatar" aria-hidden>
-          {name ? initials(name) : <UserRound size={16} />}
-        </span>
-        <span className="os-user__name">{name ?? 'Sign in'}</span>
-        <ChevronDown size={14} aria-hidden />
-      </button>
-
-      {open && (
-        <div className="os-menu" role="menu">
-          <div className="os-menu__header">
-            <span className="os-avatar" aria-hidden>
-              {name ? initials(name) : <UserRound size={16} />}
-            </span>
-            <div className="min-w-0">
-              <div className="truncate font-semibold">{headline}</div>
-              <div className="os-hint truncate">{detail}</div>
-            </div>
-          </div>
-
-          {user ? (
-            <>
-              <Link role="menuitem" className="os-menu__item" to="/learning" onClick={close}>
-                <Sparkles size={16} aria-hidden />
-                My Learning
-              </Link>
-              <Link role="menuitem" className="os-menu__item" to="/profile" onClick={close}>
-                <User size={16} aria-hidden />
-                Profile
-              </Link>
-              <Link role="menuitem" className="os-menu__item" to="/settings#security" onClick={close}>
-                <KeyRound size={16} aria-hidden />
-                Security
-              </Link>
-              <Link role="menuitem" className="os-menu__item" to="/settings" onClick={close}>
-                <Settings size={16} aria-hidden />
-                Settings
-              </Link>
-              {account.isAdmin && (
-                <>
-                  <div className="os-menu__sep" />
-                  <Link role="menuitem" className="os-menu__item" to="/admin" onClick={close}>
-                    <LayoutDashboard size={16} aria-hidden />
-                    Admin Dashboard
-                  </Link>
-                </>
-              )}
-              <div className="os-menu__sep" />
-              <button
-                type="button"
-                role="menuitem"
-                className="os-menu__item"
-                onClick={async () => {
-                  close();
-                  await account.signOut();
-                  navigate('/');
-                }}
-              >
-                <LogOut size={16} aria-hidden />
-                <span className="min-w-0">
-                  <span className="block">Sign out</span>
-                  <span className="os-hint block truncate">Ends your session on every course</span>
-                </span>
-              </button>
-            </>
-          ) : (
-            <>
-              <Link
-                role="menuitem"
-                className="os-menu__item"
-                to={`/login?next=${encodeURIComponent(signInReturn(area, location.pathname, location.search))}`}
-                onClick={close}
-              >
-                <LogIn size={16} aria-hidden />
-                Sign in
-              </Link>
-              <div className="os-menu__sep" />
-              <Link role="menuitem" className="os-menu__item" to="/settings" onClick={close}>
-                <Settings size={16} aria-hidden />
-                Settings
-              </Link>
-            </>
-          )}
-        </div>
-      )}
     </div>
   );
 }
@@ -624,7 +461,7 @@ function MobileTabBar() {
       <Link
         to="/courses"
         className="os-tabbar__item"
-        data-platform="account"
+        data-platform="academy"
         aria-current={location.pathname.startsWith('/courses') && !languages ? 'page' : undefined}
       >
         <span className="os-tabbar__icon"><GraduationCap size={20} aria-hidden /></span>
@@ -633,7 +470,7 @@ function MobileTabBar() {
       <Link
         to="/courses?category=languages"
         className="os-tabbar__item"
-        data-platform="account"
+        data-platform="academy"
         aria-current={languages ? 'page' : undefined}
       >
         <span className="os-tabbar__icon"><Languages size={20} aria-hidden /></span>
@@ -645,15 +482,17 @@ function MobileTabBar() {
           {here.name}
         </NavLink>
       )}
-      <Link
-        to="/learning"
-        className="os-tabbar__item"
-        data-platform="account"
-        aria-current={location.pathname === '/learning' ? 'page' : undefined}
-      >
-        <span className="os-tabbar__icon"><Sparkles size={20} aria-hidden /></span>
-        My Learning
-      </Link>
+      {!SHOWCASE && (
+        <Link
+          to="/learning"
+          className="os-tabbar__item"
+          data-platform="academy"
+          aria-current={location.pathname === '/learning' ? 'page' : undefined}
+        >
+          <span className="os-tabbar__icon"><Sparkles size={20} aria-hidden /></span>
+          My Learning
+        </Link>
+      )}
     </nav>
   );
 }
@@ -688,7 +527,7 @@ function Footer({ compact }: { compact: boolean }) {
       title: 'Languages',
       links: [['English', '/courses/learn-english'], ['Turkish', '/courses/learn-turkish'], ['Kurdish', '/courses/learn-kurdish'], ['Coming soon', '/courses?category=languages']],
     },
-    { title: 'Account', links: [['Sign in', '/login'], ['My Learning', '/learning'], ['Profile', '/profile'], ['Settings', '/settings']] },
+    ...(SHOWCASE ? [] : [{ title: 'Your learning', links: [['My Learning', '/learning'], ['Settings', '/settings']] as Array<[string, string]> }]),
   ];
 
   return (

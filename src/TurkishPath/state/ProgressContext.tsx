@@ -42,11 +42,6 @@ interface ProgressValue extends ProgressState {
   countListen: () => void;
   setLastLesson: (id: string) => void;
 
-  /* ---- levels ---- */
-  unlockLevel: (level: LevelId) => void;
-  lockLevel: (level: LevelId) => void;
-  isLevelUnlocked: (level: LevelId, ignoreLocks?: boolean) => boolean;
-
   /* ---- spaced repetition ---- */
   /** Adds cards for any of these ids that are not yet scheduled. */
   ensureCards: (wordIds: string[]) => void;
@@ -73,9 +68,6 @@ interface ProgressValue extends ProgressState {
 }
 
 const ProgressContext = createContext<ProgressValue | null>(null);
-
-/** How much of a level must be finished before the next one opens. */
-export const UNLOCK_THRESHOLD = 60;
 
 export function ProgressProvider({
   children, repository,
@@ -263,22 +255,6 @@ export function ProgressProvider({
       countListen: () => setState((p) => ({ ...p, listens: p.listens + 1 })),
 
       setLastLesson: (id) => setState((p) => ({ ...p, lastLessonId: id })),
-
-      /* ---- levels ---- */
-      unlockLevel: (level) => touch((p) => (p.unlockedLevels.includes(level)
-        ? p
-        : { ...p, unlockedLevels: [...p.unlockedLevels, level] })),
-
-      lockLevel: (level) => touch((p) => ({
-        ...p,
-        unlockedLevels: p.unlockedLevels.filter((l) => l !== level || l === 'a1'),
-      })),
-
-      isLevelUnlocked: (level, ignoreLocks = false) => {
-        if (ignoreLocks) return true;
-        if (level === 'a1') return true;
-        return state.unlockedLevels.includes(level);
-      },
 
       /* ---- spaced repetition ---- */
       ensureCards: (wordIds) => touch((p) => {

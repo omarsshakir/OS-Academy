@@ -7,19 +7,16 @@ import type { PlatformId } from '@/shared/platforms';
 /**
  * The OS Academy course catalogue, as learners see it.
  *
- * The academy's courses are grouped into products (the `products` table),
- * which are what the administrator assigns: one opens every technology
- * course, and one each opens Turkish, English and Kurdish. Behind them are
- * four learning environments. This file is the public layer on top: each
- * course a learner can choose, described from the real content — every count
- * below is read from the generated catalogues, and every curriculum module is
- * a group of real lesson topics. Availability comes from the server at run
- * time (/api/commerce/products), never from here.
+ * Every course is open to every visitor: there is no account, enrolment or
+ * product to hold one back. Behind the courses are four learning environments
+ * (technology, Turkish, English, Kurdish). This file is the public layer on
+ * top: each course a learner can choose, described from the real content —
+ * every count below is read from the generated catalogues, and every
+ * curriculum module is a group of real lesson topics.
  *
- * A future course is added here with `status: 'coming-soon'` and no product;
- * nothing else in the site needs to change. A course that is withdrawn is
- * removed from here and from the `courses` table together — a card the
- * catalogue cannot reach is worse than no card at all.
+ * A future course is added here with `status: 'coming-soon'`; nothing else in
+ * the site needs to change. A course that is withdrawn is removed from here —
+ * a card the catalogue cannot reach is worse than no card at all.
  */
 
 /**
@@ -73,19 +70,6 @@ export interface CourseFact {
   label: string;
 }
 
-/**
- * The product that opens a course. Six technology courses have a product
- * each (the slug is the course's own), the Full Technology Courses product
- * opens all of them under `aigopath`, and each language has its own product.
- *
- * The server decides what each product opens; this type only says which
- * product a course belongs to.
- */
-export type ProductSlug =
-  | 'python-programming' | 'artificial-intelligence' | 'cybersecurity'
-  | 'data-analysis' | 'application-development' | 'user-interface-development'
-  | 'aigopath' | 'turkishpath' | 'englishpath' | 'kurdishpath';
-
 export interface Course {
   slug: string;
   title: string;
@@ -112,10 +96,8 @@ export interface Course {
   facts: CourseFact[];
   /** Assessments, practice and tools included with the course. */
   includes: string[];
-  /** The product whose enrollment opens this course. */
-  productSlug?: ProductSlug;
   site?: PlatformId;
-  /** Where learning starts (and continues) once enrolled. */
+  /** Where learning starts (and continues). */
   entryPath?: string;
   featured?: boolean;
   keywords: string[];
@@ -251,7 +233,6 @@ const technology: Course[] = [
       { value: 'Exam Hall', label: 'graded question papers' },
     ],
     includes: ['Real Python in your browser for debugging and the Exam Hall', 'Line-by-line code stepping', 'AI tutor on lesson pages', 'Exam Hall question papers'],
-    productSlug: 'python-programming',
     site: 'programming',
     entryPath: '/programming/python-basics',
     featured: true,
@@ -307,7 +288,6 @@ const technology: Course[] = [
       { value: 'Capstone', label: 'AI system project' },
     ],
     includes: ['Complete, working code in every lesson', 'A challenge in every lesson', 'AI tutor on lesson pages'],
-    productSlug: 'artificial-intelligence',
     site: 'programming',
     entryPath: '/programming/artificial-intelligence',
     featured: true,
@@ -362,7 +342,6 @@ const technology: Course[] = [
       { value: 'Capstone', label: 'security suite project' },
     ],
     includes: ['Complete, working code in every lesson', 'A challenge in every lesson', 'AI tutor on lesson pages'],
-    productSlug: 'cybersecurity',
     site: 'programming',
     entryPath: '/programming/cyber-security',
     featured: true,
@@ -416,7 +395,6 @@ const technology: Course[] = [
       { value: 'Capstone', label: 'analytics pipeline' },
     ],
     includes: ['Complete, working code in every lesson', 'A challenge in every lesson', 'AI tutor on lesson pages'],
-    productSlug: 'data-analysis',
     site: 'programming',
     entryPath: '/programming/data-analysis',
     keywords: ['data', 'data analysis', 'pandas', 'numpy', 'statistics', 'analytics', 'forecasting', 'excel'],
@@ -469,7 +447,6 @@ const technology: Course[] = [
       { value: 'Full-stack', label: 'capstone suite' },
     ],
     includes: ['Complete, working code in every lesson', 'A challenge in every lesson', 'AI tutor on lesson pages'],
-    productSlug: 'application-development',
     site: 'programming',
     entryPath: '/programming/applications',
     keywords: ['application', 'app', 'apps', 'software', 'api', 'rest', 'database', 'sql', 'desktop', 'scraping', 'automation'],
@@ -523,7 +500,6 @@ const technology: Course[] = [
       { value: 'Capstone', label: 'professional application' },
     ],
     includes: ['Complete, working code in every lesson', 'A challenge in every lesson', 'AI tutor on lesson pages'],
-    productSlug: 'user-interface-development',
     site: 'programming',
     entryPath: '/programming/user-interface',
     keywords: ['ui', 'ux', 'interface', 'user interface', 'design', 'desktop', 'gui', 'pyqt', 'tkinter', 'dashboard', 'accessibility'],
@@ -621,7 +597,6 @@ const languages: Course[] = [
       'Spaced-repetition review',
       'A graded examination at every level',
     ],
-    productSlug: 'turkishpath',
     site: 'turkish',
     entryPath: '/turkish',
     featured: true,
@@ -669,7 +644,6 @@ const languages: Course[] = [
       'Spaced-repetition review',
       'A graded examination at every level',
     ],
-    productSlug: 'englishpath',
     site: 'english',
     entryPath: '/english',
     featured: true,
@@ -713,7 +687,6 @@ const languages: Course[] = [
       { value: n(ku.exercises), label: 'exercises' },
     ],
     includes: ['Pronunciation audio', 'Interactive exercises and games', 'Graded examinations'],
-    productSlug: 'kurdishpath',
     site: 'kurdish',
     entryPath: '/kurdish',
     featured: true,
@@ -751,9 +724,8 @@ const languages: Course[] = [
 /**
  * The roadmap: subjects OS Academy has announced and is not yet teaching.
  *
- * Every one of these is `status: 'coming-soon'` and has NO productSlug, so
- * there is nothing an administrator could assign yet. The catalogue offers
- * the waitlist instead.
+ * Every one of these is `status: 'coming-soon'`, so there is nothing to open
+ * yet: the catalogue lists them as in preparation.
  *
  * They carry a description and nothing more. No level range, no module list,
  * no lesson counts: that material does not exist, and a card claiming it would
@@ -819,74 +791,14 @@ export const AVAILABLE = COURSES.filter((c) => c.status === 'available');
 export const TECHNOLOGY_COURSES = COURSES.filter((c) => c.category === 'technology');
 export const LANGUAGE_COURSES = COURSES.filter((c) => c.category === 'languages');
 
-/**
- * The courses one product's enrollment opens, for display.
- *
- * A product that a course names directly opens that course. A product no
- * course names is a bundle over its whole learning environment — the
- * Technology Complete Bundle over the six technology courses — so it opens
- * every available course there. That is derived from the catalogue's own
- * data, not a list of six written down somewhere, so a seventh technology
- * course joins the bundle by existing.
- *
- * The SERVER is authoritative about this: `Product.courses` on the commerce
- * API is what decides access and what My Learning renders. This helper is for
- * places that only need to name them, and it agrees with the server because
- * both follow the same rule.
- */
-export function coursesOfProduct(slug: string): Course[] {
-  const named = AVAILABLE.filter((c) => c.productSlug === slug);
-  if (named.length > 0) return named;
-  const site = PRODUCT_SITE[slug];
-  return site ? AVAILABLE.filter((c) => c.site === site) : [];
-}
-
-/** The learning environment each product belongs to. */
-const PRODUCT_SITE: Record<string, PlatformId> = {
-  aigopath: 'programming',
-  turkishpath: 'turkish',
-  englishpath: 'english',
-  kurdishpath: 'kurdish',
-};
-
-/** The public course for a legacy product URL (/courses/englishpath). */
+/** The public course for an older course URL (/courses/englishpath), kept so old links still land. */
 export const COURSE_FOR_PRODUCT: Record<string, string> = {
   turkishpath: 'learn-turkish',
   englishpath: 'learn-english',
   kurdishpath: 'learn-kurdish',
 };
 
-/**
- * How a product is presented to learners in their list of courses: its
- * public name, what it opens, and the page describing it. A product this
- * file does not know keeps the server's own title.
- */
-export function productListing(product: { slug: string; site: PlatformId; title: string; description: string }) {
-  const courses = coursesOfProduct(product.slug);
-  if (courses.length === 0) return { title: product.title, description: product.description, page: '/courses' };
-  if (courses.length > 1) {
-    // A package is named by the product, not by a label built here, so it
-    // reads the same in the administration console and on the learner's
-    // profile. Renaming it on the server renames it everywhere.
-    return {
-      title: product.title,
-      description: `Opens all ${courses.length}: ${courses.map((c) => c.title).join(', ')}.`,
-      page: `/courses?category=${courses[0].category}`,
-    };
-  }
-  const [course] = courses;
-  return { title: `${course.title} — full course`, description: course.summary, page: `/courses/${course.slug}` };
-}
-
-/** Where a learner is shown what a site's course includes, and how to enroll in it. */
-export const SITE_COURSE_PAGE: Record<PlatformId, string> = {
-  programming: '/courses?category=technology',
-  turkish: '/courses/learn-turkish',
-  english: '/courses/learn-english',
-  kurdish: '/courses/learn-kurdish',
-};
-
-/** How a learning environment is named to learners (menus, sign-in, My Learning). */
+/** How a learning environment is named to learners (menus, settings, My Learning). */
 export const AREA_LABEL: Record<PlatformId, string> = {
   programming: 'Technology',
   turkish: 'Turkish course',

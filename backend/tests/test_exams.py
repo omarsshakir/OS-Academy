@@ -10,10 +10,11 @@ were not: a paper that repeats a question, two candidates handed the same
 forty, a question that always turns up in the same seat, an answer key that
 sits at option A.
 
-**The API**, tested through the app with real sessions. These assert the rules
-a determined candidate would probe: marking another learner's paper, submitting
-twice, answering a question that is not on your paper, changing the level after
-the draw, and reading the answer key before handing in.
+**The API**, tested through the app as visitors with no account: every level
+of every language is open to everyone. These assert the rules a determined
+candidate would probe: marking another browser's paper, submitting twice,
+answering a question that is not on your paper, changing the level after the
+draw, and reading the answer key before handing in.
 
 The bank here is generated, not loaded from backend/exam-banks/, so the suite
 does not depend on the generator having been run — and so the shape of the bank
@@ -28,22 +29,12 @@ from collections import Counter
 
 import pytest
 
-# MUST come first. Importing test_api points the application at a throwaway
-# database and a stand-in build, and it does that at import time by setting the
-# environment before backend.app is loaded. Importing anything from backend.app
-# above this line would bind the engine to the developer's REAL database and
-# this suite would write its fixtures into it.
-from .test_api import (                                   # noqa: E402,F401  (fixtures)
-    ENGLISH_LEARNER, KURDISH_LEARNER, STUDENT, TURKISH_LEARNER, TURKISH_OTHER,
-    ADMIN, TEST_DATABASE_URL, auth, client, signin, user_id, _seed,
-)
+from backend.app import exambank
+from backend.app.config import settings
+from backend.app.database import SessionLocal
+from backend.app.models import ExamAttempt, ExamQuestion, ExamResponse, utcnow
 
-from backend.app import exambank                          # noqa: E402
-from backend.app.config import settings                   # noqa: E402
-from backend.app.database import SessionLocal, create_all  # noqa: E402
-from backend.app.models import (                          # noqa: E402
-    ExamAttempt, ExamQuestion, ExamResponse, User, utcnow,
-)
+from .helpers import stored, visitor
 
 LEVELS = ("a1", "a2", "b1", "b2", "c1", "c1plus")
 EXAM_SITES = ("turkish", "kurdish", "english")
@@ -55,46 +46,9 @@ SIZE = 40
 # a bank to draw from
 # --------------------------------------------------------------------------
 @pytest.fixture(scope="module", autouse=True)
-def _bank():
-    """A full-size bank for every site and level: 3 x 6 x 300 = 5,400.
-
-    Shaped like the generated banks — several categories, many distinct
-    sources — because the draw is stratified and a flat bank would not
-    exercise it.
-    """
-    # Refuse to run against anything but the throwaway database. This suite
-    # writes 5,400 fixture questions; doing that to a real database would be a
-    # mess to undo, so it is checked rather than trusted.
-    assert settings.DATABASE_URL == TEST_DATABASE_URL, (
-        "test_exams is pointed at a real database — import .test_api first."
-    )
-    categories = ["vocabulary", "grammar", "reading", "pronunciation", "usage", "translation"]
-    create_all()
-    db = SessionLocal()
-    try:
-        if db.query(ExamQuestion).count() == 0:
-            for site in EXAM_SITES:
-                prefix = {"turkish": "TR", "kurdish": "KU", "english": "EN"}[site]
-                for level in LEVELS:
-                    code = level.upper().replace("PLUS", "P")
-                    for n in range(1, BANK + 1):
-                        category = categories[n % len(categories)]
-                        db.add(ExamQuestion(
-                            site=site, qid=f"{prefix}-{code}-{n:03d}", level=level,
-                            kind="meaning", category=category, difficulty="core",
-                            prompt=f"{site} {level} question {n}?",
-                            passage="",
-                            options=[f"right-{n}", f"wrong-{n}-a", f"wrong-{n}-b", f"wrong-{n}-c"],
-                            answer_index=0,
-                            explanation=f"Because {n}.",
-                            # 60 distinct sources per level, so the spread has
-                            # something to spread across.
-                            source=f"word:{site}-{level}-{n % 60}",
-                        ))
-            db.commit()
-        yield
-    finally:
-        db.close()
+def _bank(language_bank):
+    """A full-size bank for every site and level (conftest.language_bank)."""
+    yield
 
 
 def pool(site="turkish", level="a1"):
@@ -304,16 +258,15 @@ def test_every_site_draws_fairly(site):
 # --------------------------------------------------------------------------
 # the API
 # --------------------------------------------------------------------------
-def start(client, account, level="a1"):
-    site = account[0]
-    token = signin(client, account)
-    r = client.post(f"/api/{site}/exams/start", json={"level": level}, headers=auth(token))
-    return token, r
+def start(client, site, level="a1", me=None):
+    """A visitor starts an exam. Returns (their headers, the response)."""
+    me = me or visitor()
+    r = client.post(f"/api/{site}/exams/start", json={"level": level}, headers=me)
+    return me, r
 
 
 def test_overview_lists_every_level_with_its_bank(client):
-    token = signin(client, TURKISH_LEARNER)
-    r = client.get("/api/turkish/exams", headers=auth(token))
+    r = client.get("/api/turkish/exams", headers=visitor())
     assert r.status_code == 200
     body = r.json()
     assert body["exam_size"] == settings.EXAM_SIZE
@@ -322,7 +275,7 @@ def test_overview_lists_every_level_with_its_bank(client):
 
 
 def test_starting_an_exam_serves_a_paper_without_any_answers(client):
-    _, r = start(client, TURKISH_LEARNER)
+    _, r = start(client, "turkish")
     assert r.status_code == 201, r.text
     body = r.json()
     assert body["status"] == "in_progress"
@@ -334,23 +287,23 @@ def test_starting_an_exam_serves_a_paper_without_any_answers(client):
 
 
 def test_a_second_start_returns_the_live_paper_rather_than_a_new_one(client):
-    token = signin(client, KURDISH_LEARNER)
-    first = client.post("/api/kurdish/exams/start", json={"level": "a1"}, headers=auth(token))
+    me = visitor()
+    first = client.post("/api/kurdish/exams/start", json={"level": "a1"}, headers=me)
     assert first.status_code == 201
     # A different level, even: a live paper cannot be abandoned by asking for
     # another, or a candidate could re-roll until the questions looked easy.
-    second = client.post("/api/kurdish/exams/start", json={"level": "b2"}, headers=auth(token))
+    second = client.post("/api/kurdish/exams/start", json={"level": "b2"}, headers=me)
     assert second.json()["id"] == first.json()["id"]
     assert second.json()["level"] == "a1"
 
 
 def test_answers_are_recorded_without_saying_whether_they_are_right(client):
-    token, r = start(client, ENGLISH_LEARNER)
+    me, r = start(client, "english")
     attempt = r.json()
     question = attempt["questions"][0]
     saved = client.post(
         f"/api/english/exams/attempt/{attempt['id']}/answer",
-        json={"question_id": question["id"], "choice_index": 1}, headers=auth(token),
+        json={"question_id": question["id"], "choice_index": 1}, headers=me,
     )
     assert saved.status_code == 200
     body = saved.json()
@@ -360,20 +313,20 @@ def test_answers_are_recorded_without_saying_whether_they_are_right(client):
 
 
 def test_an_answer_can_be_changed_and_cleared(client):
-    token, r = start(client, TURKISH_OTHER)
+    me, r = start(client, "turkish")
     attempt = r.json()
     qid = attempt["questions"][0]["id"]
     url = f"/api/turkish/exams/attempt/{attempt['id']}/answer"
-    client.post(url, json={"question_id": qid, "choice_index": 2}, headers=auth(token))
-    client.post(url, json={"question_id": qid, "choice_index": 3}, headers=auth(token))
+    client.post(url, json={"question_id": qid, "choice_index": 2}, headers=me)
+    client.post(url, json={"question_id": qid, "choice_index": 3}, headers=me)
     body = client.post(url, json={"question_id": qid, "choice_index": None},
-                       headers=auth(token)).json()
+                       headers=me).json()
     row = [r for r in body["responses"] if r["question_id"] == qid][0]
     assert row["choice_index"] is None
 
 
 def test_a_question_not_on_your_paper_is_refused(client):
-    token, r = start(client, TURKISH_LEARNER)
+    me, r = start(client, "turkish")
     attempt = r.json()
     on_paper = {q["id"] for q in attempt["questions"]}
     db = SessionLocal()
@@ -385,21 +338,21 @@ def test_a_question_not_on_your_paper_is_refused(client):
     finally:
         db.close()
     r = client.post(f"/api/turkish/exams/attempt/{attempt['id']}/answer",
-                    json={"question_id": stranger, "choice_index": 0}, headers=auth(token))
+                    json={"question_id": stranger, "choice_index": 0}, headers=me)
     assert r.status_code == 400
 
 
 def test_an_option_that_does_not_exist_is_refused(client):
-    token, r = start(client, ENGLISH_LEARNER)
+    me, r = start(client, "english")
     attempt = r.json()
     r = client.post(f"/api/english/exams/attempt/{attempt['id']}/answer",
                     json={"question_id": attempt["questions"][0]["id"], "choice_index": 9},
-                    headers=auth(token))
+                    headers=me)
     assert r.status_code == 400
 
 
 def test_submitting_marks_the_paper_from_the_bank(client):
-    token, r = start(client, KURDISH_LEARNER, level="b1")
+    me, r = start(client, "kurdish", level="b1")
     attempt = r.json()
 
     # Answer the first twenty correctly. The fixture puts the right answer at
@@ -414,15 +367,15 @@ def test_submitting_marks_the_paper_from_the_bank(client):
     for question in attempt["questions"][:20]:
         client.post(f"/api/kurdish/exams/attempt/{attempt['id']}/answer",
                     json={"question_id": question["id"], "choice_index": keys[question["id"]]},
-                    headers=auth(token))
+                    headers=me)
     # And ten deliberately wrong.
     for question in attempt["questions"][20:30]:
         wrong = 1 if keys[question["id"]] != 1 else 2
         client.post(f"/api/kurdish/exams/attempt/{attempt['id']}/answer",
                     json={"question_id": question["id"], "choice_index": wrong},
-                    headers=auth(token))
+                    headers=me)
 
-    done = client.post(f"/api/kurdish/exams/attempt/{attempt['id']}/submit", headers=auth(token))
+    done = client.post(f"/api/kurdish/exams/attempt/{attempt['id']}/submit", headers=me)
     assert done.status_code == 200
     body = done.json()
     assert body["status"] == "submitted"
@@ -435,12 +388,12 @@ def test_submitting_marks_the_paper_from_the_bank(client):
 
 
 def test_the_answer_key_arrives_only_after_submission(client):
-    token, r = start(client, ENGLISH_LEARNER, level="a2")
+    me, r = start(client, "english", level="a2")
     attempt = r.json()
     assert all(q.get("answer_index") is None for q in attempt["questions"])
 
     done = client.post(f"/api/english/exams/attempt/{attempt['id']}/submit",
-                       headers=auth(token)).json()
+                       headers=me).json()
     assert all(q.get("answer_index") is not None for q in done["questions"])
     assert any(q.get("explanation") for q in done["questions"])
 
@@ -453,7 +406,7 @@ def test_a_paper_cannot_be_submitted_twice(client):
     What must not happen is a second marking — so the score, the submission
     time and the answer snapshot are all compared, not just the status code.
     """
-    token, r = start(client, TURKISH_LEARNER, level="c1")
+    me, r = start(client, "turkish", level="c1")
     attempt = r.json()
     db = SessionLocal()
     try:
@@ -462,10 +415,10 @@ def test_a_paper_cannot_be_submitted_twice(client):
         db.close()
     client.post(f"/api/turkish/exams/attempt/{attempt['id']}/answer",
                 json={"question_id": attempt["questions"][0]["id"], "choice_index": key},
-                headers=auth(token))
-    first = client.post(f"/api/turkish/exams/attempt/{attempt['id']}/submit", headers=auth(token))
+                headers=me)
+    first = client.post(f"/api/turkish/exams/attempt/{attempt['id']}/submit", headers=me)
     assert first.status_code == 200
-    again = client.post(f"/api/turkish/exams/attempt/{attempt['id']}/submit", headers=auth(token))
+    again = client.post(f"/api/turkish/exams/attempt/{attempt['id']}/submit", headers=me)
     assert again.status_code == 200
     a, b = first.json(), again.json()
     assert (a["score"], a["percentage"], a["passed"], a["submitted_at"], a["status"]) == \
@@ -475,36 +428,39 @@ def test_a_paper_cannot_be_submitted_twice(client):
 
 
 def test_answers_are_refused_once_the_paper_is_in(client):
-    token, r = start(client, TURKISH_OTHER, level="a2")
+    me, r = start(client, "turkish", level="a2")
     attempt = r.json()
-    client.post(f"/api/turkish/exams/attempt/{attempt['id']}/submit", headers=auth(token))
+    client.post(f"/api/turkish/exams/attempt/{attempt['id']}/submit", headers=me)
     r = client.post(f"/api/turkish/exams/attempt/{attempt['id']}/answer",
                     json={"question_id": attempt["questions"][0]["id"], "choice_index": 0},
-                    headers=auth(token))
+                    headers=me)
     assert r.status_code == 409
 
 
-def test_a_paper_survives_a_refresh_a_closed_browser_and_another_device(client):
+def test_a_paper_survives_a_refresh_and_a_closed_browser(client):
     """Everything about a live paper is on the server, so nothing is lost with the page.
 
-    Refreshing, closing the browser and signing in again elsewhere all come
-    back to the same paper: the same questions in the same order with the same
-    options in the same order, every saved answer and flag, and a clock that
-    kept running on the server rather than restarting.
+    The browser keeps its learner key, so refreshing, or closing the browser
+    and coming back, returns to the same paper: the same questions in the same
+    order with the same options in the same order, every saved answer and
+    flag, and a clock that kept running on the server rather than restarting.
     """
-    token, r = start(client, KURDISH_LEARNER)
+    me, r = start(client, "kurdish")
     paper = r.json()
     qs = paper["questions"]
     base = f"/api/kurdish/exams/attempt/{paper['id']}"
-    client.post(f"{base}/answer", json={"question_id": qs[0]["id"], "choice_index": 1}, headers=auth(token))
-    client.post(f"{base}/answer", json={"question_id": qs[1]["id"], "choice_index": 2}, headers=auth(token))
-    client.post(f"{base}/answer", json={"question_id": qs[2]["id"], "flagged": True}, headers=auth(token))
-    before = client.get("/api/kurdish/exams/attempt", headers=auth(token)).json()
+    client.post(f"{base}/answer", json={"question_id": qs[0]["id"], "choice_index": 1}, headers=me)
+    client.post(f"{base}/answer", json={"question_id": qs[1]["id"], "choice_index": 2}, headers=me)
+    client.post(f"{base}/answer", json={"question_id": qs[2]["id"], "flagged": True}, headers=me)
+    before = client.get("/api/kurdish/exams/attempt", headers=me).json()
 
-    # The browser is closed and the learner signs in again: a new session.
-    client.cookies.clear()
-    fresh = signin(client, KURDISH_LEARNER)
-    resumed = client.get("/api/kurdish/exams/attempt", headers=auth(fresh)).json()
+    # The browser is closed and opened again: a new connection, the same key.
+    from fastapi.testclient import TestClient
+
+    from backend.app.main import app
+    with TestClient(app) as reopened:
+        resumed = reopened.get("/api/kurdish/exams/attempt", headers=me).json()
+        again = reopened.post("/api/kurdish/exams/start", json={"level": "a1"}, headers=me)
     assert resumed["id"] == paper["id"]
     assert [q["id"] for q in resumed["questions"]] == [q["id"] for q in qs]
     assert [q["options"] for q in resumed["questions"]] == [q["options"] for q in qs]
@@ -517,19 +473,18 @@ def test_a_paper_survives_a_refresh_a_closed_browser_and_another_device(client):
     # The clock was not restarted by resuming.
     assert 0 < resumed["seconds_left"] <= before["seconds_left"] <= paper["seconds_left"]
     # Asking to start again resumes too.
-    again = client.post("/api/kurdish/exams/start", json={"level": "a1"}, headers=auth(fresh))
     assert again.json()["id"] == paper["id"]
 
 
 def test_a_retried_save_or_submit_after_a_lost_response_is_harmless(client):
     """The network drops the response, and the browser sends the same request again."""
-    token, r = start(client, TURKISH_OTHER, level="b2")
+    me, r = start(client, "turkish", level="b2")
     paper = r.json()
     base = f"/api/turkish/exams/attempt/{paper['id']}"
     question = paper["questions"][0]["id"]
     for _ in range(3):
         saved = client.post(f"{base}/answer", json={"question_id": question, "choice_index": 3},
-                            headers=auth(token))
+                            headers=me)
         assert saved.status_code == 200
     db = SessionLocal()
     try:
@@ -538,61 +493,75 @@ def test_a_retried_save_or_submit_after_a_lost_response_is_harmless(client):
     finally:
         db.close()
 
-    first = client.post(f"{base}/submit", headers=auth(token)).json()      # response "lost"
-    retried = client.post(f"{base}/submit", headers=auth(token))
+    first = client.post(f"{base}/submit", headers=me).json()      # response "lost"
+    retried = client.post(f"{base}/submit", headers=me)
     assert retried.status_code == 200
     assert (retried.json()["score"], retried.json()["submitted_at"]) == (first["score"], first["submitted_at"])
     # A save that was still in flight when the paper went in is refused, not applied.
     late = client.post(f"{base}/answer", json={"question_id": question, "choice_index": 0},
-                       headers=auth(token))
+                       headers=me)
     assert late.status_code == 409
-    after = client.get(base, headers=auth(token)).json()
+    after = client.get(base, headers=me).json()
     assert {r["question_id"]: r["choice_index"] for r in after["responses"]}[question] == 3
 
 
 def test_one_learner_cannot_open_anothers_paper(client):
-    token, r = start(client, TURKISH_LEARNER, level="b1")
+    me, r = start(client, "turkish", level="b1")
     attempt = r.json()
-    other = signin(client, TURKISH_OTHER)
+    other = visitor()
     # 404 rather than 403: a 403 would confirm the id exists.
     assert client.get(f"/api/turkish/exams/attempt/{attempt['id']}",
-                      headers=auth(other)).status_code == 404
+                      headers=other).status_code == 404
     assert client.post(f"/api/turkish/exams/attempt/{attempt['id']}/submit",
-                       headers=auth(other)).status_code == 404
+                       headers=other).status_code == 404
     assert client.post(f"/api/turkish/exams/attempt/{attempt['id']}/answer",
                        json={"question_id": attempt["questions"][0]["id"], "choice_index": 0},
-                       headers=auth(other)).status_code == 404
+                       headers=other).status_code == 404
+    # The owner still can, and the paper is untouched by the attempts above.
+    mine = client.get(f"/api/turkish/exams/attempt/{attempt['id']}", headers=me).json()
+    assert mine["status"] == "in_progress" and mine["responses"] == []
 
 
-def test_a_learner_cannot_sit_an_exam_for_a_course_they_do_not_hold(client):
-    """The account is academy-wide and signed in everywhere; the course is what
-    it lacks, so the refusal is "not your course" rather than "wrong site"."""
-    token = signin(client, TURKISH_LEARNER)
-    r = client.post("/api/english/exams/start", json={"level": "a1"}, headers=auth(token))
-    assert r.status_code == 403
-    assert client.post("/api/turkish/exams/start", json={"level": "a1"},
-                       headers=auth(token)).status_code in (200, 201, 409)
+@pytest.mark.parametrize("site", EXAM_SITES)
+def test_every_level_of_every_language_is_open_to_a_new_visitor(client, site):
+    """No account, no enrollment: a stranger can sit and finish any level."""
+    for level in LEVELS:
+        me, r = start(client, site, level=level)
+        assert r.status_code == 201, (site, level, r.text)
+        attempt = r.json()
+        assert attempt["level"] == level and attempt["status"] == "in_progress"
+        assert len(attempt["questions"]) == settings.EXAM_SIZE
+        assert all(q.get("answer_index") is None for q in attempt["questions"])
+        done = client.post(f"/api/{site}/exams/attempt/{attempt['id']}/submit", headers=me)
+        assert done.status_code == 200
+        result = done.json()
+        assert result["status"] == "submitted"
+        assert result["unanswered"] == settings.EXAM_SIZE and result["passed"] is False
+        # The review comes with the result: the answer key and explanations.
+        assert all(q.get("answer_index") is not None for q in result["questions"])
 
 
 def test_the_programming_site_has_no_graded_exams(client):
     """AIGoPath has its own Exam Hall, with different rules."""
-    token = signin(client, STUDENT)
-    assert client.get("/api/programming/exams", headers=auth(token)).status_code == 404
+    assert client.get("/api/programming/exams", headers=visitor()).status_code == 404
+    assert client.get("/api/nowhere/exams", headers=visitor()).status_code == 404
 
 
 def test_an_unknown_level_is_refused(client):
-    token = signin(client, ENGLISH_LEARNER)
-    r = client.post("/api/english/exams/start", json={"level": "z9"}, headers=auth(token))
+    r = client.post("/api/english/exams/start", json={"level": "z9"}, headers=visitor())
     assert r.status_code == 404
 
 
-def test_signing_in_is_required(client):
-    assert client.get("/api/turkish/exams").status_code == 401
-    assert client.post("/api/turkish/exams/start", json={"level": "a1"}).status_code == 401
+def test_a_new_visitor_sees_every_level_and_no_results(client):
+    body = client.get("/api/english/exams", headers=visitor()).json()
+    assert [level["level"] for level in body["levels"]] == list(LEVELS)
+    assert all(level["attempts"] == 0 and level["best_percentage"] is None
+               for level in body["levels"])
+    assert body["active_attempt"] is None
 
 
 def test_an_expired_paper_is_marked_on_what_was_answered_in_time(client):
-    token, r = start(client, ENGLISH_LEARNER, level="b1")
+    me, r = start(client, "english", level="b1")
     attempt = r.json()
 
     db = SessionLocal()
@@ -604,125 +573,60 @@ def test_an_expired_paper_is_marked_on_what_was_answered_in_time(client):
         db.close()
 
     # The deadline is enforced on the next request, not by a background job.
-    body = client.get(f"/api/english/exams/attempt/{attempt['id']}", headers=auth(token)).json()
+    body = client.get(f"/api/english/exams/attempt/{attempt['id']}", headers=me).json()
     assert body["status"] == "expired"
     assert body["unanswered"] == settings.EXAM_SIZE
 
 
 def test_history_lists_finished_attempts_newest_first(client):
-    token = signin(client, TURKISH_LEARNER)
-    r = client.get("/api/turkish/exams/history", headers=auth(token))
+    me = visitor()
+    for level in ("a1", "a2", "b1"):
+        _, r = start(client, "turkish", level=level, me=me)
+        client.post(f"/api/turkish/exams/attempt/{r.json()['id']}/submit", headers=me)
+    r = client.get("/api/turkish/exams/history", headers=me)
     assert r.status_code == 200
     rows = r.json()
-    assert rows, "the learner has submitted papers earlier in this suite"
+    assert [row["level"] for row in rows] == ["b1", "a2", "a1"]
     assert all(row["status"] in ("submitted", "expired") for row in rows)
     times = [row["started_at"] for row in rows]
     assert times == sorted(times, reverse=True)
+    overview = client.get("/api/turkish/exams", headers=me).json()
+    assert {level["level"]: level["attempts"] for level in overview["levels"]}["a2"] == 1
 
 
 def test_history_is_each_learners_own(client):
-    mine = client.get("/api/turkish/exams/history",
-                      headers=auth(signin(client, TURKISH_LEARNER))).json()
-    theirs = client.get("/api/turkish/exams/history",
-                        headers=auth(signin(client, TURKISH_OTHER))).json()
-    assert {row["id"] for row in mine}.isdisjoint({row["id"] for row in theirs})
+    mine, theirs = visitor(), visitor()
+    for me in (mine, theirs):
+        _, r = start(client, "turkish", me=me)
+        client.post(f"/api/turkish/exams/attempt/{r.json()['id']}/submit", headers=me)
+    a = client.get("/api/turkish/exams/history", headers=mine).json()
+    b = client.get("/api/turkish/exams/history", headers=theirs).json()
+    assert len(a) == len(b) == 1
+    assert {row["id"] for row in a}.isdisjoint({row["id"] for row in b})
+
+
+def test_attempts_are_stored_against_the_hashed_key_only(client):
+    me, r = start(client, "english")
+    with SessionLocal() as db:
+        row = db.get(ExamAttempt, r.json()["id"])
+        assert row.learner_key == stored(me["X-OS-Learner"])
+        assert me["X-OS-Learner"] not in row.learner_key
 
 
 # --------------------------------------------------------------------------
-# administration
+# the bank changing under a paper
 # --------------------------------------------------------------------------
-def test_the_bank_console_is_for_administrators_only(client):
-    learner = signin(client, ENGLISH_LEARNER)
-    assert client.get("/api/english/admin/exams", headers=auth(learner)).status_code == 403
-    assert client.get("/api/english/admin/exams/questions",
-                      headers=auth(learner)).status_code == 403
+def edit_question(question_id: int, **changes) -> None:
+    """Change a question the way reseeding the bank does (seed_exams.py).
 
-
-def test_an_administrator_sees_every_sites_bank(client):
-    token = signin(client, ADMIN)
-    # Administrators are academy-wide, so signing in at one site opens them all.
-    body = client.get("/api/turkish/admin/exams", headers=auth(token)).json()
-    assert {site["site"] for site in body["sites"]} == set(EXAM_SITES)
-    for site in body["sites"]:
-        assert site["total"] == BANK * len(LEVELS)
-        assert all(level["count"] == BANK for level in site["levels"])
-        assert site["ready"]
-
-
-def test_an_administrator_can_browse_filter_and_search_a_bank(client):
-    token = signin(client, ADMIN)
-    page = client.get("/api/english/admin/exams/questions",
-                      params={"target": "english", "level": "b1", "limit": 10},
-                      headers=auth(token)).json()
-    assert page["total"] == BANK
-    assert len(page["rows"]) == 10
-    assert all(row["level"] == "b1" for row in page["rows"])
-    # The answer key is visible here on purpose: an editor cannot check a
-    # question without it.
-    assert all("answer_index" in row for row in page["rows"])
-
-    found = client.get("/api/english/admin/exams/questions",
-                       params={"target": "english", "search": "EN-B1-005"},
-                       headers=auth(token)).json()
-    assert found["total"] == 1
-
-
-def test_an_administrator_can_add_edit_and_retire_a_question(client):
-    token = signin(client, ADMIN)
-    created = client.post("/api/english/admin/exams/questions", headers=auth(token), json={
-        "site": "english", "level": "c1", "kind": "usage", "category": "usage",
-        "prompt": "Which word fits?", "options": ["alpha", "beta", "gamma"],
-        "answer_index": 1, "explanation": "Because beta.",
-    })
-    assert created.status_code == 201, created.text
-    question = created.json()
-    assert question["qid"].startswith("EN-C1-")
-
-    edited = client.patch(f"/api/english/admin/exams/questions/{question['id']}",
-                          json={"prompt": "Which word fits best?"}, headers=auth(token))
-    assert edited.status_code == 200
-    assert edited.json()["prompt"] == "Which word fits best?"
-
-    retired = client.delete(f"/api/english/admin/exams/questions/{question['id']}",
-                            headers=auth(token))
-    assert retired.status_code == 204
-
-    db = SessionLocal()
-    try:
-        assert db.get(ExamQuestion, question["id"]).is_active is False
-    finally:
-        db.close()
-
-
-def test_a_question_with_two_identical_options_is_refused(client):
-    token = signin(client, ADMIN)
-    r = client.post("/api/turkish/admin/exams/questions", headers=auth(token), json={
-        "site": "turkish", "level": "a1", "prompt": "Which?",
-        "options": ["same", "same", "other"], "answer_index": 0,
-    })
-    assert r.status_code == 400
-
-
-def test_a_question_whose_answer_is_not_an_option_is_refused(client):
-    """Two ways to get this wrong, and both are refused.
-
-    An index past the schema's hard bound never reaches the route (422); one
-    inside the bound but past the end of this question's options is caught by
-    the route's own check (400). Either way no question is stored that a
-    candidate could not answer correctly.
+    There is no editing console any more: the banks are files on the server,
+    loaded by seed_exams.py. The rules below must hold whatever changes them.
     """
-    token = signin(client, ADMIN)
-    beyond_schema = client.post("/api/turkish/admin/exams/questions", headers=auth(token), json={
-        "site": "turkish", "level": "a1", "prompt": "Which?",
-        "options": ["a", "b", "c"], "answer_index": 99,
-    })
-    assert beyond_schema.status_code == 422
-
-    beyond_options = client.post("/api/turkish/admin/exams/questions", headers=auth(token), json={
-        "site": "turkish", "level": "a1", "prompt": "Which?",
-        "options": ["a", "b", "c"], "answer_index": 7,
-    })
-    assert beyond_options.status_code == 400
+    with SessionLocal() as db:
+        question = db.get(ExamQuestion, question_id)
+        for name, value in changes.items():
+            setattr(question, name, value)
+        db.commit()
 
 
 def test_a_retired_question_is_never_drawn_again(client):
@@ -752,40 +656,6 @@ def test_a_retired_question_is_never_drawn_again(client):
         db.close()
 
 
-def test_the_exam_bank_page_is_gated_before_any_html_is_sent(client):
-    """The page guard, not just the API: the bank page shows answer keys."""
-    from .test_api import login
-
-    for site in EXAM_SITES:
-        # Signed out: sent to the site's sign-in page.
-        r = client.get(f"/{site}/exam-bank", follow_redirects=False)
-        assert r.status_code == 303
-        assert r.headers["location"].startswith(f"/{site}/login")
-
-    # A learner: sent back to the site, not to the bank.
-    learner = client
-    assert login(learner, ENGLISH_LEARNER).status_code == 200
-    r = learner.get("/english/exam-bank", follow_redirects=False)
-    assert r.status_code == 303
-    assert r.headers["location"] == "/english"
-    learner.cookies.clear()
-
-    # An administrator: served the application.
-    assert login(client, ADMIN).status_code == 200
-    r = client.get("/english/exam-bank", follow_redirects=False)
-    assert r.status_code == 200
-    client.cookies.clear()
-
-
-def test_administrators_see_attempts_with_no_answer_key(client):
-    token = signin(client, ADMIN)
-    rows = client.get("/api/turkish/admin/exams/attempts", headers=auth(token)).json()
-    assert rows
-    for row in rows:
-        assert "user_email" in row and "percentage" in row
-        assert "question_ids" not in row and "options" not in row
-
-
 # --------------------------------------------------------------------------
 # marking
 # --------------------------------------------------------------------------
@@ -796,7 +666,7 @@ def test_marking_ignores_anything_the_client_claims(client):
     index, so there is nothing a client can send that changes a mark. This
     test pins that by marking a paper twice and getting the same answer.
     """
-    token, r = start(client, TURKISH_LEARNER, level="b2")
+    me, r = start(client, "turkish", level="b2")
     attempt = r.json()
     db = SessionLocal()
     try:
@@ -808,10 +678,10 @@ def test_marking_ignores_anything_the_client_claims(client):
     for question in attempt["questions"][:5]:
         client.post(f"/api/turkish/exams/attempt/{attempt['id']}/answer",
                     json={"question_id": question["id"], "choice_index": keys[question["id"]]},
-                    headers=auth(token))
+                    headers=me)
 
     body = client.post(f"/api/turkish/exams/attempt/{attempt['id']}/submit",
-                       headers=auth(token)).json()
+                       headers=me).json()
     assert body["score"] == 5
 
     db = SessionLocal()
@@ -824,7 +694,7 @@ def test_marking_ignores_anything_the_client_claims(client):
 
 
 def test_a_submitted_paper_is_frozen_against_later_edits(client):
-    """A result must stay reviewable after an editor changes the bank.
+    """A result must stay reviewable after the bank is changed.
 
     The score was always safe — it is stored — but the review used to be
     rendered from a live lookup, so reordering a question's options made the
@@ -832,7 +702,7 @@ def test_a_submitted_paper_is_frozen_against_later_edits(client):
     prompt showed them a question they had never sat. The paper is now
     photographed at submission.
     """
-    token, r = start(client, ENGLISH_LEARNER, level="a2")
+    me, r = start(client, "english", level="a2")
     attempt = r.json()
     target = attempt["questions"][0]
     original_prompt = target["prompt"]
@@ -846,19 +716,17 @@ def test_a_submitted_paper_is_frozen_against_later_edits(client):
     chosen_text = original_options[key]
 
     client.post(f"/api/english/exams/attempt/{attempt['id']}/answer",
-                json={"question_id": target["id"], "choice_index": key}, headers=auth(token))
+                json={"question_id": target["id"], "choice_index": key}, headers=me)
     done = client.post(f"/api/english/exams/attempt/{attempt['id']}/submit",
-                       headers=auth(token)).json()
+                       headers=me).json()
     assert done["score"] == 1
 
-    # An administrator now rotates the options and rewrites the prompt.
-    admin = signin(client, ADMIN)
+    # The bank is reseeded with the options rotated and the prompt rewritten.
     rotated = [original_options[-1]] + original_options[:-1]
-    client.patch(f"/api/english/admin/exams/questions/{target['id']}", headers=auth(admin),
-                 json={"options": rotated, "answer_index": rotated.index(chosen_text),
-                       "prompt": "A COMPLETELY DIFFERENT QUESTION?"})
+    edit_question(target["id"], options=rotated, answer_index=rotated.index(chosen_text),
+                  prompt="A COMPLETELY DIFFERENT QUESTION?")
 
-    after = client.get(f"/api/english/exams/attempt/{attempt['id']}", headers=auth(token)).json()
+    after = client.get(f"/api/english/exams/attempt/{attempt['id']}", headers=me).json()
     shown = next(q for q in after["questions"] if q["id"] == target["id"])
     response = next(x for x in after["responses"] if x["question_id"] == target["id"])
 
@@ -871,18 +739,16 @@ def test_a_submitted_paper_is_frozen_against_later_edits(client):
 def test_an_open_paper_still_follows_the_live_bank(client):
     """The freeze starts at submission, not at the draw.
 
-    An editor fixing a typo while a paper is open should reach the learner;
+    A typo fixed in the bank while a paper is open should reach the learner;
     only a handed-in paper stops moving.
     """
-    token, r = start(client, TURKISH_OTHER, level="b1")
+    me, r = start(client, "turkish", level="b1")
     attempt = r.json()
     target = attempt["questions"][0]
 
-    admin = signin(client, ADMIN)
-    client.patch(f"/api/turkish/admin/exams/questions/{target['id']}", headers=auth(admin),
-                 json={"prompt": "A CORRECTED PROMPT?"})
+    edit_question(target["id"], prompt="A CORRECTED PROMPT?")
 
-    live = client.get(f"/api/turkish/exams/attempt/{attempt['id']}", headers=auth(token)).json()
+    live = client.get(f"/api/turkish/exams/attempt/{attempt['id']}", headers=me).json()
     shown = next(q for q in live["questions"] if q["id"] == target["id"])
     assert shown["prompt"] == "A CORRECTED PROMPT?"
 
@@ -895,7 +761,7 @@ def test_an_open_paper_still_follows_the_live_bank(client):
 
 def test_the_breakdown_does_not_drift_when_the_key_changes(client):
     """correct/incorrect/unanswered come from the stored mark, not the bank."""
-    token, r = start(client, KURDISH_LEARNER, level="c1")
+    me, r = start(client, "kurdish", level="c1")
     attempt = r.json()
     db = SessionLocal()
     try:
@@ -907,19 +773,17 @@ def test_the_breakdown_does_not_drift_when_the_key_changes(client):
     for question in attempt["questions"][:6]:
         client.post(f"/api/kurdish/exams/attempt/{attempt['id']}/answer",
                     json={"question_id": question["id"], "choice_index": keys[question["id"]]},
-                    headers=auth(token))
+                    headers=me)
     done = client.post(f"/api/kurdish/exams/attempt/{attempt['id']}/submit",
-                       headers=auth(token)).json()
+                       headers=me).json()
     assert done["correct"] == 6
 
     # Move the key on every question of the paper.
-    admin = signin(client, ADMIN)
     for question in attempt["questions"][:6]:
         options = question["options"]
-        client.patch(f"/api/kurdish/admin/exams/questions/{question['id']}", headers=auth(admin),
-                     json={"answer_index": (keys[question["id"]] + 1) % len(options)})
+        edit_question(question["id"], answer_index=(keys[question["id"]] + 1) % len(options))
 
-    after = client.get(f"/api/kurdish/exams/attempt/{attempt['id']}", headers=auth(token)).json()
+    after = client.get(f"/api/kurdish/exams/attempt/{attempt['id']}", headers=me).json()
     assert after["score"] == 6 and after["correct"] == 6, "the breakdown drifted with the bank"
 
 
@@ -940,8 +804,7 @@ def test_the_pass_decision_uses_the_exact_ratio(correct, size, pass_mark, expect
             ExamQuestion.site == "english", ExamQuestion.level == "b2").limit(size).all()
         if len(questions) < size:
             pytest.skip("fixture bank smaller than this size")
-        learner = db.query(User).filter(User.email == ENGLISH_LEARNER[1]).one()
-        attempt = ExamAttempt(user_id=learner.id, site="english", level="b2", seed=7,
+        attempt = ExamAttempt(learner_key="0" * 64, site="english", level="b2", seed=7,
                               question_ids=[q.id for q in questions], status="in_progress",
                               pass_mark=pass_mark)
         db.add(attempt)
@@ -963,10 +826,9 @@ def test_a_deleted_question_does_not_make_an_old_paper_unmarkable():
     """An editor's change must not penalise a candidate retrospectively."""
     db = SessionLocal()
     try:
-        learner = db.query(User).filter(User.email == ENGLISH_LEARNER[1]).one()
         questions = exambank.pool(db, "english", "a1")[:3]
         attempt = ExamAttempt(
-            user_id=learner.id, site="english", level="a1", seed=1,
+            learner_key="0" * 64, site="english", level="a1", seed=1,
             question_ids=[q.id for q in questions] + [999_999],
             status="in_progress", pass_mark=60,
         )

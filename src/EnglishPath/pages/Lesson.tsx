@@ -38,7 +38,7 @@ export default function Lesson() {
   const score = progress.scores[lesson.id];
 
   return (
-    <article className="grid gap-6">
+    <article className="grid grid-cols-1 gap-6">
       <header className="ep-hero">
         <div className="flex flex-wrap items-center gap-2">
           <Link to={`/english/levels/${level.id}`} className="os-btn os-btn--ghost os-btn--sm">

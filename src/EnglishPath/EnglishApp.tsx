@@ -1,11 +1,6 @@
-import { useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
-import { PROGRESS_APPLIED_EVENT } from '@/shared/progress/sync';
-import { RequireSite } from '@/shared/auth/RequireSite';
-import SiteAccountsPage from '@/shared/accounts/SiteAccountsPage';
 import ExamsPage from '@/shared/exams/ExamsPage';
 import ExamSitting from '@/shared/exams/ExamSitting';
-import ExamBankPage from '@/shared/exams/ExamBankPage';
 import { ProgressProvider } from '@/EnglishPath/state/ProgressContext';
 import { EnglishLayout } from '@/EnglishPath/components/layout/EnglishLayout';
 import Dashboard from '@/EnglishPath/pages/Dashboard';
@@ -23,28 +18,12 @@ import Favourites from '@/EnglishPath/pages/Favourites';
 import Settings from '@/EnglishPath/pages/Settings';
 
 /**
- * EnglishPath inside OS Academy, mounted at /english. It opens for an account
- * enrolled in the English course (the server checks every page and file).
- *
- * When the account sync replaces this device's English progress, the provider
- * is remounted so it reads the new copy instead of saving its stale one over
- * it — the same guard TurkishPath uses.
+ * EnglishPath inside OS Academy, mounted at /english. Every page is open to
+ * every visitor; progress stays in this browser.
  */
 export default function EnglishApp() {
-  const [epoch, setEpoch] = useState(0);
-
-  useEffect(() => {
-    const onApplied = (event: Event) => {
-      if ((event as CustomEvent<{ platform: string }>).detail.platform === 'english') {
-        setEpoch((value) => value + 1);
-      }
-    };
-    window.addEventListener(PROGRESS_APPLIED_EVENT, onApplied);
-    return () => window.removeEventListener(PROGRESS_APPLIED_EVENT, onApplied);
-  }, []);
-
   return (
-    <ProgressProvider key={epoch}>
+    <ProgressProvider>
       <Routes>
         <Route element={<EnglishLayout />}>
           <Route index element={<Dashboard />} />
@@ -74,23 +53,6 @@ export default function EnglishApp() {
           <Route path="favorites" element={<Navigate to="/english/favourites" replace />} />
           <Route path="settings" element={<Settings />} />
 
-          <Route
-            path="accounts"
-            element={(
-              <RequireSite site="english" admin>
-                <SiteAccountsPage site="english" />
-              </RequireSite>
-            )}
-          />
-          <Route
-            path="exam-bank"
-            element={(
-              <RequireSite site="english" admin>
-                <ExamBankPage site="english" />
-              </RequireSite>
-            )}
-          />
-
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
@@ -100,7 +62,7 @@ export default function EnglishApp() {
 
 function NotFound() {
   return (
-    <div className="os-card os-card--pad text-center">
+    <div className="os-card os-card--pad text-center" data-not-found>
       <p className="os-eyebrow">EnglishPath</p>
       <h1 className="os-page-title">That page is not here</h1>
       <p className="os-page-desc">The address may be old, or the page may have moved.</p>

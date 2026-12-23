@@ -265,31 +265,6 @@
   color: var(--text-secondary);
 }
 
-.ex-identity-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-shrink: 0;
-}
-
-.ex-admin-link {
-  color: var(--accent-primary);
-  font-weight: 700;
-  text-decoration: none;
-}
-.ex-admin-link:hover { text-decoration: underline; }
-
-.ex-signout-btn {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 0.72rem;
-  cursor: pointer;
-}
-.ex-signout-btn:hover { color: var(--text-primary); text-decoration: underline; }
-
 /* ── All-time section of the dashboard ──────────────────────────────────── */
 .ex-alltime {
   margin-top: 2rem;

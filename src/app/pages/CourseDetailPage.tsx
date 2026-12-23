@@ -6,15 +6,13 @@ import {
   AVAILABLE, CATEGORY_LABEL, COURSE_BY_SLUG, COURSE_FOR_PRODUCT, type Course,
 } from '@/shared/courses/catalog';
 import {
-  AvailabilityTag, CourseCard, CourseVisual, EnrollPanel, LevelTrack, accentStyle, levelRange,
+  AvailabilityTag, CourseCard, CourseVisual, LevelTrack, StartPanel, accentStyle, levelRange,
 } from '@/shared/courses/components';
-import { NotifyMe } from '@/shared/courses/NotifyMe';
-import { useCatalogue } from '@/shared/courses/useCatalogue';
-import { EnrollmentJourney } from '@/app/academy/sections';
+import { LearningJourney } from '@/app/academy/sections';
 
 /**
  * /courses/:slug — one course: what it is, who it is for, the curriculum,
- * what is included and how a student is given it.
+ * what is included and how to start it (open to every visitor).
  *
  * The product URLs of the earlier shop (/courses/turkishpath, …) redirect to
  * their course, so old links keep working.
@@ -57,7 +55,6 @@ function Breadcrumbs({ course }: { course: Course }) {
 }
 
 function AvailableCourse({ course }: { course: Course }) {
-  const { catalogue } = useCatalogue();
   const related = AVAILABLE
     .filter((other) => other.slug !== course.slug && other.category === course.category)
     .slice(0, 3);
@@ -147,18 +144,19 @@ function AvailableCourse({ course }: { course: Course }) {
             </ul>
           </section>
 
-          <section aria-labelledby="enrol-steps-title" className="ac-course__block">
-            <h2 id="enrol-steps-title" className="ac-course__h2">How you get this course</h2>
+          <section aria-labelledby="start-steps-title" className="ac-course__block">
+            <h2 id="start-steps-title" className="ac-course__h2">How to start</h2>
             <p className="ac-course__p ac-muted">
-              The academy administrator provides your student account and assigns this course to
-              it. It is waiting in My Learning the first time you sign in.
+              This course is open to everyone: there is no account, sign-in or enrolment. Every
+              lesson and level is open, in any order. Your progress is saved in this browser only,
+              so another browser or device starts fresh.
             </p>
-            <EnrollmentJourney />
+            <LearningJourney />
           </section>
         </div>
 
         <div className="ac-course__aside">
-          <EnrollPanel course={course} catalogue={catalogue} />
+          <StartPanel course={course} />
         </div>
       </div>
 
@@ -197,10 +195,6 @@ function UpcomingCourse({ course }: { course: Course }) {
               <p className="ac-course__tagline">{course.tagline}</p>
               {course.overview.map((paragraph) => <p key={paragraph} className="ac-course__p">{paragraph}</p>)}
               <AvailabilityTag course={course} />
-              {/* The one thing this page can honestly offer: to say when the
-                  course opens. It is not taught yet, so there is nothing to
-                  join. */}
-              <NotifyMe course={course} />
               <div className="ac-hero__actions">
                 <Link to={`/courses?category=${course.category}`} className="os-btn os-btn--primary os-btn--lg">
                   See available {CATEGORY_LABEL[course.category].toLowerCase()} courses

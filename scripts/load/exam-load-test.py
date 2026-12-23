@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Concurrency and load test for the language examination API.
+"""Concurrency and load test for the examination API.
 
     python scripts/load/exam-load-test.py                       # throwaway SQLite, 100 students
     python scripts/load/exam-load-test.py --students 500 --workers 4 \\
@@ -10,7 +10,12 @@ behind one start gate (an asyncio.Event) and releases them together, against a
 real uvicorn server — several worker processes if asked — and a real database.
 Nothing is a sequential loop.
 
-Scenarios (all by default; choose with --scenarios a,e,b,f,g,c,d):
+There are no accounts: every student is a learner key, the random value a
+browser keeps and sends as X-OS-Learner. All the students here share one
+address (127.0.0.1), so the per-address ceilings on new papers, which exist
+for the public site, are switched off for this run; the per-learner ones stay.
+
+Scenarios (all by default; choose with --scenarios a,e,b,f,g,c,d,h):
 
   a  every student starts an A1 examination at once
   e  one student sends start x10, one answer x10 and submit x10, each at once
@@ -19,6 +24,7 @@ Scenarios (all by default; choose with --scenarios a,e,b,f,g,c,d):
   g  a mixed burst: starts on another site, saves, paper reads, history
   c  every paper's deadline passes, then every student polls twice at once
   d  a fresh set of papers, all submitted at once
+  h  every student draws an Exam Hall paper at once, then answers one at once
 
 Afterwards the database itself is checked: no learner with two live papers, no
 question answered twice on one paper, no finished paper without its snapshot or
@@ -27,8 +33,8 @@ code is non-zero if any of that fails, if any request got a 5xx or no answer,
 or if the server logged an error while serving.
 
 --database-url must name an EMPTY PostgreSQL database whose name contains
-"load": the test fills it with test accounts and papers and leaves them there.
-Never point it at a database with real learners in it.
+"load": the test fills it with examination papers and leaves them there.
+Never point it at a database with real learners' papers in it.
 """
 from __future__ import annotations
 
@@ -54,14 +60,13 @@ except ImportError:  # pragma: no cover
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "test-results" / "load"
-PASSWORD = "Load-Test-Pass-9!x"
 
 ap = argparse.ArgumentParser(description="Concurrency and load test for the examination API.")
 ap.add_argument("--database-url", default="", help="an EMPTY PostgreSQL database named *load*; "
                 "default: a throwaway SQLite file")
 ap.add_argument("--workers", type=int, default=1, help="uvicorn worker processes")
 ap.add_argument("--students", type=int, default=100, help="students per language site")
-ap.add_argument("--scenarios", default="a,e,b,f,g,c,d")
+ap.add_argument("--scenarios", default="a,e,b,f,g,c,d,h")
 ap.add_argument("--port", type=int, default=0)
 ap.add_argument("--timeout", type=float, default=60, help="client timeout per request, seconds")
 args = ap.parse_args()
@@ -89,34 +94,24 @@ else:
     DB_URL, DIALECT = f"sqlite:///{(run_dir / 'load.db').as_posix()}", "sqlite"
 
 ENV = {**{k: v for k, v in os.environ.items() if not k.startswith("ALGOPATH_")
-          and k not in ("DATABASE_URL", "SECRET_KEY")},
-       "ALGOPATH_DOTENV": "0", "ALGOPATH_DATABASE_URL": DB_URL,
-       "ALGOPATH_SECRET_KEY": secrets.token_urlsafe(48), "ALGOPATH_ENV": "development",
-       "ALGOPATH_SERVE_STATIC": "0", "PYTHONIOENCODING": "utf-8"}
+          and k != "DATABASE_URL"},
+       "ALGOPATH_DOTENV": "0", "ALGOPATH_DATABASE_URL": DB_URL, "ALGOPATH_ENV": "development",
+       "ALGOPATH_SERVE_STATIC": "0", "PYTHONIOENCODING": "utf-8",
+       # One address for every student: see the docstring.
+       "ALGOPATH_EXAM_START_IP_LIMIT": "0", "ALGOPATH_EXAM_PAPER_IP_LIMIT": "0"}
+# The Exam Hall bank, if this machine has it; otherwise the server uses the
+# sample bank in the repository, which is enough for scenario h.
+if os.environ.get("ALGOPATH_QUESTIONS"):
+    ENV["ALGOPATH_QUESTIONS"] = os.environ["ALGOPATH_QUESTIONS"]
 
 SEED = r'''
 import json, os, sys
 sys.path.insert(0, os.getcwd())
-from backend.app.database import SessionLocal, create_all
-from backend.app.enrollment import grant_admin_created
-from backend.app.models import ExamQuestion, User
-from backend.app.security import hash_password
-create_all()
+from backend.app.database import SessionLocal, migrate
+from backend.app.models import ExamQuestion
+migrate(backup=False)
 db = SessionLocal()
-h = hash_password(os.environ["LOAD_PW"])
 for site in ("english", "turkish", "kurdish"):
-    for i in range(int(os.environ["LOAD_N"])):
-        e = f"load{i:04d}@{site}-load-qa.com"
-        # Made the way an administrator makes an account (manage.py
-        # create-user): approved, and holding the course it was made for. An
-        # unapproved account is refused every protected route, examinations
-        # included, so without this every start below would be a 403.
-        user = User(site=site, email=e, email_display=e, full_name=f"Load {i}", role="student",
-                    password_hash=h, approval_status="approved",
-                    approval_decided_by="load test")
-        db.add(user)
-        db.flush()
-        grant_admin_created(db, user, None, "load test")
     for row in json.load(open(f"backend/exam-banks/{site}.json", encoding="utf8")):
         db.add(ExamQuestion(**{k: row[k] for k in ("site", "qid", "level", "kind", "category",
                "difficulty", "prompt", "passage", "options", "answer_index", "explanation", "source")}))
@@ -124,8 +119,7 @@ db.commit()
 '''
 if not (ROOT / "backend" / "exam-banks" / "english.json").exists():
     sys.exit("Build the examination banks first:  node scripts/exams/generate-banks.mjs")
-seeded = subprocess.run([sys.executable, "-c", SEED], cwd=ROOT, capture_output=True, text=True,
-                        env={**ENV, "LOAD_PW": PASSWORD, "LOAD_N": str(args.students)})
+seeded = subprocess.run([sys.executable, "-c", SEED], cwd=ROOT, capture_output=True, text=True, env=ENV)
 if seeded.returncode != 0:
     sys.exit("Preparing the database failed:\n" + seeded.stderr[-2000:])
 
@@ -208,8 +202,9 @@ async def call(client, run, method, path, gate, **kw):
     return None
 
 
-def bearer(token: str) -> dict:
-    return {"Authorization": f"Bearer {token}"}
+def learner(key: str) -> dict:
+    """What a browser sends: its own random learner key."""
+    return {"X-OS-Learner": key}
 
 
 async def main() -> None:
@@ -225,27 +220,22 @@ async def main() -> None:
             RUNS.append(run)
             return out
 
-        people = [(site, i) for site in ("english", "turkish", "kurdish") for i in range(args.students)]
-        out = await burst("sign-in: every student at once", [
-            ("POST", f"/api/{site}/auth/login",
-             {"json": {"email": f"load{i:04d}@{site}-load-qa.com", "password": PASSWORD}})
-            for site, i in people])
-        tokens = {who: r.json()["access_token"] for who, r in zip(people, out)
-                  if r is not None and r.status_code == 200}
-        print(f"    signed in: {len(tokens)} of {len(people)}")
-        eng = [tokens[("english", i)] for i in range(args.students) if ("english", i) in tokens]
+        # A learner key per student and site, as separate browsers would hold.
+        keys = {site: [secrets.token_urlsafe(32) for _ in range(args.students)]
+                for site in ("english", "turkish", "kurdish")}
+        eng = keys["english"]
         sc, S, attempts = set(args.scenarios.split(",")), "english", {}
 
         if "a" in sc:
             out = await burst(f"A: {len(eng)} students start A1 at once", [
-                ("POST", f"/api/{S}/exams/start", {"json": {"level": "a1"}, "headers": bearer(t)})
+                ("POST", f"/api/{S}/exams/start", {"json": {"level": "a1"}, "headers": learner(t)})
                 for t in eng])
             attempts = {t: r.json() for t, r in zip(eng, out) if r is not None and r.status_code in (200, 201)}
 
         if "e" in sc and eng:
             t = eng[-1]
             out = await burst("E1: one student sends start x10 at once", [
-                ("POST", f"/api/{S}/exams/start", {"json": {"level": "b1"}, "headers": bearer(t)})] * 10)
+                ("POST", f"/api/{S}/exams/start", {"json": {"level": "b1"}, "headers": learner(t)})] * 10)
             ids = {r.json()["id"] for r in out if r is not None and r.status_code in (200, 201)}
             print(f"    distinct papers returned: {len(ids)} (must be 1)")
             if len(ids) != 1:
@@ -255,9 +245,9 @@ async def main() -> None:
                 q = paper["questions"][0]["id"]
                 await burst("E2: one question answered x10 at once", [
                     ("POST", f"/api/{S}/exams/attempt/{paper['id']}/answer",
-                     {"json": {"question_id": q, "choice_index": k % 3}, "headers": bearer(t)}) for k in range(10)])
+                     {"json": {"question_id": q, "choice_index": k % 3}, "headers": learner(t)}) for k in range(10)])
                 out = await burst("E3: one paper submitted x10 at once", [
-                    ("POST", f"/api/{S}/exams/attempt/{paper['id']}/submit", {"headers": bearer(t)})] * 10)
+                    ("POST", f"/api/{S}/exams/attempt/{paper['id']}/submit", {"headers": learner(t)})] * 10)
                 results = {(b["score"], b["submitted_at"]) for b in
                            (r.json() for r in out if r is not None and r.status_code == 200)}
                 print(f"    distinct results: {len(results)} (must be 1)")
@@ -269,24 +259,24 @@ async def main() -> None:
         if "b" in sc and live:
             await burst(f"B: {len(live)} students save an answer at once", [
                 ("POST", f"/api/{S}/exams/attempt/{a['id']}/answer",
-                 {"json": {"question_id": a["questions"][1]["id"], "choice_index": 1}, "headers": bearer(t)})
+                 {"json": {"question_id": a["questions"][1]["id"], "choice_index": 1}, "headers": learner(t)})
                 for t, a in live])
 
         if "f" in sc and live:
             await burst(f"F: {10 * len(live)} answer saves at once (10 each)", [
                 ("POST", f"/api/{S}/exams/attempt/{a['id']}/answer",
-                 {"json": {"question_id": a["questions"][k]["id"], "choice_index": k % 4}, "headers": bearer(t)})
+                 {"json": {"question_id": a["questions"][k]["id"], "choice_index": k % 4}, "headers": learner(t)})
                 for t, a in live for k in range(2, 12)])
 
         if "g" in sc and live:
-            tur = [tokens[("turkish", i)] for i in range(args.students) if ("turkish", i) in tokens]
-            reqs = [("POST", "/api/turkish/exams/start", {"json": {"level": "b1"}, "headers": bearer(t)})
+            tur = keys["turkish"]
+            reqs = [("POST", "/api/turkish/exams/start", {"json": {"level": "b1"}, "headers": learner(t)})
                     for t in tur[: args.students // 2]]
             for t, a in live:
                 reqs += [("POST", f"/api/{S}/exams/attempt/{a['id']}/answer",
-                          {"json": {"question_id": a["questions"][12]["id"], "choice_index": 2}, "headers": bearer(t)}),
-                         ("GET", f"/api/{S}/exams/attempt/{a['id']}", {"headers": bearer(t)}),
-                         ("GET", f"/api/{S}/exams/history", {"headers": bearer(t)})]
+                          {"json": {"question_id": a["questions"][12]["id"], "choice_index": 2}, "headers": learner(t)}),
+                         ("GET", f"/api/{S}/exams/attempt/{a['id']}", {"headers": learner(t)}),
+                         ("GET", f"/api/{S}/exams/history", {"headers": learner(t)})]
             await burst(f"G: mixed workload ({len(reqs)} requests)", reqs)
 
         if "c" in sc and live:
@@ -300,19 +290,40 @@ async def main() -> None:
                             "where site='english' and status='in_progress'\"))\ndb.commit()"],
                            cwd=ROOT, env=ENV, check=True)
             out = await burst(f"C: {2 * len(live)} polls hit {len(live)} papers just expired", [
-                ("GET", f"/api/{S}/exams/attempt/{a['id']}", {"headers": bearer(t)}) for t, a in live] * 2)
+                ("GET", f"/api/{S}/exams/attempt/{a['id']}", {"headers": learner(t)}) for t, a in live] * 2)
             seen = Counter(r.json()["status"] for r in out if r is not None and r.status_code == 200)
             print(f"    statuses seen: {dict(seen)} (all must be expired)")
             if set(seen) - {"expired"}:
                 FAILURES.append(f"C: statuses {dict(seen)}")
 
         if "d" in sc:
-            kur = [tokens[("kurdish", i)] for i in range(args.students) if ("kurdish", i) in tokens]
+            kur = keys["kurdish"]
             out = await burst(f"D-setup: {len(kur)} students start (KurdishPath)", [
-                ("POST", "/api/kurdish/exams/start", {"json": {"level": "a2"}, "headers": bearer(t)}) for t in kur])
+                ("POST", "/api/kurdish/exams/start", {"json": {"level": "a2"}, "headers": learner(t)}) for t in kur])
             papers = [(t, r.json()) for t, r in zip(kur, out) if r is not None and r.status_code in (200, 201)]
             await burst(f"D: {len(papers)} students submit at once", [
-                ("POST", f"/api/kurdish/exams/attempt/{a['id']}/submit", {"headers": bearer(t)}) for t, a in papers])
+                ("POST", f"/api/kurdish/exams/attempt/{a['id']}/submit", {"headers": learner(t)}) for t, a in papers])
+
+        if "h" in sc:
+            hall = keys["turkish"]
+            out = await burst(f"H-setup: {len(hall)} students draw an Exam Hall paper at once", [
+                ("GET", "/api/programming/exam/paper", {"headers": learner(t)}) for t in hall] * 2)
+            drawn: dict[str, set] = {}
+            first: dict[str, int] = {}
+            for t, r in zip(hall * 2, out):
+                if r is not None and r.status_code == 200:
+                    body = r.json()
+                    drawn.setdefault(t, set()).add(body["paper_id"])
+                    first[t] = body["questions"][0]["id"]
+                    if any(q.get("answer") is not None or q.get("explanation") for q in body["questions"]):
+                        FAILURES.append("H: a paper carried answers before they were given")
+            doubled = sum(1 for ids in drawn.values() if len(ids) > 1)
+            print(f"    learners given two papers by one burst: {doubled} (must be 0)")
+            if doubled:
+                FAILURES.append(f"H: {doubled} learners were given two papers at once")
+            await burst(f"H: {len(first)} Exam Hall answers at once", [
+                ("POST", "/api/programming/exam/answer",
+                 {"json": {"question_id": q, "choice_index": 0}, "headers": learner(t)}) for t, q in first.items()])
 
 
 try:
@@ -325,7 +336,9 @@ from backend.app.database import SessionLocal
 db = SessionLocal()
 q = lambda s: db.execute(text(s)).all()
 print(json.dumps({
- "two live papers for one learner": len(q("select 1 from exam_attempts where status='in_progress' group by user_id, site having count(*) > 1")),
+ "two live papers for one learner": len(q("select 1 from exam_attempts where status='in_progress' group by learner_key, site having count(*) > 1")),
+ "two live Exam Hall papers for one learner": len(q("select 1 from papers where is_active group by learner_key having count(*) > 1")),
+ "an Exam Hall question answered twice": len(q("select 1 from answers group by paper_id, question_id having count(*) > 1")),
  "a question answered twice on one paper": len(q("select 1 from exam_responses group by attempt_id, question_id having count(*) > 1")),
  "finished without a snapshot": q("select count(*) from exam_attempts where status <> 'in_progress' and (paper is null or cast(paper as text) = '[]')")[0][0],
  "finished without a submission time": q("select count(*) from exam_attempts where status <> 'in_progress' and submitted_at is null")[0][0],

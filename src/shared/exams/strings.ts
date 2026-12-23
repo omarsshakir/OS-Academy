@@ -42,6 +42,8 @@ export interface ExamStrings {
   ruleRandom: (size: number) => string;
   ruleTimer: (minutes: number) => string;
   ruleFree: string;
+  /** Papers and results belong to this browser: there are no accounts. */
+  ruleBrowser: string;
   yourAttempts: string;
   /* sitting */
   questionOf: (at: number, total: number) => string;
@@ -136,7 +138,10 @@ const en: ExamStrings = {
   ruleFree:
     'You can move between questions freely and change any answer until you hand the paper in. '
     + 'Nothing is marked, and no answer is revealed, until you submit.',
-  yourAttempts: 'Your attempts',
+  ruleBrowser:
+    'No sign-in is needed. Your papers and results are kept for this browser only, '
+    + 'so another browser or device starts afresh.',
+  yourAttempts: 'Your attempts in this browser',
 
   questionOf: (at, total) => `Question ${at} / ${total}`,
   answeredLeft: (answered, left) => `${answered} answered · ${left} left`,
@@ -236,7 +241,10 @@ const ar: ExamStrings = {
   ruleFree:
     'يمكنك التنقّل بين الأسئلة بحرّية وتغيير أي إجابة حتى تسلّم الورقة. لا يُصحَّح شيء، '
     + 'ولا تُكشف أي إجابة، قبل التسليم.',
-  yourAttempts: 'محاولاتك',
+  ruleBrowser:
+    'لا حاجة إلى تسجيل الدخول. تُحفظ أوراقك ونتائجك في هذا المتصفّح فقط، '
+    + 'ويبدأ أي متصفّح أو جهاز آخر من جديد.',
+  yourAttempts: 'محاولاتك في هذا المتصفّح',
 
   questionOf: (at, total) => `السؤال ${at} / ${total}`,
   answeredLeft: (answered, left) => `${answered} مُجاب · ${left} متبقٍّ`,

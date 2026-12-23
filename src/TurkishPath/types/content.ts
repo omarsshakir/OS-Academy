@@ -21,7 +21,7 @@ export interface Bilingual {
   ar: string;
   /** Sorani Kurdish. */
   ku: string;
-  /** Optional English, used only in the admin area and for teacher notes. */
+  /** Optional English, used only in the teacher tools and for teacher notes. */
   en?: string;
 }
 
@@ -127,7 +127,7 @@ export interface NumberSection {
 
 export interface VocabCategory {
   id: string;
-  /** English label used in filters and the admin area. */
+  /** English label used in filters and the teacher tools. */
   label: string;
   /** Turkish label. */
   tr: string;
@@ -545,7 +545,7 @@ export interface Lesson {
   exercises: Exercise[];
   /** Unpublished lessons are hidden from students but visible to the teacher. */
   published?: boolean;
-  /** Set on lessons created through the admin area. */
+  /** Set on lessons created through the teacher tools. */
   custom?: boolean;
   tags?: string[];
 }

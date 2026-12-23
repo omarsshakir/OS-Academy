@@ -8,7 +8,6 @@ import './legacy/styles/fundamentals.css';
 import './legacy/styles/oop.css';
 import './legacy/styles/bug-bounty.css';
 import './legacy/styles/exam.css';
-import './legacy/styles/admin.css';
 import './legacy/styles/category-themes.scoped.css';
 import './legacy/styles/defaults.scoped.css';
 import './legacy/styles/overrides.scoped.css';

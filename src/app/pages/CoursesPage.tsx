@@ -1,32 +1,20 @@
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Lock, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
 import {
-  CATEGORY_LABEL, COURSES, SITE_COURSE_PAGE, type Course, type CourseCategory,
+  CATEGORY_LABEL, COURSES, type Course, type CourseCategory,
 } from '@/shared/courses/catalog';
 import { CourseCard } from '@/shared/courses/components';
-import { useCatalogue } from '@/shared/courses/useCatalogue';
-import type { PlatformId } from '@/shared/platforms';
-import { enrollmentFor, useMyEnrollments } from '@/shared/commerce/enrollments';
-import { EnrollmentJourney, SectionHead } from '@/app/academy/sections';
-import { SHOWCASE } from '@/shared/showcase';
+import { LearningJourney, SectionHead } from '@/app/academy/sections';
 
 /**
  * /courses — the catalogue: search and filter every course.
  *
  * The filters live in the URL (?q=&category=&level=&lang=&soon=), so a
- * filtered view can be linked to. A learner the server sent here from a
- * course their account does not hold (?site=…&locked=1) is told so plainly —
- * and told when access was withdrawn rather than never held.
+ * filtered view can be linked to. Every course listed as available is open to
+ * every visitor.
  */
-
-const LOCKED_NOUN: Record<PlatformId, string> = {
-  programming: 'the technology courses',
-  turkish: 'the Turkish course',
-  english: 'the English course',
-  kurdish: 'the Kurdish course',
-};
 
 const SUGGESTIONS = ['Python', 'Cybersecurity', 'Turkish', 'Artificial Intelligence'];
 
@@ -53,7 +41,6 @@ function matches(course: Course, query: string): boolean {
 
 export default function CoursesPage() {
   const [params, setParams] = useSearchParams();
-  const { failed } = useCatalogue();
   useDocumentTitle('Courses');
 
   const query = params.get('q') ?? '';
@@ -61,10 +48,6 @@ export default function CoursesPage() {
   const level = params.get('level') ?? '';
   const lang = params.get('lang') ?? '';
   const includeSoon = params.get('soon') !== '0';
-  const lockedSite = params.get('locked') ? params.get('site') : null;
-  const locked = lockedSite && lockedSite in LOCKED_NOUN
-    ? { noun: LOCKED_NOUN[lockedSite as PlatformId], to: SITE_COURSE_PAGE[lockedSite as PlatformId] }
-    : null;
 
   const set = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -86,11 +69,7 @@ export default function CoursesPage() {
   // as different sections rather than one grid sorted by availability.
   const open = results.filter((course) => course.status === 'available');
   const soon = results.filter((course) => course.status !== 'available');
-  const clear = () => {
-    const next = new URLSearchParams();
-    if (lockedSite) { next.set('site', lockedSite); next.set('locked', '1'); }
-    setParams(next, { replace: true });
-  };
+  const clear = () => setParams(new URLSearchParams(), { replace: true });
 
   return (
     <main id="os-main" tabIndex={-1} className="outline-none ac-catalogue">
@@ -99,8 +78,8 @@ export default function CoursesPage() {
           <p className="ac-eyebrow">Courses</p>
           <h1 className="ac-page-hero__title">Explore our courses</h1>
           <p className="ac-page-hero__lead">
-            Every course the academy teaches, with its curriculum and level — and the subjects being
-            prepared next.
+            Every course the academy teaches, with its curriculum and level — all open, with no
+            sign-in — and the subjects being prepared next.
           </p>
 
           <form className="ac-search" role="search" onSubmit={(event) => event.preventDefault()}>
@@ -131,8 +110,6 @@ export default function CoursesPage() {
       </header>
 
       <div className="os-container ac-catalogue__body">
-        {locked && lockedSite && <LockedNotice site={lockedSite as PlatformId} noun={locked.noun} to={locked.to} />}
-
         <div className="ac-filters" role="group" aria-label="Filter courses">
           <div className="ac-segmented" role="group" aria-label="Category">
             {CATEGORIES.map((item) => (
@@ -177,10 +154,6 @@ export default function CoursesPage() {
           )}
         </div>
 
-        {failed && (
-          <p className="os-hint mb-4" role="note">Course availability could not be loaded right now — course details are still available.</p>
-        )}
-
         {results.length > 0 ? (
           <>
             {open.length > 0 && (
@@ -197,10 +170,7 @@ export default function CoursesPage() {
             {soon.length > 0 && (
               <section className="ac-section ac-section--compact ac-soon" aria-labelledby="soon-title">
                 <SectionHead id="soon-title" eyebrow="In preparation" title="Coming soon">
-                  {/* The showcase has no accounts, so no way to ask to be told. */}
-                  {SHOWCASE
-                    ? 'These courses are being written now and are not taught yet.'
-                    : 'These courses are being written now and are not taught yet — ask to be told when one opens and we will write to you once it does.'}
+                  These courses are being written now and are not taught yet.
                 </SectionHead>
                 <div className="ac-grid">
                   {soon.map((course) => (
@@ -219,43 +189,14 @@ export default function CoursesPage() {
         )}
 
         <section className="ac-section ac-section--compact" aria-labelledby="journey-title">
-          <SectionHead id="journey-title" eyebrow="Enrollment" title="From choosing to learning">
-            The academy administrator provides your student account and assigns your courses to it;
-            they are waiting in My Learning when you first sign in.{' '}
-            <Link className="os-link" to="/how-it-works">How enrollment works</Link>
+          <SectionHead id="journey-title" eyebrow="Open to everyone" title="From choosing to learning">
+            Open any course and start: there is no account, sign-in or enrolment. Your progress is
+            kept in this browser.{' '}
+            <Link className="os-link" to="/how-it-works">How it works</Link>
           </SectionHead>
-          <EnrollmentJourney />
+          <LearningJourney />
         </section>
       </div>
     </main>
-  );
-}
-
-/** Why a course did not open: never enrolled, or access withdrawn. */
-function LockedNotice({ site, noun, to }: { site: PlatformId; noun: string; to: string }) {
-  const mine = useMyEnrollments();
-  const product = COURSES.find((course) => course.site === site && course.productSlug)?.productSlug;
-  const withdrawn = product ? enrollmentFor(mine.enrollments, product)?.status === 'revoked' : false;
-  return (
-    <div className="os-alert os-alert--warning mb-6" role="status">
-      <Lock size={18} aria-hidden />
-      {withdrawn ? (
-        <div>
-          <p className="os-alert__title">Access to {noun} is unavailable</p>
-          <p>
-            Your access to {noun} has been withdrawn. Your progress is kept and returns if access is restored —
-            ask the academy administrator if you think this is a mistake.
-          </p>
-        </div>
-      ) : (
-        <div>
-          <p className="os-alert__title">Your account does not include {noun} yet</p>
-          <p>
-            Ask the academy administrator to assign it to your account.{' '}
-            <Link className="os-link" to={to}>See what&apos;s included</Link>
-          </p>
-        </div>
-      )}
-    </div>
   );
 }

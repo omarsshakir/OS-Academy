@@ -1,10 +1,9 @@
 import {
   ArrowLeftRight, AudioLines, BookOpen, Brain, ClipboardCheck, ClipboardList, Flame,
-  GraduationCap, Hash, Headphones, Home, Languages, Layers, LayoutGrid, Library,
-  MessagesSquare, Mic, Repeat, Settings as SettingsIcon, Star, TrendingUp, Type, Users,
+  GraduationCap, Hash, Headphones, Home, Languages, Layers, LayoutGrid,
+  MessagesSquare, Mic, Repeat, Settings as SettingsIcon, Star, TrendingUp, Type,
   Waypoints,
 } from 'lucide-react';
-import { useSiteAuth } from '@/shared/auth/AuthProvider';
 import { turkishPath } from '@/TurkishPath/router';
 import { cx } from '@/TurkishPath/lib/utils';
 import { useProgress } from '@/TurkishPath/state/ProgressContext';
@@ -80,7 +79,6 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { lang, teacherMode } = useSettings();
   const progress = useProgress();
   const { levels, levelProgress } = useContent();
-  const { isAdmin } = useSiteAuth('turkish');
 
   const translate = (item: Item) => (lang === 'ar' ? item.labelAr : item.labelKu);
   const translateGroup = (group: Group) => (lang === 'ar' ? group.titleAr : group.titleKu);
@@ -114,33 +112,28 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </NavGroup>
       ))}
 
-      {/* The journey: six levels, each with its unlock state and progress. */}
+      {/* The journey: six levels, each with its progress. Every level is open. */}
       <NavGroup title="Seviyeler" aside={lang === 'ar' ? 'المستويات' : 'ئاستەکان'} asideLang={langCode}>
-        {levels.map((level) => {
-          const unlocked = progress.isLevelUnlocked(level.id, teacherMode);
-          return (
-            <NavItem
-              key={level.id}
-              to={resolve(`/levels/${level.id}`)}
-              icon={(
-                <span
-                  className={cx(
-                    'grid h-6 w-8 place-items-center rounded-md bg-gradient-to-br font-mono text-[10px] font-bold text-white ring-1 ring-inset ring-white/20',
-                    level.gradient,
-                    !unlocked && 'grayscale',
-                  )}
-                >
-                  {LEVEL_CODE[level.id]}
-                </span>
-              )}
-              label={level.name}
-              lang="tr"
-              meta={unlocked ? `${levelProgress(level.id)}%` : undefined}
-              locked={!unlocked}
-              onNavigate={onNavigate}
-            />
-          );
-        })}
+        {levels.map((level) => (
+          <NavItem
+            key={level.id}
+            to={resolve(`/levels/${level.id}`)}
+            icon={(
+              <span
+                className={cx(
+                  'grid h-6 w-8 place-items-center rounded-md bg-gradient-to-br font-mono text-[10px] font-bold text-white ring-1 ring-inset ring-white/20',
+                  level.gradient,
+                )}
+              >
+                {LEVEL_CODE[level.id]}
+              </span>
+            )}
+            label={level.name}
+            lang="tr"
+            meta={`${levelProgress(level.id)}%`}
+            onNavigate={onNavigate}
+          />
+        ))}
       </NavGroup>
 
       <NavGroup title="İlerleme" aside={lang === 'ar' ? 'التقدّم' : 'پێشکەوتن'} asideLang={langCode}>
@@ -177,34 +170,11 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       {teacherMode && (
         <NavGroup title="Öğretmen" aside={lang === 'ar' ? 'المعلّم' : 'مامۆستا'} asideLang={langCode}>
           <NavItem
-            to={resolve('/admin')}
+            to={resolve('/teacher')}
             icon={<GraduationCap size={17} />}
-            label="Yönetim Paneli"
+            label="Öğretmen Araçları"
             lang="tr"
-            aside={lang === 'ar' ? 'لوحة الإدارة' : 'پانێڵی بەڕێوەبردن'}
-            asideLang={langCode}
-            onNavigate={onNavigate}
-          />
-        </NavGroup>
-      )}
-
-      {isAdmin && (
-        <NavGroup title="Hesaplar" aside={lang === 'ar' ? 'الحسابات' : 'هەژمارەکان'} asideLang={langCode}>
-          <NavItem
-            to="/turkish/accounts"
-            icon={<Users size={17} />}
-            label="Hesap Yönetimi"
-            lang="tr"
-            aside={lang === 'ar' ? 'إدارة الحسابات' : 'بەڕێوەبردنی هەژمارەکان'}
-            asideLang={langCode}
-            onNavigate={onNavigate}
-          />
-          <NavItem
-            to="/turkish/exam-bank"
-            icon={<Library size={17} />}
-            label="Soru Bankası"
-            lang="tr"
-            aside={lang === 'ar' ? 'بنوك الأسئلة' : 'بانکی پرسیارەکان'}
+            aside={lang === 'ar' ? 'أدوات المعلّم' : 'ئامرازەکانی مامۆستا'}
             asideLang={langCode}
             onNavigate={onNavigate}
           />

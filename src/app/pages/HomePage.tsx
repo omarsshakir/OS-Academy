@@ -1,14 +1,13 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Layers, PlayCircle, Sparkles } from 'lucide-react';
-import { useSignedInSites } from '@/shared/auth/AuthProvider';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
 import {
   COURSE_BY_SLUG, LANGUAGE_COURSES, TECHNOLOGY_COURSES, courseKicker, type Course,
 } from '@/shared/courses/catalog';
 import { CourseCard, CourseVisual, accentStyle, levelRange } from '@/shared/courses/components';
-import { packageOf, useCatalogue } from '@/shared/courses/useCatalogue';
 import { productArtworkFor } from '@/shared/courses/artwork';
-import { type Catalogue } from '@/shared/commerce/api';
+import { readVisits } from '@/shared/progress/activity';
+import { SHOWCASE } from '@/shared/showcase';
 import {
   FinalCta, HowItWorks, LearningLevels, SectionHead, WhyAcademy,
 } from '@/app/academy/sections';
@@ -25,17 +24,17 @@ import {
 /**
  * Where the home page suggests starting.
  *
- * The technology package leads, because somebody who wants the whole
- * technology path should not have to find it inside a course page. Python is
- * still the first course of that path — it is simply reached through the
- * package or the catalogue rather than promoted here as well.
+ * The technology path leads, because somebody who wants the whole of it
+ * should not have to find it inside a course page. Python is still the first
+ * course of that path — it is simply reached through the path or the
+ * catalogue rather than promoted here as well.
  */
 const FEATURED = ['artificial-intelligence', 'learn-turkish'];
 
 export default function HomePage() {
   useDocumentTitle(undefined);
-  const signedIn = useSignedInSites();
-  const { catalogue } = useCatalogue();
+  // Somebody who has studied in this browser is offered the way back in.
+  const returning = !SHOWCASE && readVisits().length > 0;
 
   const technology = TECHNOLOGY_COURSES.filter((course) => course.status === 'available');
   const upcomingTechnology = TECHNOLOGY_COURSES.filter((course) => course.status !== 'available');
@@ -56,13 +55,13 @@ export default function HomePage() {
             <p className="ac-hero__lead">
               Master programming, artificial intelligence, cybersecurity, data and languages through
               structured courses designed for real learning — hands-on lessons, practice, assessments
-              and progress you can see.
+              and progress you can see. Every course is open to everyone, with no sign-in.
             </p>
             <div className="ac-hero__actions">
               <Link to="/courses" className="os-btn os-btn--primary os-btn--lg">
                 Explore courses <ArrowRight size={18} aria-hidden />
               </Link>
-              {signedIn.length > 0 ? (
+              {returning ? (
                 <Link to="/learning" className="os-btn os-btn--secondary os-btn--lg">
                   <Sparkles size={18} aria-hidden /> Continue learning
                 </Link>
@@ -84,7 +83,7 @@ export default function HomePage() {
             Three strong starting points — or browse every course.
           </SectionHead>
           <div className="ac-featured">
-            <FeaturedPackage catalogue={catalogue} />
+            <FeaturedPath />
             {FEATURED.map((slug) => <FeaturedCourse key={slug} course={COURSE_BY_SLUG[slug]} />)}
           </div>
         </div>
@@ -96,7 +95,7 @@ export default function HomePage() {
           <div className="ac-head-row">
             <SectionHead id="technology-title" eyebrow="Technology" title="Courses in technology">
               Programming, AI, cybersecurity, data and application development — {techAvailable} courses,
-              opened together by one enrollment.
+              every one of them open.
             </SectionHead>
             <Link to="/courses?category=technology" className="os-btn os-btn--outline">
               All technology courses <ArrowRight size={16} aria-hidden />
@@ -188,45 +187,32 @@ export default function HomePage() {
 /* ------------------------------------------------------------------------ */
 
 /**
- * The technology package, as a starting point.
- *
- * Everything shown here comes from the server's own product record — its
- * title and the courses it opens. Nothing about the package is written into
- * this file, so the card can never disagree with the catalogue.
- *
- * It renders nothing at all until the catalogue answers, and nothing if the
- * environment has no package: a card that guesses is worse than no card.
+ * The whole technology path, as a starting point: every technology course
+ * the academy teaches, read from the catalogue, all of them open.
  */
-function FeaturedPackage({ catalogue }: { catalogue: Catalogue | null }) {
-  const offer = packageOf('programming', catalogue);
-  if (!offer) return null;
-
-  const { product, courses, availableNow } = offer;
-  const upcoming = courses.length - availableNow;
-  // The card leads where a visitor can read about the programme.
-  const to = `/courses/${product.slug}`;
-
+function FeaturedPath() {
+  const courses = TECHNOLOGY_COURSES.filter((course) => course.status === 'available');
   return (
-    <Link to={to} className="ac-feature ac-feature--package" style={accentStyle('python')}>
-      {/* The package's own picture, not one of its courses': borrowing a
-          course's artwork would make the package look like that course. */}
+    <Link to="/courses?category=technology" className="ac-feature ac-feature--package" style={accentStyle('python')}>
+      {/* The path's own picture, not one of its courses': borrowing a
+          course's artwork would make the path look like that course. */}
       <span className="ac-feature__art">
-        <CourseVisual visual="python" src={productArtworkFor(product.slug)} />
+        <CourseVisual visual="python" src={productArtworkFor('aigopath')} />
       </span>
       <span className="ac-feature__body">
         <span className="ac-feature__kicker">
           <span><Layers size={13} aria-hidden /> Technology</span>
           <span className="ac-card__range">Complete path</span>
         </span>
-        <span className="ac-feature__title">{product.title}</span>
+        <span className="ac-feature__title">The technology path</span>
         <span className="ac-feature__text">
-          The complete {courses.length}-course technology curriculum, taught as one programme.
+          The complete {courses.length}-course technology curriculum, taught as one path.
         </span>
         <span className="ac-feature__note">
-          {availableNow} of the {courses.length} are taught now; the other {upcoming} open as they
-          are released, and a student given this programme holds all of them.
+          Start with Python Programming Basics, then take the specialist courses in any order.
+          Every one is open.
         </span>
-        <span className="ac-feature__cta ac-feature__cta--enroll">
+        <span className="ac-feature__cta ac-feature__cta--start">
           See the curriculum
           <ArrowRight size={16} aria-hidden />
         </span>

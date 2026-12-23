@@ -9,8 +9,13 @@
  * The checks are the ones that broke, or could break, on the real site:
  * nothing may call /api/ (there is no server), every file the pages ask for
  * must exist under the sub-path, the catalogue must load, a page opened
- * directly must draw, every route that needs an account must say where it
- * lives rather than fail, and no public page may talk about paying.
+ * directly must draw, every route that needs the platform itself must say
+ * where it runs rather than fail, the account and administration pages that
+ * were removed must not exist, and no public page may talk about paying,
+ * signing in or locked courses.
+ *
+ * With VITE_APP_URL set (as the build was), the course pages must link to the
+ * full platform there; without it, they must say it is not published.
  */
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -53,19 +58,22 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const ORIGIN = `http://127.0.0.1:${server.address().port}`;
 const SITE = `${ORIGIN}${BASE}`;
 
-const STUDENT_AREA = "The student area isn't part of this site";
+const FULL_PLATFORM = 'This page runs on the full platform';
+const APP_URL = (process.env.VITE_APP_URL ?? '').trim().replace(/\/+$/, '');
+const LINKS_OUT = /^https:\/\//.test(APP_URL);
 
-// Nothing is paid for at OS Academy: the academy administrator provides
-// student accounts and assigns their courses. No public page may say
-// otherwise. A course's own curriculum may still teach the words — the
-// Kurdish course has a lesson on prices — so those exact phrases are allowed.
+// Every course at OS Academy is open to everyone, free, with no account. No
+// public page may say otherwise. A course's own curriculum may still teach
+// the words — the Kurdish course has a lesson on prices, the security course
+// on login systems — so those exact phrases are allowed, and so is saying
+// that nothing is locked.
 const PAYING = /\$\s?\d|\b(?:pay|pays|paid|paying|payments?|prices?|priced|pricing|purchas\w*|buy|buying|bought|checkout|instal+ments?|refunds?|invoices?|receipts?)\b/i;
-const CURRICULUM = ['Counting, dates, prices and time'];
-const PRICE_FIELDS = ['price_usd', 'currency', 'list_price_usd'];
+const ACCOUNTS = /\b(?:sign in|log in|log ?out|sign out|sign up|register|create (?:an |your )?account|your account|forgot(?:ten)? (?:your )?password|reset (?:your )?password|administrator|admin console|request access|enrolled|enrol+ now|assigned (?:to you|by)|(?<!nothing |none of them |no |not )locked)\b/i;
+const CURRICULUM = ['Counting, dates, prices and time', 'login and session systems', 'login systems'];
 
-function payingIn(text) {
+function linesMatching(pattern, text) {
   const visible = CURRICULUM.reduce((rest, phrase) => rest.split(phrase).join(' '), text);
-  return visible.split('\n').map((line) => line.trim()).filter((line) => PAYING.test(line));
+  return visible.split('\n').map((line) => line.trim()).filter((line) => pattern.test(line));
 }
 
 const failures = [];
@@ -153,39 +161,33 @@ try {
     await page.close();
   });
 
-  await test('the catalogue lists every course, with nothing that needs an account', async () => {
+  await test('the catalogue lists every course, every one of them open', async () => {
     const { page, state, problems } = await open(browser, '/courses', { waitFor: '.ac-card' });
     expect(state.h1 === 'Explore our courses', `heading was "${state.h1}"`);
     const cards = await page.$$eval('.ac-card', (items) => items.length);
     expect(cards >= 10, `only ${cards} course cards`);
     expect(!state.text.includes('could not be loaded'), 'the page says the catalogue could not be loaded');
-    expect(!state.text.includes('Sign in to be notified'), 'a waitlist button asks the visitor to sign in');
     clean(problems);
     await page.close();
   });
 
   await test('a course page opened directly draws (GitHub Pages serves it from 404.html)', async () => {
-    const { page, state, problems } = await open(browser, '/courses/learn-turkish', { waitFor: '.ac-enroll .os-btn' });
+    const { page, state, problems } = await open(browser, '/courses/learn-turkish', { waitFor: '.ac-start' });
     expect(state.h1 && state.h1 !== 'Page not found', `heading was "${state.h1}"`);
     expect(state.path === `${BASE}courses/learn-turkish`, `the address became ${state.path}`);
-    expect(state.text.includes('Assigned by the academy administrator'),
-      'the course panel does not say who assigns the course');
+    expect(state.text.includes('Open to everyone — no sign-in'), 'the course panel does not say the course is open');
+    const start = await page.$$eval('.ac-start__actions a', (links) => links.map((a) => a.getAttribute('href')));
+    if (LINKS_OUT) {
+      expect(start.includes(`${APP_URL}/turkish`), `"Start learning" goes to ${start.join(', ') || 'nowhere'}, not ${APP_URL}/turkish`);
+    } else {
+      expect(start.length === 0, `"Start learning" links to ${start.join(', ')} with no full platform to open`);
+      expect(state.text.includes('not published at a public address'), 'the course panel does not say where the lessons run');
+    }
     clean(problems);
     await page.close();
   });
 
-  await test('the published catalogue carries no prices and no payment text', async () => {
-    const response = await fetch(`${SITE}catalogue.json`);
-    expect(response.ok, `catalogue.json answered ${response.status}`);
-    const body = await response.text();
-    const catalogue = JSON.parse(body);
-    expect(catalogue.products?.length > 0, 'the catalogue has no products');
-    for (const field of PRICE_FIELDS) expect(!body.includes(`"${field}"`), `catalogue.json still has "${field}"`);
-    const paying = payingIn(body);
-    expect(paying.length === 0, `catalogue.json talks about paying:\n      ${paying.join('\n      ')}`);
-  });
-
-  await test('no public page, and no course page, talks about paying', async () => {
+  await test('no public page, and no course page, talks about paying, accounts or locks', async () => {
     const listing = await open(browser, '/courses', { waitFor: '.ac-card' });
     const courses = await listing.page.$$eval('.ac-card__link', (links) => links.map((a) => a.getAttribute('href')));
     await listing.page.close();
@@ -199,7 +201,11 @@ try {
       const { page, state, problems } = await open(browser, route, { waitFor });
       await page.waitForFunction(() => !document.body.innerText.includes('Loading…'), { timeout: 15000 });
       const text = await page.evaluate(() => document.body.innerText);
-      found.push(...payingIn(text).map((line) => `${route}: ${line}`), ...problems.map((p) => `${route}: ${p}`));
+      found.push(
+        ...linesMatching(PAYING, text).map((line) => `${route}: pays: ${line}`),
+        ...linesMatching(ACCOUNTS, text).map((line) => `${route}: account: ${line}`),
+        ...problems.map((p) => `${route}: ${p}`),
+      );
       expect(state.h1 !== 'Page not found', `${route} is "Page not found"`);
       await page.close();
     }
@@ -210,21 +216,45 @@ try {
     await test(`${route} draws`, async () => {
       const { page, state, problems } = await open(browser, route);
       expect(state.h1, 'the page has no heading');
-      expect(state.h1 !== 'Page not found' && !state.h1.includes('student area'), `heading was "${state.h1}"`);
+      expect(state.h1 !== 'Page not found' && state.h1 !== FULL_PLATFORM, `heading was "${state.h1}"`);
       clean(problems);
       await page.close();
     });
   }
 
-  for (const route of ['/login', '/learning', '/settings', '/admin', '/admin/users',
-    '/programming/python-basics', '/turkish/login', '/kurdish', '/english/forgot-password']) {
-    await test(`${route} says the student area lives on the academy's server`, async () => {
+  for (const route of ['/learning', '/settings', '/programming', '/programming/python-basics',
+    '/programming/exam', '/turkish', '/turkish/exams', '/kurdish', '/english/levels']) {
+    await test(`${route} says it runs on the full platform`, async () => {
       const { page, state, problems } = await open(browser, route);
-      expect(state.h1 === STUDENT_AREA, `heading was "${state.h1}"`);
+      expect(state.h1 === FULL_PLATFORM, `heading was "${state.h1}"`);
+      const out = await page.$$eval('#os-main a', (links) => links.map((a) => a.getAttribute('href')));
+      if (LINKS_OUT) expect(out.includes(`${APP_URL}${route}`), `no link to ${APP_URL}${route}`);
+      else expect(state.text.includes('not published at a public address'), 'the page does not say where it runs');
       clean(problems);
       await page.close();
     });
   }
+
+  // The account and administration pages were removed, not hidden.
+  for (const route of ['/login', '/register', '/signup', '/logout', '/profile', '/security',
+    '/forgot-password', '/reset-password', '/verify-email', '/admin', '/admin/users', '/admin/login',
+    '/accounts', '/login.html', '/admin.html']) {
+    await test(`${route} does not exist`, async () => {
+      const { page, state, problems } = await open(browser, route);
+      expect(state.h1 === 'Page not found', `heading was "${state.h1}"`);
+      clean(problems);
+      await page.close();
+    });
+  }
+
+  await test('the header and the menu carry no sign-in, account or administration link', async () => {
+    const { page, problems } = await open(browser, '/', { waitFor: '.ac-feature__title' });
+    const hrefs = await page.$$eval('header a, footer a, nav a', (links) => links.map((a) => a.getAttribute('href') ?? ''));
+    const obsolete = hrefs.filter((href) => /\/(?:login|logout|register|signup|profile|security|admin|accounts|forgot-password|reset-password)\b/.test(href));
+    expect(obsolete.length === 0, `links to removed pages: ${obsolete.join(', ')}`);
+    clean(problems);
+    await page.close();
+  });
 
   await test('an address that does not exist is "Page not found"', async () => {
     const { page, state, problems } = await open(browser, '/no-such-page');

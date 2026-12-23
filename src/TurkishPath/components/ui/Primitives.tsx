@@ -215,12 +215,11 @@ export function LevelBadge({ level, className }: { level: LevelId; className?: s
  * (a place you are) from a chip (a label on something).
  */
 export function LevelTile({
-  level, gradient, locked = false, size = 'md', className,
+  level, gradient, size = 'md', className,
 }: {
   level: LevelId;
   /** Tailwind gradient stops from the level's own metadata. */
   gradient: string;
-  locked?: boolean;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
 }) {
@@ -236,7 +235,6 @@ export function LevelTile({
         'grid shrink-0 place-items-center bg-gradient-to-br font-mono font-bold tracking-wide text-white',
         'ring-1 ring-inset ring-white/15 shadow-card',
         gradient, box,
-        locked && 'grayscale opacity-55',
         className,
       )}
     >
@@ -376,7 +374,7 @@ export function EmptyState({
   /*
    * The title was a <p>, which is fine when the empty state sits inside a page
    * that already has an <h1> - and wrong when the empty state IS the page.
-   * `/admin` with teacher mode off, a locked level and the 404 page rendered
+   * `/teacher` with teacher mode off and the 404 page rendered
    * nothing a screen reader could navigate to. Those pass 1; everywhere else
    * the default h2 slots correctly under the page's own h1.
    */

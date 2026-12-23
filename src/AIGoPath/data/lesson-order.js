@@ -1,6 +1,5 @@
 /* =========================================================
-   The order of the lessons within a track, and how far a learner
-   may go in it.
+   The order of the lessons within a track.
 
    Lessons were first ordered by id. Lessons added later carry an
    explicit `order`, so a foundation lesson can sit before a track's
@@ -8,29 +7,26 @@
    saved against ids, and ids never change. An original lesson's
    order is its id.
 
-   Tracks open one lesson at a time. Progress used to record only a
-   count per track ("the first N lessons are open"); that count means
-   something different once lessons are inserted, so progress now also
-   records the frontier — the last open lesson — by id. Counts saved
-   before lessons carried an order are read against the original
-   lessons alone, in id order, which is what they meant when saved.
+   The order is the recommended path through a track, not a gate:
+   every lesson is open to every visitor. Tracks used to open one
+   lesson at a time, so progress saved in a browser still carries a
+   count and a frontier per track; they are read and kept, and they
+   no longer narrow anything.
    ========================================================= */
 
 /**
  * Concept Clarity tracks.
  *
  * A curriculum track is a sequence: each lesson builds on the one before it,
- * so it opens one lesson at a time. A Concept Clarity track is the opposite
+ * so it is best read in order. A Concept Clarity track is the opposite
  * design — every level is a self-contained example of exactly one idea, with
- * nothing carried over from the level before it. Gating those sequentially
- * would contradict the thing that makes them useful: a learner who does not
- * understand decorators should be able to open "Decorators" and read it,
- * without first working through everything numbered below it.
+ * nothing carried over from the level before it, so a learner who does not
+ * understand decorators can open "Decorators" and read it on its own.
  *
- * So these tracks are never locked. They are a concept library, not a course.
- * This list is the single source of truth: the lesson engine reads it to
- * decide what is open, the catalogue generator copies it into the generated
- * index for the UI, and the content validator checks the two agree.
+ * They are a concept library, not a course. This list is the single source of
+ * truth: the loaders read it to fetch a library only when it is the page being
+ * read, the catalogue generator copies it into the generated index for the UI,
+ * and the content validator checks the two agree.
  */
 export const CLARITY_TRACKS = [
   "concept-clarity",      // Python
@@ -51,54 +47,18 @@ export const byLessonOrder = (a, b) => lessonOrder(a) - lessonOrder(b);
 export const inLessonOrder = (levels) => [...levels].sort(byLessonOrder);
 
 /**
- * The number of open lessons in every track, from saved progress.
+ * The number of open lessons in every track: all of them.
  *
  *   levels     every track's levels
- *   counts     the saved count per track (the only record in older progress)
- *   frontiers  the saved frontier lesson id per track, when there is one
- *   completed  a Set of completed lesson ids
+ *   counts     the count per track saved in this browser, if any
  *
- * A completed lesson always opens the lesson after it, so learners who
- * finished a track keep going into lessons added after its end.
+ * Nothing is locked, so every track is open to its last lesson whatever was
+ * saved. Counts for tracks that are not in `levels` are kept as they were.
  */
-export function reconcileUnlocks(levels, counts = {}, frontiers = {}, completed = new Set()) {
-  const byCategory = {};
-  for (const level of levels) (byCategory[level.category] ??= []).push(level);
-
-  const result = { ...counts };
-  for (const [category, list] of Object.entries(byCategory)) {
-    const ordered = inLessonOrder(list);
-
-    // Concept Clarity: every concept is independently accessible, always.
-    if (isClarityTrack(category)) {
-      result[category] = ordered.length;
-      continue;
-    }
-
-    let open = 1;
-
-    const frontier = ordered.findIndex((level) => level.id === frontiers[category]);
-    if (frontier !== -1) {
-      open = frontier + 1;
-    } else if (Number(counts[category]) > 0) {
-      // A count saved before this track gained ordered lessons. It counted the
-      // original lessons in id order, so read it against those alone and open
-      // everything up to that lesson — including anything inserted before it,
-      // or the learner would lose a lesson they had already reached.
-      const saved = Math.max(1, Number(counts[category]));
-      const original = list.filter((level) => typeof level.order !== "number").sort((a, b) => a.id - b.id);
-      const last = original[Math.min(saved, original.length) - 1];
-      open = last ? ordered.indexOf(last) + 1 : saved;
-    }
-    // No saved count for this track at all: a learner who has never opened it
-    // starts at its first lesson, wherever that lesson came from.
-
-    ordered.forEach((level, index) => {
-      if (completed.has(level.id)) open = Math.max(open, index + 2);
-    });
-    result[category] = Math.min(Math.max(1, open), ordered.length);
-  }
-  return result;
+export function reconcileUnlocks(levels, counts = {}) {
+  const sizes = {};
+  for (const level of levels) sizes[level.category] = (sizes[level.category] ?? 0) + 1;
+  return { ...counts, ...sizes };
 }
 
 /** The id of the last open lesson in every track, for saving. */

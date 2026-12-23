@@ -6,7 +6,7 @@ import { EmptyState } from '@/TurkishPath/components/ui/Primitives';
 export default function NotFound() {
   const { lang } = useSettings();
   return (
-    <div className="mx-auto max-w-xl py-10">
+    <div className="mx-auto max-w-xl py-10" data-not-found>
       <EmptyState
         headingLevel={1}
         icon={<Compass size={24} />}

@@ -13,9 +13,8 @@
  * Concept Clarity tracks meet that standard throughout, so every one of their
  * concepts is checked against it.
  *
- * A Concept Clarity track is also checked for the property that defines it:
- * every concept is independently accessible, whatever a learner has or has
- * not done. If that ever stops being true the track has become a course.
+ * Every track is also checked for openness: every lesson is accessible to a
+ * new visitor and to anyone with progress saved in their browser.
  *
  *   node scripts/AIGoPath/validate-levels.mjs
  */
@@ -144,76 +143,36 @@ for (const exercise of bugs) {
 }
 
 /* ---- learner access ------------------------------------------------------
- * Lessons added before a track's original ones shift every position in it.
- * Progress was saved as a count of open lessons, so these checks exist to
- * prove that inserting lessons never takes a lesson away from somebody who
- * had already reached it — and never hands a new learner the whole track.
+ * Every lesson is open to every visitor. A track's order is the recommended
+ * path through it, not a gate. Browsers still hold progress saved when tracks
+ * opened one lesson at a time, so the check runs against the states a real
+ * learner can be in, not only the empty one: none of them may close a lesson.
  */
 {
   const all = [];
   for (const track of TRACKS) {
     all.push(...(await import(pathToFileURL(path.join(DATA, 'levels', `${track}.js`)).href)).default);
   }
-  const openIn = (track, counts, frontiers = {}, completed = new Set()) => {
-    const reconciled = reconcileUnlocks(all, counts, frontiers, completed);
+  const openIn = (track, counts) => {
+    const reconciled = reconcileUnlocks(all, counts);
     return inLessonOrder(all.filter((level) => level.category === track))
       .slice(0, reconciled[track])
       .map((level) => level.id);
   };
 
-  /* Concept Clarity: every concept is open, for everybody, always.
-   * This is the property the mode exists for, so it is checked against the
-   * states a real learner can be in rather than only the empty one. */
-  for (const track of CLARITY_TRACKS) {
-    const at = `clarity access (${track})`;
+  for (const track of TRACKS) {
+    const at = `access (${track})`;
     const size = all.filter((level) => level.category === track).length;
     if (!size) continue;
     const states = [
-      ['a brand-new learner', {}, {}],
-      ['a learner part-way through', { [track]: 3 }, {}],
-      ['a learner with a saved frontier', { [track]: 1 }, { [track]: 1 }],
-      ['a learner busy in another track', { 'python-basics': 40 }, {}],
+      ['a new visitor', {}],
+      ['a visitor part-way through', { [track]: 3 }],
+      ['a visitor with an old saved count', { [track]: 1 }],
+      ['a visitor busy in another track', { 'python-basics': 40 }],
     ];
-    for (const [who, counts, frontiers] of states) {
-      const open = openIn(track, counts, frontiers).length;
-      if (open !== size) fail(at, `${who} can open ${open} of ${size} concepts`);
-    }
-  }
-
-  for (const track of TRACKS) {
-    if (isClarityTrack(track)) continue;
-    const at = `unlocks (${track})`;
-    const inTrack = all.filter((level) => level.category === track);
-    const originals = inTrack
-      .filter((level) => typeof level.order !== 'number')
-      .map((level) => level.id)
-      .sort((a, b) => a - b);
-    if (!originals.length) continue;
-
-    // A learner who has never opened this track starts at its first lesson.
-    if (openIn(track, {}).length !== 1) fail(at, 'a new learner does not start at one lesson');
-
-    // Progress in another track must not open this one.
-    if (openIn(track, { 'no-such-track': 40 }).length !== 1) fail(at, 'another track opened this one');
-
-    // Every count a learner could have saved before the expansion must still
-    // reach the same original lesson.
-    for (const saved of [1, Math.ceil(originals.length / 2), originals.length]) {
-      const open = openIn(track, { [track]: saved });
-      const kept = originals.slice(0, saved);
-      if (!kept.every((id) => open.includes(id))) {
-        fail(at, `a learner with ${saved} lesson(s) open lost access after the expansion`);
-      }
-    }
-
-    // A finished track keeps everything and opens what was added after it.
-    const finished = openIn(track, { [track]: originals.length }, {}, new Set(originals));
-    if (!originals.every((id) => finished.includes(id))) fail(at, 'a finished track lost lessons');
-
-    // A saved frontier is authoritative, whatever the count says.
-    const frontier = inTrack[Math.min(3, inTrack.length - 1)].id;
-    if (!openIn(track, { [track]: 1 }, { [track]: frontier }).includes(frontier)) {
-      fail(at, 'a saved frontier was ignored');
+    for (const [who, counts] of states) {
+      const open = openIn(track, counts).length;
+      if (open !== size) fail(at, `${who} can open ${open} of ${size} lessons`);
     }
   }
 }

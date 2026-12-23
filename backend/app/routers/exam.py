@@ -1,5 +1,10 @@
 # -*- coding: utf-8 -*-
-"""The exam itself: draw a paper, answer questions, read your progress.
+"""AIGoPath's Exam Hall: draw a paper, answer questions, read your progress.
+
+Open to every visitor. A paper belongs to the browser that drew it — its
+anonymous learner key (deps.get_learner) — so "your paper" still means one
+current sitting, your own answers and your own lifetime figures, with no
+account involved.
 
 The single most important rule in this file: a question's `answer` and
 `explanation` leave the server only for questions the caller has ALREADY
@@ -8,30 +13,43 @@ question id recorded on the paper — never from anything the client sends.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..deps import programming_user
-from ..models import Answer, Paper, Reveal, User, utcnow
+from ..deps import get_learner
+from ..models import Answer, Paper, Reveal, utcnow
+from ..ratelimit import from_address, limited
 from ..questions import BAND_RANK, QuestionBank, get_bank
 from ..schemas import (
     AnswerRequest, AnswerResponse, ExamSummary, ExamSummaryPaper, PaperAnswer, PaperOut,
     ProgressOut, PublicQuestion, RevealRequest, RevealResponse, TopicStat,
 )
 
-# The Exam Hall is AIGoPath's: only programming-site accounts can sit it.
+# The Exam Hall is AIGoPath's. Anyone can sit it.
 router = APIRouter(prefix="/api/programming/exam", tags=["exam"])
+# A new paper is a new row: at most EXAM_PAPER_IP_LIMIT an hour per address.
+PAPER_WINDOW_S = 3600
 
 
 # --------------------------------------------------------------------------
 # helpers
 # --------------------------------------------------------------------------
-def _active_paper(db: Session, user: User, bank: QuestionBank) -> Paper:
-    """The user's current sitting, drawing a fresh one if there isn't one.
+def _draw(db: Session, request: Request, learner: str, bank: QuestionBank) -> Paper:
+    from_address(request, "paper-new", "EXAM_PAPER_IP_LIMIT", PAPER_WINDOW_S)
+    seed, ids = bank.draw()
+    paper = Paper(learner_key=learner, seed=seed, question_ids=ids)
+    db.add(paper)
+    db.commit()
+    db.refresh(paper)
+    return paper
 
-    Exactly one paper may be active per user. Ordering by created_at alone
+
+def _active_paper(db: Session, request: Request, learner: str, bank: QuestionBank) -> Paper:
+    """The learner's current sitting, drawing a fresh one if there isn't one.
+
+    Exactly one paper may be active per learner. Ordering by created_at alone
     is not enough to guarantee that: two papers written in the same tick
     tie, and the winner then varies between calls — which would make a
     student's score flip depending on which one answered the request. The
@@ -39,7 +57,7 @@ def _active_paper(db: Session, user: User, bank: QuestionBank) -> Paper:
     retired on sight so the ambiguity cannot persist.
     """
     actives = list(db.scalars(
-        select(Paper).where(Paper.user_id == user.id, Paper.is_active.is_(True))
+        select(Paper).where(Paper.learner_key == learner, Paper.is_active.is_(True))
         .order_by(Paper.created_at.desc(), Paper.id.desc())
     ))
     paper = actives[0] if actives else None
@@ -55,11 +73,7 @@ def _active_paper(db: Session, user: User, bank: QuestionBank) -> Paper:
         paper = None
 
     if paper is None:
-        seed, ids = bank.draw()
-        paper = Paper(user_id=user.id, seed=seed, question_ids=ids)
-        db.add(paper)
-        db.commit()
-        db.refresh(paper)
+        paper = _draw(db, request, learner, bank)
     return paper
 
 
@@ -103,27 +117,31 @@ def _unaided(answers: dict[int, Answer], revealed: set[int]) -> int:
 # endpoints
 # --------------------------------------------------------------------------
 @router.get("/paper", response_model=PaperOut)
-def get_paper(user: User = Depends(programming_user),
+def get_paper(request: Request, learner: str = Depends(get_learner),
               db: Session = Depends(get_db)) -> PaperOut:
     bank = get_bank()
-    paper = _active_paper(db, user, bank)
+    paper = _active_paper(db, request, learner, bank)
     answers, revealed = _paper_state(db, paper)
     return _serialise(paper, bank, answers, revealed)
 
 
 @router.post("/paper/new", response_model=PaperOut)
-def new_paper(user: User = Depends(programming_user),
+def new_paper(request: Request,
+              learner: str = Depends(limited("paper-new", "EXAM_START_LIMIT", 60)),
               db: Session = Depends(get_db)) -> PaperOut:
     """Retire the current sitting and draw a different 30."""
     bank = get_bank()
+    # Checked before the old paper is retired, so a refused request leaves
+    # the learner's current paper exactly as it was.
+    from_address(request, "paper-new", "EXAM_PAPER_IP_LIMIT", PAPER_WINDOW_S)
     for old in db.scalars(select(Paper).where(
-            Paper.user_id == user.id, Paper.is_active.is_(True))):
+            Paper.learner_key == learner, Paper.is_active.is_(True))):
         old.is_active = False
         if old.completed_at is None:
             old.completed_at = utcnow()
 
     seed, ids = bank.draw()
-    paper = Paper(user_id=user.id, seed=seed, question_ids=ids)
+    paper = Paper(learner_key=learner, seed=seed, question_ids=ids)
     db.add(paper)
     db.commit()
     db.refresh(paper)
@@ -131,10 +149,11 @@ def new_paper(user: User = Depends(programming_user),
 
 
 @router.post("/answer", response_model=AnswerResponse)
-def submit_answer(payload: AnswerRequest, user: User = Depends(programming_user),
+def submit_answer(payload: AnswerRequest, request: Request,
+                  learner: str = Depends(limited("hall-answer", "EXAM_ANSWER_LIMIT", 60)),
                   db: Session = Depends(get_db)) -> AnswerResponse:
     bank = get_bank()
-    paper = _active_paper(db, user, bank)
+    paper = _active_paper(db, request, learner, bank)
 
     if payload.question_id not in paper.question_ids:
         # Refuses answers to questions this paper never asked, which is what
@@ -161,7 +180,7 @@ def submit_answer(payload: AnswerRequest, user: User = Depends(programming_user)
 
     is_correct = payload.choice_index == question["answer"]
     db.add(Answer(
-        paper_id=paper.id, user_id=user.id, question_id=payload.question_id,
+        paper_id=paper.id, learner_key=learner, question_id=payload.question_id,
         choice_index=payload.choice_index, is_correct=is_correct,
         elapsed_ms=payload.elapsed_ms,
     ))
@@ -185,7 +204,8 @@ def submit_answer(payload: AnswerRequest, user: User = Depends(programming_user)
 
 
 @router.post("/reveal", response_model=RevealResponse)
-def reveal(payload: RevealRequest, user: User = Depends(programming_user),
+def reveal(payload: RevealRequest, request: Request,
+           learner: str = Depends(limited("hall-reveal", "EXAM_ANSWER_LIMIT", 60)),
            db: Session = Depends(get_db)) -> RevealResponse:
     """Unseal the interpreter for one question. Costs the point.
 
@@ -193,7 +213,7 @@ def reveal(payload: RevealRequest, user: User = Depends(programming_user),
     and interpret it themselves. All it does is record that they did.
     """
     bank = get_bank()
-    paper = _active_paper(db, user, bank)
+    paper = _active_paper(db, request, learner, bank)
     if payload.question_id not in paper.question_ids:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                             detail="That question is not on your current paper.")
@@ -201,26 +221,28 @@ def reveal(payload: RevealRequest, user: User = Depends(programming_user),
     existing = db.scalar(select(Reveal).where(
         Reveal.paper_id == paper.id, Reveal.question_id == payload.question_id))
     if existing is None:
-        db.add(Reveal(paper_id=paper.id, user_id=user.id, question_id=payload.question_id))
+        db.add(Reveal(paper_id=paper.id, learner_key=learner, question_id=payload.question_id))
         db.commit()
     return RevealResponse(question_id=payload.question_id, revealed=True)
 
 
 @router.get("/progress", response_model=ProgressOut)
-def progress(user: User = Depends(programming_user),
+def progress(request: Request, learner: str = Depends(get_learner),
              db: Session = Depends(get_db)) -> ProgressOut:
     bank = get_bank()
-    paper = _active_paper(db, user, bank)
+    paper = _active_paper(db, request, learner, bank)
     answers, revealed = _paper_state(db, paper)
 
-    # Lifetime figures span every paper this user has ever sat, deduplicated
-    # by question — answering the same question on two papers counts once.
+    # Lifetime figures span every paper this browser has ever sat,
+    # deduplicated by question — answering the same question on two papers
+    # counts once.
     life_answers = {a.question_id: a for a in db.scalars(
-        select(Answer).where(Answer.user_id == user.id).order_by(Answer.answered_at))}
+        select(Answer).where(Answer.learner_key == learner).order_by(Answer.answered_at))}
     life_revealed = {r.question_id for r in db.scalars(
-        select(Reveal).where(Reveal.user_id == user.id))}
+        select(Reveal).where(Reveal.learner_key == learner))}
     life_correct = {qid for qid, a in life_answers.items() if a.is_correct}
-    papers_sat = db.scalar(select(func.count(Paper.id)).where(Paper.user_id == user.id)) or 0
+    papers_sat = db.scalar(
+        select(func.count(Paper.id)).where(Paper.learner_key == learner)) or 0
 
     def group(key) -> list[TopicStat]:
         buckets: dict[str, list[int]] = {}
@@ -256,25 +278,26 @@ def progress(user: User = Depends(programming_user),
 
 
 @router.get("/summary", response_model=ExamSummary)
-def summary(user: User = Depends(programming_user),
+def summary(learner: str = Depends(get_learner),
             db: Session = Depends(get_db)) -> ExamSummary:
     """Headline figures for the OS Academy dashboards.
 
-    Read-only on purpose: /paper and /progress draw a paper for a user who
+    Read-only on purpose: /paper and /progress draw a paper for a learner who
     has none, which is right inside the Exam Hall but would make merely
     opening a dashboard count as sitting an exam.
     """
     bank = get_bank()
     current = db.scalar(
-        select(Paper).where(Paper.user_id == user.id, Paper.is_active.is_(True))
+        select(Paper).where(Paper.learner_key == learner, Paper.is_active.is_(True))
         .order_by(Paper.created_at.desc(), Paper.id.desc()))
 
     life_answers = {a.question_id: a for a in db.scalars(
-        select(Answer).where(Answer.user_id == user.id))}
+        select(Answer).where(Answer.learner_key == learner))}
     life_revealed = {r.question_id for r in db.scalars(
-        select(Reveal).where(Reveal.user_id == user.id))}
+        select(Reveal).where(Reveal.learner_key == learner))}
     life_correct = {qid for qid, a in life_answers.items() if a.is_correct}
-    papers_sat = db.scalar(select(func.count(Paper.id)).where(Paper.user_id == user.id)) or 0
+    papers_sat = db.scalar(
+        select(func.count(Paper.id)).where(Paper.learner_key == learner)) or 0
 
     paper = None
     if current is not None:

@@ -4,7 +4,7 @@ import { useDocumentTitle } from '@/shared/utilities/hooks';
 import { COURSE_BY_SLUG, TECHNOLOGY_COURSES, type Course } from '@/shared/courses/catalog';
 import { CourseVisual, accentStyle, levelRange } from '@/shared/courses/components';
 import {
-  EnrollmentJourney, FinalCta, HowItWorks, LearningLevels, SectionHead, WhyAcademy,
+  FinalCta, HowItWorks, LearningJourney, LearningLevels, SectionHead, WhyAcademy,
 } from '@/app/academy/sections';
 
 /**
@@ -37,23 +37,23 @@ export function HowItWorksPage() {
       />
       <section className="ac-section" aria-labelledby="steps-title">
         <div className="os-container">
-          <SectionHead id="steps-title" eyebrow="Four steps" title="Choose, enroll, learn, master" />
+          <SectionHead id="steps-title" eyebrow="Four steps" title="Choose, start, learn, master" />
           <HowItWorks />
         </div>
       </section>
 
-      <section className="ac-section ac-section--tint" aria-labelledby="enrol-title">
+      <section className="ac-section ac-section--tint" aria-labelledby="open-title">
         <div className="os-container ac-prose-grid">
-          <SectionHead id="enrol-title" eyebrow="Enrollment" title="Enrolling in a course">
+          <SectionHead id="open-title" eyebrow="Open to everyone" title="Starting a course">
             Every course page shows the curriculum before you start.
           </SectionHead>
           <div>
-            <EnrollmentJourney />
+            <LearningJourney />
             <ul className="ac-ticks mt-6">
-              <li>The academy administrator provides your student account and assigns the courses you will study.</li>
-              <li>You are emailed a link to choose your own password, then you sign in.</li>
-              <li>Your courses are waiting in My Learning the first time you sign in.</li>
-              <li>One technology enrollment opens every technology course.</li>
+              <li>Every course, lesson, exercise and examination is open to every visitor.</li>
+              <li>There is no account, no sign-in, no password and no enrolment.</li>
+              <li>Lessons are open in any order; each course suggests the order that works best.</li>
+              <li>Your progress is saved in this browser only. It is not synchronised across browsers or devices, and clearing this site&apos;s data in the browser erases it.</li>
             </ul>
           </div>
         </div>
@@ -98,7 +98,7 @@ export function LearningPathsPage() {
         <div className="os-container">
           <SectionHead id="tech-path-title" eyebrow="Technology" title="Start with Python, then specialise">
             Python Programming Basics starts from zero. Every specialist course builds on it — choose the one that
-            matches your goal, or take them all: one enrollment opens every technology course.
+            matches your goal, or take them all: every technology course is open.
           </SectionHead>
           <div className="ac-path">
             <div className="ac-path__start">
@@ -149,7 +149,7 @@ const METHODS = [
   { icon: Repeat, title: 'Review that keeps what you learn', text: 'Turkish and English use spaced repetition, so vocabulary comes back just before you would forget it.' },
   { icon: Headphones, title: 'Pronunciation and listening', text: 'Language courses include pronunciation guides, audio and listening practice.' },
   { icon: ScrollText, title: 'Graded examinations', text: 'Language courses have an examination at every level, marked on our server; the Exam Hall has question papers for programming.' },
-  { icon: LineChart, title: 'Progress that follows you', text: 'Your progress is saved to your account and shown in My Learning, so you can continue on any device.' },
+  { icon: LineChart, title: 'Progress kept in your browser', text: 'Your progress is saved in this browser and shown in My Learning, so you can pick up where you left off. It is not sent anywhere and does not follow you to another device.' },
 ];
 
 export function AboutPage() {

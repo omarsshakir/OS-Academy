@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import {
   AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Clock, Flag, RotateCcw, XCircle,
 } from 'lucide-react';
-import { ApiError } from '@/shared/auth/api';
+import { ApiError } from '@/shared/api/client';
 import { Modal } from '@/shared/components/Modal';
 import { ProgressBar } from '@/shared/components/Progress';
 import { ErrorState, LoadingState } from '@/shared/components/States';
@@ -45,6 +45,15 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Saves still on their way to the server. Handing the paper in waits for
+  // them, so an answer chosen just before Submit (or just before the time
+  // runs out) is marked rather than arriving after the paper is closed.
+  const pending = useRef(new Set<Promise<unknown>>());
+  const track = useCallback(<T,>(work: Promise<T>): Promise<T> => {
+    pending.current.add(work);
+    work.then(() => pending.current.delete(work), () => pending.current.delete(work));
+    return work;
+  }, []);
 
   // Answers are held here as well as on the server so the interface responds
   // immediately; the server copy is authoritative and is what gets marked.
@@ -120,7 +129,7 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
     setPicked((current) => ({ ...current, [questionId]: next }));
     setSaving(true);
     try {
-      await answerQuestion(site, attempt.id, { question_id: questionId, choice_index: next });
+      await track(answerQuestion(site, attempt.id, { question_id: questionId, choice_index: next }));
     } catch (cause: unknown) {
       // Put it back: the server is the record, so a failed save must not leave
       // the learner believing an answer was stored.
@@ -128,7 +137,7 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
       setError(cause instanceof ApiError ? cause.message : t.saveFailed);
       resync();
     } finally {
-      setSaving(false);
+      setSaving(pending.current.size > 0);
     }
   };
 
@@ -137,7 +146,7 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
     const next = !flags[questionId];
     setFlags((current) => ({ ...current, [questionId]: next }));
     try {
-      await answerQuestion(site, attempt.id, { question_id: questionId, flagged: next });
+      await track(answerQuestion(site, attempt.id, { question_id: questionId, flagged: next }));
     } catch {
       setFlags((current) => ({ ...current, [questionId]: !next }));
       resync();
@@ -149,6 +158,8 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
     setSubmitting(true);
     setConfirming(false);
     try {
+      // A save that fails has already put its answer back and resynced.
+      await Promise.allSettled([...pending.current]);
       const done = await submitExam(site, attempt.id);
       setAttempt(done);
       deadline.current = null;
@@ -473,7 +484,7 @@ function Result({ site, attempt }: { site: ExamSite; attempt: ExamAttempt }) {
             const right = question.answer_index ?? -1;
             return (
               <article key={question.id} className="os-card os-card--pad os-exam-review__item">
-                <div className="os-bank-question__head">
+                <div className="os-exam-review__head">
                   <span>{t.questionN(index + 1)}</span>
                   <span>·</span>
                   <span>{t.category(question.category)}</span>

@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Layers, Lock } from 'lucide-react';
+import { Layers } from 'lucide-react';
 import { LEVEL_ORDER, type LevelId } from '@/TurkishPath/types/content';
 import { cx, percent } from '@/TurkishPath/lib/utils';
 import { useContent } from '@/TurkishPath/state/ContentContext';
 import { useProgress } from '@/TurkishPath/state/ProgressContext';
 import { useSettings } from '@/TurkishPath/state/SettingsContext';
 import {
-  Card, Chip, EmptyState, PageHeader, ProgressBar,
+  Card, Chip, PageHeader, ProgressBar,
 } from '@/TurkishPath/components/ui/Primitives';
 import { Translated } from '@/TurkishPath/components/learn/Translation';
 import { LessonCard } from './Lesson';
@@ -17,7 +17,7 @@ import { LessonCard } from './Lesson';
  */
 export default function Grammar() {
   const { levels, lessonsFor } = useContent();
-  const { lang, teacherMode } = useSettings();
+  const { lang } = useSettings();
   const progress = useProgress();
   const [openLevel, setOpenLevel] = useState<LevelId | null>('a1');
 
@@ -55,7 +55,6 @@ export default function Grammar() {
           const lessons = lessonsFor(level.id).filter((l) => l.kind === 'grammar');
           if (lessons.length === 0) return null;
 
-          const unlocked = progress.isLevelUnlocked(level.id, teacherMode);
           const done = lessons.filter((l) => progress.completedLessons.includes(l.id)).length;
           const isOpen = openLevel === level.id;
 
@@ -69,7 +68,6 @@ export default function Grammar() {
                 <span className={cx(
                   'grid h-12 w-16 shrink-0 place-items-center rounded-xl bg-gradient-to-br font-display text-base font-bold text-white',
                   level.gradient,
-                  !unlocked && 'grayscale',
                 )}
                 >
                   {level.code}
@@ -80,7 +78,6 @@ export default function Grammar() {
                     <p className="font-display text-lg font-bold text-ink-900 dark:text-white">
                       {level.name}
                     </p>
-                    {!unlocked && <Lock size={14} className="text-ink-400" />}
                   </div>
                   <div className="mt-0.5">
                     <Translated value={level.tagline} size="sm" />
@@ -105,19 +102,11 @@ export default function Grammar() {
 
               {isOpen && (
                 <div className="border-t border-ink-200 bg-ink-50/50 p-4 dark:border-ink-800 dark:bg-ink-950/40">
-                  {!unlocked && !teacherMode ? (
-                    <EmptyState
-                      icon={<Lock size={20} />}
-                      title="Bu seviye henüz kilitli"
-                      description="Önceki seviyeyi tamamladığında otomatik olarak açılır. Öğretmen modunda kilitler yok sayılır."
-                    />
-                  ) : (
-                    <div className="grid gap-2.5 sm:grid-cols-2">
-                      {lessons.map((lesson) => (
-                        <LessonCard key={lesson.id} lesson={lesson} />
-                      ))}
-                    </div>
-                  )}
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    {lessons.map((lesson) => (
+                      <LessonCard key={lesson.id} lesson={lesson} />
+                    ))}
+                  </div>
                 </div>
               )}
             </Card>

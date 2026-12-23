@@ -398,9 +398,8 @@
    * row and the choices cannot be read. Both the closed control and its
    * options therefore carry solid, themed colours.
    *
-   * A <select class="os-input"> is included deliberately: the admin console's
-   * filters and its Create user form are written that way, and an unreadable
-   * menu is the same bug whichever class it wears.
+   * A <select class="os-input"> is included deliberately: an unreadable menu
+   * is the same bug whichever class it wears.
    */
   select.os-input,
   .os-select {
@@ -527,6 +526,13 @@
   .os-segmented__item[aria-pressed="true"] {
     color: var(--os-on-primary);
     background: var(--os-gradient);
+  }
+
+  /* ---- inline links --------------------------------------------------------- */
+  .os-link {
+    color: var(--os-primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 
   /* ---- alerts --------------------------------------------------------------- */
@@ -705,6 +711,9 @@
 
   .os-list {
     display: grid;
+    /* One column that may shrink: an auto column would grow to fit an item's
+       longest unbreakable line and push the page wider than a phone. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
   }
 

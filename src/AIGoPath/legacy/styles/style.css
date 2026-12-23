@@ -1086,7 +1086,7 @@ html.theme-transitioning *::after {
     background var(--transition-base);
 }
 
-.level-card:hover:not(.is-locked) {
+.level-card:hover {
   transform: translateY(-8px);
   border-color: var(--border-strong);
   box-shadow: var(--shadow-lg), var(--glow-primary);
@@ -1098,52 +1098,6 @@ html.theme-transitioning *::after {
     0 0 0 1px rgba(61, 217, 255, 0.18),
     0 0 28px rgba(61, 217, 255, 0.2),
     0 18px 38px rgba(0, 0, 0, 0.3);
-}
-
-.level-card.is-locked {
-  opacity: 0.42;
-  filter: grayscale(0.5);
-  cursor: not-allowed;
-}
-
-.level-card.is-locked:hover {
-  transform: none;
-  border-color: rgba(var(--tint-rgb), 0.06);
-  box-shadow: var(--shadow-md);
-}
-
-.level-card.is-locked::after {
-  content: "🔒 Locked";
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(255, 107, 138, 0.15);
-  border: 1px solid rgba(255, 107, 138, 0.35);
-  color: #ff9ab0;
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-}
-
-[data-theme="light"] .level-card.is-locked::after {
-  background: rgba(190, 18, 60, 0.1);
-  border-color: rgba(190, 18, 60, 0.35);
-  color: #be123c;
-}
-
-.level-card.is-locked .open-lesson-btn {
-  opacity: 0.55;
-  cursor: not-allowed;
-  pointer-events: none;
-  box-shadow: none;
-}
-
-.level-card.is-locked .level-title,
-.level-card.is-locked .level-description,
-.level-card.is-locked .level-details {
-  opacity: 0.75;
 }
 
 .level-card.is-complete {
@@ -2522,23 +2476,23 @@ button:focus-visible {
 }
 
 /* Category-colored card hover glow */
-[data-category="applications"] .level-card:hover:not(.is-locked) {
+[data-category="applications"] .level-card:hover {
   border-color: rgba(255, 159, 67, 0.45);
   box-shadow: var(--shadow-lg), 0 0 30px rgba(255, 159, 67, 0.22);
 }
-[data-category="user-interface"] .level-card:hover:not(.is-locked) {
+[data-category="user-interface"] .level-card:hover {
   border-color: rgba(255, 107, 138, 0.45);
   box-shadow: var(--shadow-lg), 0 0 30px rgba(255, 107, 138, 0.22);
 }
-[data-category="artificial-intelligence"] .level-card:hover:not(.is-locked) {
+[data-category="artificial-intelligence"] .level-card:hover {
   border-color: rgba(165, 94, 234, 0.45);
   box-shadow: var(--shadow-lg), 0 0 30px rgba(165, 94, 234, 0.22);
 }
-[data-category="cyber-security"] .level-card:hover:not(.is-locked) {
+[data-category="cyber-security"] .level-card:hover {
   border-color: rgba(74, 222, 128, 0.45);
   box-shadow: var(--shadow-lg), 0 0 30px rgba(74, 222, 128, 0.22);
 }
-[data-category="data-analysis"] .level-card:hover:not(.is-locked) {
+[data-category="data-analysis"] .level-card:hover {
   border-color: rgba(245, 158, 11, 0.45);
   box-shadow: var(--shadow-lg), 0 0 30px rgba(245, 158, 11, 0.22);
 }
@@ -3166,74 +3120,3 @@ button:focus-visible {
   .cat-switch-link { width: 40px; height: 40px; }
   .cat-switch-link img { width: 24px; height: 24px; }
 }
-/* =========================================================================
-   AUTH CHROME — identity chip and the "server is not running" banner.
-   Appended here rather than in a new stylesheet because every page already
-   loads style.css, and one more <link> on 17 pages is 17 more chances to
-   forget one.
-   ========================================================================= */
-.ap-user {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin-left: 0.75rem;
-  padding: 0.3rem 0.35rem 0.3rem 0.7rem;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  background: rgba(var(--tint-rgb), 0.04);
-  font-size: 0.78rem;
-  white-space: nowrap;
-}
-
-.ap-user-name {
-  max-width: 12ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 650;
-  color: var(--text-secondary);
-}
-
-.ap-user-link {
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-  background: rgba(var(--tint-rgb), 0.06);
-  color: var(--accent-primary);
-  font-weight: 700;
-  text-decoration: none;
-}
-.ap-user-link:hover { background: rgba(var(--tint-rgb), 0.12); }
-
-.ap-user-out {
-  padding: 0.15rem 0.55rem;
-  border: none;
-  border-radius: 999px;
-  background: none;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-.ap-user-out:hover { color: var(--text-primary); text-decoration: underline; }
-.ap-user-out:disabled { opacity: 0.5; cursor: progress; }
-
-@media (max-width: 720px) {
-  .ap-user-name { display: none; }
-  .ap-user { margin-left: 0.4rem; }
-}
-
-/* The banner is deliberately loud and unmissable: every symptom of a
-   stopped backend otherwise reads as "my password stopped working". */
-.ap-offline {
-  position: sticky;
-  top: 0;
-  z-index: 2000;
-  padding: 0.7rem 1.1rem;
-  background: linear-gradient(90deg, #b91c1c, #9f1239);
-  color: #fff;
-  font-size: 0.88rem;
-  line-height: 1.55;
-  text-align: center;
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
-}
-.ap-offline strong { font-weight: 800; }
-.ap-offline-detail { opacity: 0.92; }

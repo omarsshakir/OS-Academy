@@ -1,24 +1,21 @@
 import {
   BookOpen, ClipboardCheck, Flame, GraduationCap, Headphones, Home, Layers, Library,
-  ListChecks, Mic, Repeat, Settings as SettingsIcon, ShieldCheck, Sparkles, Star,
+  ListChecks, Mic, Repeat, Settings as SettingsIcon, Sparkles, Star,
   TrendingUp, Volume2,
 } from 'lucide-react';
-import { useSiteAuth } from '@/shared/auth/AuthProvider';
 import { NavGroup, NavItem, PlatformIdentity } from '@/shared/layout/SidebarNav';
 import { LEVELS, COUNTS, lessonsAt } from '@/EnglishPath/content';
 import { useEnglish } from '@/EnglishPath/state/ProgressContext';
 
 /**
- * EnglishPath's navigation: Learn, Practise, Progress — and, for an
- * administrator, the academy's accounts.
+ * EnglishPath's navigation: Learn, Practise, Progress.
  *
  * The level list is the spine of the site, so it sits in the sidebar with its
  * own progress: a learner should always be able to see how far through A2 they
  * are without opening a page to find out.
  */
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const { progress, due, streak, isUnlocked } = useEnglish();
-  const { isAdmin } = useSiteAuth('english');
+  const { progress, due, streak } = useEnglish();
   const completed = new Set(progress.completedLessons);
 
   return (
@@ -52,8 +49,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
               to={`/english/levels/${level.id}`}
               label={`${level.code} · ${level.name}`}
               icon={<span className="ep-level-chip">{level.code}</span>}
-              meta={isUnlocked(level.id) ? `${done}/${lessons.length}` : undefined}
-              locked={!isUnlocked(level.id)}
+              meta={`${done}/${lessons.length}`}
               onNavigate={onNavigate}
             />
           );
@@ -75,12 +71,6 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <NavItem to="/english/settings" label="Settings" icon={<SettingsIcon size={17} />} onNavigate={onNavigate} />
       </NavGroup>
 
-      {isAdmin && (
-        <NavGroup title="Administration" aside="الإدارة" asideLang="ar">
-          <NavItem to="/english/accounts" label="Accounts" icon={<ShieldCheck size={17} />} onNavigate={onNavigate} />
-          <NavItem to="/english/exam-bank" label="Exam banks" icon={<Library size={17} />} onNavigate={onNavigate} />
-        </NavGroup>
-      )}
     </>
   );
 }

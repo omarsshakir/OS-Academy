@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Award, CheckCircle2, ClipboardList, Clock, History, Lock, Play, ShieldCheck,
+  Award, CheckCircle2, ClipboardList, Clock, History, Hourglass, Monitor, Play, ShieldCheck,
 } from 'lucide-react';
-import { ApiError } from '@/shared/auth/api';
+import { ApiError } from '@/shared/api/client';
 import { ErrorState, LoadingState } from '@/shared/components/States';
 import { ProgressBar } from '@/shared/components/Progress';
 import { cx, timeAgo } from '@/shared/utilities/format';
@@ -152,7 +152,8 @@ export default function ExamsPage({ site }: { site: ExamSite }) {
                     onClick={() => begin(level.level)}
                     title={active ? t.finishFirst : ready ? undefined : t.levelNotReady}
                   >
-                    {!ready && <Lock size={14} aria-hidden />}
+                    {/* Not a lock: the level's questions are still being loaded. */}
+                    {!ready && <Hourglass size={14} aria-hidden />}
                     {busy === level.level ? t.starting
                       : level.attempts > 0 ? t.sitAgain : t.start}
                   </button>
@@ -181,6 +182,10 @@ export default function ExamsPage({ site }: { site: ExamSite }) {
           <li className="os-list-item">
             <Award size={15} aria-hidden />
             <span>{t.ruleFree}</span>
+          </li>
+          <li className="os-list-item">
+            <Monitor size={15} aria-hidden />
+            <span>{t.ruleBrowser}</span>
           </li>
         </ul>
       </section>

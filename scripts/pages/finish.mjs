@@ -1,6 +1,5 @@
 /**
- * Finishes the GitHub Pages showcase in dist/, after `vite build --mode pages`
- * and scripts/pages/export-catalogue.py.
+ * Finishes the GitHub Pages showcase in dist/, after `vite build --mode pages`.
  *
  *   node scripts/pages/finish.mjs
  *
@@ -10,13 +9,15 @@
  * 2. Drops the course data that public/ carries for the course applications:
  *    the Kurdish lessons' data, the Turkish audio manifest, and the
  *    Programming images and in-browser Python worker. The showcase has none
- *    of the pages that read them, and on the academy's own server they are
- *    served only to signed-in learners.
- * 3. Checks the result: the catalogue is there, and no course application
- *    was bundled (its chunks would sit in assets/<site>/), so an import that
- *    drags one into the showcase fails the build instead of shipping.
+ *    of the pages that read them; the academy's own server serves them with
+ *    its course applications.
+ * 3. Checks the result: no course application was bundled (its chunks would
+ *    sit in assets/<site>/), so an import that drags one into the showcase
+ *    fails the build instead of shipping. Neither answer bank can reach the
+ *    showcase either way: they are not in the repository and nothing in
+ *    src/ imports them.
  */
-import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -34,13 +35,6 @@ if (!existsSync(index)) {
 copyFileSync(index, path.join(DIST, '404.html'));
 
 for (const site of SITES) rmSync(path.join(DIST, site), { recursive: true, force: true });
-
-const catalogue = path.join(DIST, 'catalogue.json');
-if (!existsSync(catalogue)) {
-  problems.push('dist/catalogue.json is missing: run scripts/pages/export-catalogue.py first');
-} else if (!(JSON.parse(readFileSync(catalogue, 'utf8')).products?.length > 0)) {
-  problems.push('dist/catalogue.json lists no products');
-}
 
 for (const site of SITES) {
   const folder = path.join(DIST, 'assets', site);

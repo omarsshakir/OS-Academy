@@ -26,7 +26,7 @@ export interface Settings {
   autoplay: boolean;
   /** Show the pronunciation guide under Turkish text. */
   showPronunciation: boolean;
-  /** Teacher mode unlocks the admin area and ignores level locks. */
+  /** Teacher mode shows the teacher tools (lessons and words authored in this browser). */
   teacherMode: boolean;
 }
 

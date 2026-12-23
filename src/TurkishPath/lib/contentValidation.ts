@@ -3,7 +3,7 @@
  *
  * `scripts/validate-content.mjs` checks the shipped curriculum at build time.
  * This runs the same class of checks at RUNTIME, over the merged content —
- * including whatever the teacher has authored in the admin panel — so they get
+ * including whatever the teacher has authored in the teacher tools — so they get
  * the same safety net for their own lessons without running a terminal.
  *
  * Kept deliberately separate from the build script: that one must run in plain
@@ -41,7 +41,7 @@ interface ValidateInput {
   vocabulary: VocabItem[];
   sentencePacks: SentencePack[];
   categories: VocabCategory[];
-  /** Ids that came from the admin panel rather than the shipped curriculum. */
+  /** Ids that came from the teacher tools rather than the shipped curriculum. */
   customIds: Set<string>;
 }
 

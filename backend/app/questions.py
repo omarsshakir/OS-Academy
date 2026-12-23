@@ -26,7 +26,7 @@ from .config import settings
 log = logging.getLogger("os_academy")
 
 # Mirrors the grouping used by the front end's progress dashboard, so the
-# admin panel and the student see the same topic names. Most specific first.
+# Exam Hall and the student's dashboard see the same topic names. Most specific first.
 TOPIC_RULES: list[tuple[str, re.Pattern]] = [
     ("Metaprogramming & ABCs",     re.compile(r"metaclass|abstract|\babc\b|__init_subclass__|dataclass|__mro__", re.I)),
     ("Async Protocols",            re.compile(r"async|await|__a(enter|exit|iter|next)", re.I)),

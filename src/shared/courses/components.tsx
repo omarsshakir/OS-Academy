@@ -1,16 +1,12 @@
 import { useId, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight, BookOpen, CheckCircle2, Clock3, Layers, Lock, LogIn, PlayCircle, ShieldCheck,
+  ArrowRight, BookOpen, CheckCircle2, Clock3, ExternalLink, Layers, PlayCircle, Unlock,
 } from 'lucide-react';
-import { useSiteAuth } from '@/shared/auth/AuthProvider';
 import { PLATFORM_BY_ID } from '@/shared/platforms';
-import { type Catalogue } from '@/shared/commerce/api';
-import { enrollmentFor, useMyEnrollments } from '@/shared/commerce/enrollments';
-import { courseKicker, type Course, type CourseVisual as VisualKind } from './catalog';
+import { SHOWCASE, fullPlatformUrl } from '@/shared/showcase';
+import { AVAILABLE, courseKicker, type Course, type CourseVisual as VisualKind } from './catalog';
 import { ARTWORK_IS_DECORATIVE, artworkFor } from './artwork';
-import { packageFor, productFor } from './useCatalogue';
-import { NotifyMe } from './NotifyMe';
 
 /* ------------------------------------------------------------------------ */
 /* Colour identity per course                                                */
@@ -250,8 +246,8 @@ export function LevelTrack({ course }: { course: Course }) {
 /**
  * Whether a course is taught now, or still being prepared.
  *
- * Access to a course is assigned by the academy administrator, so the only
- * thing a visitor needs to know beside a course is whether it exists yet.
+ * Every course that is taught is open to every visitor, so the only thing a
+ * visitor needs to know beside a course is whether it exists yet.
  */
 export function AvailabilityTag({ course }: { course: Course }) {
   if (course.status !== 'available') {
@@ -297,121 +293,85 @@ export function CourseCard({ course, headingLevel = 3 }: {
             {soon ? 'Learn more' : 'View course'} <ArrowRight size={16} />
           </span>
         </div>
-        {/* A course that is not open yet offers the one thing it honestly
-            can: to tell the learner when it is. */}
-        {soon && <NotifyMe course={course} />}
       </div>
     </article>
   );
 }
 
 /* ------------------------------------------------------------------------ */
-/* Enrolment                                                                 */
+/* Starting a course                                                         */
 /* ------------------------------------------------------------------------ */
 
 /**
- * What a visitor can do about a course, from the account's access to the
- * course's learning environment and what the server says about the product:
+ * How a visitor starts a course: every taught course is open to everyone,
+ * with no account, sign-in or enrolment, so the panel is a way in and nothing
+ * else.
  *
- *   Continue Learning    the account holds the course (or is an administrator)
- *   Access unavailable   the account's enrollment was withdrawn
- *   Sign in              the visitor has no session
- *   Not taught yet       the course is not open yet
- *
- * Every button only navigates. The academy administrator provides student
- * accounts and assigns the courses on them; the server enforces that.
+ * The GitHub Pages showcase carries no course application, so there the way
+ * in goes to the full platform (VITE_APP_URL) — or, when it is not deployed
+ * at a public address, the panel says so instead of drawing a link that could
+ * not work.
  */
-export function EnrollPanel({ course, catalogue }: { course: Course; catalogue: Catalogue | null }) {
+export function StartPanel({ course }: { course: Course }) {
   const site = course.site ?? 'programming';
   const platform = PLATFORM_BY_ID[site];
-  const { status, user } = useSiteAuth(site);
-  const mine = useMyEnrollments();
-  const product = productFor(course, catalogue);
-  // The technology programme this course belongs to, if any, so a visitor can
-  // see the whole of what it covers.
-  const pack = packageFor(course, catalogue);
-  const coursePath = `/courses/${course.slug}`;
   const entry = course.entryPath ?? platform.path;
-  const open = Boolean(product?.on_sale);
-  const signedIn = status === 'authenticated' && Boolean(user);
-  const enrollment = course.productSlug ? enrollmentFor(mine.enrollments, course.productSlug) : undefined;
-  const withdrawn = signedIn && !user?.has_course_access && enrollment?.status === 'revoked';
+  const open = course.status === 'available';
+  // The technology courses are one learning environment; showing the others
+  // tells a visitor what else is there, all of it open.
+  const siblings = open ? AVAILABLE.filter((other) => other.site === site) : [];
+  const external = SHOWCASE ? fullPlatformUrl(entry) : null;
 
   let actions: ReactNode;
-  if (signedIn && user?.has_course_access) {
-    actions = (
-      <Link to={entry} className="os-btn os-btn--primary os-btn--block os-btn--lg">
-        <PlayCircle size={18} aria-hidden /> Continue Learning
-      </Link>
-    );
-  } else if (withdrawn) {
-    actions = (
-      <>
-        <button type="button" className="os-btn os-btn--outline os-btn--block os-btn--lg" disabled aria-describedby={`withdrawn-${course.slug}`}>
-          <Lock size={18} aria-hidden /> Access unavailable
-        </button>
-        <p id={`withdrawn-${course.slug}`} className="os-hint">
-          Your access to this course has been withdrawn. Your progress is kept and returns if access
-          is restored — ask the academy administrator if you think this is a mistake.
-        </p>
-      </>
-    );
-  } else if (!product) {
-    actions = <p className="os-hint">{catalogue ? 'This course is not taught yet.' : 'Loading…'}</p>;
-  } else if (open) {
-    // A course opens when the academy administrator assigns it, so the only
-    // thing to offer is a way in for someone who already has an account, and
-    // an explanation for everyone else.
-    actions = signedIn ? (
-      <p className="os-hint">
-        This course has not been assigned to your account. Ask the academy administrator to add it.
-      </p>
-    ) : (
-      <>
-        <Link to={`/login?next=${encodeURIComponent(coursePath)}`} className="os-btn os-btn--primary os-btn--block os-btn--lg">
-          <LogIn size={16} aria-hidden /> Sign in
-        </Link>
-        <p className="os-hint">
-          Sign in with the student account the academy administrator gave you.
-        </p>
-      </>
-    );
-  } else {
+  if (!open) {
     actions = (
       <>
         <button type="button" className="os-btn os-btn--primary os-btn--block os-btn--lg" disabled aria-describedby={`soon-${course.slug}`}>
           Not taught yet
         </button>
         <p id={`soon-${course.slug}`} className="os-hint">
-          This course is being prepared and is not taught yet. Ask to be told when it opens and we
-          will write to you once it does.
+          This course is being prepared and is not taught yet.
         </p>
-        <NotifyMe course={course} />
-        {!signedIn && (
-          <Link to={`/login?next=${encodeURIComponent(entry)}`} className="os-btn os-btn--outline os-btn--block">
-            <LogIn size={16} aria-hidden /> Already enrolled? Sign in
-          </Link>
-        )}
       </>
+    );
+  } else if (!SHOWCASE) {
+    actions = (
+      <Link to={entry} className="os-btn os-btn--primary os-btn--block os-btn--lg">
+        <PlayCircle size={18} aria-hidden /> Start learning
+      </Link>
+    );
+  } else if (external) {
+    actions = (
+      <>
+        <a href={external} className="os-btn os-btn--primary os-btn--block os-btn--lg">
+          <ExternalLink size={18} aria-hidden /> Start learning
+        </a>
+        <p className="os-hint">Opens the full OS Academy platform, where the lessons and examinations run.</p>
+      </>
+    );
+  } else {
+    actions = (
+      <p className="os-hint" role="note">
+        This is the OS Academy showcase. The lessons and examinations run on the OS Academy
+        server, which this site cannot host, and the full platform is not published at a public
+        address yet.
+      </p>
     );
   }
 
   return (
-    <aside className="ac-enroll" aria-labelledby={`enroll-${course.slug}`} style={accentStyle(course.visual)}>
-      <h2 id={`enroll-${course.slug}`} className="sr-only">Enrollment</h2>
+    <aside className="ac-start" aria-labelledby={`start-${course.slug}`} style={accentStyle(course.visual)}>
+      <h2 id={`start-${course.slug}`} className="sr-only">Start this course</h2>
       <AvailabilityTag course={course} />
-      <p className="ac-enroll__terms">Assigned by the academy administrator</p>
-      <div className="ac-enroll__actions">{actions}</div>
-      {/* The technology courses are taught as one programme, and a student
-          given it holds all of them. The list is worth showing so a visitor
-          can see what that covers. */}
-      {pack && (
-        <div className="ac-enroll__bundle">
-          <p className="ac-enroll__bundle-title">
-            <Layers size={16} aria-hidden /> Part of all {pack.courses.length} technology courses
+      <p className="ac-start__terms">{open ? 'Open to everyone — no sign-in' : 'In preparation'}</p>
+      <div className="ac-start__actions">{actions}</div>
+      {siblings.length > 1 && (
+        <div className="ac-start__bundle">
+          <p className="ac-start__bundle-title">
+            <Layers size={16} aria-hidden /> One of {siblings.length} technology courses, all open
           </p>
           <ul>
-            {pack.courses.map((included) => (
+            {siblings.map((included) => (
               <li key={included.slug} className={included.slug === course.slug ? 'is-current' : undefined}>
                 <CheckCircle2 size={14} aria-hidden />
                 {included.slug === course.slug
@@ -420,20 +380,19 @@ export function EnrollPanel({ course, catalogue }: { course: Course; catalogue: 
               </li>
             ))}
           </ul>
-          {open && (
-            <Link to={`/courses?category=${course.category}`} className="os-btn os-btn--outline os-btn--block os-btn--sm">
-              See all the technology courses{' '}
-              <ArrowRight size={15} aria-hidden />
-            </Link>
-          )}
+          <Link to={`/courses?category=${course.category}`} className="os-btn os-btn--outline os-btn--block os-btn--sm">
+            See all the technology courses{' '}
+            <ArrowRight size={15} aria-hidden />
+          </Link>
         </div>
       )}
-      <ul className="ac-enroll__assurances">
-        <li><ShieldCheck size={16} aria-hidden /> The academy administrator provides your account and assigns your courses</li>
-        <li><BookOpen size={16} aria-hidden /> Every lesson, exercise and assessment in the course</li>
-        <li><Clock3 size={16} aria-hidden /> Learn at your own pace</li>
-      </ul>
+      {open && (
+        <ul className="ac-start__assurances">
+          <li><Unlock size={16} aria-hidden /> Every lesson and level is open — no account, sign-in or enrolment</li>
+          <li><BookOpen size={16} aria-hidden /> Every lesson, exercise and assessment in the course</li>
+          <li><Clock3 size={16} aria-hidden /> Learn at your own pace; progress is saved in this browser only</li>
+        </ul>
+      )}
     </aside>
   );
 }
-

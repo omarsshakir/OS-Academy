@@ -1,5 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Schema upgrades for databases created by earlier versions.
+"""Schema upgrades for databases created before Alembic, and the SQLite backup.
+
+Historical. The steps below bring a database from before migrations existed to
+the baseline revision (0001); the Alembic revisions then take it the rest of
+the way, and revision 0016 removes the accounts these steps describe. They are
+kept so that such a database can still be upgraded, never to bring accounts
+back. `backup_sqlite` is what database.migrate() uses before every upgrade.
 
 `Base.metadata.create_all` creates missing tables but never changes existing
 ones, so changes to existing tables are applied here, once, at startup.

@@ -402,84 +402,13 @@
   color: var(--os-text-muted);
 }
 
-/* ---- the admin bank console -------------------------------------------- */
-.os-bank-grid {
-  display: grid;
-  gap: var(--os-space-4, 1rem);
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-}
-
-.os-bank-levels { display: flex; flex-direction: column; gap: 0.4rem; }
-
-.os-bank-level {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  font-size: 0.88rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.os-bank-level__code { min-width: 2.4rem; font-weight: 700; }
-.os-bank-level__bar { flex: 1; }
-
-.os-bank-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  align-items: flex-end;
-}
-
-.os-bank-question {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--os-border);
-  border-radius: var(--os-radius-md, 0.75rem);
-}
-
-.os-bank-question__head {
+/* ---- the review of a submitted paper ------------------------------------- */
+.os-exam-review__head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   font-size: 0.78rem;
-  color: var(--os-text-muted);
-}
-
-.os-bank-question__qid {
-  font-family: var(--os-font-mono, ui-monospace, monospace);
-  font-weight: 650;
-  color: var(--os-text);
-}
-
-.os-bank-options {
-  display: grid;
-  gap: 0.3rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.9rem;
-}
-
-.os-bank-options li {
-  display: flex;
-  gap: 0.5rem;
-  padding: 0.3rem 0.5rem;
-  border-radius: 0.4rem;
-}
-
-.os-bank-options li[data-right='true'] {
-  background: color-mix(in srgb, var(--os-success) 14%, transparent);
-  font-weight: 600;
-}
-
-.os-bank-pager {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  font-size: 0.85rem;
   color: var(--os-text-muted);
 }
 

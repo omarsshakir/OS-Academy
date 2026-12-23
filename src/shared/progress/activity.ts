@@ -25,9 +25,18 @@ export interface Visit {
 
 export type ActiveDays = Record<string, PlatformId[]>;
 
+/**
+ * Pages that no longer exist: the account, sign-in and administration pages
+ * of the private platform. A browser that visited one keeps it in its
+ * history, and "Continue learning" must not send anyone back there.
+ */
+const REMOVED_PAGE = /\/(?:login|logout|accounts|admin|exam-bank|profile|security|forgot-password|reset-password|verify-email)(?:[/?#]|$)/;
+
 export function readVisits(): Visit[] {
   const visits = readJson<Visit[]>(VISITS_KEY, []);
-  return Array.isArray(visits) ? visits : [];
+  return Array.isArray(visits)
+    ? visits.filter((visit) => typeof visit?.path === 'string' && !REMOVED_PAGE.test(visit.path))
+    : [];
 }
 
 export function recordVisit(area: AreaId, path: string, title: string): void {

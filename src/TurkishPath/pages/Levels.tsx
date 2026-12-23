@@ -1,13 +1,12 @@
 import { Link } from '@/TurkishPath/router';
 import {
-  ArrowRight, BookOpen, Check, CheckCircle2, Clock, Layers, Lock, Star, Unlock, Waypoints,
+  ArrowRight, BookOpen, Check, CheckCircle2, Clock, Layers, Star, Waypoints,
 } from 'lucide-react';
 import type { LevelId, LevelMeta } from '@/TurkishPath/types/content';
 import { cx, percent } from '@/TurkishPath/lib/utils';
 import { useContent } from '@/TurkishPath/state/ContentContext';
-import { useProgress, UNLOCK_THRESHOLD } from '@/TurkishPath/state/ProgressContext';
 import { useSettings } from '@/TurkishPath/state/SettingsContext';
-import { Button, Card, Chip, ProgressBar } from '@/TurkishPath/components/ui/Primitives';
+import { Card, Chip, ProgressBar } from '@/TurkishPath/components/ui/Primitives';
 import { Hero } from '@/TurkishPath/components/ui/Ornament';
 import { Translated } from '@/TurkishPath/components/learn/Translation';
 
@@ -20,21 +19,18 @@ import { Translated } from '@/TurkishPath/components/learn/Translation';
  * on a journey should look like somewhere you arrive rather than one more
  * item in a stack.
  *
- * Locking, the 60% threshold and the teacher override are unchanged.
+ * Every level is open. The path is the recommended order, not a gate.
  */
 export default function Levels() {
   const { levels, levelProgress, levelTotals } = useContent();
-  const { lang, teacherMode } = useSettings();
-  const progress = useProgress();
+  const { lang } = useSettings();
 
   const overall = percent(
     levels.reduce((sum, l) => sum + levelProgress(l.id), 0),
     levels.length * 100,
   );
 
-  const currentId = levels.find(
-    (l) => progress.isLevelUnlocked(l.id, teacherMode) && levelProgress(l.id) < 100,
-  )?.id ?? levels[levels.length - 1].id;
+  const currentId = levels.find((l) => levelProgress(l.id) < 100)?.id ?? levels[levels.length - 1].id;
 
   return (
     <div className="space-y-8">
@@ -53,8 +49,8 @@ export default function Levels() {
                 lang={lang === 'ar' ? 'ar' : 'ckb'}
               >
                 {lang === 'ar'
-                  ? 'ستة مستويات متتابعة. يُفتح كل مستوى تلقائياً حين تُنجز ٦٠٪ من سابقه، ويمكن للمعلّم فتح أي مستوى يدوياً.'
-                  : 'شەش ئاستی یەک لەدوای یەک. هەر ئاستێک بەخۆکاری دەکرێتەوە کاتێک ٦٠٪ی پێشووی تەواو دەکەیت، مامۆستاش دەتوانێت بە دەست بیکاتەوە.'}
+                  ? 'ستة مستويات متتابعة، وكلّها مفتوحة. الأفضل أن تتقدّم بالترتيب، لكن يمكنك فتح أي مستوى متى شئت.'
+                  : 'شەش ئاستی یەک لەدوای یەک، هەموویان کراوەن. باشترە بە ڕیز بچیتە پێشەوە، بەڵام دەتوانیت هەر کاتێک هەر ئاستێک بکەیتەوە.'}
               </p>
             </div>
 
@@ -72,7 +68,6 @@ export default function Levels() {
             levels={levels}
             currentId={currentId}
             progressOf={levelProgress}
-            unlocked={(id) => progress.isLevelUnlocked(id, teacherMode)}
           />
         </div>
       </Hero>
@@ -89,11 +84,8 @@ export default function Levels() {
 
         <div className="space-y-4">
           {levels.map((level, i) => {
-            const unlocked = progress.isLevelUnlocked(level.id, teacherMode);
             const pct = levelProgress(level.id);
             const totals = levelTotals(level.id);
-            const prevPct = i > 0 ? levelProgress(levels[i - 1].id) : 100;
-            const canAutoUnlock = prevPct >= UNLOCK_THRESHOLD;
             const isCurrent = level.id === currentId;
             const isLast = i === levels.length - 1;
             const done = pct === 100;
@@ -109,9 +101,7 @@ export default function Levels() {
                       ? 'border-emerald-600 bg-emerald-600 text-white'
                       : isCurrent
                         ? 'border-brass-400 bg-surface text-brass-600 shadow-card'
-                        : unlocked
-                          ? 'border-ink-300 bg-surface text-muted dark:border-ink-700'
-                          : 'border-ink-200 bg-surface text-muted dark:border-ink-800',
+                        : 'border-ink-300 bg-surface text-muted dark:border-ink-700',
                   )}
                   aria-hidden
                 >
@@ -119,20 +109,17 @@ export default function Levels() {
                     ? <Check size={18} />
                     : isLast
                       ? <Star size={17} className={isCurrent ? undefined : 'opacity-70'} />
-                      : unlocked
-                        ? <span className="font-mono text-[11px] font-bold">{level.code}</span>
-                        : <Lock size={15} />}
+                      : <span className="font-mono text-[11px] font-bold">{level.code}</span>}
                 </span>
 
                 <Card
                   className={cx(
                     'overflow-hidden',
-                    !unlocked && 'opacity-90',
                     isCurrent && 'ring-2 ring-brass-400',
                   )}
                 >
                   <div
-                    className={cx('h-1 bg-gradient-to-r', level.gradient, !unlocked && 'grayscale')}
+                    className={cx('h-1 bg-gradient-to-r', level.gradient)}
                   />
 
                   <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-start">
@@ -141,7 +128,6 @@ export default function Levels() {
                         'grid h-16 w-20 shrink-0 place-items-center rounded-2xl bg-gradient-to-br',
                         'font-mono text-xl font-bold text-white ring-1 ring-inset ring-white/20',
                         level.gradient,
-                        !unlocked && 'grayscale',
                       )}
                     >
                       {level.code}
@@ -155,7 +141,6 @@ export default function Levels() {
                           <Chip tone="brass">Şu anki seviyen</Chip>
                         )}
                         {done && <Chip tone="green" icon={<CheckCircle2 size={12} />}>Tamamlandı</Chip>}
-                        {!unlocked && <Chip tone="neutral" icon={<Lock size={12} />}>Kilitli</Chip>}
                       </div>
 
                       <div className="mt-2">
@@ -164,7 +149,7 @@ export default function Levels() {
 
                       {/* Can-do statements */}
                       <ul className="mt-4 space-y-2">
-                        {level.canDo.slice(0, unlocked ? 4 : 2).map((item, ci) => (
+                        {level.canDo.slice(0, 4).map((item, ci) => (
                           <li key={ci} className="flex items-start gap-2.5">
                             <CheckCircle2
                               size={14}
@@ -186,37 +171,18 @@ export default function Levels() {
                       </div>
 
                       <div className="mt-5">
-                        {unlocked ? (
-                          <div className="flex flex-wrap items-center gap-3">
-                            <ProgressBar
-                              value={pct}
-                              className="min-w-[10rem] flex-1"
-                              showLabel
-                              tone={done ? 'green' : isLast ? 'brass' : 'brand'}
-                            />
-                            <Link to={`/levels/${level.id}`} className="btn-primary btn-sm shrink-0">
-                              {pct === 0 ? 'Başla' : 'Devam et'}
-                              <ArrowRight size={14} />
-                            </Link>
-                          </div>
-                        ) : (
-                          <div className="flex flex-wrap items-center gap-3 rounded-xl p-3.5 surface-sunken">
-                            <p className="min-w-0 flex-1 t-caption">
-                              {canAutoUnlock
-                                ? 'Önceki seviye tamam — burayı açabilirsin.'
-                                : `${levels[i - 1].code} seviyesini %${UNLOCK_THRESHOLD} tamamla (şu an %${prevPct}).`}
-                            </p>
-                            <Button
-                              size="sm"
-                              variant={canAutoUnlock ? 'primary' : 'secondary'}
-                              icon={<Unlock size={13} />}
-                              disabled={!canAutoUnlock && !teacherMode}
-                              onClick={() => progress.unlockLevel(level.id)}
-                            >
-                              {teacherMode && !canAutoUnlock ? 'Öğretmen olarak aç' : 'Seviyeyi aç'}
-                            </Button>
-                          </div>
-                        )}
+                        <div className="flex flex-wrap items-center gap-3">
+                          <ProgressBar
+                            value={pct}
+                            className="min-w-[10rem] flex-1"
+                            showLabel
+                            tone={done ? 'green' : isLast ? 'brass' : 'brand'}
+                          />
+                          <Link to={`/levels/${level.id}`} className="btn-primary btn-sm shrink-0">
+                            {pct === 0 ? 'Başla' : 'Devam et'}
+                            <ArrowRight size={14} />
+                          </Link>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -236,18 +202,16 @@ export default function Levels() {
  * in the whole curriculum at a glance.
  */
 function JourneyStrip({
-  levels, currentId, progressOf, unlocked,
+  levels, currentId, progressOf,
 }: {
   levels: LevelMeta[];
   currentId: LevelId;
   progressOf: (id: LevelId) => number;
-  unlocked: (id: LevelId) => boolean;
 }) {
   return (
     <ol className="mt-8 flex items-start gap-1 overflow-x-auto pb-1 no-scrollbar" aria-label="Seviye ilerlemesi">
       {levels.map((level, i) => {
         const pct = progressOf(level.id);
-        const open = unlocked(level.id);
         const isCurrent = level.id === currentId;
         const isLast = i === levels.length - 1;
 
@@ -261,16 +225,14 @@ function JourneyStrip({
                     ? 'border-emerald-400 bg-emerald-500 text-white'
                     : isCurrent
                       ? 'border-brass-400 bg-brass-400 text-ink-950'
-                      : open
-                        ? 'border-white/35 text-ink-200'
-                        : 'border-white/15 text-ink-500',
+                      : 'border-white/35 text-ink-200',
                 )}
               >
                 {pct === 100
                   ? <Check size={15} />
                   : isLast
                     ? <Star size={15} />
-                    : open ? level.code : <Lock size={13} />}
+                    : level.code}
               </span>
 
               <span

@@ -176,11 +176,11 @@ export default function SettingsPage() {
         <Section
           icon={<GraduationCap size={17} />}
           title="Öğretmen modu"
-          subtitle="Seviye kilitlerini yok sayar ve yönetim panelini açar."
+          subtitle="Bu tarayıcıda ders ve kelime ekleyebileceğin öğretmen araçlarını açar."
         >
           <Toggle
             label="Öğretmen modunu etkinleştir"
-            hint="Bu cihazda tüm seviyeler açılır ve /admin sayfasına erişebilirsin."
+            hint="Eklediğin içerik yalnızca bu tarayıcıda saklanır. Tüm seviyeler herkese zaten açık."
             checked={settings.teacherMode}
             onChange={(v) => settings.set('teacherMode', v)}
           />
@@ -190,7 +190,7 @@ export default function SettingsPage() {
                 Öğretmen modu açık
               </p>
               <p className="mt-1 text-xs text-brand-700 dark:text-brand-400">
-                Kenar çubuğunda “Yönetim Paneli” göründü. Ders ekleyebilir, yayından
+                Kenar çubuğunda “Öğretmen Araçları” göründü. Ders ekleyebilir, yayından
                 kaldırabilir ve kelime tanımlayabilirsin.
               </p>
             </div>

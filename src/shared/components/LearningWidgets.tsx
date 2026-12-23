@@ -22,7 +22,7 @@ const summaryList = (summaries: AcademySummaries, platforms?: PlatformId[]): Pla
 
 interface SummaryProps {
   summaries: AcademySummaries;
-  /** Limit to these sites — typically the ones the learner is signed in to. */
+  /** Limit to these sites; every site when left out. */
   platforms?: PlatformId[];
 }
 
@@ -187,7 +187,7 @@ export function AchievementGrid({ achievements }: { achievements: Achievement[] 
           <span className="min-w-0">
             <span className="os-achievement__title block">{achievement.title}</span>
             <span className="os-achievement__meta block">
-              {achievement.earned ? 'Earned' : 'Locked'} · {achievement.description}
+              {achievement.earned ? 'Earned' : 'Not earned yet'} · {achievement.description}
             </span>
           </span>
         </div>

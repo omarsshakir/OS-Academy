@@ -27,7 +27,7 @@
    read in the browser tells them an answer they have not earned.
    ========================================================= */
 export function mountExamHall(root, ctx) {
-  const { life, api: API, navigate, logout, workerUrl, CodeMirror, loginPath } = ctx;
+  const { life, api: API, workerUrl, CodeMirror } = ctx;
   const { setTimeout, clearTimeout } = life;
   life.add(() => document.body.classList.remove("ex-modal-open"));
   const ENGINE_STARTED_KEY = "algopath-exam-engine-started";
@@ -38,7 +38,6 @@ export function mountExamHall(root, ctx) {
   /* ---------- state ---------------------------------------------------
      Everything authoritative lives on the server; this is a view of it. */
   const state = {
-    user: null,
     paper: null,          // {paper_id, code, size, bank_size, ...}
     questions: [],        // the 30, easy to hard
     answers: new Map(),   // question_id -> {choice_index, is_correct}
@@ -67,9 +66,6 @@ export function mountExamHall(root, ctx) {
     paperCode: $("ex-paper-code"),
     newPaperBtn: $("ex-new-paper-btn"),
     poolNote: $("ex-pool-note"),
-    whoami: $("ex-whoami"),
-    signOutBtn: $("ex-signout-btn"),
-    adminLink: $("ex-admin-link"),
 
     title: $("ex-title"),
     difficulty: $("ex-difficulty"),
@@ -306,14 +302,6 @@ export function mountExamHall(root, ctx) {
     if (dom.poolNote) {
       dom.poolNote.textContent =
         total() + " drawn from a bank of " + state.paper.bank_size + ", easy to hard";
-    }
-    if (dom.whoami && state.user) {
-      dom.whoami.textContent = state.user.full_name || state.user.email;
-      dom.whoami.title = state.user.email;
-    }
-    if (dom.adminLink) {
-      dom.adminLink.classList.toggle("bb-hidden",
-        !state.user || state.user.role !== "admin");
     }
   }
 
@@ -828,7 +816,7 @@ export function mountExamHall(root, ctx) {
       ["Bank seen", p.lifetime_seen + " / " + p.bank_size,
        "Questions you have answered at least once"],
       ["Solved unaided", p.lifetime_unaided, "Right, with the interpreter still sealed"],
-      ["Papers sat", p.papers_sat, "Sittings started on this account"],
+      ["Papers sat", p.papers_sat, "Sittings started in this browser"],
     ]);
     dom.allTimeBars.innerHTML = p.by_topic
       .map((t) => bar(t.topic, t.solved, t.total)).join("");
@@ -937,8 +925,8 @@ export function mountExamHall(root, ctx) {
   async function startEngine() {
     showLoading();
     try {
-      // The paper is fetched first: if the session has lapsed there is no
-      // point downloading 7MB of Pyodide before finding out.
+      // The paper is fetched first: if the server cannot be reached there is
+      // no point downloading 7MB of Pyodide before finding out.
       const paper = await API.get("/api/exam/paper");
       await initWorker();
       adoptPaper(paper);
@@ -955,10 +943,6 @@ export function mountExamHall(root, ctx) {
       }
       try { sessionStorage.setItem(ENGINE_STARTED_KEY, "1"); } catch { /* fine */ }
     } catch (e) {
-      if (e && e.status === 401) {
-        navigate(loginPath + "?next=" + encodeURIComponent(window.location.pathname), { replace: true });
-        return;
-      }
       showLoadError(e && (e.detail || e.message));
     }
   }
@@ -971,38 +955,17 @@ export function mountExamHall(root, ctx) {
   dom.submitBtn.addEventListener("click", submitAnswer);
   dom.nextBtn.addEventListener("click", nextQuestion);
   if (dom.newPaperBtn) dom.newPaperBtn.addEventListener("click", startNewPaper);
-  if (dom.signOutBtn) {
-    dom.signOutBtn.addEventListener("click", async () => {
-      await logout();
-      navigate(loginPath, { replace: true });
-    });
-  }
   if (dom.editorTextarea) dom.editorTextarea.addEventListener("input", markDirty);
 
   /* =========================================================
      BOOT
      ========================================================= */
-  (async () => {
-    const user = ctx.user;
-    if (!user) return;
-    state.user = user;
-    renderPaperMeta_safe();
-
+  // Open to every visitor: the paper belongs to this browser (its learner
+  // key, sent by ctx.api), so there is nobody to wait for.
+  (() => {
     let alreadyStarted = false;
     try { alreadyStarted = sessionStorage.getItem(ENGINE_STARTED_KEY) === "1"; } catch { /* fine */ }
     if (alreadyStarted) startEngine();
     else showGate();
   })();
-
-  // Before a paper exists only the identity part of the header can be drawn.
-  function renderPaperMeta_safe() {
-    if (dom.whoami && state.user) {
-      dom.whoami.textContent = state.user.full_name || state.user.email;
-      dom.whoami.title = state.user.email;
-    }
-    if (dom.adminLink) {
-      dom.adminLink.classList.toggle("bb-hidden",
-        !state.user || state.user.role !== "admin");
-    }
-  }
 }

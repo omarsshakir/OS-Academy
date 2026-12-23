@@ -1,16 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Link, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import {
-  Boxes, BookOpen, Bug, ClipboardCheck, Home, LayoutDashboard, Library, ShieldCheck,
+  Boxes, BookOpen, Bug, ClipboardCheck, Home, LayoutDashboard, Library,
 } from 'lucide-react';
 import { PlatformLayout } from '@/shared/layout/PlatformLayout';
 import { NavGroup, NavItem, PlatformIdentity } from '@/shared/layout/SidebarNav';
 import { LegacyPage, type LegacyRender } from '@/shared/legacy/LegacyPage';
-import { useSiteAuth } from '@/shared/auth/AuthProvider';
-import { RequireSite } from '@/shared/auth/RequireSite';
+import { PROGRAMMING_LEGACY_API } from '@/shared/api/client';
 import { EmptyState } from '@/shared/components/States';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
-import { PROGRESS_APPLIED_EVENT } from '@/shared/progress/sync';
 import { readProgrammingProgress } from '@/shared/progress/summaries';
 import { useStorageVersion } from '@/shared/progress/useStorageVersion';
 import { readJson } from '@/shared/utilities/storage';
@@ -26,7 +24,6 @@ import {
 import { loadBugBounty, loadCodeMirror, loadLevels, loadReference } from './data/loaders.js';
 import { PROGRAMMING_ASSETS, PYODIDE_WORKER_URL, withAssets } from './styles';
 import ProgrammingDashboard from './pages/ProgrammingDashboard';
-import AdminConsolePage from './pages/AdminConsolePage';
 
 import homeHtml from './legacy/fragments/home.html?raw';
 import fundamentalsHtml from './legacy/fragments/fundamentals.html?raw';
@@ -37,9 +34,10 @@ import bugBountyHtml from './legacy/fragments/bug-bounty.html?raw';
 import examHtml from './legacy/fragments/exam.html?raw';
 
 /**
- * AIGoPath inside OS Academy, mounted at /programming. It has its own
- * accounts: its pages open only with an AIGoPath session (/programming/login),
- * and its administrators manage those accounts at /programming/accounts.
+ * AIGoPath inside OS Academy, mounted at /programming and open to every
+ * visitor: no sign-in, no enrollment. Lesson progress stays in this browser;
+ * the Exam Hall's papers are kept by the server for this browser's anonymous
+ * learner key (src/shared/api/learner.ts).
  *
  * Every page is AIGoPath's own markup and logic — the lesson player with its
  * step-through execution and terminal, the AI Tutor, the three reference
@@ -129,7 +127,6 @@ function themeFor(segment: string): string | undefined {
   if ((PROGRAMMING_CATEGORIES as Array<{ id: string }>).some((c) => c.id === segment)) return segment;
   if (segment === 'fundamentals' || segment === 'libraries') return 'fundamentals';
   if (segment === 'objects' || segment === 'bug-bounty' || segment === 'exam') return segment;
-  if (segment === 'accounts') return 'admin';
   return undefined;
 }
 
@@ -160,13 +157,7 @@ function ProgrammingPage({
 }) {
   const params = useParams();
   const location = useLocation();
-  const { user, logout, client } = useSiteAuth('programming');
-  const userRef = useRef(user);
   useDocumentTitle(title);
-
-  useEffect(() => {
-    userRef.current = user;
-  }, [user]);
 
   const render = useCallback<LegacyRender>(async (container, legacy) => {
     const [lessons, items, exercises, CodeMirror] = await Promise.all([
@@ -184,15 +175,12 @@ function ProgrammingPage({
       category,
       levels: lessons?.levels,
       // Every lesson as id and track, including the concept libraries this
-      // page did not load. The engine counts and reconciles unlocks with it.
+      // page did not load. The engine counts every track's lessons with it.
       levelIndex: lessons?.index,
       counts: LEVEL_COUNTS,
       exercises,
       CodeMirror,
-      api: client.legacy,
-      user: userRef.current,
-      logout,
-      loginPath: '/programming/login',
+      api: PROGRAMMING_LEGACY_API,
       assets: PROGRAMMING_ASSETS,
       workerUrl: PYODIDE_WORKER_URL,
       // List and entry pages share one path: /programming/fundamentals and /programming/fundamentals/:id.
@@ -202,7 +190,7 @@ function ProgrammingPage({
     };
     mount(container, context);
     if (needs.tutor) mountChatTutor(container, context);
-  }, [category, mount, needs, logout, client]);
+  }, [category, mount, needs]);
 
   return <LegacyPage key={location.pathname} html={html} render={render} params={params} />;
 }
@@ -216,7 +204,7 @@ function ProgrammingPage({
  * exactly one of them: a concept library belongs to the course it explains,
  * and Concept Fusion belongs to Python. Outside a course — the reference
  * libraries, practice, the home page — there is no course, and the sidebar
- * lists the learner's own courses instead.
+ * lists every course instead.
  */
 function courseOf(pathname: string): ProgrammingCategory | undefined {
   const segment = pathname.replace(/^\/programming\/?/, '').split('/')[0] ?? '';
@@ -224,7 +212,6 @@ function courseOf(pathname: string): ProgrammingCategory | undefined {
 }
 
 function ProgrammingSidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const { isAdmin } = useSiteAuth('programming');
   const location = useLocation();
   const version = useStorageVersion((key) => key?.startsWith('algopath-') ?? false);
   const course = courseOf(location.pathname);
@@ -257,11 +244,6 @@ function ProgrammingSidebar({ onNavigate }: { onNavigate?: () => void }) {
         onNavigate={onNavigate}
       />
       <NavItem to="/programming/exam" icon={<ClipboardCheck size={17} />} label="Exam Hall" onNavigate={onNavigate} />
-    </NavGroup>
-  );
-  const administration = isAdmin && (
-    <NavGroup title="Administration">
-      <NavItem to="/programming/accounts" icon={<ShieldCheck size={17} />} label="Accounts & results" onNavigate={onNavigate} />
     </NavGroup>
   );
 
@@ -313,7 +295,7 @@ function ProgrammingSidebar({ onNavigate }: { onNavigate?: () => void }) {
         </NavGroup>
         {practice}
         {reference}
-        <NavGroup title="Your courses">
+        <NavGroup title="More courses">
           {others.map((category) => (
             <NavItem
               key={category.id}
@@ -325,7 +307,6 @@ function ProgrammingSidebar({ onNavigate }: { onNavigate?: () => void }) {
             />
           ))}
         </NavGroup>
-        {administration}
       </>
     );
   }
@@ -334,7 +315,7 @@ function ProgrammingSidebar({ onNavigate }: { onNavigate?: () => void }) {
     <>
       <PlatformIdentity
         platform="programming"
-        name="Your courses"
+        name="Technology courses"
         subtitle="OS Academy"
         to="/programming"
         onNavigate={onNavigate}
@@ -343,7 +324,7 @@ function ProgrammingSidebar({ onNavigate }: { onNavigate?: () => void }) {
         <NavItem to="/programming" end icon={<Home size={17} />} label="Home" onNavigate={onNavigate} />
         <NavItem to="/programming/dashboard" icon={<LayoutDashboard size={17} />} label="All my progress" onNavigate={onNavigate} />
       </NavGroup>
-      <NavGroup title="Your courses">
+      <NavGroup title="Courses">
         {COURSE_CATEGORIES.map((category) => (
           <NavItem
             key={category.id}
@@ -357,7 +338,6 @@ function ProgrammingSidebar({ onNavigate }: { onNavigate?: () => void }) {
       </NavGroup>
       {practice}
       {reference}
-      {administration}
     </>
   );
 }
@@ -369,7 +349,7 @@ function ProgrammingLayout() {
   return (
     <PlatformLayout
       platform="programming"
-      label={course ? `${course.title} navigation` : 'Your courses'}
+      label={course ? `${course.title} navigation` : 'Technology courses'}
       lang="en"
       visitTitle={course?.title ?? 'OS Academy'}
       contentClassName="ap-scope"
@@ -384,12 +364,12 @@ function ProgrammingLayout() {
 function ProgrammingNotFound() {
   useDocumentTitle('Not found');
   return (
-    <div className="container">
+    <div className="container" data-not-found>
       <EmptyState
         headingLevel={1}
         title="This page does not exist"
-        message="Pick one of your courses from the sidebar, or go back to your courses."
-        action={<Link className="os-btn os-btn--platform" to="/programming">Your courses</Link>}
+        message="Pick a course from the sidebar, or go back to the technology courses."
+        action={<Link className="os-btn os-btn--platform" to="/programming">Technology courses</Link>}
       />
     </div>
   );
@@ -401,26 +381,12 @@ const BUG_BOUNTY_HTML = withAssets(bugBountyHtml);
 const EXAM_HTML = withAssets(examHtml);
 
 export default function ProgrammingApp() {
-  const [epoch, setEpoch] = useState(0);
-
-  // When the account sync replaces Programming progress, remount the pages so
-  // the lesson engine reloads it instead of saving its in-memory copy over it.
-  useEffect(() => {
-    const onApplied = (event: Event) => {
-      if ((event as CustomEvent<{ platform: string }>).detail.platform === 'programming') {
-        setEpoch((value) => value + 1);
-      }
-    };
-    window.addEventListener(PROGRESS_APPLIED_EVENT, onApplied);
-    return () => window.removeEventListener(PROGRESS_APPLIED_EVENT, onApplied);
-  }, []);
-
   return (
-    <Routes key={epoch}>
+    <Routes>
       <Route element={<ProgrammingLayout />}>
         <Route
           index
-          element={<ProgrammingPage html={HOME_HTML} title="Your courses" mount={mountProgrammingHome} needs={HOME_NEEDS} category="home" />}
+          element={<ProgrammingPage html={HOME_HTML} title="Technology courses" mount={mountProgrammingHome} needs={HOME_NEEDS} category="home" />}
         />
         <Route path="dashboard" element={<ProgrammingDashboard />} />
 
@@ -485,10 +451,6 @@ export default function ProgrammingApp() {
         <Route
           path="exam"
           element={<ProgrammingPage html={EXAM_HTML} title="Exam Hall" category="python-exam" mount={mountExamHall} needs={EXAM_NEEDS} />}
-        />
-        <Route
-          path="accounts"
-          element={<RequireSite site="programming" admin><AdminConsolePage /></RequireSite>}
         />
         <Route path="*" element={<ProgrammingNotFound />} />
       </Route>

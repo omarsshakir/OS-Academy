@@ -1,27 +1,29 @@
 # -*- coding: utf-8 -*-
 """Abuse protection that a class sitting an exam will never notice.
 
-Two rules shape everything here.
+Two kinds of limit, because the examinations are open to everyone.
 
-**Key by account, not by address, wherever there is an account.** A school
-puts a whole classroom behind one public IP. A per-IP limit on exam traffic, or
-on successful sign-ins, locks out the 21st student to arrive — the audit's
-load test did exactly that, turning away 220 of 300 students signing in
-together. So exam endpoints are limited per learner, and sign-in counts only
-FAILED attempts per address; a correct password never uses up a classroom's
-allowance. The per-account lockout in auth.py (8 failures, 15 minutes) remains
-the main defence against guessing one account's password.
+**Per learner** (the browser's anonymous key, deps.get_learner): how many
+papers, answers and submissions one browser may send a minute. Far above what
+a person can do by hand; they exist to stop a script.
+
+**Per address**, on what creates rows: starting a language exam and drawing a
+new Exam Hall paper. A script could otherwise invent a fresh learner key for
+every request and fill the database. These are generous, because a school puts
+a whole classroom behind one public address: the defaults let hundreds of
+papers start from one address in an hour.
 
 **The address is the one the server can trust.** It is request.client.host,
 which uvicorn sets from X-Forwarded-For only when the connection comes from a
 trusted proxy (ALGOPATH_TRUSTED_PROXIES, passed to uvicorn by run.py). Reading
 X-Forwarded-For directly would let any client claim a fresh address on every
-request and never be throttled.
+request and never be throttled. Addresses are only counted in memory, never
+stored.
 
 The counters live in each worker process. With several workers a determined
 client can reach up to (workers x limit) before being refused, which is still
 abuse protection; the reverse proxy's own rate limiting is the global layer
-(README.md, "nginx", shows both).
+(deploy/nginx/os-academy.conf shows both).
 """
 from __future__ import annotations
 
@@ -29,11 +31,10 @@ import threading
 import time
 from collections import defaultdict, deque
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 
 from .config import settings
-from .deps import get_current_user
-from .models import User
+from .deps import client_ip, get_learner
 
 
 class SlidingWindow:
@@ -87,28 +88,39 @@ class SlidingWindow:
             self._hits.clear()
 
 
-# Failed sign-ins per client address.
-login_failures = SlidingWindow()
-# Everything keyed by an account.
-per_account = SlidingWindow()
+# Everything keyed by a learner, and everything keyed by an address.
+per_learner = SlidingWindow()
+per_address = SlidingWindow()
+
+TOO_MANY = "Too many requests. Wait a moment and try again."
 
 
-def per_user(action: str, setting: str, window_s: int):
-    """A dependency: at most `settings.<setting>` uses of `action` per learner
-    per window.
+def _refuse(window_s: int) -> HTTPException:
+    return HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=TOO_MANY,
+                         headers={"Retry-After": str(window_s)})
 
-    The limit is read on every request rather than captured when the route is
-    built, so it follows the configuration. The limits are set far above what
-    a person can do, so they only ever stop a script: a student cannot save
-    300 answers a minute by hand.
+
+def from_address(request: Request, action: str, setting: str, window_s: int) -> None:
+    """Count one `action` from this request's address; 429 past the limit.
+
+    The limit is read on every call rather than captured once, so it follows
+    the configuration. 0 disables it.
     """
-    def dependency(user: User = Depends(get_current_user)) -> User:
+    limit = int(getattr(settings, setting))
+    if limit > 0 and not per_address.hit(f"{action}:{client_ip(request)}", limit, window_s):
+        raise _refuse(window_s)
+
+
+def limited(action: str, setting: str, window_s: int):
+    """A dependency: at most `settings.<setting>` uses of `action` per learner
+    per window. Returns the learner key, like deps.get_learner.
+
+    The limits are set far above what a person can do, so they only ever stop
+    a script: a student cannot save 300 answers a minute by hand.
+    """
+    def dependency(learner: str = Depends(get_learner)) -> str:
         limit = int(getattr(settings, setting))
-        if limit > 0 and not per_account.hit(f"{action}:{user.id}", limit, window_s):
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Too many requests. Wait a moment and try again.",
-                headers={"Retry-After": str(window_s)},
-            )
-        return user
+        if limit > 0 and not per_learner.hit(f"{action}:{learner}", limit, window_s):
+            raise _refuse(window_s)
+        return learner
     return dependency

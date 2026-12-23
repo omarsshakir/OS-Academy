@@ -9,7 +9,6 @@
  */
 import puppeteer from 'puppeteer-core';
 import { findChrome } from '../lib/chrome.mjs';
-import { signInToSite } from '../lib/site-signin.mjs';
 
 const BASE = process.env.SMOKE_URL ?? 'http://localhost:5173/turkish';
 const CHROME = findChrome();
@@ -26,8 +25,6 @@ const browser = await puppeteer.launch({
   executablePath: CHROME, headless: 'new', args: ['--no-sandbox'],
 });
 const page = await browser.newPage();
-// TurkishPath has its own accounts; sign in before auditing its pages.
-await signInToSite(page, BASE);
 await page.setViewport({ width: 1440, height: 950 });
 
 const goto = async (path) => {

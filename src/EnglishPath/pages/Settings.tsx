@@ -5,7 +5,7 @@ import { englishVoices, speak } from '@/EnglishPath/lib/speech';
 import { useEnglish } from '@/EnglishPath/state/ProgressContext';
 import { Modal } from '@/shared/components/Modal';
 
-/** EnglishPath's own settings. Theme and account live in the academy's settings. */
+/** EnglishPath's own settings. Theme and browser data live in the academy's settings. */
 export default function Settings() {
   const { settings, updateSettings, resetProgress, progress } = useEnglish();
   const [confirming, setConfirming] = useState(false);
@@ -18,7 +18,7 @@ export default function Settings() {
           <p className="os-eyebrow">Settings</p>
           <h1 className="os-page-title">EnglishPath settings</h1>
           <p className="os-page-desc">
-            Voice, speed and translations. Theme, password and sync live in{' '}
+            Voice, speed and translations. Theme and this browser's saved data live in{' '}
             <Link to="/settings">the academy&apos;s settings</Link>.
           </p>
         </div>
@@ -114,8 +114,8 @@ export default function Settings() {
             <h2 className="os-card__title">Your data</h2>
             <p className="os-card__subtitle">
               {progress.completedLessons.length} lessons, {progress.learnedWords.length} words and{' '}
-              {Object.keys(progress.cards).length} review cards are stored in this browser and, while
-              you are signed in, in your EnglishPath account.
+              {Object.keys(progress.cards).length} review cards are stored in this browser only. They
+              are not copied to any server, so another browser or device starts fresh.
             </p>
           </div>
         </div>

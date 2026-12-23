@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useSiteAuth } from '@/shared/auth/AuthProvider';
+import { apiRequest } from '@/shared/api/client';
 import { PROGRAMMING_BADGES, readProgrammingProgress } from '@/shared/progress/summaries';
 import { useStorageVersion } from '@/shared/progress/useStorageVersion';
 import { readJson } from '@/shared/utilities/storage';
@@ -56,20 +56,18 @@ const titles = levelTitles as Record<string, string>;
 export default function ProgrammingDashboard({ course }: { course?: ProgrammingCategoryId } = {}) {
   const meta = course ? PROGRAMMING_CATEGORY_BY_ID[course] : undefined;
   useDocumentTitle(meta ? `My progress · ${meta.title}` : 'My progress');
-  const { status, client } = useSiteAuth('programming');
   const version = useStorageVersion((key) => key?.startsWith('algopath-') ?? true);
   const [exam, setExam] = useState<ExamSummary | 'unavailable' | null>(null);
 
   useEffect(() => {
-    if (status !== 'authenticated') return undefined;
     let cancelled = false;
-    client.request<ExamSummary>('/api/programming/exam/summary')
+    apiRequest<ExamSummary>('/api/programming/exam/summary')
       .then((summary) => { if (!cancelled) setExam(summary); })
       .catch(() => { if (!cancelled) setExam('unavailable'); });
     return () => {
       cancelled = true;
     };
-  }, [status, client]);
+  }, []);
 
   const data = useMemo(() => {
     void version;
@@ -83,11 +81,6 @@ export default function ProgrammingDashboard({ course }: { course?: ProgrammingC
     const total = levelIds.length;
     const done = levelIds.filter((id) => completed.has(id)).length;
     const xp = done * 180 + explored * 35;
-    // The lesson engine opens level 1 of every track before anything is saved.
-    const unlocked = scoped.reduce(
-      (sum, category) => sum + Math.max(1, Number(progress.unlockedByCategory?.[category.id] ?? 1)),
-      0,
-    );
     const tracks = scoped.map((category) => {
       const ids = categoryLevelIds(category.id);
       const finished = ids.filter((id) => completed.has(id)).length;
@@ -108,7 +101,7 @@ export default function ProgrammingDashboard({ course }: { course?: ProgrammingC
       : null;
     const solved = readJson<{ solved?: number[] }>('algopath-bugbounty-v1', {}).solved?.length ?? 0;
     const predictions = { attempts: progress.predictionAttempts ?? 0, correct: progress.correctPredictions ?? 0 };
-    return { total, done, xp, unlocked, explored, tracks, badges, current, solved, predictions };
+    return { total, done, xp, explored, tracks, badges, current, solved, predictions };
   }, [course, version]);
 
   const maxXp = data.total * 180;
@@ -155,7 +148,7 @@ export default function ProgrammingDashboard({ course }: { course?: ProgrammingC
               <h3 className="progress-title">Learning Stats</h3>
               <div className="stats-grid">
                 <div className="stat-box"><span className="stat-number">{data.total}</span><span className="stat-label">Total Levels</span></div>
-                <div className="stat-box"><span className="stat-number">{data.unlocked}</span><span className="stat-label">Unlocked</span></div>
+                <div className="stat-box"><span className="stat-number">{data.tracks.length}</span><span className="stat-label">Tracks</span></div>
                 <div className="stat-box"><span className="stat-number">{data.total - data.done}</span><span className="stat-label">Remaining</span></div>
                 <div className="stat-box"><span className="stat-number">{data.done}</span><span className="stat-label">Completed</span></div>
               </div>
@@ -248,8 +241,8 @@ export default function ProgrammingDashboard({ course }: { course?: ProgrammingC
               {meta ? `${meta.title} — Concept Clarity` : 'Progress by Concept Library'}
             </h2>
             <p className="section-description">
-              Concept libraries are not sequences — every concept is open from the start, so
-              these figures are how many you have read, not how far you have unlocked.
+              Concept libraries are not sequences — every concept stands on its own, so
+              these figures are how many you have read, in any order.
             </p>
           </div>
           <div className="categories-grid">

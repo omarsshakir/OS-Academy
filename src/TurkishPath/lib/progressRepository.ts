@@ -59,6 +59,7 @@ export interface ProgressState {
   studiedNumberSections: string[];
   completedSentencePacks: string[];
   quizResults: QuizResult[];
+  /** Kept so older saved progress still reads. Every level is open; nothing reads it. */
   unlockedLevels: LevelId[];
   activeDays: string[];
   attempts: { correct: number; total: number };

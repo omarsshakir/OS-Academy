@@ -13,7 +13,6 @@
  */
 import puppeteer from 'puppeteer-core';
 import { findChrome } from '../lib/chrome.mjs';
-import { signInToSite } from '../lib/site-signin.mjs';
 
 const BASE = process.env.SMOKE_URL ?? 'http://localhost:5173/turkish';
 const CHROME = findChrome();
@@ -30,7 +29,7 @@ const ROUTES = [
   '/practice/vocabulary', '/practice/grammar', '/practice/listening',
   '/practice/speaking', '/practice/connections', '/practice/numbers',
   '/practice/origin', '/practice/pronunciation',
-  '/review', '/progress', '/favorites', '/settings', '/admin',
+  '/review', '/progress', '/favorites', '/settings', '/teacher',
   '/search?q=kitap', '/search?q=%D9%83%D8%AA%D8%A7%D8%A8', '/search',
   '/definitely-not-a-route',
 ];
@@ -43,8 +42,6 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage'],
 });
 const page = await browser.newPage();
-// TurkishPath has its own accounts; sign in before auditing its routes.
-await signInToSite(page, BASE);
 await page.setViewport({ width: 1360, height: 900 });
 
 console.log('\n  Route audit');

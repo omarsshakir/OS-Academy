@@ -77,10 +77,13 @@ export function PlatformLayout({
     };
   }, [lang]);
 
-  // Record the visit once the page has had a moment to set its own title.
+  // Record the visit once the page has had a moment to set its own title. An
+  // address the site does not have (its not-found page marks itself) is not
+  // somewhere to continue from, so it is not recorded.
   useEffect(() => {
     const path = `${location.pathname}${location.search}`;
     const id = window.setTimeout(() => {
+      if (document.querySelector('[data-not-found]')) return;
       const title = document.title.replace(/\s+[—–-]\s+OS Academy.*$/, '').trim();
       recordVisit(platform, path, title && !title.startsWith('OS Academy') ? title : (visitTitle ?? ''));
     }, 600);

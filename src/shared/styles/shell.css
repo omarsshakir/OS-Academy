@@ -7,7 +7,7 @@
    ========================================================================== */
 
 [data-platform="home"],
-[data-platform="account"] {
+[data-platform="academy"] {
   --platform-accent: var(--os-primary);
   --platform-accent-2: var(--os-secondary);
 }
@@ -378,65 +378,11 @@
     color: var(--os-primary);
   }
 
-  .os-menu__sep {
-    height: 1px;
-    margin: 0.3rem 0.2rem;
-    background: var(--os-border);
-  }
-
   .os-menu__empty {
     padding: 1rem 0.75rem;
     text-align: center;
     font-size: 0.88rem;
     color: var(--os-text-muted);
-  }
-
-  .os-user__button {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 40px;
-    padding: 0.2rem 0.65rem 0.2rem 0.2rem;
-    border-radius: 999px;
-    border: 1px solid var(--os-border);
-    background: var(--os-surface);
-    color: var(--os-text);
-    transition: border-color 0.2s ease, transform 0.2s ease;
-  }
-
-  .os-user__button:hover,
-  .os-user__button[aria-expanded="true"] {
-    border-color: var(--os-border-strong);
-  }
-
-  .os-user__name {
-    max-width: 13ch;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 0.85rem;
-    font-weight: 650;
-  }
-
-  .os-avatar {
-    width: 32px;
-    height: 32px;
-    flex-shrink: 0;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    background: var(--os-gradient);
-    color: var(--os-on-primary);
-    font-size: 0.76rem;
-    font-weight: 800;
-    letter-spacing: 0.02em;
-  }
-
-  .os-avatar--lg {
-    width: 76px;
-    height: 76px;
-    font-size: 1.55rem;
-    box-shadow: var(--os-glow);
   }
 
   /* ---- platform layout --------------------------------------------------- */
@@ -601,10 +547,6 @@
     border-start-end-radius: 3px;
     border-end-end-radius: 3px;
     background: linear-gradient(180deg, var(--platform-accent), var(--platform-accent-2));
-  }
-
-  .os-nav-link[data-locked="true"] {
-    opacity: 0.55;
   }
 
   .os-nav-link__icon {
@@ -933,13 +875,6 @@
     display: none;
   }
 
-  .os-user__name {
-    display: none;
-  }
-
-  .os-user__button {
-    padding-right: 0.2rem;
-  }
 }
 
 @media (max-width: 520px) {
@@ -987,11 +922,6 @@
   .os-icon-btn {
     width: 38px;
     height: 38px;
-  }
-
-  /* The avatar alone opens the account menu. */
-  .os-user__button > svg {
-    display: none;
   }
 }
 

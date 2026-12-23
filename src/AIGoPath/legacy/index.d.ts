@@ -13,4 +13,3 @@ export declare const mountReferenceList: ProgrammingMount;
 export declare const mountReferenceDetail: ProgrammingMount;
 export declare const mountBugBounty: ProgrammingMount;
 export declare const mountExamHall: ProgrammingMount;
-export declare const mountAdminConsole: ProgrammingMount;

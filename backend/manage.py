@@ -1,28 +1,21 @@
 # -*- coding: utf-8 -*-
-"""Manage OS Academy accounts from the command line.
+"""Look after the OS Academy database from the command line.
 
-Every account is academy-wide: one account and one password per person, which
-signs in from any course's page. A learner's courses are enrollments on that
-account; an administrator opens every course. The first administrator has to
-come from somewhere — this is where.
+OS Academy has no accounts: every course and examination is open to every
+visitor. What is left to manage is the database itself.
 
-    python backend/manage.py list-users [--site turkish]
-    python backend/manage.py create-user --role admin --email you@example.com [--name "Your Name"]
-    python backend/manage.py create-user --site turkish --email learner@example.com
-    python backend/manage.py promote --email someone@example.com
-    python backend/manage.py grant-course --email learner@example.com --site english
+    python backend/manage.py migrate            back up, then upgrade the schema
+    python backend/manage.py db-status          the schema revision, and whether it is current
+    python backend/manage.py health [--probe]   application, database and Cloudflare Workers
+    python backend/manage.py prune-attempts --days 365
+                                                delete anonymous sittings older than that
 
-create-user asks for the password at a hidden prompt; it is never echoed,
-logged or written anywhere in plain text. A learner is created enrolled in the
---site course. promote turns an existing account into an administrator,
-keeping its password. grant-course enrolls an existing learner in another
-course, recorded like a grant from the admin dashboard. (copy-user, which made
-a second account on another site, is kept as an alias of grant-course.)
+The language examination banks are loaded with `python backend/seed_exams.py`.
 """
 from __future__ import annotations
 
 import argparse
-import getpass
+import datetime as dt
 import sys
 from pathlib import Path
 from typing import Optional
@@ -30,150 +23,7 @@ from typing import Optional
 BACKEND_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(BACKEND_DIR.parent))
 
-from sqlalchemy import select                                    # noqa: E402
-from sqlalchemy.orm import Session                               # noqa: E402
-
-from backend.app.config import settings                          # noqa: E402
-from backend.app.database import (                               # noqa: E402
-    SessionLocal, create_all, migrate, schema_status,
-)
-from backend.app.deps import record_audit                       # noqa: E402
-from backend.app.enrollment import (                             # noqa: E402
-    grant, grant_admin_created, product_for_site,
-)
-from backend.app.models import User, utcnow                      # noqa: E402
-from backend.app.security import hash_password, password_problems  # noqa: E402
-
-
-class AccountError(Exception):
-    """A request that cannot be carried out, with a message for the operator."""
-
-
-def _find(db: Session, site: str, email: str) -> Optional[User]:
-    return db.scalar(select(User).where(User.site == site, User.email == email.strip().lower()))
-
-
-def _clash(db: Session, email: str, target_site: str) -> Optional[User]:
-    """An account that would make a sign-in ambiguous, if any.
-
-    Learners may share an address across sites — separate accounts — but an
-    administrator signs in from every site, so their address must be theirs
-    alone across the academy.
-    """
-    rows = list(db.scalars(select(User).where(User.email == email.strip().lower())))
-    if target_site == settings.ADMIN_SITE:
-        return rows[0] if rows else None
-    return next((row for row in rows if row.site in (target_site, settings.ADMIN_SITE)), None)
-
-
-def _describe(user: User) -> str:
-    return ("an administrator's account" if user.is_admin
-            else "a learner's account" if user.is_global
-            else f"an account on {user.site}")
-
-
-def create_user(db: Session, *, site: Optional[str] = None, email: str, password: str,
-                role: str = "student", full_name: str = "",
-                must_change_password: bool = False) -> User:
-    if role not in ("admin", "student"):
-        raise AccountError("Role must be admin or student.")
-    # Every account is academy-wide. A learner's `site` names the course the
-    # account is made for; an administrator opens every course.
-    if role == "student" and site is None:
-        raise AccountError(f"Choose the learner's course: {', '.join(settings.SITES)}.")
-    if role == "student" and site not in settings.SITES:
-        raise AccountError(f"Unknown site {site!r}; expected one of {', '.join(settings.SITES)}.")
-    target = settings.ACADEMY_SITE
-    clash = _clash(db, email, target)
-    if clash is not None:
-        raise AccountError(f"{email.strip()} is already {_describe(clash)}. "
-                           "Give it another course with grant-course instead.")
-    problems = password_problems(password)
-    if problems:
-        raise AccountError("Password " + "; ".join(problems) + ".")
-    user = User(site=target, email=email.strip().lower(), email_display=email.strip(),
-                full_name=full_name.strip(), role=role, password_hash=hash_password(password),
-                must_change_password=must_change_password,
-                # An account made here is usable at once: only someone with
-                # shell access to the server can make one, and nobody else can
-                # make one at all.
-                approval_status="approved",
-                approval_decided_at=utcnow(),
-                approval_decided_by="manage.py",
-                approval_note="Created with manage.py create-user.")
-    db.add(user)
-    db.flush()
-    record_audit(db, actor=None, action="user.created",
-                 site=site if site in settings.SITES else settings.SITES[0],
-                 target_email=user.email_display,
-                 detail={"role": role, "site": user.site, "course": site, "via": "manage.py"})
-    # An account made by an administrator opens its course, as it always has.
-    grant_admin_created(db, user, None, "manage.py create-user", site=site)
-    db.commit()
-    return user
-
-
-def promote(db: Session, *, email: str, site: Optional[str] = None) -> User:
-    """Make an existing account an academy-wide administrator."""
-    address = email.strip().lower()
-    rows = list(db.scalars(select(User).where(User.email == address)))
-    if site is not None:
-        rows = [row for row in rows if row.site == site]
-    if not rows:
-        raise AccountError(f"No account for {email.strip()}"
-                           + (f" on {site}." if site else " on any site."))
-    if len(rows) > 1:
-        raise AccountError(
-            f"{email.strip()} has accounts on {', '.join(sorted(row.site for row in rows))}; "
-            "name one with --site, and rename or delete the others first.")
-    user = rows[0]
-    if user.is_admin:
-        raise AccountError(f"{user.email_display} is already an administrator.")
-    user.role = "admin"
-    user.site = settings.ADMIN_SITE
-    record_audit(db, actor=None, action="user.updated", site=settings.SITES[0],
-                 target_email=user.email_display,
-                 detail={"role": "admin", "site": user.site, "via": "manage.py"})
-    db.commit()
-    return user
-
-
-def grant_course(db: Session, *, email: str, site: str) -> User:
-    """Give an existing learner another course: an enrollment on their one account.
-
-    This replaces copy-user, which made a second account with the same password
-    on another site — accounts are academy-wide now, so the course is added
-    to the account the learner already has.
-    """
-    if site not in settings.SITES:
-        raise AccountError(f"Unknown site {site!r}; expected one of {', '.join(settings.SITES)}.")
-    rows = list(db.scalars(select(User).where(User.email == email.strip().lower())))
-    user = next((row for row in rows if row.is_global), rows[0] if rows else None)
-    if user is None:
-        raise AccountError(f"No account for {email.strip()}.")
-    if user.is_admin:
-        raise AccountError(f"{user.email_display} is an administrator and opens every course.")
-    if not user.can_open(site):
-        raise AccountError(f"{user.email_display} belongs to {user.site} alone and cannot "
-                           "open another site. Give it its own email address first.")
-    product = product_for_site(db, site)
-    if product is None:
-        raise AccountError(f"No course is sold for {site}.")
-    _, changed = grant(db, user=user, product=product, source="admin_granted",
-                       reason="Granted with manage.py grant-course.",
-                       actor_label="manage.py grant-course")
-    if not changed:
-        raise AccountError(f"{user.email_display} already has that course.")
-    db.commit()
-    return user
-
-
-def _ask_password() -> str:
-    first = getpass.getpass("Password (hidden): ")
-    second = getpass.getpass("Repeat the password: ")
-    if first != second:
-        raise AccountError("The passwords do not match.")
-    return first
+from backend.app.database import migrate, schema_status         # noqa: E402
 
 
 def _database_is_empty() -> bool:
@@ -206,7 +56,9 @@ def _migrate(*, skip_backup: bool) -> int:
                   file=sys.stderr)
             return 1
         print(f"Backed up to {path}")
-    before, after = migrate()
+    # The backup above covers SQLite and PostgreSQL alike, so the automatic
+    # SQLite copy that migrate() otherwise makes is not needed as well.
+    before, after = migrate(backup=False)
     print(f"Schema upgraded: {before or 'none'} -> {after}")
     return 0
 
@@ -228,95 +80,34 @@ def _health(probe: bool) -> int:
     return {"HEALTHY": 0, "NOT_CONFIGURED": 0, "DEGRADED": 1}.get(result["overall"], 2)
 
 
-def _outbox_check(send_to: Optional[str]) -> int:
-    """Development: no SMTP, so show that the queue drains and where it lands.
+def prune_attempts(days: int) -> tuple[int, int]:
+    """Delete finished sittings older than `days`. Returns (attempts, papers).
 
-    Without this, "I asked for a password reset and no email arrived" has no
-    answer on a development machine: the message is a file, and nothing says
-    which file or whether it was ever written.
+    Every sitting is anonymous, so nobody can ask for theirs to be removed;
+    this keeps the tables from growing without end. A language attempt still
+    in progress is left alone, and so is each browser's current Exam Hall
+    paper: only finished work goes. Responses, answers and reveals go with
+    their sitting (ON DELETE CASCADE).
     """
-    from sqlalchemy import func, select
+    from sqlalchemy import delete
 
-    from backend.app import emailer
     from backend.app.database import SessionLocal, create_all
-    from backend.app.models import EmailOutbox
+    from backend.app.models import ExamAttempt, Paper, utcnow
 
-    create_all()          # development only; a fresh database has no queue yet
-    directory = settings.EMAIL_OUTBOX_DIR
-    print(f"  Development: no SMTP configured, so messages are written to {directory}")
-    if send_to:
-        emailer.queue(kind="test", to=send_to, subject="OS Academy test message",
-                      text="A test message from `python backend/manage.py email-check`.\n")
-    drained = emailer.send_due(limit=200)
-    print(f"  Delivered {drained} queued message(s) now.")
+    create_all()
+    cutoff = utcnow() - dt.timedelta(days=days)
     with SessionLocal() as db:
-        rows = db.execute(select(EmailOutbox.status, func.count(EmailOutbox.id))
-                          .group_by(EmailOutbox.status)).all()
-    print("  Queue: " + (", ".join(f"{count} {state}" for state, count in rows) or "empty"))
-    stuck = [(state, count) for state, count in rows if state in ("pending", "failed")]
-    files = sorted(directory.glob("*.eml"))[-6:] if directory.exists() else []
-    for path in files:
-        print(f"    {path.name}")
-    if not files:
-        print("    (nothing written yet)")
-    if stuck:
-        print("  FAILED - messages are waiting: is the server or "
-              "`python backend/worker.py` running?")
-        return 1
-    print("  PASSED - the development outbox is working.")
-    return 0
-
-
-def _email_check(send_to: Optional[str]) -> int:
-    from backend.app.emailer import smtp_probe
-
-    if not settings.email_configured:
-        if not settings.is_production:
-            return _outbox_check(send_to)
-        print("  FAILED - ALGOPATH_SMTP_HOST / ALGOPATH_EMAIL_FROM are not configured.")
-        return 1
-    try:
-        _, detail = smtp_probe(send_to)
-    except Exception as exc:  # noqa: BLE001 — report the failure, never the credentials
-        print(f"  FAILED - {type(exc).__name__}: {str(exc)[:200]}")
-        return 1
-    print(f"  PASSED - {detail}")
-    return 0
+        attempts = db.execute(delete(ExamAttempt).where(
+            ExamAttempt.started_at < cutoff, ExamAttempt.status != "in_progress")).rowcount
+        papers = db.execute(delete(Paper).where(
+            Paper.created_at < cutoff, Paper.is_active.is_(False))).rowcount
+        db.commit()
+    return attempts or 0, papers or 0
 
 
 def main(argv: Optional[list[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Manage OS Academy accounts and its database.")
+    parser = argparse.ArgumentParser(description="Look after the OS Academy database.")
     commands = parser.add_subparsers(dest="command", required=True)
-
-    listing = commands.add_parser("list-users", help="show accounts")
-    listing.add_argument("--site", choices=(*settings.SITES, settings.ADMIN_SITE))
-
-    create = commands.add_parser(
-        "create-user", help="create an academy-wide account: a learner with one course, or an administrator")
-    create.add_argument("--site", choices=settings.SITES,
-                        help="the course the learner's account is made for; not used for an administrator")
-    create.add_argument("--email", required=True)
-    create.add_argument("--role", choices=("admin", "student"), default="student")
-    create.add_argument("--name", default="")
-    create.add_argument("--must-change-password", action="store_true",
-                        help="ask for a new password at first sign-in")
-
-    promotion = commands.add_parser(
-        "promote", help="make an existing account an academy-wide administrator")
-    promotion.add_argument("--email", required=True)
-    promotion.add_argument("--site", choices=settings.SITES,
-                           help="which site's account, if the address is used on more than one")
-
-    course = commands.add_parser("grant-course", help="give an existing learner another course")
-    course.add_argument("--email", required=True)
-    course.add_argument("--site", required=True, choices=settings.SITES,
-                        help="the course to open")
-    # The old command made a second account; one account now takes every course.
-    copy = commands.add_parser("copy-user", help="replaced by grant-course")
-    copy.add_argument("--email", required=True)
-    copy.add_argument("--from", dest="source", choices=settings.SITES)
-    copy.add_argument("--to", dest="target", required=True, choices=settings.SITES)
-    copy.add_argument("--role", choices=("admin", "student"))
 
     migration = commands.add_parser(
         "migrate", help="back up the database, then upgrade its schema to the newest revision")
@@ -325,15 +116,14 @@ def main(argv: Optional[list[str]] = None) -> int:
         help="skip the backup (only when the host has already snapshotted the database)")
     commands.add_parser("db-status", help="show the schema revision the database is at")
     health = commands.add_parser(
-        "health", help="application, database, worker, SMTP and Cloudflare health "
+        "health", help="application, database and Cloudflare health "
                        "(exit 1 degraded, 2 unavailable)")
     health.add_argument("--probe", action="store_true",
                         help="also ask the Cloudflare Workers now whether they accept the domain")
-    email = commands.add_parser(
-        "email-check",
-        help="check email delivery: the SMTP server, or in development the outbox the "
-             "messages are written to; --send-to also sends a test")
-    email.add_argument("--send-to", default=None, help="an address to send one test message to")
+    prune = commands.add_parser(
+        "prune-attempts", help="delete finished anonymous exam sittings older than --days")
+    prune.add_argument("--days", type=int, required=True,
+                       help="keep this many days of sittings (at least 1)")
 
     args = parser.parse_args(argv)
 
@@ -348,46 +138,15 @@ def main(argv: Optional[list[str]] = None) -> int:
         return _migrate(skip_backup=args.no_backup)
     if args.command == "health":
         return _health(args.probe)
-    if args.command == "email-check":
-        return _email_check(args.send_to)
-
-    create_all()
-    db = SessionLocal()
-    try:
-        if args.command == "list-users":
-            query = select(User).order_by(User.site, User.role.desc(), User.email)
-            if args.site:
-                query = query.where(User.site == args.site)
-            users = db.scalars(query).all()
-            if not users:
-                print("No accounts.")
-            for u in users:
-                state = "active" if u.is_active else "inactive"
-                print(f"{u.site:<12} {u.role:<8} {state:<9} {u.email_display}")
-        elif args.command == "create-user":
-            user = create_user(db, site=args.site, email=args.email, password=_ask_password(),
-                               role=args.role, full_name=args.name,
-                               must_change_password=args.must_change_password)
-            opens = "every course" if user.is_admin else f"the {args.site} course"
-            print(f"Created {user.role} {user.email_display}, opening {opens}.")
-        elif args.command == "promote":
-            user = promote(db, email=args.email, site=args.site)
-            print(f"{user.email_display} is now an administrator and opens every site.")
-        elif args.command in ("grant-course", "copy-user"):
-            if args.command == "copy-user":
-                if args.role == "admin":
-                    raise AccountError("Use `promote` to make an administrator.")
-                print("copy-user is now grant-course: the course is added to the learner's "
-                      "one academy-wide account.")
-            site = args.site if args.command == "grant-course" else args.target
-            user = grant_course(db, email=args.email, site=site)
-            print(f"{user.email_display} now has the {site} course.")
-    except AccountError as error:
-        print(f"Not done: {error}", file=sys.stderr)
-        return 1
-    finally:
-        db.close()
-    return 0
+    if args.command == "prune-attempts":
+        if args.days < 1:
+            print("Not done: --days must be at least 1.", file=sys.stderr)
+            return 1
+        attempts, papers = prune_attempts(args.days)
+        print(f"Deleted {attempts} language exam attempt(s) and {papers} Exam Hall paper(s) "
+              f"older than {args.days} day(s).")
+        return 0
+    return 1
 
 
 if __name__ == "__main__":

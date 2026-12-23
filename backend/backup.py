@@ -165,7 +165,7 @@ def restore(file: Path, into: str) -> None:
     For PostgreSQL the target must exist and be EMPTY; restoring over live data
     is refused, because a half-finished restore on top of a live database is
     worse than either. Restore into a new database, check it, then repoint
-    DATABASE_URL at it (README.md, "Backups and restore").
+    DATABASE_URL at it (README.md, "Operations").
     """
     if into == settings.DATABASE_URL:
         raise BackupError(

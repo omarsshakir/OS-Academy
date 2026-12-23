@@ -1,16 +1,11 @@
-import { useEffect, useState } from 'react';
 import { Navigate, Route, Routes } from '@/TurkishPath/router';
 import { SettingsProvider } from '@/TurkishPath/state/SettingsContext';
 import { ProgressProvider } from '@/TurkishPath/state/ProgressContext';
 import { ContentProvider } from '@/TurkishPath/state/ContentContext';
 import { TurkishLayout } from '@/TurkishPath/components/layout/TurkishLayout';
 import { SummaryPublisher } from '@/TurkishPath/components/layout/SummaryPublisher';
-import { PROGRESS_APPLIED_EVENT } from '@/shared/progress/sync';
-import { RequireSite } from '@/shared/auth/RequireSite';
-import SiteAccountsPage from '@/shared/accounts/SiteAccountsPage';
 import ExamsPage from '@/shared/exams/ExamsPage';
 import ExamSitting from '@/shared/exams/ExamSitting';
-import ExamBankPage from '@/shared/exams/ExamBankPage';
 
 import Dashboard from '@/TurkishPath/pages/Dashboard';
 import Alphabet from '@/TurkishPath/pages/Alphabet';
@@ -39,32 +34,18 @@ import NotFound from '@/TurkishPath/pages/NotFound';
 import { GrammarPractice, VocabularyPractice } from '@/TurkishPath/pages/Practice';
 import Listening from '@/TurkishPath/pages/Listening';
 import Speaking from '@/TurkishPath/pages/Speaking';
-import Admin from '@/TurkishPath/pages/Admin';
+import Teacher from '@/TurkishPath/pages/Teacher';
 
 /**
- * TurkishPath inside OS Academy, mounted at /turkish. It has its own accounts:
- * its pages open only with a TurkishPath session (/turkish/login).
+ * TurkishPath inside OS Academy, mounted at /turkish. Every page is open to
+ * every visitor; progress stays in this browser.
  *
- * Every page, provider and route of the original app is here unchanged; only
- * the frame (now the OS Academy shell) and the URL prefix are new. When the
- * account sync replaces Turkish progress on this device, the providers are
- * remounted so they reload it instead of saving their stale copy over it.
+ * Every page, provider and route of the original app is here; only the frame
+ * (now the OS Academy shell) and the URL prefix are new.
  */
 export default function TurkishApp() {
-  const [epoch, setEpoch] = useState(0);
-
-  useEffect(() => {
-    const onApplied = (event: Event) => {
-      if ((event as CustomEvent<{ platform: string }>).detail.platform === 'turkish') {
-        setEpoch((value) => value + 1);
-      }
-    };
-    window.addEventListener(PROGRESS_APPLIED_EVENT, onApplied);
-    return () => window.removeEventListener(PROGRESS_APPLIED_EVENT, onApplied);
-  }, []);
-
   return (
-    <SettingsProvider key={epoch}>
+    <SettingsProvider>
       <ProgressProvider>
         <ContentProvider>
           <SummaryPublisher />
@@ -107,16 +88,8 @@ export default function TurkishApp() {
               <Route path="favorites" element={<Favorites />} />
               <Route path="settings" element={<Settings />} />
               <Route path="search" element={<SearchPage />} />
-              <Route path="admin" element={<Admin />} />
-              {/* TurkishPath's own accounts, for its administrators. */}
-              <Route
-                path="accounts"
-                element={<RequireSite site="turkish" admin><SiteAccountsPage site="turkish" /></RequireSite>}
-              />
-              <Route
-                path="exam-bank"
-                element={<RequireSite site="turkish" admin><ExamBankPage site="turkish" /></RequireSite>}
-              />
+              {/* Teacher tools: lessons and words authored in this browser only. */}
+              <Route path="teacher" element={<Teacher />} />
 
               <Route path="*" element={<NotFound />} />
             </Route>

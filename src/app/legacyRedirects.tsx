@@ -5,12 +5,8 @@ import { Navigate, Route, useLocation, useSearchParams } from 'react-router-dom'
  * were `?id=` queries. Those URLs are bookmarked and linked from outside, so
  * each one redirects to its OS Academy route instead of 404ing.
  */
-const PAGE_REDIRECTS: Array<{ from: string; to: string; withId?: boolean; keepSearch?: boolean }> = [
+const PAGE_REDIRECTS: Array<{ from: string; to: string; withId?: boolean }> = [
   { from: 'index.html', to: '/' },
-  // AIGoPath's sign-in and admin pages: the academy sign-in (returning to the
-  // technology courses) and the technology courses' accounts console.
-  { from: 'login.html', to: '/programming/login', keepSearch: true },
-  { from: 'admin.html', to: '/programming/accounts' },
   { from: 'python-basics.html', to: '/programming/python-basics' },
   { from: 'applications.html', to: '/programming/applications' },
   { from: 'user-interface.html', to: '/programming/user-interface' },
@@ -29,24 +25,20 @@ const PAGE_REDIRECTS: Array<{ from: string; to: string; withId?: boolean; keepSe
   { from: 'python-exam.html', to: '/programming/exam' },
 ];
 
-function LegacyRedirect({ to, withId, keepSearch }: { to: string; withId?: boolean; keepSearch?: boolean }) {
+function LegacyRedirect({ to, withId }: { to: string; withId?: boolean }) {
   const [params] = useSearchParams();
   const location = useLocation();
   const id = params.get('id');
-  let target = withId && id ? `${to}/${encodeURIComponent(id)}` : to;
-  if (keepSearch && location.search) {
-    // A `next` that points at an old page is rewritten when it is followed.
-    target += location.search;
-  }
+  const target = withId && id ? `${to}/${encodeURIComponent(id)}` : to;
   return <Navigate to={`${target}${location.hash}`} replace />;
 }
 
 export function legacyRedirectRoutes() {
-  return PAGE_REDIRECTS.map(({ from, to, withId, keepSearch }) => (
+  return PAGE_REDIRECTS.map(({ from, to, withId }) => (
     <Route
       key={from}
       path={from}
-      element={<LegacyRedirect to={to} withId={withId} keepSearch={keepSearch} />}
+      element={<LegacyRedirect to={to} withId={withId} />}
     />
   ));
 }

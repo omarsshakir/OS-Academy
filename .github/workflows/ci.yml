@@ -67,6 +67,11 @@ jobs:
       - name: Build
         run: npm run build
 
+      # The answers stay on the server: no bank, question id or Exam Hall
+      # explanation may be in a file a visitor downloads.
+      - name: No answer key in the build
+        run: npm run exams:leak-check
+
       - name: API and content tests (SQLite)
         run: npm test
 

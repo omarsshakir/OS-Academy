@@ -3,7 +3,6 @@ import {
 } from 'react';
 import { LESSONS, LEVEL_IDS, WORDS, lessonsAt, type LevelId } from '@/EnglishPath/content';
 import { createCard, deckStats, dueCards, review, type CardKind, type Grade, type ReviewCard } from '@/EnglishPath/lib/srs';
-import { keepUnlocked, unlockedLevels } from '@/EnglishPath/state/unlock';
 import { readJson, writeJson } from '@/shared/utilities/storage';
 import { dayKey, streakFromDays } from '@/shared/utilities/format';
 import type { Accent } from '@/EnglishPath/lib/speech';
@@ -11,9 +10,10 @@ import type { Accent } from '@/EnglishPath/lib/speech';
 /**
  * Everything EnglishPath remembers about a learner, in one record.
  *
- * It lives under englishpath:v1: in this browser, which is the namespace the
- * academy syncs to the learner's EnglishPath account. One record rather than a
- * dozen keys keeps a sync atomic: progress either arrives whole or not at all.
+ * It lives under englishpath:v1: in this browser only: it is not sent to a
+ * server and does not follow the learner to another browser or device. One
+ * record rather than a dozen keys keeps a save atomic: progress is either
+ * written whole or not at all.
  */
 
 export const PROGRESS_KEY = 'englishpath:v1:progress';
@@ -31,7 +31,6 @@ export interface EnglishProgress {
   attempts: { total: number; correct: number };
   activeDays: string[];
   lastLessonId: string | null;
-  unlocked: LevelId[];
 }
 
 export interface EnglishSettings {
@@ -53,7 +52,6 @@ const EMPTY: EnglishProgress = {
   attempts: { total: 0, correct: 0 },
   activeDays: [],
   lastLessonId: null,
-  unlocked: ['a1'],
 };
 
 const DEFAULT_SETTINGS: EnglishSettings = {
@@ -62,8 +60,6 @@ const DEFAULT_SETTINGS: EnglishSettings = {
   showArabic: true,
   autoSpeak: false,
 };
-
-export { unlockedLevels };
 
 interface ProgressValue {
   progress: EnglishProgress;
@@ -75,7 +71,6 @@ interface ProgressValue {
   /** The level the learner is working in: the last one with an unfinished lesson. */
   currentLevel: LevelId;
   nextLessonId: string | null;
-  isUnlocked: (level: LevelId) => boolean;
   completeLesson: (lessonId: string, correct: number, total: number, wordIds: string[]) => void;
   recordAnswer: (correct: boolean) => void;
   learnWord: (id: string, learned: boolean) => void;
@@ -117,7 +112,6 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
         ...next,
         revision: current.revision + 1,
         activeDays: next.activeDays.includes(today) ? next.activeDays : [...next.activeDays, today],
-        unlocked: keepUnlocked(current.unlocked, unlockedLevels(next.completedLessons)),
       };
     });
   }, []);
@@ -220,7 +214,6 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       streak: streakFromDays(progress.activeDays),
       currentLevel,
       nextLessonId: next?.id ?? null,
-      isUnlocked: (level: LevelId) => progress.unlocked.includes(level),
       completeLesson,
       recordAnswer,
       learnWord,

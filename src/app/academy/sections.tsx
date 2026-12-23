@@ -1,8 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight, BarChart3, BookOpenCheck, ClipboardCheck, Compass, GraduationCap, Hammer, KeyRound,
-  Languages, Layers3, PlayCircle, Sparkles, UserPlus,
+  ArrowRight, BarChart3, BookOpenCheck, ClipboardCheck, Compass, GraduationCap, Hammer,
+  Languages, Layers3, PlayCircle, Sparkles,
 } from 'lucide-react';
 import turkishCatalog from '@/generated/turkish-catalog.json';
 import { accentStyle } from '@/shared/courses/components';
@@ -31,9 +31,9 @@ export function SectionHead({ id, eyebrow, title, children, align = 'left' }: {
 
 const STEPS = [
   { icon: Compass, title: 'Choose a course', text: 'Explore the academy and find the skill you want to learn — every course page shows its curriculum and level.' },
-  { icon: UserPlus, title: 'Get your account', text: 'The academy administrator provides your student account and assigns the courses you will study, then emails you a link to choose your password.' },
+  { icon: PlayCircle, title: 'Start straight away', text: 'Every course is open to everyone. There is no account, no sign-in and no enrolment: open a course and begin.' },
   { icon: BookOpenCheck, title: 'Learn', text: 'Follow structured lessons, hands-on exercises, projects and assessments, at your own pace.' },
-  { icon: GraduationCap, title: 'Master', text: 'Track your progress in My Learning, test yourself, and complete the course level by level.' },
+  { icon: GraduationCap, title: 'Master', text: 'Track your progress in My Learning, test yourself in the examinations, and complete the course level by level.' },
 ];
 
 export function HowItWorks() {
@@ -51,13 +51,13 @@ export function HowItWorks() {
   );
 }
 
-/** The enrollment journey, as the learner experiences it. */
-export function EnrollmentJourney() {
+/** How a visitor starts a course: there is nothing to sign up for. */
+export function LearningJourney() {
   const stages = [
     { icon: Compass, label: 'Choose a course' },
-    { icon: UserPlus, label: 'The administrator sets up your account' },
-    { icon: KeyRound, label: 'Choose your password' },
-    { icon: PlayCircle, label: 'Start learning' },
+    { icon: PlayCircle, label: 'Open it — no sign-in' },
+    { icon: BookOpenCheck, label: 'Learn at your own pace' },
+    { icon: ClipboardCheck, label: 'Test yourself' },
   ];
   return (
     <ol className="ac-journey">
@@ -76,10 +76,10 @@ export function EnrollmentJourney() {
 const REASONS = [
   { icon: Layers3, title: 'Structured learning', text: 'Every course is organised into clear stages — levels, modules and topics — so you always know what comes next.' },
   { icon: Hammer, title: 'Practical skills', text: 'Every technology lesson is a complete, working program with a challenge; language courses are full of exercises and practice.' },
-  { icon: BarChart3, title: 'Progress tracking', text: 'Your progress is saved to your account and shown in My Learning, with where to continue.' },
+  { icon: BarChart3, title: 'Progress tracking', text: 'Your progress is saved in this browser and shown in My Learning, with where to continue. It stays on this device: it is not synchronised to other browsers or devices.' },
   { icon: ClipboardCheck, title: 'Assessments', text: 'Test your understanding with graded examinations in the language courses and question papers in the Exam Hall.' },
   { icon: Languages, title: 'Multiple disciplines', text: 'Technology and language education in one academy, with one consistent way of learning.' },
-  { icon: Sparkles, title: 'Learn at your own pace', text: 'No fixed schedule: open your courses whenever you want and pick up exactly where you left off.' },
+  { icon: Sparkles, title: 'Learn at your own pace', text: 'No fixed schedule and nothing locked: open any lesson whenever you want and pick up where you left off.' },
 ];
 
 export function WhyAcademy() {

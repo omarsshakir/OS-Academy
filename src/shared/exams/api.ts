@@ -1,22 +1,22 @@
 /**
  * The examination client.
  *
- * Every call goes through the site's existing `SiteClient`, so the exam API
- * uses the same access token, the same refresh handling and the same
- * academy-wide administrator session as the rest of the application. There is
- * no exam-specific authentication and no second token.
+ * The examinations are open to every visitor: there is no account and no
+ * sign-in. Every call carries this browser's anonymous learner key (see
+ * shared/api/learner.ts), which is how the server keeps one visitor's paper
+ * apart from another's.
  *
  * Note what these types do NOT contain while an exam is in progress:
  * `answer_index` and `explanation` are optional and the server omits them
  * until the attempt has been submitted. The runner is written so that it never
  * needs them — the correct answer genuinely is not in the browser.
  */
-import { SITE_CLIENTS, type SiteId } from '@/shared/auth/api';
+import { apiRequest } from '@/shared/api/client';
 
 export type ExamLevelId = 'a1' | 'a2' | 'b1' | 'b2' | 'c1' | 'c1plus';
 
 /** Sites with graded examinations. AIGoPath has its own Exam Hall instead. */
-export type ExamSite = Extract<SiteId, 'turkish' | 'kurdish' | 'english'>;
+export type ExamSite = 'turkish' | 'kurdish' | 'english';
 
 export const EXAM_SITES: ExamSite[] = ['turkish', 'kurdish', 'english'];
 
@@ -101,152 +101,37 @@ export interface ExamHistoryRow {
   size: number;
 }
 
-const api = (site: ExamSite) => SITE_CLIENTS[site];
-
 export const getOverview = (site: ExamSite) =>
-  api(site).request<ExamOverview>(`/api/${site}/exams`);
+  apiRequest<ExamOverview>(`/api/${site}/exams`);
 
 export const startExam = (site: ExamSite, level: ExamLevelId) =>
-  api(site).request<ExamAttempt>(`/api/${site}/exams/start`, {
+  apiRequest<ExamAttempt>(`/api/${site}/exams/start`, {
     method: 'POST', body: { level },
   });
 
 export const getCurrentAttempt = (site: ExamSite) =>
-  api(site).request<ExamAttempt | null>(`/api/${site}/exams/attempt`);
+  apiRequest<ExamAttempt | null>(`/api/${site}/exams/attempt`);
 
 export const getAttempt = (site: ExamSite, id: number) =>
-  api(site).request<ExamAttempt>(`/api/${site}/exams/attempt/${id}`);
+  apiRequest<ExamAttempt>(`/api/${site}/exams/attempt/${id}`);
 
 /** Record, change or clear one answer. Returns the attempt without questions. */
 export const answerQuestion = (
   site: ExamSite, attemptId: number,
   body: { question_id: number; choice_index?: number | null; flagged?: boolean },
-) => api(site).request<ExamAttempt>(`/api/${site}/exams/attempt/${attemptId}/answer`, {
+) => apiRequest<ExamAttempt>(`/api/${site}/exams/attempt/${attemptId}/answer`, {
   method: 'POST', body,
 });
 
 export const submitExam = (site: ExamSite, attemptId: number) =>
-  api(site).request<ExamAttempt>(`/api/${site}/exams/attempt/${attemptId}/submit`, {
+  apiRequest<ExamAttempt>(`/api/${site}/exams/attempt/${attemptId}/submit`, {
     method: 'POST',
   });
 
 export const getHistory = (site: ExamSite, level?: ExamLevelId) =>
-  api(site).request<ExamHistoryRow[]>(
+  apiRequest<ExamHistoryRow[]>(
     `/api/${site}/exams/history${level ? `?level=${level}` : ''}`,
   );
-
-/* ------------------------------------------------------------------ */
-/* administration                                                      */
-/* ------------------------------------------------------------------ */
-
-export interface ExamBankLevel {
-  level: ExamLevelId;
-  code: string;
-  count: number;
-  target: number;
-  ready: boolean;
-}
-
-export interface ExamBankSite {
-  site: ExamSite;
-  brand: string;
-  total: number;
-  target: number;
-  ready: boolean;
-  levels: ExamBankLevel[];
-}
-
-export interface ExamBankOverview {
-  exam_size: number;
-  bank_target: number;
-  sites: ExamBankSite[];
-  attempts: number;
-  submitted: number;
-  pass_rate: number | null;
-}
-
-export interface AdminExamQuestion {
-  id: number;
-  site: ExamSite;
-  qid: string;
-  level: ExamLevelId;
-  kind: string;
-  category: string;
-  difficulty: string;
-  prompt: string;
-  passage: string;
-  options: string[];
-  answer_index: number;
-  explanation: string;
-  source: string;
-  is_active: boolean;
-  updated_at: string;
-}
-
-export interface AdminExamQuestionPage {
-  total: number;
-  offset: number;
-  limit: number;
-  rows: AdminExamQuestion[];
-}
-
-export interface AdminExamAttemptRow {
-  id: number;
-  code: string;
-  site: ExamSite;
-  level: ExamLevelId;
-  status: string;
-  score: number;
-  percentage: number;
-  passed: boolean;
-  size: number;
-  started_at: string;
-  submitted_at: string | null;
-  user_email: string;
-  user_name: string;
-}
-
-export const getBankOverview = (site: ExamSite) =>
-  api(site).request<ExamBankOverview>(`/api/${site}/admin/exams`);
-
-export const listBankQuestions = (site: ExamSite, params: {
-  target?: ExamSite; level?: string; category?: string; kind?: string;
-  search?: string; offset?: number; limit?: number;
-}) => {
-  const query = new URLSearchParams();
-  for (const [name, value] of Object.entries(params)) {
-    if (value !== undefined && value !== null && value !== '') query.set(name, String(value));
-  }
-  const suffix = query.toString();
-  return api(site).request<AdminExamQuestionPage>(
-    `/api/${site}/admin/exams/questions${suffix ? `?${suffix}` : ''}`,
-  );
-};
-
-export const createBankQuestion = (site: ExamSite, body: Record<string, unknown>) =>
-  api(site).request<AdminExamQuestion>(`/api/${site}/admin/exams/questions`, {
-    method: 'POST', body,
-  });
-
-export const updateBankQuestion = (
-  site: ExamSite, id: number, body: Record<string, unknown>,
-) => api(site).request<AdminExamQuestion>(`/api/${site}/admin/exams/questions/${id}`, {
-  method: 'PATCH', body,
-});
-
-export const retireBankQuestion = (site: ExamSite, id: number) =>
-  api(site).request<void>(`/api/${site}/admin/exams/questions/${id}`, { method: 'DELETE' });
-
-export const listAttempts = (site: ExamSite, params: { target?: ExamSite; level?: string } = {}) => {
-  const query = new URLSearchParams();
-  for (const [name, value] of Object.entries(params)) {
-    if (value) query.set(name, String(value));
-  }
-  const suffix = query.toString();
-  return api(site).request<AdminExamAttemptRow[]>(
-    `/api/${site}/admin/exams/attempts${suffix ? `?${suffix}` : ''}`,
-  );
-};
 
 /* ------------------------------------------------------------------ */
 

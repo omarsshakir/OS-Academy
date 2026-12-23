@@ -1,9 +1,15 @@
 name: Pages
 
 # Publishes the public showcase (npm run build:pages) to GitHub Pages on every
-# push to main. GitHub Pages serves files only, so this is the public half of
-# the academy: the home page, the catalogue, the course pages and the academy
-# pages. Accounts, lessons and examinations need the academy's own server.
+# push to main. GitHub Pages serves files only, so this is a showcase, not the
+# academy: the home page, the catalogue, the course pages and the academy
+# pages. The lessons and the examinations (graded on the server, which keeps
+# the answer keys) run only on the academy's own server.
+#
+# Optional repository variable OS_ACADEMY_APP_URL: the https:// address of that
+# server. When it is set, the showcase links every "Start learning" button to
+# it; when it is not, the showcase says plainly that the full platform is not
+# published at a public address, rather than linking to nothing.
 #
 # One-time setup in the repository: Settings > Pages > Build and deployment >
 # Source: "GitHub Actions".
@@ -35,32 +41,30 @@ jobs:
           node-version: 24
           cache: npm
 
-      # The catalogue is written by the server's own code (no server runs).
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-          cache: pip
-          cache-dependency-path: backend/requirements.txt
-
       - id: pages
         uses: actions/configure-pages@v5
 
       - name: Install
-        run: |
-          npm ci
-          python -m pip install -r backend/requirements.txt
+        run: npm ci
 
       # base_path is the site's sub-path, /OS-Academy here, or empty with a
       # custom domain.
       - name: Build the showcase
         env:
           OS_ACADEMY_BASE: ${{ steps.pages.outputs.base_path }}
+          VITE_APP_URL: ${{ vars.OS_ACADEMY_APP_URL }}
         run: npm run build:pages
+
+      # No answer bank is on this runner, so this checks that no bank file
+      # reached dist/; the CI workflow checks the full build against the banks.
+      - name: No answer key in the showcase
+        run: npm run exams:leak-check
 
       # ubuntu-latest ships Google Chrome at /usr/bin/google-chrome.
       - name: Check it in a browser
         env:
           OS_ACADEMY_BASE: ${{ steps.pages.outputs.base_path }}
+          VITE_APP_URL: ${{ vars.OS_ACADEMY_APP_URL }}
         run: npm run test:pages
 
       - uses: actions/upload-pages-artifact@v3

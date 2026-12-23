@@ -1,4 +1,5 @@
-# OS Academy — health check: application, database, worker, SMTP, Cloudflare.
+# OS Academy — health check: application, database, and the Cloudflare Workers
+# (--probe asks the AI Tutor and Kurdish speech Workers whether they accept the domain).
 # Exits 1 when degraded and 2 when unavailable, which fails this unit. Point
 # OnFailure= at something that alerts a person (e.g. a unit that sends mail).
 [Unit]
@@ -13,4 +14,4 @@ Group=os-academy
 WorkingDirectory=/srv/os-academy
 EnvironmentFile=/etc/os-academy/os-academy.env
 Environment=PYTHONUNBUFFERED=1
-ExecStart=/srv/os-academy/.venv/bin/python backend/manage.py health
+ExecStart=/srv/os-academy/.venv/bin/python backend/manage.py health --probe

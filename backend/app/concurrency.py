@@ -5,8 +5,8 @@ The deadlock this prevents was found by the deployment audit's load test, and
 reproduced on PostgreSQL as well as SQLite, so it is not an engine problem.
 
 FastAPI runs each synchronous dependency and the endpoint itself as separate
-trips to a thread pool. A request's database session takes a connection during
-authentication and keeps it until the request is torn down — across those
+trips to a thread pool. A request's database session takes a connection in its
+first dependency and keeps it until the request is torn down — across those
 trips. Under a burst larger than the connection pool:
 
     every connection is held by a request waiting for a free thread, and
@@ -23,9 +23,7 @@ loop, holding neither a thread nor a connection, so the cycle above cannot
 form; it simply queues. The thread pool is sized at least as large, so an
 admitted request can always get a thread.
 
-The page guard (pageguard.py) also reads the database, synchronously on the
-event loop, so at most one connection per worker at a time; two connections are
-kept back for it. A request that cannot be admitted within
+A request that cannot be admitted within
 ALGOPATH_QUEUE_TIMEOUT seconds gets 503 with Retry-After — an honest "busy, try
 again" instead of a hang. /api/health is never queued, so a load balancer's
 health check still answers while the server is working through a burst.
@@ -40,15 +38,10 @@ from .config import settings
 
 log = logging.getLogger("os_academy.concurrency")
 
-# Connections reserved for the page guard, which reads the database outside
-# this limiter.
-_RESERVED_FOR_PAGE_GUARD = 2
-
-
 def max_inflight() -> int:
     if settings.MAX_INFLIGHT > 0:
         return settings.MAX_INFLIGHT
-    return max(1, settings.DB_POOL_SIZE + settings.DB_MAX_OVERFLOW - _RESERVED_FOR_PAGE_GUARD)
+    return max(1, settings.DB_POOL_SIZE + settings.DB_MAX_OVERFLOW)
 
 
 class InflightLimiter:
@@ -88,7 +81,7 @@ class InflightLimiter:
         try:
             await self.app(scope, receive, send)
         except BaseException as exc:
-            # A browser that closed mid-request (a tab shut while progress
+            # A browser that closed mid-request (a tab shut while an answer
             # saves) comes back from Starlette's middleware as "No response
             # returned". Nobody is left to answer; say so briefly instead of
             # letting it surface as a crash trace in the server log.

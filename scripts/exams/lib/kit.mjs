@@ -267,8 +267,8 @@ export class Bank {
       const kept = interleave(bucket.items, target);
       kept.forEach((question, index) => {
         // Emitted in one fixed shape, with every optional field defaulted, so
-        // the seeder and the admin console never have to guess whether a key
-        // is present.
+        // the seeder and the server never have to guess whether a key is
+        // present.
         out.push({
           qid: `${PREFIX[this.site]}-${LEVEL_CODE[level]}-${String(index + 1).padStart(3, '0')}`,
           site: this.site,

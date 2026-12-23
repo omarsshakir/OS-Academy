@@ -1,15 +1,14 @@
 # -*- coding: utf-8 -*-
 """Graded examinations for TurkishPath, KurdishPath and EnglishPath.
 
-Mounted per site at /api/{site}/exams, so the existing per-site session gate
-applies unchanged: a TurkishPath learner's token opens TurkishPath's exams and
-nothing else, and an administrator's academy-wide token opens all of them.
-There is no second login here — `get_current_user` is the same dependency the
-rest of the API uses.
+Mounted per site at /api/{site}/exams and open to every visitor: any level of
+any language, with no account and no enrollment. An attempt belongs to the
+browser that started it — its anonymous learner key (deps.get_learner) — which
+is what keeps the rules below meaningful without anyone signing in.
 
 What this router refuses, and why each one matters:
 
-* answering or submitting someone else's attempt        -> 404, not 403, so an
+* answering or submitting another browser's attempt     -> 404, not 403, so an
   id cannot be probed for existence
 * a second submission of the same attempt               -> the stored result,
   unchanged: submission is idempotent, so a retry after a dropped connection
@@ -23,6 +22,8 @@ What this router refuses, and why each one matters:
   graded on what was answered in time
 * starting a second attempt while one is live           -> the live one is
   returned instead, so a learner cannot re-roll a hard paper
+* reading the answer key before handing the paper in    -> never sent: the
+  key and explanations leave the server only in a submitted attempt
 """
 from __future__ import annotations
 
@@ -40,21 +41,17 @@ from sqlalchemy.orm import Session
 from .. import exambank
 from ..config import settings
 from ..database import get_db
-from ..deps import check_site, get_current_user, require_course_access
-from ..ratelimit import per_user
-from ..models import ExamAttempt, ExamQuestion, ExamResponse, User, utcnow
+from ..deps import check_site, get_learner
+from ..models import ExamAttempt, ExamQuestion, ExamResponse, utcnow
+from ..ratelimit import from_address, limited
 from ..schemas import (
     ExamAnswerRequest, ExamAttemptOut, ExamHistoryRow, ExamLevelInfo,
     ExamOverviewOut, ExamQuestionPublic, ExamResponseOut, ExamStartRequest,
 )
 
-# The graded examinations are part of each site's paid course: every route
-# here requires the course (deps.require_course_access), before and in addition
-# to the route's own checks. Nothing else about the examinations changes.
-router = APIRouter(prefix="/api/{site}/exams", tags=["exams"],
-                   dependencies=[Depends(require_course_access)])
+router = APIRouter(prefix="/api/{site}/exams", tags=["exams"])
 # Exam events (started, submitted, expired) with ids, level and score only:
-# never an answer, an option or an explanation.
+# never a learner key, an answer, an option or an explanation.
 log = logging.getLogger("os_academy.exams")
 
 # CEFR labels, shown wherever a level is named. The ids match the three sites'
@@ -93,22 +90,22 @@ def check_level(level: str) -> str:
 # ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
-def _owned_attempt(db: Session, attempt_id: int, user: User, site: str) -> ExamAttempt:
-    """An attempt belonging to this user on this site, or 404.
+def _owned_attempt(db: Session, attempt_id: int, learner: str, site: str) -> ExamAttempt:
+    """An attempt belonging to this learner on this site, or 404.
 
     404 rather than 403 on the ownership check: a 403 would confirm that the
     id exists, which lets someone enumerate other learners' attempts.
     """
     attempt = db.get(ExamAttempt, attempt_id)
-    if attempt is None or attempt.user_id != user.id or attempt.site != site:
+    if attempt is None or attempt.learner_key != learner or attempt.site != site:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such exam attempt.")
     return attempt
 
 
-def _live_attempt(db: Session, user: User, site: str) -> Optional[ExamAttempt]:
+def _live_attempt(db: Session, learner: str, site: str) -> Optional[ExamAttempt]:
     return db.scalar(
         select(ExamAttempt)
-        .where(ExamAttempt.user_id == user.id, ExamAttempt.site == site,
+        .where(ExamAttempt.learner_key == learner, ExamAttempt.site == site,
                ExamAttempt.status == "in_progress")
         .order_by(ExamAttempt.started_at.desc(), ExamAttempt.id.desc())
     )
@@ -150,8 +147,8 @@ def _finalise(db: Session, attempt: ExamAttempt, *, expired: bool) -> bool:
     db.commit()
     db.refresh(attempt)
     attempt._counts = counts  # type: ignore[attr-defined]
-    log.info("exam %s: attempt=%s user=%s site=%s level=%s score=%s/%s (%s%%) %s",
-             attempt.status, attempt.id, attempt.user_id, attempt.site, attempt.level,
+    log.info("exam %s: attempt=%s site=%s level=%s score=%s/%s (%s%%) %s",
+             attempt.status, attempt.id, attempt.site, attempt.level,
              attempt.score, len(attempt.question_ids or []), attempt.percentage,
              "pass" if attempt.passed else "fail")
     return True
@@ -242,9 +239,9 @@ def _expire_if_due(db: Session, attempt: Optional[ExamAttempt]) -> Optional[Exam
 # endpoints
 # ---------------------------------------------------------------------------
 @router.get("", response_model=ExamOverviewOut)
-def overview(site: str, user: User = Depends(get_current_user),
+def overview(site: str, learner: str = Depends(get_learner),
              db: Session = Depends(get_db)) -> ExamOverviewOut:
-    """The exam hall for a site: every level, its bank, and your best result."""
+    """The exam hall for a site: every level, its bank, and this browser's best result."""
     site = exam_site(site)
     counts = exambank.level_counts(db, site)
 
@@ -254,7 +251,7 @@ def overview(site: str, user: User = Depends(get_current_user),
                func.max(ExamAttempt.percentage),
                func.count(ExamAttempt.id),
                func.max(func.cast(ExamAttempt.passed, Integer)))
-        .where(ExamAttempt.user_id == user.id, ExamAttempt.site == site,
+        .where(ExamAttempt.learner_key == learner, ExamAttempt.site == site,
                ExamAttempt.status.in_(("submitted", "expired")))
         .group_by(ExamAttempt.level)
     ).all()
@@ -271,7 +268,7 @@ def overview(site: str, user: User = Depends(get_current_user),
             best_percentage=percentage, attempts=attempts, passed=passed,
         ))
 
-    live = _expire_if_due(db, _live_attempt(db, user, site))
+    live = _expire_if_due(db, _live_attempt(db, learner, site))
     active = _serialise(db, live, include_questions=False) if live and live.status == "in_progress" else None
 
     return ExamOverviewOut(
@@ -287,7 +284,7 @@ def overview(site: str, user: User = Depends(get_current_user),
 
 @router.post("/start", response_model=ExamAttemptOut, status_code=status.HTTP_201_CREATED)
 def start(site: str, payload: ExamStartRequest, request: Request,
-          user: User = Depends(per_user("exam-start", "EXAM_START_LIMIT", 60)),
+          learner: str = Depends(limited("exam-start", "EXAM_START_LIMIT", 60)),
           db: Session = Depends(get_db)) -> ExamAttemptOut:
     """Draw a paper for a level.
 
@@ -299,10 +296,13 @@ def start(site: str, payload: ExamStartRequest, request: Request,
     site = exam_site(site)
     level = check_level(payload.level)
 
-    live = _expire_if_due(db, _live_attempt(db, user, site))
+    live = _expire_if_due(db, _live_attempt(db, learner, site))
     if live is not None and live.status == "in_progress":
         return _serialise(db, live)
 
+    # A new attempt is a new row. Anyone may start one, so the address is
+    # counted as well as the learner (ratelimit.py explains the numbers).
+    from_address(request, "exam-start", "EXAM_START_IP_LIMIT", 3600)
     questions = exambank.pool(db, site, level)
     try:
         seed, ids = exambank.draw(questions, settings.EXAM_SIZE)
@@ -312,7 +312,7 @@ def start(site: str, payload: ExamStartRequest, request: Request,
     limit = settings.exam_time_limit_s
     started = utcnow()
     attempt = ExamAttempt(
-        user_id=user.id, site=site, level=level, seed=seed, question_ids=ids,
+        learner_key=learner, site=site, level=level, seed=seed, question_ids=ids,
         started_at=started,
         expires_at=started + dt.timedelta(seconds=limit) if limit else None,
         time_limit_s=limit,
@@ -327,44 +327,44 @@ def start(site: str, payload: ExamStartRequest, request: Request,
         # (a double-click, two tabs). The one-live-paper index let only one of
         # them in; this learner gets that paper, not an error and not a second.
         db.rollback()
-        live = _live_attempt(db, user, site)
+        live = _live_attempt(db, learner, site)
         if live is None:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT,
                                 detail="The exam could not be started. Please try again.")
         return _serialise(db, live)
     db.refresh(attempt)
-    log.info("exam started: attempt=%s user=%s site=%s level=%s questions=%s limit=%ss",
-             attempt.id, user.id, site, level, len(ids), limit)
+    log.info("exam started: attempt=%s site=%s level=%s questions=%s limit=%ss",
+             attempt.id, site, level, len(ids), limit)
     return _serialise(db, attempt)
 
 
 @router.get("/attempt", response_model=Optional[ExamAttemptOut])
-def current(site: str, user: User = Depends(get_current_user),
+def current(site: str, learner: str = Depends(get_learner),
             db: Session = Depends(get_db)) -> Optional[ExamAttemptOut]:
     """The live attempt, for resuming after a refresh. Null when there is none."""
     site = exam_site(site)
-    live = _expire_if_due(db, _live_attempt(db, user, site))
+    live = _expire_if_due(db, _live_attempt(db, learner, site))
     if live is None:
         return None
     return _serialise(db, live)
 
 
 @router.get("/attempt/{attempt_id}", response_model=ExamAttemptOut)
-def read_attempt(site: str, attempt_id: int, user: User = Depends(get_current_user),
+def read_attempt(site: str, attempt_id: int, learner: str = Depends(get_learner),
                  db: Session = Depends(get_db)) -> ExamAttemptOut:
     site = exam_site(site)
-    attempt = _owned_attempt(db, attempt_id, user, site)
+    attempt = _owned_attempt(db, attempt_id, learner, site)
     _expire_if_due(db, attempt)
     return _serialise(db, attempt)
 
 
 @router.post("/attempt/{attempt_id}/answer", response_model=ExamAttemptOut)
 def answer(site: str, attempt_id: int, payload: ExamAnswerRequest,
-           user: User = Depends(per_user("exam-answer", "EXAM_ANSWER_LIMIT", 60)),
+           learner: str = Depends(limited("exam-answer", "EXAM_ANSWER_LIMIT", 60)),
            db: Session = Depends(get_db)) -> ExamAttemptOut:
     """Record (or clear, or flag) one answer. No feedback comes back."""
     site = exam_site(site)
-    attempt = _owned_attempt(db, attempt_id, user, site)
+    attempt = _owned_attempt(db, attempt_id, learner, site)
     _expire_if_due(db, attempt)
 
     if attempt.status != "in_progress":
@@ -432,7 +432,7 @@ def answer(site: str, attempt_id: int, payload: ExamAnswerRequest,
 
 @router.post("/attempt/{attempt_id}/submit", response_model=ExamAttemptOut)
 def submit(site: str, attempt_id: int,
-           user: User = Depends(per_user("exam-submit", "EXAM_SUBMIT_LIMIT", 60)),
+           learner: str = Depends(limited("exam-submit", "EXAM_SUBMIT_LIMIT", 60)),
            db: Session = Depends(get_db)) -> ExamAttemptOut:
     """Hand the paper in. Grading happens here, from the bank.
 
@@ -443,7 +443,7 @@ def submit(site: str, attempt_id: int,
     time and the snapshot are the ones written the first time.
     """
     site = exam_site(site)
-    attempt = _owned_attempt(db, attempt_id, user, site)
+    attempt = _owned_attempt(db, attempt_id, learner, site)
 
     if attempt.status == "in_progress":
         _finalise(db, attempt, expired=exambank.is_expired(attempt))
@@ -453,12 +453,12 @@ def submit(site: str, attempt_id: int,
 @router.get("/history", response_model=list[ExamHistoryRow])
 def history(site: str, level: Optional[str] = Query(default=None),
             limit: int = Query(default=50, ge=1, le=200),
-            user: User = Depends(get_current_user),
+            learner: str = Depends(get_learner),
             db: Session = Depends(get_db)) -> list[ExamHistoryRow]:
-    """Every attempt this learner has finished on this site, newest first."""
+    """Every attempt this browser has finished on this site, newest first."""
     site = exam_site(site)
     query = select(ExamAttempt).where(
-        ExamAttempt.user_id == user.id, ExamAttempt.site == site,
+        ExamAttempt.learner_key == learner, ExamAttempt.site == site,
         ExamAttempt.status.in_(("submitted", "expired")))
     if level:
         query = query.where(ExamAttempt.level == check_level(level))

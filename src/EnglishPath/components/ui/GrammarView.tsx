@@ -21,7 +21,7 @@ export function GrammarView({ topic, heading = 'h2' }: {
   const Heading = heading;
 
   return (
-    <section className="grid gap-4">
+    <section className="grid grid-cols-1 gap-4">
       <div>
         <Heading className={heading === 'h1' ? 'os-page-title' : 'os-card__title'}>{topic.title}</Heading>
         <p className="os-card__subtitle" lang="ar" dir="rtl">{topic.titleAr}</p>

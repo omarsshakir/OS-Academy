@@ -1,15 +1,19 @@
 # -*- coding: utf-8 -*-
-"""The OS Academy server: the account API and the built web application.
+"""The OS Academy server: the examination API and the built web application.
+
+OS Academy is open: every page, lesson and examination is available to every
+visitor, with no account, sign-in or enrollment. The server is needed for the
+examinations — drawing papers, grading them from the answer banks, which never
+leave the server, and keeping each browser's results — and to serve the site.
 
 The site is served by this app rather than a separate file server, so the
-pages and the API share an origin. That removes CORS from the picture
-entirely and lets the refresh token live in a same-site httpOnly cookie,
-which is the shape that is actually hard to steal.
+pages and the API share an origin and no cross-origin access is ever granted
+(there is no CORS middleware).
 
 The web application is built by Vite into dist/. Files that exist there are
 served as they are; every other page URL (/programming/python-basics,
 /turkish/levels/a1, …) is answered with dist/index.html and routed in the
-browser. The page guard (pageguard.py) runs in front of both.
+browser.
 """
 from __future__ import annotations
 
@@ -26,12 +30,8 @@ from .concurrency import InflightLimiter, size_thread_pool
 from .config import settings
 from .database import create_all
 from .headers import security_headers
-from .pageguard import PRIVATE_FILES, is_page, page_guard
 from .questions import get_bank
-from .routers import (
-    academyadmin, accounts, admin, auth, commerce, commerceadmin, exam, examadmin, exams,
-    progress,
-)
+from .routers import exam, exams
 
 log = logging.getLogger("os_academy")
 
@@ -40,7 +40,7 @@ def _configure_logging() -> None:
     """Give the application's loggers somewhere to write.
 
     uvicorn and gunicorn configure their own loggers only; without this, every
-    os_academy INFO line (a sign-in lockout, an exam result) would be dropped.
+    os_academy INFO line (an exam started, an exam result) would be dropped.
     A deployment that configures logging itself keeps its own configuration.
     """
     if log.handlers or logging.getLogger().handlers:
@@ -63,30 +63,11 @@ async def lifespan(app: FastAPI):
     log.info("OS Academy API ready — %d Exam Hall questions, %d per paper",
              len(bank), settings.PAPER_SIZE)
     _log_exam_banks()
-    if getattr(settings, "_ephemeral_key", False):
-        log.warning(
-            "ALGOPATH_SECRET_KEY is not set: using a random key for this run, "
-            "so everyone is signed out when the server restarts.")
     if settings.SERVE_STATIC and not (settings.STATIC_ROOT / "index.html").exists():
         log.warning("The web application has not been built (%s is missing). "
                     "Run `npm run build`; the API works without it.",
                     settings.STATIC_ROOT / "index.html")
-    if not settings.email_configured:
-        log.warning(
-            "Email is not configured (ALGOPATH_SMTP_HOST, ALGOPATH_EMAIL_FROM): %s",
-            "verification and password-reset emails cannot be sent, and the pages say so"
-            if settings.is_production else "development writes emails to %s instead"
-            % settings.EMAIL_OUTBOX_DIR)
-    worker = None
-    if settings.IN_PROCESS_WORKER:
-        from .background import InProcessWorker
-        worker = InProcessWorker()
-        worker.start()
-    try:
-        yield
-    finally:
-        if worker is not None:
-            worker.shutdown()
+    yield
 
 
 def _log_exam_banks() -> None:
@@ -123,37 +104,23 @@ app = FastAPI(
     title="OS Academy API",
     version="2.0.0",
     description=(
-        "Accounts, progress sync, the Programming Exam Hall and administration "
-        "for OS Academy (AIGoPath, TurkishPath and KurdishPath).\n\n"
+        "The examinations of OS Academy, an open learning platform: AIGoPath's "
+        "Exam Hall and the graded exams of TurkishPath, KurdishPath and "
+        "EnglishPath. No account is needed; each browser sends an anonymous "
+        "learner key (X-OS-Learner).\n\n"
         "Answer keys never leave this service for an unanswered question: "
         "grading happens server-side and the correct option is returned only "
         "in the response to a submitted answer."
     ),
     lifespan=lifespan,
-    # Administrators only (pageguard.py), and not served at all in production
-    # unless ALGOPATH_API_DOCS=1.
+    # Not served in production unless ALGOPATH_API_DOCS=1.
     docs_url="/api/docs" if settings.API_DOCS else None,
     redoc_url=None,
     openapi_url="/api/openapi.json" if settings.API_DOCS else None,
 )
 
-app.include_router(auth.router)
-app.include_router(accounts.router)
-app.include_router(commerce.public)
-app.include_router(commerce.router)
-app.include_router(commerceadmin.router)
-app.include_router(academyadmin.router)
-app.include_router(progress.router)
 app.include_router(exam.router)
 app.include_router(exams.router)
-app.include_router(examadmin.router)
-app.include_router(admin.router)
-
-
-# Registered before security_headers, which means Starlette runs it AFTER —
-# middleware is applied in reverse. The practical effect is that a redirect
-# issued by the guard still gets the security headers on its way out.
-app.middleware("http")(page_guard)
 
 
 app.middleware("http")(security_headers)
@@ -174,7 +141,7 @@ async def unexpected_error(request: Request, exc: Exception):
     import secrets
 
     reference = secrets.token_hex(4)
-    # A browser that closes mid-request (a tab shut while progress saves)
+    # A browser that closes mid-request (a tab shut while an answer saves)
     # surfaces from Starlette's middleware as "No response returned". It is
     # not a fault of the server, and must not look like one in the log.
     # Starlette raises it (wrapped in an ExceptionGroup by anyio) when the
@@ -226,8 +193,30 @@ code{background:#13233a;padding:.15rem .4rem;border-radius:.3rem}</style></head>
 </main></body></html>"""
 
 
+# Anything with one of these extensions is a file, not a page: a missing one is
+# a 404, never the application shell.
+ASSET_SUFFIXES = (
+    ".css", ".js", ".mjs", ".map", ".wasm",
+    ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico", ".avif",
+    ".woff", ".woff2", ".ttf", ".otf", ".eot",
+    ".mp3", ".ogg", ".wav", ".m4a", ".webm", ".mp4",
+    ".json", ".txt", ".xml", ".csv", ".pdf", ".webmanifest",
+)
+
+
+def is_page(path: str) -> bool:
+    """A page is an application URL (routed in the browser), not a file.
+
+    `.html` counts as a page: the old AIGoPath addresses (python-basics.html,
+    …) are redirected to their new routes by the web app.
+    """
+    if path == "/" or path.endswith("/") or path.endswith(".html"):
+        return True
+    return not path.lower().endswith(ASSET_SUFFIXES)
+
+
 class SiteFiles(StaticFiles):
-    """dist/ served as a single-page application.
+    """dist/ served as a single-page application, to every visitor.
 
     * A file that exists is served as it is.
     * Any other page URL gets index.html, and the browser routes it.
@@ -237,9 +226,8 @@ class SiteFiles(StaticFiles):
     * /api/* never falls through to the shell.
 
     Caching: Vite's hashed bundles under /assets/ never change, so they are
-    cached for a year — except each site's own chunks and data files, which
-    belong to that site's signed-in learners and are revalidated through the
-    page guard on every use. Everything else (index.html, images) revalidates.
+    cached for a year. Everything else (index.html, data files, images)
+    revalidates.
     """
 
     async def check_config(self) -> None:
@@ -265,11 +253,7 @@ class SiteFiles(StaticFiles):
             response = FileResponse(index, headers={"Cache-Control": "no-cache"})
             return response
 
-        if any(("/" + rel).startswith(prefix) for prefix in PRIVATE_FILES):
-            # A site's own code and data: never kept by shared caches, and
-            # revalidated through the page guard on every use.
-            response.headers["Cache-Control"] = "private, no-cache"
-        elif rel.startswith("assets/"):
+        if rel.startswith("assets/"):
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         else:
             response.headers["Cache-Control"] = "no-cache"

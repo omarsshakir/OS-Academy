@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Lock } from 'lucide-react';
 import { PlatformGlyph } from '@/shared/icons/Logo';
 import type { PlatformId } from '@/shared/platforms';
 
@@ -70,7 +69,6 @@ export function NavItem({
   asideLang,
   badge,
   end,
-  locked,
   onNavigate,
   lang,
 }: {
@@ -82,7 +80,6 @@ export function NavItem({
   asideLang?: string;
   badge?: number;
   end?: boolean;
-  locked?: boolean;
   onNavigate?: () => void;
   lang?: string;
 }) {
@@ -92,13 +89,11 @@ export function NavItem({
       end={end}
       onClick={onNavigate}
       className="os-nav-link"
-      data-locked={locked ? 'true' : undefined}
     >
       {icon && <span className="os-nav-link__icon" aria-hidden>{icon}</span>}
       <span className="os-nav-link__label" lang={lang}>{label}</span>
       {badge !== undefined && badge > 0 && <span className="os-nav-badge">{badge}</span>}
       {meta !== undefined && <span className="os-nav-link__meta">{meta}</span>}
-      {locked && <Lock size={12} className="os-nav-link__meta" aria-label="Locked" />}
       {aside && (
         <span className="os-nav-link__aside hidden xl:block" dir="rtl" lang={asideLang}>
           {aside}

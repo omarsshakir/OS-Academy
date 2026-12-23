@@ -99,7 +99,7 @@ export default function Dashboard() {
           <div className="os-card__head">
             <div>
               <h2 className="os-card__title">Your levels</h2>
-              <p className="os-card__subtitle">Each one opens when three quarters of the one before it is done.</p>
+              <p className="os-card__subtitle">All six are open. Each one builds on the one before it.</p>
             </div>
             <Link to="/english/levels" className="os-btn os-btn--ghost os-btn--sm">
               All levels <ArrowRight size={14} aria-hidden />
@@ -109,19 +109,17 @@ export default function Dashboard() {
             {LEVELS.map((item) => {
               const lessons = lessonsAt(item.id);
               const done = lessons.filter((lesson) => progress.completedLessons.includes(lesson.id)).length;
-              const open = progress.unlocked.includes(item.id);
               return (
                 <Link
                   key={item.id}
                   to={`/english/levels/${item.id}`}
                   className="os-list-item"
-                  style={{ opacity: open ? 1 : 0.55 }}
                 >
                   <span className="ep-level-chip">{item.code}</span>
                   <span className="os-list-item__body">
                     <span className="os-list-item__title block">{item.name}</span>
                     <span className="os-list-item__meta">
-                      {open ? `${done} of ${lessons.length} lessons` : 'Locked until the level before it is done'}
+                      {`${done} of ${lessons.length} lessons`}
                     </span>
                   </span>
                   <span style={{ minWidth: 80 }}>

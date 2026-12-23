@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Link } from '@/TurkishPath/router';
 import {
   AlertTriangle, ArrowLeftRight, ArrowRight, Brain, BookOpen, CheckCircle2, Languages,
-  Clock, Flame, GraduationCap, Hash, Headphones, Layers, LayoutGrid, Lock, Mic, Play,
+  Clock, Flame, GraduationCap, Hash, Headphones, Layers, LayoutGrid, Mic, Play,
   PlayCircle, Plus, Repeat, Target, Trophy, Type, Waypoints,
 } from 'lucide-react';
 import type { LevelId, Lesson } from '@/TurkishPath/types/content';
@@ -10,7 +10,7 @@ import { LEVEL_ORDER } from '@/TurkishPath/types/content';
 import { daysSince, recommend, weakCards, type Recommendation } from '@/TurkishPath/lib/recommend';
 import { cx, percent, todayKey } from '@/TurkishPath/lib/utils';
 import { useContent } from '@/TurkishPath/state/ContentContext';
-import { useProgress, UNLOCK_THRESHOLD } from '@/TurkishPath/state/ProgressContext';
+import { useProgress } from '@/TurkishPath/state/ProgressContext';
 import { useSettings } from '@/TurkishPath/state/SettingsContext';
 import {
   Card, Chip, LinkButton, ProgressBar, ProgressRing, SectionHeading,
@@ -52,7 +52,7 @@ function greeting(hour = new Date().getHours()): string {
 }
 
 export default function Dashboard() {
-  const { lang, teacherMode } = useSettings();
+  const { lang } = useSettings();
   const progress = useProgress();
   const {
     levels, lessonsFor, levelProgress, lessonById, visibleLessons, stats,
@@ -62,11 +62,10 @@ export default function Dashboard() {
   /** The level the student is actually working in: the first not yet finished. */
   const currentLevel = useMemo<LevelId>(() => {
     for (const id of LEVEL_ORDER) {
-      if (!progress.isLevelUnlocked(id, teacherMode)) break;
       if (levelProgress(id) < 100) return id;
     }
     return LEVEL_ORDER[LEVEL_ORDER.length - 1];
-  }, [levelProgress, progress, teacherMode]);
+  }, [levelProgress]);
 
   const currentMeta = levels.find((l) => l.id === currentLevel)!;
   const currentPct = levelProgress(currentLevel);
@@ -554,22 +553,17 @@ export default function Dashboard() {
         />
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {levels.map((level, i) => {
-            const unlocked = progress.isLevelUnlocked(level.id, teacherMode);
+          {levels.map((level) => {
             const pct = levelProgress(level.id);
             const isCurrent = level.id === currentLevel;
-            const prevPct = i > 0 ? levelProgress(levels[i - 1].id) : 100;
             const levelWords = vocabFor(level.id).length;
 
             return (
               <Link
                 key={level.id}
-                to={unlocked ? `/levels/${level.id}` : '#'}
-                onClick={(e) => { if (!unlocked) e.preventDefault(); }}
-                aria-disabled={!unlocked}
+                to={`/levels/${level.id}`}
                 className={cx(
-                  'card relative overflow-hidden p-4 transition',
-                  unlocked ? 'card-hover' : 'cursor-not-allowed opacity-70',
+                  'card card-hover relative overflow-hidden p-4 transition',
                   isCurrent && 'ring-2 ring-brass-400',
                 )}
               >
@@ -585,16 +579,13 @@ export default function Dashboard() {
                       'grid h-11 w-14 place-items-center rounded-lg bg-gradient-to-br font-mono text-sm font-bold text-white',
                       'ring-1 ring-inset ring-white/20',
                       level.gradient,
-                      !unlocked && 'grayscale',
                     )}
                   >
                     {level.code}
                   </span>
-                  {unlocked
-                    ? (pct === 100
-                      ? <CheckCircle2 size={18} className="text-emerald-600 dark:text-emerald-400" />
-                      : <span className="font-mono text-sm font-semibold tabular-nums text-muted">{pct}%</span>)
-                    : <Lock size={15} className="text-muted" />}
+                  {pct === 100
+                    ? <CheckCircle2 size={18} className="text-emerald-600 dark:text-emerald-400" />
+                    : <span className="font-mono text-sm font-semibold tabular-nums text-muted">{pct}%</span>}
                 </div>
 
                 <p className="mt-3.5 font-display font-semibold text-primary">{level.name}</p>
@@ -602,21 +593,13 @@ export default function Dashboard() {
                   <Translated value={level.tagline} size="sm" />
                 </div>
 
-                {unlocked ? (
-                  <>
-                    <ProgressBar
-                      value={pct} className="mt-4" size="sm"
-                      tone={pct === 100 ? 'green' : level.id === 'c1plus' ? 'brass' : 'brand'}
-                    />
-                    <p className="mt-2 t-caption">
-                      {lessonsFor(level.id).length} ders · {levelWords} kelime
-                    </p>
-                  </>
-                ) : (
-                  <p className="mt-4 text-xs font-medium text-muted">
-                    Önceki seviyeyi %{UNLOCK_THRESHOLD} tamamla ({prevPct}%)
-                  </p>
-                )}
+                <ProgressBar
+                  value={pct} className="mt-4" size="sm"
+                  tone={pct === 100 ? 'green' : level.id === 'c1plus' ? 'brass' : 'brand'}
+                />
+                <p className="mt-2 t-caption">
+                  {lessonsFor(level.id).length} ders · {levelWords} kelime
+                </p>
               </Link>
             );
           })}

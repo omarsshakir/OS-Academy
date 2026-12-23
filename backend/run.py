@@ -5,7 +5,7 @@
     python backend/run.py --reload     restart on Python changes
     python backend/run.py --port 9000
 
-Serves the account API and the built web application (dist/, created by
+Serves the examination API and the built web application (dist/, created by
 `npm run build`), so in production this is the only process you need.
 """
 from __future__ import annotations
@@ -43,8 +43,7 @@ def main() -> None:
 
     print(f"  OS Academy   http://{args.host}:{args.port}")
     if settings.API_DOCS:
-        print(f"  API docs     http://{args.host}:{args.port}/api/docs   (administrators)")
-    print(f"  Admin        http://{args.host}:{args.port}/admin")
+        print(f"  API docs     http://{args.host}:{args.port}/api/docs")
     if settings.SERVE_STATIC and not (settings.STATIC_ROOT / "index.html").exists():
         print("\n  The web application is not built yet: run `npm run build` first.")
     print()
@@ -58,8 +57,8 @@ def main() -> None:
         workers=workers,
         log_level="info",
         # Believe X-Forwarded-For only from the reverse proxy in front of us,
-        # and then only the address that proxy added. Every rate limit and
-        # audit entry depends on this being the client's real address.
+        # and then only the address that proxy added. Every per-address rate
+        # limit depends on this being the client's real address.
         proxy_headers=True,
         forwarded_allow_ips=settings.TRUSTED_PROXIES,
         timeout_keep_alive=settings.KEEPALIVE_S,

@@ -77,7 +77,7 @@ export function EmptyState({
 
 /**
  * Shown when a page needs the backend and it does not answer. Every symptom
- * of a stopped server otherwise reads as "my password stopped working".
+ * of a stopped server otherwise reads as a broken lesson or examination.
  */
 export function ServerOfflineState({ onRetry }: { onRetry?: () => void }) {
   return (
@@ -90,7 +90,7 @@ export function ServerOfflineState({ onRetry }: { onRetry?: () => void }) {
           <h1 className="os-state__title">The OS Academy server is not running</h1>
           <div className="os-state__text">
             <p>
-              Your courses and your account need the backend. Start it with{' '}
+              The examinations and the full courses need the backend. Start it with{' '}
               <code>start-os-academy.bat</code> (or <code>npm run dev</code>), then try again.
             </p>
           </div>

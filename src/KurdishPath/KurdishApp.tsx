@@ -1,20 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
-  BookOpen, Brain, ClipboardCheck, Hash, Headphones, Home, Layers, Library, Timer,
-  TrendingUp, Type, Users,
+  BookOpen, Brain, ClipboardCheck, Hash, Headphones, Home, Layers, Timer,
+  TrendingUp, Type,
 } from 'lucide-react';
-import { useSiteAuth } from '@/shared/auth/AuthProvider';
-import { RequireSite } from '@/shared/auth/RequireSite';
-import SiteAccountsPage from '@/shared/accounts/SiteAccountsPage';
 import ExamsPage from '@/shared/exams/ExamsPage';
 import ExamSitting from '@/shared/exams/ExamSitting';
-import ExamBankPage from '@/shared/exams/ExamBankPage';
 import { PlatformLayout } from '@/shared/layout/PlatformLayout';
 import { NavGroup, NavItem, PlatformIdentity } from '@/shared/layout/SidebarNav';
 import { LegacyPage, type LegacyRender } from '@/shared/legacy/LegacyPage';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
-import { PROGRESS_APPLIED_EVENT } from '@/shared/progress/sync';
 import { kurdishSummary } from '@/shared/progress/summaries';
 import { useStorageVersion } from '@/shared/progress/useStorageVersion';
 import {
@@ -40,9 +35,8 @@ import './legacy/styles/pages/numbers.css';
 import './legacy/styles/defaults.scoped.css';
 
 /**
- * KurdishPath inside OS Academy, mounted at /kurdish. Its pages open only for
- * an account enrolled in the Kurdish course (the server checks every page
- * and file); signing in is at /kurdish/login or /login.
+ * KurdishPath inside OS Academy, mounted at /kurdish. Every page is open to
+ * every visitor; progress stays in this browser.
  *
  * Every page is KurdishPath's own renderer, unchanged: the React layer only
  * replaces its hash router and navbar with OS Academy routes and the shared
@@ -75,7 +69,6 @@ function KurdishPage({ page, title }: { page: LegacyRender; title: string }) {
 }
 
 function KurdishSidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const { isAdmin } = useSiteAuth('kurdish');
   const version = useStorageVersion((key) => key?.startsWith('skk:v1:') ?? false);
   const [percent, setPercent] = useState(() => kurdishSummary().percent);
   useEffect(() => {
@@ -115,12 +108,6 @@ function KurdishSidebar({ onNavigate }: { onNavigate?: () => void }) {
           onNavigate={onNavigate}
         />
       </NavGroup>
-      {isAdmin && (
-        <NavGroup title="الإدارة">
-          <NavItem to="/kurdish/accounts" icon={<Users size={17} />} label="الحسابات" onNavigate={onNavigate} />
-          <NavItem to="/kurdish/exam-bank" icon={<Library size={17} />} label="بنوك الأسئلة" onNavigate={onNavigate} />
-        </NavGroup>
-      )}
     </>
   );
 }
@@ -133,12 +120,9 @@ function KurdishLayout() {
 
   const first = location.pathname.replace(/^\/kurdish\/?/, '').split('/')[0];
   const section = SECTIONS.has(first) ? first : undefined;
-  // The accounts page is an academy screen, not a KurdishPath page: KurdishPath's
-  // element styles must not reach its forms and tables.
-  // Shared academy screens do not take KurdishPath's element styling.
-  const academyScreen = first === 'accounts' || first === 'exams' || first === 'exam-bank';
-  // Of those, the ones whose text is English and must be read left to right.
-  const englishScreen = first === 'accounts' || first === 'exam-bank';
+  // The examinations are a shared academy screen, not a KurdishPath page:
+  // KurdishPath's element styles must not reach them.
+  const academyScreen = first === 'exams';
 
   // KurdishPath's old hash URLs (#/alphabet/be) still resolve.
   useEffect(() => {
@@ -161,17 +145,9 @@ function KurdishLayout() {
       lang="ar"
       visitTitle="KurdishPath"
       contentClassName={academyScreen ? 'os-academy-screen' : 'ku-scope'}
-      // The accounts console is a shared academy screen written in English.
-      // Left in KurdishPath's rtl frame its sentences are reordered by the
-      // bidi algorithm ("questions in the bank 300", a full stop leading the
-      // line), so that one box is marked ltr/en while the chrome stays rtl.
-      //
-      // The examinations are NOT in that group: their interface and their
-      // questions are both Arabic, so they keep the site's own direction and
-      // set it themselves.
-      contentAttributes={englishScreen
-        ? { 'data-section': section, dir: 'ltr', lang: 'en' }
-        : { 'data-section': section }}
+      // The examinations' interface and questions are both Arabic, so they
+      // keep the site's own direction and set it themselves.
+      contentAttributes={{ 'data-section': section }}
       sidebar={(close) => <KurdishSidebar onNavigate={close} />}
     >
       <Outlet />
@@ -184,7 +160,7 @@ function KurdishLayout() {
 function KurdishNotFound() {
   useDocumentTitle('الصفحة غير موجودة · Kurdish');
   return (
-    <div className="page">
+    <div className="page" data-not-found>
       <div className="empty-state">
         <h2>الصفحة غير موجودة</h2>
         <p style={{ marginTop: 'var(--space-4)' }}>
@@ -196,22 +172,8 @@ function KurdishNotFound() {
 }
 
 export default function KurdishApp() {
-  const [epoch, setEpoch] = useState(0);
-
-  // When the account sync replaces Kurdish progress, re-render the pages so
-  // favourites and exercise results reflect it.
-  useEffect(() => {
-    const onApplied = (event: Event) => {
-      if ((event as CustomEvent<{ platform: string }>).detail.platform === 'kurdish') {
-        setEpoch((value) => value + 1);
-      }
-    };
-    window.addEventListener(PROGRESS_APPLIED_EVENT, onApplied);
-    return () => window.removeEventListener(PROGRESS_APPLIED_EVENT, onApplied);
-  }, []);
-
   return (
-    <Routes key={epoch}>
+    <Routes>
       <Route element={<KurdishLayout />}>
         <Route index element={<KurdishPage page={PAGES.home} title="KurdishPath" />} />
         <Route path="dashboard" element={<Navigate to="/kurdish/progress" replace />} />
@@ -228,14 +190,6 @@ export default function KurdishApp() {
         <Route path="numbers/:topicId" element={<KurdishPage page={PAGES.numbersTopic} title="الأرقام · Kurdish" />} />
         <Route path="exams" element={<ExamsPage site="kurdish" />} />
         <Route path="exams/:attemptId" element={<ExamSitting site="kurdish" />} />
-        <Route
-          path="accounts"
-          element={<RequireSite site="kurdish" admin><SiteAccountsPage site="kurdish" /></RequireSite>}
-        />
-        <Route
-          path="exam-bank"
-          element={<RequireSite site="kurdish" admin><ExamBankPage site="kurdish" /></RequireSite>}
-        />
         <Route path="*" element={<KurdishNotFound />} />
       </Route>
     </Routes>

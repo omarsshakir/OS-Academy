@@ -48,15 +48,11 @@ const loadTrack = (id) => (levelCache[id] ??= LEVEL_FILES[id]().then((m) => m.de
 /**
  * The lesson data a track page needs, and an index of everything else.
  *
- * The engine reads every track for three things -- the total lesson count,
- * the count per track, and unlock reconciliation -- and none of them looks
- * at a lesson's content. The curriculum tracks are loaded in full, because
- * reconciling a count saved before a track gained ordered lessons needs to
- * know which of its lessons are the original ones. A concept library needs
- * neither: nothing in it is ever locked, so only its ids in order matter,
- * and those are already in the generated catalogue. So a library's 90-200 kB
- * of examples is fetched when that library is the page being read, and not
- * before.
+ * The engine reads every track for the total lesson count and the count per
+ * track, and neither looks at a lesson's content. The curriculum tracks are
+ * loaded in full, as they always were. A concept library's ids in order are
+ * already in the generated catalogue, so its 90-200 kB of examples is fetched
+ * when that library is the page being read, and not before.
  *
  *   levels  the loaded tracks, keyed by category, for rendering
  *   index   every lesson in the platform as it is read by

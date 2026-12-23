@@ -42,7 +42,7 @@ from .models import ExamAttempt, ExamQuestion, ExamResponse, utcnow
 
 # Question flavours the engine understands. Every one is a single-answer
 # multiple choice at the transport level — that is what lets one runner render
-# the whole bank — but the flavour drives the wording and the admin filters.
+# the whole bank — but the flavour drives the wording and the bank reports.
 KINDS = (
     "meaning",          # word -> meaning
     "reverse",          # meaning -> word

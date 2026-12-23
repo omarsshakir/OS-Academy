@@ -1,5 +1,5 @@
 import { syntaxHighlightPython } from "./python-highlight.js";
-import { byLessonOrder, inLessonOrder, isClarityTrack, reconcileUnlocks, unlockFrontiers } from "../data/lesson-order.js";
+import { byLessonOrder, inLessonOrder, reconcileUnlocks, unlockFrontiers } from "../data/lesson-order.js";
 
 /* =========================================================
    AIGoPath — lesson engine for the curriculum tracks and the
@@ -45,7 +45,7 @@ const LEVEL_CATEGORIES = {
   CONCEPT_FUSION: "concept-fusion",
   CONCEPT_CLARITY: "concept-clarity",
   // Concept Clarity for the other technical courses. Same mode: each
-  // level is one self-contained idea, and none of them is ever locked.
+  // level is one self-contained idea.
   AI_CLARITY: "ai-clarity",
   SECURITY_CLARITY: "security-clarity",
   DATA_CLARITY: "data-clarity",
@@ -337,8 +337,8 @@ function dedentCode(code) {
         ...(data.unlockedByCategory || {})
 
       };
-      // Lessons added to a track must not close lessons a learner had open,
-      // and must open for learners who had finished the track.
+      // Every lesson of every track is open, whatever an older save says
+      // (the saved counts are kept only in the format older saves used).
       state.unlockedByCategory = reconcileUnlocks(
         levelIndex, state.unlockedByCategory, data.unlockedFrontier || {}, state.completedLessons
       );
@@ -755,33 +755,11 @@ function setupCategoryScrollButtons() {
      6. Level Card Interaction
      ========================= */
 
+// Every lesson is open to every visitor. The order of a track is the
+// recommended path through it, not a gate, so this only checks that the
+// lesson exists.
 function isLevelUnlocked(levelId) {
-  const level = getLevelById(levelId);
-
-  if (!level) return false;
-
-  const categoryLevels = levelData
-    .filter((item) => item.category === level.category)
-    .sort(byLessonOrder);
-
-  const positionInCategory =
-    categoryLevels.findIndex((item) => item.id === levelId) + 1;
-
-  if (positionInCategory <= 0) return false;
-
-  // Concept Clarity is a concept library: every concept stands on its own, so
-  // none of them is ever locked behind the ones numbered before it.
-  if (isClarityTrack(level.category)) return true;
-
-  // Always unlock the first lesson in every category
-  if (positionInCategory === 1) return true;
-
-  const unlockedCount = Math.max(
-    1,
-    Number(state.unlockedByCategory[level.category] || 1)
-  );
-
-  return positionInCategory <= unlockedCount;
+  return Boolean(getLevelById(levelId));
 }
 
 function updateLevelCardStyles() {
@@ -790,25 +768,19 @@ function updateLevelCardStyles() {
     const levelId = Number(button?.dataset.level || 0);
 
     const isActive = levelId === state.currentLevelId;
-    const isUnlocked = isLevelUnlocked(levelId);
     const isComplete = state.completedLessons.has(levelId);
 
     card.dataset.active = isActive ? "true" : "false";
-    card.dataset.locked = isUnlocked ? "false" : "true";
 
     card.classList.toggle("is-active", isActive);
-    card.classList.toggle("is-locked", !isUnlocked);
     card.classList.toggle("is-complete", isComplete);
 
-    card.style.cursor = isUnlocked ? "pointer" : "not-allowed";
+    card.style.cursor = "pointer";
 
     if (button) {
-      button.disabled = !isUnlocked;
-      button.textContent = isUnlocked ? "Open Lesson" : "Locked";
-      button.setAttribute(
-        "aria-disabled",
-        isUnlocked ? "false" : "true"
-      );
+      button.disabled = false;
+      button.textContent = "Open Lesson";
+      button.setAttribute("aria-disabled", "false");
     }
 
     const badge = card.querySelector(".level-badge");
@@ -826,9 +798,7 @@ function updateLevelCardStyles() {
             (item) => item.id === level.id
           ) + 1;
 
-        badge.textContent = isUnlocked
-          ? `Level ${displayLevel}`
-          : `Level ${displayLevel} • Locked`;
+        badge.textContent = `Level ${displayLevel}`;
       }
     }
   });
@@ -840,13 +810,7 @@ function updateLevelCardStyles() {
       const levelId = Number(button?.dataset.level || 0);
 
       const openLevel = () => {
-        if (!isLevelUnlocked(levelId)) {
-          showToast(
-            `Complete the previous lesson in this category to unlock ${getLevelById(levelId)?.title || "this level"}.`,
-            "warning"
-          );
-          return;
-        }
+        if (!isLevelUnlocked(levelId)) return;
 
         state.currentLevelId = levelId;
         state.currentStepIndex = 0;
@@ -870,15 +834,6 @@ function updateLevelCardStyles() {
 
       button?.addEventListener("click", (event) => {
         event.preventDefault();
-
-        if (!isLevelUnlocked(levelId)) {
-          showToast(
-            `Complete the previous lesson in this category to unlock ${getLevelById(levelId)?.title || "this level"}.`,
-            "warning"
-          );
-          return;
-        }
-
         openLevel();
       });
     });
@@ -1161,7 +1116,7 @@ function updateLevelCardStyles() {
 
     if (state.completedLessons.size > beforeSize) {
       showToast(
-        `${level.title} completed. Next lesson in this category unlocked.`,
+        `${level.title} completed. The next lesson in this track is ready when you are.`,
         "success"
       );
     }
@@ -1171,10 +1126,7 @@ function updateLevelCardStyles() {
     const xp = calculateXP();
     state.earnedBadges = getEarnedBadges();
 
-    const totalUnlockedLevels = Object.values(state.unlockedByCategory).reduce(
-      (total, value) => total + Number(value || 0),
-      0
-    );
+    const trackCount = new Set(levelIndex.map((item) => item.category)).size;
 
     const maxXP = levelIndex.length * 180;
     if (dom.progressFill) {
@@ -1188,19 +1140,19 @@ function updateLevelCardStyles() {
 
     if (dom.statBoxes.length >= 4) {
       dom.statBoxes[0].querySelector(".stat-number").textContent = String(levelIndex.length);
-      dom.statBoxes[1].querySelector(".stat-number").textContent = String(totalUnlockedLevels);
+      dom.statBoxes[1].querySelector(".stat-number").textContent = String(trackCount);
       dom.statBoxes[2].querySelector(".stat-number").textContent = String(levelIndex.length - state.completedLessons.size);
       dom.statBoxes[3].querySelector(".stat-number").textContent = String(state.completedLessons.size);
 
       dom.statBoxes[0].querySelector(".stat-label").textContent = "Total Levels";
-      dom.statBoxes[1].querySelector(".stat-label").textContent = "Unlocked";
+      dom.statBoxes[1].querySelector(".stat-label").textContent = "Tracks";
       dom.statBoxes[2].querySelector(".stat-label").textContent = "Remaining";
       dom.statBoxes[3].querySelector(".stat-label").textContent = "Completed";
     }
 
     if (dom.unlockText) {
       dom.unlockText.innerHTML =
-        `You have unlocked <strong>${totalUnlockedLevels}</strong> lessons across all categories. Each category now progresses independently.`;
+        `All <strong>${levelIndex.length}</strong> lessons are open. Progress is saved in this browser only, so another browser or device starts fresh.`;
     }
 
     renderBadges();
@@ -1593,14 +1545,6 @@ function updateLevelCardStyles() {
       return;
     }
 
-    if (!isLevelUnlocked(nextLevel.id)) {
-      showToast(
-        "Complete the current lesson first to unlock the next lesson in this category.",
-        "warning"
-      );
-      return;
-    }
-
     state.currentLevelId = nextLevel.id;
     state.currentStepIndex = 0;
     state.runCompleted = false;
@@ -1873,7 +1817,7 @@ async function copyCurrentLessonCode() {
     updateLevelCardStyles();
     updateProgressUI();
 
-    // Final safety: ensure current level is actually unlocked
+    // Final safety: ensure the current level exists
     if (!isLevelUnlocked(state.currentLevelId)) {
       const pool = pageCategory
         ? levelData.filter(l => l.category === pageCategory)

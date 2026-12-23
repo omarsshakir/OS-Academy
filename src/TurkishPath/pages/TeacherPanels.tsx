@@ -1,22 +1,20 @@
 import { useMemo, useState } from 'react';
 import { Link } from '@/TurkishPath/router';
 import {
-  AlertTriangle, BookPlus, CheckCircle2, Info, Lock, Mic, RefreshCw,
-  Unlock, Volume2,
+  AlertTriangle, BookPlus, CheckCircle2, Info, Mic, RefreshCw, Volume2,
 } from 'lucide-react';
 import { audio } from '@/TurkishPath/lib/audio';
 import { cx, percent } from '@/TurkishPath/lib/adminUtils';
 import { validateContent, type ValidationIssue } from '@/TurkishPath/lib/contentValidation';
 import { useContent } from '@/TurkishPath/state/ContentContext';
-import { useProgress } from '@/TurkishPath/state/ProgressContext';
 import {
   Button, Card, Chip, EmptyState, LevelBadge, ProgressBar, StatTile,
 } from '@/TurkishPath/components/ui/Primitives';
 
 /**
- * The three teacher panels added in phase 2.
+ * Two of the teacher panels.
  *
- * They live outside `Admin.tsx` purely for file size — the tab shell there
+ * They live outside `Teacher.tsx` purely for file size — the tab shell there
  * imports and renders them, and they read from exactly the same contexts as
  * every other panel.
  */
@@ -304,92 +302,6 @@ export function AudioCoverage() {
           </div>
         </Card>
       )}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Level management                                                     */
-/* ------------------------------------------------------------------ */
-
-export function LevelManager() {
-  const { levels, levelTotals, levelProgress, lessonsFor } = useContent();
-  const progress = useProgress();
-
-  return (
-    <div className="space-y-5">
-      <Card className="border-2 border-brand-200 bg-brand-50/50 p-4 dark:border-brand-900 dark:bg-brand-950/25">
-        <p className="flex items-start gap-2 text-sm text-ink-700 dark:text-ink-200">
-          <Info size={16} className="mt-0.5 shrink-0 text-brand-600" />
-          <span>
-            Kilitler yalnızca <strong>bu cihazdaki</strong> öğrenciyi etkiler. Öğretmen modu
-            açıkken sen zaten tüm seviyeleri görebilirsin; buradaki düğmeler öğrencinin
-            gördüğü kilit durumunu değiştirir.
-          </span>
-        </p>
-      </Card>
-
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[40rem] text-sm">
-            <thead>
-              <tr className="border-b border-ink-200 bg-ink-50 text-left dark:border-ink-700 dark:bg-ink-950/60">
-                <th className="px-4 py-2.5 text-xs font-bold uppercase text-ink-400">Seviye</th>
-                <th className="px-4 py-2.5 text-xs font-bold uppercase text-ink-400">Ders</th>
-                <th className="px-4 py-2.5 text-xs font-bold uppercase text-ink-400">Yayında</th>
-                <th className="px-4 py-2.5 text-xs font-bold uppercase text-ink-400">İlerleme</th>
-                <th className="px-4 py-2.5 text-xs font-bold uppercase text-ink-400">Durum</th>
-                <th className="px-4 py-2.5" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-ink-100 dark:divide-ink-800">
-              {levels.map((level) => {
-                const totals = levelTotals(level.id);
-                const all = lessonsFor(level.id);
-                const published = all.filter((l) => l.published !== false).length;
-                const unlocked = progress.isLevelUnlocked(level.id);
-                return (
-                  <tr key={level.id}>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <LevelBadge level={level.id} />
-                        <span className="font-display text-sm font-semibold text-ink-900 dark:text-white">
-                          {level.name}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 font-mono tabular-nums">{totals.lessons}</td>
-                    <td className="px-4 py-3 font-mono tabular-nums">
-                      {published}/{all.length}
-                    </td>
-                    <td className="px-4 py-3">
-                      <ProgressBar value={levelProgress(level.id)} size="sm" className="w-24" />
-                    </td>
-                    <td className="px-4 py-3">
-                      {unlocked
-                        ? <Chip tone="green">Açık</Chip>
-                        : <Chip tone="neutral" icon={<Lock size={11} />}>Kilitli</Chip>}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        icon={unlocked ? <Lock size={13} /> : <Unlock size={13} />}
-                        disabled={level.id === 'a1'}
-                        onClick={() => (unlocked
-                          ? progress.lockLevel(level.id)
-                          : progress.unlockLevel(level.id))}
-                      >
-                        {unlocked ? 'Kilitle' : 'Aç'}
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </Card>
     </div>
   );
 }

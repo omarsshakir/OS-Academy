@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Link } from '@/TurkishPath/router';
 import {
-  BookPlus, Download, Eye, EyeOff, FilePlus2, GraduationCap, Layers, Lock,
-  Plus, ShieldCheck, Trash2, Unlock, Upload, Users, Volume2,
+  BookPlus, Download, Eye, EyeOff, FilePlus2, GraduationCap, Layers,
+  Plus, ShieldCheck, Trash2, Upload, Users, Volume2,
 } from 'lucide-react';
 import type {
   Bilingual, Exercise, LessonBlock, LessonKind, LevelId, PartOfSpeech, VocabItem,
 } from '@/TurkishPath/types/content';
 import { LEVEL_ORDER } from '@/TurkishPath/types/content';
 import { cx, percent, slugify } from '@/TurkishPath/lib/adminUtils';
-import { AudioCoverage, LevelManager, ValidationPanel } from './AdminPanels';
+import { AudioCoverage, ValidationPanel } from './TeacherPanels';
 import { useContent } from '@/TurkishPath/state/ContentContext';
 import { useProgress } from '@/TurkishPath/state/ProgressContext';
 import { useSettings } from '@/TurkishPath/state/SettingsContext';
@@ -18,14 +18,16 @@ import {
 } from '@/TurkishPath/components/ui/Primitives';
 
 type Tab = 'overview' | 'lessons' | 'new-lesson' | 'vocabulary' | 'validate'
-  | 'audio' | 'levels' | 'students' | 'data';
+  | 'audio' | 'students' | 'data';
 
 /**
- * Teacher area. Everything authored here lands in localStorage through
- * ContentContext and is merged with the shipped curriculum, so a lesson the
- * teacher writes behaves exactly like a built-in one.
+ * Teacher tools. Everything authored here lands in this browser's
+ * localStorage through ContentContext and is merged with the shipped
+ * curriculum, so a lesson the teacher writes behaves exactly like a built-in
+ * one. Nothing here reaches a server, and nothing here controls access:
+ * every level is open to everyone.
  */
-export default function Admin() {
+export default function Teacher() {
   const { teacherMode } = useSettings();
   const [tab, setTab] = useState<Tab>('overview');
 
@@ -34,9 +36,9 @@ export default function Admin() {
       <div className="mx-auto max-w-xl">
         <EmptyState
           headingLevel={1}
-          icon={<Lock size={22} />}
-          title="Öğretmen modu kapalı"
-          description="Bu bölüme erişmek için Ayarlar sayfasından öğretmen modunu etkinleştir."
+          icon={<GraduationCap size={22} />}
+          title="Öğretmen araçları kapalı"
+          description="Öğretmen araçlarını Ayarlar sayfasından açabilirsin. Yalnızca bu tarayıcıda çalışırlar; hiçbir ders ya da seviye kilitlenmez."
           action={<Link to="/settings" className="btn-primary">Ayarlara git</Link>}
         />
       </div>
@@ -50,7 +52,6 @@ export default function Admin() {
     { id: 'vocabulary', label: 'Kelime ekle', icon: <Plus size={15} /> },
     { id: 'validate', label: 'İçerik denetimi', icon: <ShieldCheck size={15} /> },
     { id: 'audio', label: 'Ses kapsamı', icon: <Volume2 size={15} /> },
-    { id: 'levels', label: 'Seviye yönetimi', icon: <Unlock size={15} /> },
     { id: 'students', label: 'Öğrenci ilerlemesi', icon: <Users size={15} /> },
     { id: 'data', label: 'Yedekleme', icon: <Download size={15} /> },
   ];
@@ -60,8 +61,8 @@ export default function Admin() {
       <PageHeader
         eyebrow="Öğretmen"
         icon={<GraduationCap size={14} />}
-        title="Yönetim Paneli"
-        description="Ders ekle, yayından kaldır, kelime tanımla ve öğrenci ilerlemesini izle. Tüm değişiklikler bu tarayıcıda saklanır ve JSON olarak dışa aktarılabilir."
+        title="Öğretmen Araçları"
+        description="Ders ekle, yayından kaldır, kelime tanımla ve bu tarayıcıdaki ilerlemeyi izle. Tüm değişiklikler yalnızca bu tarayıcıda saklanır ve JSON olarak dışa aktarılabilir."
       />
 
       <div className="mb-6 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -89,7 +90,6 @@ export default function Admin() {
       {tab === 'vocabulary' && <VocabManager />}
       {tab === 'validate' && <ValidationPanel />}
       {tab === 'audio' && <AudioCoverage />}
-      {tab === 'levels' && <LevelManager />}
       {tab === 'students' && <StudentProgress />}
       {tab === 'data' && <DataManager />}
     </div>
@@ -691,8 +691,7 @@ function StudentProgress() {
         </h2>
         <p className="mb-4 text-sm text-ink-500">
           Sınıf genelinde takip için her öğrenci kendi cihazından “Yedekleme” sekmesindeki
-          JSON'u sana gönderebilir. Hesabıyla giriş yapan öğrencilerin ilerlemesi ayrıca
-          sunucuya kaydedilir; hesapları “Hesap Yönetimi” sayfasından yönetebilirsin.
+          JSON'u sana gönderebilir. İlerleme hiçbir sunucuya gönderilmez.
         </p>
 
         <div className="grid gap-4 sm:grid-cols-4">
@@ -731,7 +730,6 @@ function StudentProgress() {
               .filter((l) => progress.completedLessons.includes(l.id)).length;
             const learned = vocabFor(level.id)
               .filter((w) => progress.learnedWords.includes(w.id)).length;
-            const unlocked = progress.isLevelUnlocked(level.id);
 
             return (
               <div key={level.id} className="flex flex-wrap items-center gap-3">
@@ -742,16 +740,6 @@ function StudentProgress() {
                     {done}/{totals.lessons} ders · {learned}/{totals.words} kelime
                   </p>
                 </div>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  icon={unlocked ? <Lock size={13} /> : <Unlock size={13} />}
-                  onClick={() => (unlocked
-                    ? progress.lockLevel(level.id)
-                    : progress.unlockLevel(level.id))}
-                >
-                  {unlocked ? 'Kilitle' : 'Aç'}
-                </Button>
               </div>
             );
           })}

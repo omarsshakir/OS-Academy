@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
-import { ArrowRight, Check, CircleDot, Lock } from 'lucide-react';
+import { ArrowRight, Check, CircleDot } from 'lucide-react';
 import { LEVELS, LEVEL_BY_ID, grammarAt, lessonsAt, wordsAt, type LevelId } from '@/EnglishPath/content';
 import { useEnglish } from '@/EnglishPath/state/ProgressContext';
 import { percent } from '@/shared/utilities/format';
@@ -15,8 +15,8 @@ export default function Levels() {
           <p className="os-eyebrow">The course</p>
           <h1 className="os-page-title">A1 to C1+</h1>
           <p className="os-page-desc">
-            Six levels, each one built on the last. A level opens when three quarters of the level
-            before it is finished — the order is the point, not a restriction.
+            Six levels, each one built on the last. Every level is open: going in order works best,
+            and you can start wherever suits you.
           </p>
         </div>
       </header>
@@ -25,22 +25,17 @@ export default function Levels() {
         {LEVELS.map((level) => {
           const lessons = lessonsAt(level.id);
           const done = lessons.filter((lesson) => progress.completedLessons.includes(lesson.id)).length;
-          const open = progress.unlocked.includes(level.id);
           return (
             <Link
               key={level.id}
               to={`/english/levels/${level.id}`}
               className="ep-level-card"
-              data-locked={open ? undefined : 'true'}
-              aria-disabled={open ? undefined : true}
             >
               <div className="flex items-start justify-between gap-3">
                 <span className="ep-level-card__code">{level.code}</span>
-                {open
-                  ? done === lessons.length && lessons.length > 0
-                    ? <Check size={18} aria-hidden style={{ color: '#34d399' }} />
-                    : <CircleDot size={18} aria-hidden style={{ color: 'var(--platform-accent)' }} />
-                  : <Lock size={16} aria-hidden />}
+                {done === lessons.length && lessons.length > 0
+                  ? <Check size={18} aria-hidden style={{ color: '#34d399' }} />
+                  : <CircleDot size={18} aria-hidden style={{ color: 'var(--platform-accent)' }} />}
               </div>
               <div>
                 <h2 className="os-card__title">{level.name}</h2>
@@ -82,7 +77,6 @@ export function LevelDetail() {
   const lessons = lessonsAt(level.id);
   const done = lessons.filter((lesson) => progress.completedLessons.includes(lesson.id)).length;
   const topics = grammarAt(level.id);
-  const open = progress.unlocked.includes(level.id);
   const next = lessons.find((lesson) => !progress.completedLessons.includes(lesson.id));
 
   return (
@@ -98,17 +92,11 @@ export function LevelDetail() {
         </div>
         <p className="os-page-desc mt-3" style={{ maxWidth: '46rem' }}>{level.promise}</p>
         <p className="os-hint mt-1">Typically {level.hours} of study.</p>
-        {open && next && (
+        {next && (
           <Link to={`/english/lesson/${next.id}`} className="os-btn os-btn--platform mt-4">
             {done === 0 ? 'Start this level' : 'Continue'}
             <ArrowRight size={16} aria-hidden />
           </Link>
-        )}
-        {!open && (
-          <p className="os-alert os-alert--warning mt-4">
-            <Lock size={16} aria-hidden />
-            Finish three quarters of the level before this one to open it.
-          </p>
         )}
       </header>
 

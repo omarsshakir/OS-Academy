@@ -1,58 +1,56 @@
 # OS Academy
 
-A private teaching platform. One administrator — the teacher — creates each student's account,
-assigns the courses that student will study, and can withdraw a course or close an account at any
-time. Students sign in, study their lessons, sit examinations and track their progress.
+An open learning platform. Every course, module, lesson, exercise, level and examination is open
+to everyone who visits — there is **no account, no sign-in, no enrolment and no administrator**.
+A visitor opens a course and starts learning.
 
-There is **no public registration**: nobody can create an account, and the registration endpoint
-does not exist rather than being switched off. There is no payment system, no checkout and no
-pricing — access is a decision the teacher makes.
-
-Four courses are served by one application: **AIGoPath** (programming, AI and cybersecurity),
-**TurkishPath**, **EnglishPath** and **KurdishPath** (Sorani) — a React web app, a FastAPI server
-that owns accounts, progress and examinations, a relational database, and a small background
-worker that sends email.
+Four learning areas are served by one application: **Technology** (Python, AI, cybersecurity, data
+analysis, application and interface development), **Turkish**, **English** and **Kurdish**
+(Sorani), with explanations in English, Arabic and Kurdish. It is a React web app and a small
+FastAPI server whose one job is the examinations: it draws each paper, times it and grades it, so
+the answer keys never leave the server.
 
 Licensed under the [MIT License](LICENSE).
 
-**Contents** — [Architecture](#architecture) · [Requirements](#requirements) ·
-[Quick start](#quick-start) · [Configuration](#configuration) · [Email](#email) ·
-[Student accounts](#student-accounts) · [Course access](#course-access) ·
-[Examinations](#examinations) · [Testing](#testing) · [Deployment](#deployment) ·
+**Contents** — [How it works](#how-it-works) · [Requirements](#requirements) ·
+[Quick start](#quick-start) · [Configuration](#configuration) · [Examinations](#examinations) ·
+[Progress](#progress-is-kept-in-the-browser) · [Testing](#testing) · [Deployment](#deployment) ·
 [The GitHub Pages showcase](#the-github-pages-showcase) · [Operations](#operations) ·
-[Data you hold](#data-you-hold) · [Contributing](#contributing)
+[Data the server holds](#data-the-server-holds) · [What was removed](#what-was-removed) ·
+[Contributing](#contributing)
 
 ---
 
-## Architecture
+## How it works
 
 ```
-                         browser (React 18 + TypeScript + Vite)
-                                        |
-                                    HTTP/JSON
-                                        |
-                         FastAPI  (backend/app)
-            ┌───────────────────────────┼───────────────────────────┐
-         accounts                  examinations                  content
-     auth, enrollments,         papers, answers,            courses, lessons,
-     audit log                  marking, timing             question banks
-                                        |
-                              SQLAlchemy 2 + Alembic
-                                        |
-                    PostgreSQL (production)  ·  SQLite (development)
-                                        |
-                          background worker (backend/worker.py)
-                                     sends email
+                 browser (React 18 + TypeScript + Vite)
+                 lessons, exercises, progress (localStorage)
+                                  |
+                       HTTP/JSON, only for examinations
+                                  |
+                       FastAPI  (backend/app)
+              Exam Hall papers · language examinations
+           drawing · timing · marking · answer keys (server only)
+                                  |
+                        SQLAlchemy 2 + Alembic
+                                  |
+               PostgreSQL (production)  ·  SQLite (development)
 ```
+
+- **Lessons need no server call.** Every course's content is part of the web app, and a learner's
+  progress is written to their own browser's storage.
+- **Examinations do.** A paper's questions go to the browser without their answers. An answer is
+  marked on the server, and the correct answer and its explanation come back only once the
+  question is answered (Exam Hall) or the paper is submitted (language examinations).
+- **Each browser is anonymous.** To keep one person's papers apart from another's, the browser
+  makes a random key the first time it sits an examination and sends it with each examination
+  request (`X-OS-Learner`). It is not linked to a person or device, and the server stores only its
+  SHA-256 hash. There are no cookies and no sessions.
 
 Two Cloudflare Workers sit outside the application: an AI tutor relay and a Kurdish speech relay.
 The site calls them by URL. Their source is not in this repository; it is kept and deployed
-separately, with `wrangler deploy`.
-
-**How access works.** Signing in proves who you are. Which courses you may open is an enrollment
-(`course_enrollments`) — one row per course, created when the teacher assigns it. Every page,
-asset and API call checks it server-side; the interface's own checks only decide what to draw.
-Administrators open everything, from their role.
+separately.
 
 ## Requirements
 
@@ -62,8 +60,7 @@ Administrators open everything, from their role.
 | Node.js | 22.12+ (24 LTS recommended) | same, to build the frontend |
 | Database | SQLite, by default — nothing to install | PostgreSQL 14+ with `pg_dump`/`pg_restore`/`psql` |
 | Web server | not needed (Vite dev server) | any reverse proxy; an nginx example is in `deploy/` |
-| TLS | not needed | required — the app refuses insecure cookies in production |
-| SMTP | not needed (email is written to `backend/outbox/`) | an SMTP account, so students can be sent their setup links |
+| TLS | not needed | recommended; a public address, when set, must be `https://` |
 | Chrome | only for the browser test suites | — |
 
 **Two content files are not in this repository**, because they hold answer keys:
@@ -79,237 +76,177 @@ Administrators open everything, from their role.
 git clone https://github.com/omarsshakir/OS-Academy.git
 cd OS-Academy
 
-# 1. Python dependencies
+# 1. Dependencies
 python -m venv .venv
 . .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r backend/requirements.txt
-
-# 2. Configuration — copy the example and set SECRET_KEY
-cp .env.example backend/.env
-python -c "import secrets; print(secrets.token_urlsafe(48))"   # paste into SECRET_KEY
-
-# 3. Database (SQLite by default) and the language banks
-python backend/manage.py migrate
 npm install
+
+# 2. Database (SQLite by default) and the language examination banks
+python backend/manage.py migrate
 npm run exams:generate
+python backend/seed_exams.py
 
-# 4. Yourself: the first administrator
-python backend/manage.py create-user --email you@example.com --role admin --name 'Your Name'
-# it asks for the password twice, at a hidden prompt
-
-# 5. Run it
+# 3. Run it
 npm run dev                   # frontend and backend together
 ```
 
-Then open the address Vite prints and sign in as the administrator you just created. Your students
-come next: see [Student accounts](#student-accounts).
+Open the address Vite prints. Nothing needs to be configured, and there is nobody to sign in as.
 
 ## Configuration
 
-Every setting is an environment variable, read from `backend/.env` in development. `.env.example`
-lists all of them with placeholder values and nothing real. Nothing in this repository hard-codes a
-domain, a server address or a credential.
+Every setting is an environment variable, read from `backend/.env` in development
+(`cp .env.example backend/.env`). `.env.example` lists all of them with placeholder values and
+nothing real. Nothing in this repository hard-codes a domain, a server address or a credential.
 
-The ones you cannot skip:
+In production, the ones that matter:
 
 | Variable | What it is |
 |---|---|
-| `SECRET_KEY` | Signs sessions. At least 32 characters, generated randomly. Production refuses to start with a placeholder or a short one. |
-| `DATABASE_URL` | Defaults to a local SQLite file. Point it at PostgreSQL for production. |
-| `ALGOPATH_PUBLIC_URL` | Your site's own `https://` address. Used in the links inside email, and in the Workers' allow-list. |
-| `ALGOPATH_SMTP_*`, `ALGOPATH_EMAIL_FROM` | Email delivery. See [Email](#email). |
+| `ALGOPATH_ENV=production` | Enforces the production rules below. |
+| `DATABASE_URL` | A PostgreSQL database (`postgresql+psycopg2://…`). Defaults to a local SQLite file. |
+| `ALGOPATH_PUBLIC_URL` | The academy's own `https://` address, used by the health check of the Cloudflare Workers. |
+| `ALGOPATH_QUESTIONS` | Where the Exam Hall bank is, if not `backend/questions.json`. |
+| `ALGOPATH_TRUSTED_PROXIES` | The reverse proxy's address, so per-address rate limits see the real client. |
 
-Production refuses to start on an unsafe configuration: a weak or placeholder `SECRET_KEY`, SQLite
-without an explicit override, a non-HTTPS public URL, insecure cookies, or any value still left as
-a `YOUR_…` placeholder. That is deliberate — failing to boot is better than running unsafely.
+Production refuses to start on an unsafe configuration: SQLite without an explicit override, a
+non-HTTPS public URL, or any value still left as a `YOUR_…` placeholder. It also turns off the
+interactive API documentation and automatic migrations.
 
-## Email
-
-Email matters more here than in a public site, because it is how a new student receives the link
-that lets them choose a password.
-
-| | |
-|---|---|
-| **Configured** (`ALGOPATH_SMTP_HOST`, `ALGOPATH_EMAIL_FROM`) | Messages are queued in the database and sent by the worker, which retries a mail server that is down. |
-| **Not configured, development** | Messages are written to `backend/outbox/` as `.eml` files instead of being sent. The interface says so rather than implying a message was delivered. |
-| **Not configured, production** | Nothing is sent, and the console says so plainly. Accounts can still be created — set a password yourself and pass it on. |
-
-Check it before you rely on it:
-
-```bash
-python backend/manage.py email-check      # does SMTP accept us?
-```
-
-A message carrying a one-time link is marked sensitive, and its body is blanked once it has been
-sent, so the database does not keep usable links.
-
-## Student accounts
-
-Everything happens in the console at `/admin/users`, or from the command line.
-
-### Creating one
-
-The console's **Create account** dialog asks for an address, a name, and the courses to assign.
-How the student gets in is the first choice, and the default is the better one:
-
-| Choice | What happens |
-|---|---|
-| **Email a link** (default) | The account is made with a password nobody knows, and the student is emailed a single-use link that expires. They choose their own password. No password is ever written down, sent, or held by you. |
-| **Generate a password** / **Set one myself** | You are shown the password once — the server keeps only its hash — and pass it on yourself. The student must change it at first sign-in. Use this when email cannot be delivered. |
-
-The reply tells you what actually happened to the message: that it was sent, that development
-wrote it to the outbox, or that nothing could be sent at all. It never shows you the link: that is
-a credential, and the only copy belongs in the student's inbox.
-
-From the command line, which always sets a password:
-
-```bash
-python backend/manage.py create-user --email student@example.com --role student \
-    --site english --name 'Student Name'
-```
-
-### Afterwards
-
-On an account's page you can edit it, set a new password, **send another setup link** if the first
-expired, unlock it after too many failed sign-ins, deactivate it, or delete it.
-
-**Deactivating** is how you close an account: it ends every session at once and refuses the next
-sign-in, while keeping the account's courses, progress and examination history exactly as they
-are. Reactivating opens the door again with everything still there. Deleting removes the account
-itself. Both are recorded in the audit log.
-
-An account whose standing is not `approved` — one from before this academy was private, when
-visitors could sign themselves up — reaches nothing until you press **Restore access** on its
-page.
-
-Some rules worth knowing:
-
-- Nothing a student sends can change their own role, standing, or anyone else's. The fields that
-  could are only on the administrator's own routes, which refuse everyone else.
-- An administrator cannot change their own standing, and cannot change another administrator's:
-  an administrator's access comes from their role.
-- An account an administrator creates is usable immediately; there is no queue and nothing to
-  approve.
-
-## Course access
-
-One enrollment per course, so each can be withdrawn on its own.
-
-```bash
-# assign, from the command line
-python backend/manage.py grant-course --email student@example.com --site turkish
-```
-
-In the console, an account's page lists the courses it holds, with a **Grant a course** control and
-a **Revoke** control beside each one. Revoking one course leaves the others untouched, and keeps
-the student's progress and examination history — if you grant it again, their work is still there.
-
-Nobody is given every course by default. A new account holds exactly the courses you name.
+There is no signing key, cookie or mail server to configure. A `SECRET_KEY`, cookie or SMTP
+setting left over in an old environment file is ignored.
 
 ## Examinations
 
-Unchanged by any of the above, and worth stating because the numbers are settings rather than
-constants:
+The numbers are settings rather than constants:
 
 | | |
 |---|---|
-| Language examinations | 300 questions per level, six levels (A1–C1+) |
+| Language examinations (Turkish, English, Kurdish) | 300 questions per level, six levels (A1–C1+) |
 | A graded paper | 40 questions drawn per attempt, 45 minutes, passed at 60% |
-| The Exam Hall | 30 questions per paper, drawn from `questions.json` |
+| The Exam Hall (Technology) | 30 questions per paper, easy to hard, drawn from `questions.json` |
 
-Timing and marking are server-side, questions and their order are drawn per attempt from a seed
-stored with the paper, a submitted paper is frozen as a snapshot, and a second submission of the
-same paper is refused. The Kurdish curriculum mapping is provisional.
+Every level is open to every visitor. What protects the examinations is on the server:
+
+- questions and their order are drawn per attempt from a seed stored with the paper;
+- a paper reaches the browser without its answers or explanations — a language paper's come back
+  only once it is submitted, an Exam Hall question's once it is answered;
+- timing and marking are server-side, a submitted paper is frozen as a snapshot, and submitting
+  it again changes nothing;
+- one browser has one live paper at a time, and cannot read, answer or submit another browser's
+  (the server answers "not found");
+- rate limits per browser (starts, answers, submissions per minute) and per address (new papers
+  per hour) keep a script from filling the database.
+
+The Kurdish curriculum mapping is provisional.
+
+## Progress is kept in the browser
+
+Completed lessons, exercise results, favourites, review cards, achievements and streaks are kept
+in the visitor's own browser (`localStorage`). They are **not synchronised**: another browser or
+another device starts fresh, and clearing the browser's data clears the progress. My Learning and
+Settings say so, and Settings can reset one learning area at a time or forget the browser's
+examination history.
+
+The academy does not track visitors: no analytics, no third-party scripts, no cookies.
 
 ## Testing
 
 ```bash
-python -m pytest backend/tests -q     # backend: 354 tests
+python -m pytest backend/tests -q     # backend
 npm run typecheck                     # TypeScript
 npm run lint                          # ESLint
 npm run build                         # production build
+npm run exams:leak-check              # no answer key in dist/
 npm run test:content                  # course and examination content
 npm run check:portability             # case-exact imports (Windows -> Linux)
 npm run test:e2e                      # browser end-to-end (needs Chrome)
 npm run test:load                     # examination concurrency
 ```
 
-The API, load and end-to-end suites expect the real 300-question Exam Hall bank; seven API tests
-fail against the ten-question sample. GitHub Actions (`.github/workflows/ci.yml`) runs every suite
-above on each push to `main` and on each pull request, so it needs the bank too. The bank never
-goes into the repository, and it is too large for one GitHub secret (the limit is 48 KB), so it
-travels compressed across a few secrets:
+- `npm run test:e2e` drives Chrome as a new visitor against the real server, on a throwaway
+  database with synthetic examination banks: every course page, every technology, Turkish and
+  English lesson, every Kurdish topic, every sidebar page, every examination level sat to a graded
+  result, the answers withheld until submission, the removed account and administration pages
+  and API answering "not found", My Learning and Settings, and phone layouts.
+- `npm run exams:leak-check` looks through every file of a build for an answer bank, a question
+  id or an Exam Hall explanation, and prints only counts and file names.
+- The API suite expects the real 300-question Exam Hall bank in places; the shipped sample is too
+  small for those tests.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs every suite above on each push to `main` and on
+each pull request, so it needs the Exam Hall bank too. The bank never goes into the repository,
+and it is too large for one GitHub secret (the limit is 48 KB), so it travels compressed across a
+few secrets:
 
 ```bash
 node scripts/ci/question-bank-secret.mjs encode
 ```
 
-This writes one file per secret (`EXAM_HALL_QUESTIONS_1`, `EXAM_HALL_QUESTIONS_2`, …; the
-current bank needs two) to a new folder outside the repository and prints the paths. Add each as
-a repository secret under **Settings → Secrets and variables → Actions → New repository secret**,
+This writes one file per secret (`EXAM_HALL_QUESTIONS_1`, `EXAM_HALL_QUESTIONS_2`, …; the current
+bank needs two) to a new folder outside the repository and prints the paths. Add each as a
+repository secret under **Settings → Secrets and variables → Actions → New repository secret**,
 with the name printed beside it and the file's whole contents as the value, then delete the
 folder: it holds the answer keys. Run it again and replace every part whenever `questions.json`
 changes. If a part is missing, stale or cut short, the workflow stops at its answer-bank step and
 names it; it never prints the bank.
 
-Three suites are worth knowing by name:
-
-- `backend/tests/test_private_platform.py` — the rules this platform rests on: that registration
-  does not exist on the backend, that the teacher's two ways of creating an account both work,
-  that a student reaches only their own courses and only their own records, that revoking one
-  course leaves the rest, that a closed account reaches nothing, and that no onboarding link is
-  ever returned by the API.
-- `backend/tests/test_accounts.py` — looking after an account that exists: verification links,
-  password resets, one-time links stored only as hashes, and the mailer reporting failure rather
-  than pretending.
-- `backend/tests/test_sample_bank.py` — the shipped sample question bank really works, because for
-  a fresh clone it *is* the Exam Hall.
-
 ## Deployment
 
-OS Academy is a standard Python web application with no dependency on any particular host, domain
-or provider. `deploy/` holds examples, not a configuration tied to one server:
+**The full platform is the FastAPI server.** It serves the built web app and the examination API
+from one address, so a single process (or a few workers behind a reverse proxy) is the whole
+academy. GitHub Pages cannot host it — see [the showcase](#the-github-pages-showcase).
+
+`deploy/` holds examples, not a configuration tied to one server:
 
 | | |
 |---|---|
 | `deploy/os-academy.env.template` | the production environment file, with placeholders |
-| `deploy/nginx/*.conf` | an nginx reverse-proxy and TLS example — replace `example.com` |
-| `deploy/systemd/*.service`, `*.timer` | units for the app, the worker, nightly backup and health |
+| `deploy/nginx/*.conf` | an nginx reverse-proxy and TLS example, with rate limits — replace `example.com` |
+| `deploy/systemd/*.service`, `*.timer` | units for the app, nightly backup and the health check |
 
 The shape of a deployment:
 
 1. A server with Python, Node.js and PostgreSQL.
 2. `pip install -r backend/requirements.txt`, then `npm ci && npm run build`.
-3. Fill the environment file. Set `ALGOPATH_ENV=production`, a strong `SECRET_KEY`, a PostgreSQL
-   `DATABASE_URL`, your `ALGOPATH_PUBLIC_URL`, and SMTP.
-4. `python backend/manage.py migrate`.
-5. Serve the built `dist/` and proxy `/api` to the app; terminate TLS at the proxy.
-6. Run the worker as its own service — without it no email is sent, so no student receives a
-   setup link.
-7. Create the first administrator with `manage.py create-user --role admin`.
+3. Put the Exam Hall bank at `backend/questions.json` (or set `ALGOPATH_QUESTIONS`), and build the
+   language banks with `npm run exams:generate`.
+4. Fill the environment file: `ALGOPATH_ENV=production`, a PostgreSQL `DATABASE_URL`, your
+   `ALGOPATH_PUBLIC_URL` and `ALGOPATH_TRUSTED_PROXIES`.
+5. `python backend/manage.py migrate` — it backs the database up first — then
+   `python backend/seed_exams.py` to load the language banks.
+6. Run `backend/run.py` under systemd (or any process manager) behind the reverse proxy, which
+   terminates TLS.
 
 Keep PostgreSQL bound to localhost. Expose only the ports you need.
 
+**Upgrading an installation that had accounts.** Migration `0016` drops every account,
+enrolment, progress-sync, email and commerce table, and re-keys the examination tables to the
+anonymous learner key; examination history from accounts does not carry over. It cannot be
+downgraded, so take a backup first (`python backend/backup.py create`; `manage.py migrate` also
+copies a SQLite file before migrating). The old worker service (`os-academy-worker.service`) is
+gone: stop and disable it, and remove `SECRET_KEY`, cookie and SMTP settings from the environment
+file.
+
 ## The GitHub Pages showcase
 
-GitHub Pages serves files only, so it cannot run the server, and the academy itself cannot be
-hosted there. What the repository publishes there instead is the public half of the site: the home
-page, the course catalogue, each course's page, How It Works, Learning Paths and About. Every page
-that needs an account (signing in, a course's lessons, My Learning, the console) says that the
-student area runs on the academy's own server. The showcase never calls the API, and it contains
-none of the course applications or their data.
+GitHub Pages serves files only, so it cannot run the server, and **the showcase is not the
+platform**. It publishes the home page, the course catalogue, each course's page, How It Works,
+Learning Paths and About. Wherever the full site would open a lesson or an examination, the
+showcase says that it runs on the full platform:
+
+- if the repository variable `OS_ACADEMY_APP_URL` holds the full platform's `https://` address,
+  every "Start learning" button and those pages link there;
+- if it does not, the showcase says plainly that the full platform is not published at a public
+  address, rather than linking to nothing.
+
+The showcase never calls the API, and contains none of the course applications or their data.
 
 `.github/workflows/pages.yml` builds it, checks it in a browser and publishes it on every push to
 `main`. It needs a one-time setting in the repository: **Settings → Pages → Build and deployment →
-Source: GitHub Actions**. No workflow in the repository publishes from a branch, but until that
-setting is changed GitHub runs its own "pages build and deployment" on every push as well, which
-publishes the raw source files (a blank, dark page). Whichever of the two finishes last is what
-the site shows, so change the setting once and the showcase is the only thing published.
-
-Nothing is paid for at OS Academy: the academy administrator provides student accounts and
-assigns their courses. The showcase says so, and publishes no prices: the catalogue export leaves
-the server's price fields out and fails if any text in it talks about paying, and
-`npm run test:pages` fails if any public page or course page does.
+Source: GitHub Actions**. Until that setting is changed GitHub also runs its own "pages build and
+deployment", which publishes the raw source files (a blank page). The address of the full platform
+is set under **Settings → Secrets and variables → Actions → Variables** as `OS_ACADEMY_APP_URL`.
 
 To build and check it on your own machine:
 
@@ -318,41 +255,58 @@ npm run build:pages     # into dist/, for the sub-path /OS-Academy/
 npm run test:pages      # opens it in Chrome, served the way GitHub Pages serves it
 ```
 
-The catalogue it lists is written at build time by the server's own code
-(`scripts/pages/export-catalogue.py`, against a throwaway database), so the build needs the Python
-dependencies too. `dist/` is the normal build's folder as well, so run `npm run build` again before
-serving the full academy from it.
+`dist/` is the normal build's folder as well, so run `npm run build` again before serving the full
+academy from it.
 
 ## Operations
 
 ```bash
-python backend/manage.py health          # application, database, worker, SMTP, Cloudflare
-python backend/manage.py db-status       # the schema revision
-python backend/manage.py migrate         # back up, then upgrade
-python backend/manage.py email-check     # does SMTP accept us?
-python backend/backup.py create          # a verified backup
+python backend/manage.py health                  # application and database
+python backend/manage.py health --probe          # ... and the Cloudflare Workers
+python backend/manage.py db-status               # the schema revision
+python backend/manage.py migrate                 # back up, then upgrade
+python backend/manage.py prune-attempts --days 365   # delete old finished anonymous sittings
+python backend/seed_exams.py                     # load the language banks
+python backend/backup.py create                  # a verified backup
 python backend/backup.py restore <file> --into <url>   # into a NEW database, never in place
-python backend/manage.py list-users
-python backend/manage.py create-user --email a@b.c --role admin --name 'Name'
-python backend/manage.py grant-course --email a@b.c --site turkish
 ```
 
-## Data you hold
+Every sitting is anonymous, so nobody can ask for theirs to be removed; run `prune-attempts`
+from time to time (or from a timer) so finished sittings do not accumulate without end.
 
-Running this platform means holding information about your students, so it is worth knowing what
-is stored. The removal of the public legal pages changed nothing about that: those pages were a
-public website's terms, not the application's obligations, and depending on where you and your
-students are, data-protection law may still apply to you.
+## Data the server holds
 
-What the database keeps about a student: their name and email address, a password hash (argon2id —
-never the password), when they signed in last, the courses they hold, their lesson progress, their
-examination papers and answers, and an audit log of what administrators did to their account. Email
-that has been sent has its body blanked when it carried a one-time link.
+The server holds examination data only:
 
-What it does not keep: payment details of any kind, analytics or tracking of any kind, and no
-third-party scripts are loaded by the application.
+- the question banks, answer keys included;
+- each sitting: the SHA-256 hash of the browser's random learner key, the questions drawn, the
+  answers given and when, the score, and the frozen paper once it is submitted;
+- the last result of each health check.
 
-Deleting an account removes the account itself. Deactivating keeps everything. Both are recorded.
+It holds no names, email addresses, passwords, accounts or lesson progress. Client addresses are
+counted in memory for rate limiting and never stored, and the application log never records a
+learner key, an address or an answer.
+
+## What was removed
+
+OS Academy used to be a private platform where a teacher created each student's account and
+assigned their courses. That is gone, and nothing replaces it:
+
+- **Accounts**: registration, sign-in and sign-out, passwords, password resets and setup links,
+  sessions, cookies and refresh tokens, profiles, account email and the email worker.
+- **Access control**: enrolments, course assignment and revocation, locked lessons and levels,
+  and every "sign in to continue" redirect.
+- **Administration**: the administrator console and its pages, the account, enrolment and
+  examination-bank consoles, the administration API, and `manage.py` commands for users and
+  courses. There is no hidden or alternative administrator route.
+- **Commerce**: the long-unused product, payment and instalment tables.
+- **The audit log** of administrators' actions, which had nothing left to record.
+- **Server-side progress sync**: progress is the browser's own.
+
+The recommended order of lessons and levels, the "continue where you left off" guidance, the
+achievements and the learning tools are all still there, as guidance rather than gates. TurkishPath's
+teacher tools (now **Öğretmen Araçları**, at `/turkish/teacher`) remain as a local authoring and
+review tool that works in the visitor's own browser and controls no access.
 
 ## Contributing
 
@@ -362,21 +316,6 @@ Issues and pull requests are welcome. Before opening one:
 python -m pytest backend/tests -q && npm run typecheck && npm run lint && npm run build
 ```
 
-Please do not commit `backend/.env`, a real `questions.json`, database dumps, or anything else
-holding credentials or answer keys — `.gitignore` already excludes them, and the test suite checks
-that no email address or old infrastructure is hard-coded anywhere in `backend/app` or `src`.
-
-## What this project is not
-
-Stated plainly, so nobody goes looking:
-
-- **Nobody can sign themselves up.** The registration route does not exist. Accounts are created
-  by an administrator, in the console or with `manage.py`.
-- **It takes no payments.** There is no checkout, payment provider, webhook, price or payment
-  credential anywhere.
-- **It is not multi-tenant.** One deployment is one academy, with one teacher's students.
-- **Historical payment tables remain** in the schema — all eight: `purchases`, `payments`,
-  `payment_reviews`, `payment_amount_slots`, `installment_plans`, `installment_charges`,
-  `installment_credits` and `commerce_events` — because earlier installations hold real records in
-  them and `course_enrollments.purchase_id` still references `purchases`. No code reads them any
-  more. A fresh installation simply never writes a row.
+Please do not commit `backend/.env`, a real `questions.json`, the generated `backend/exam-banks/`,
+database dumps, or anything else holding credentials or answer keys — `.gitignore` already
+excludes them.

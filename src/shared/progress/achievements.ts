@@ -10,8 +10,9 @@ import { PROGRAMMING_BADGES, readProgrammingProgress } from './summaries';
  *
  * Programming keeps AIGoPath's own badge ladder, names and thresholds.
  * Turkish and Kurdish achievements mark milestones those platforms already
- * track (levels unlocked, words learned, answer streaks). Academy achievements
- * reward studying across platforms. Every one is derived from saved progress.
+ * track (levels started, words learned, answer streaks). Academy achievements
+ * reward studying across platforms. Every one is derived from progress saved
+ * in this browser.
  */
 
 export interface Achievement {
@@ -52,10 +53,11 @@ export function computeAchievements(): Achievement[] {
   const turkish = readJson<{
     completedLessons?: string[];
     learnedWords?: string[];
-    unlockedLevels?: string[];
     activeDays?: string[];
   }>('turkishpath:v1:progress', {});
-  const unlocked = new Set(turkish.unlockedLevels ?? []);
+  // Every level is open, so a level counts once some of it is done. The
+  // per-level figures come from the summary TurkishPath publishes.
+  const turkishLevels = readJson<{ levels?: Record<string, number> }>('turkishpath:v1:os-summary', {}).levels ?? {};
   const words = turkish.learnedWords?.length ?? 0;
   list.push({
     id: 'turkish-first-lesson',
@@ -69,10 +71,10 @@ export function computeAchievements(): Achievement[] {
     list.push({
       id: `turkish-level-${id}`,
       platform: 'turkish',
-      icon: '🔓',
-      title: `${code} unlocked`,
-      description: `Open the ${code} level`,
-      earned: unlocked.has(id),
+      icon: '🧭',
+      title: `${code} started`,
+      description: `Make progress in the ${code} level`,
+      earned: (turkishLevels[id] ?? 0) > 0,
     });
   }
   list.push(
@@ -111,7 +113,6 @@ export function computeAchievements(): Achievement[] {
     learnedWords?: string[];
     cards?: Record<string, { interval: number }>;
     activeDays?: string[];
-    unlocked?: string[];
   }>('englishpath:v1:progress', {});
   const englishWords = english.learnedWords?.length ?? 0;
   const settled = Object.values(english.cards ?? {}).filter((card) => (card.interval ?? 0) >= 21).length;
@@ -126,7 +127,7 @@ export function computeAchievements(): Achievement[] {
     },
     { id: 'english-words-100', platform: 'english', icon: '🔤', title: '100 English words', description: 'Know 100 English words', earned: englishWords >= 100 },
     { id: 'english-words-500', platform: 'english', icon: '📚', title: '500 English words', description: 'Know 500 English words', earned: englishWords >= 500 },
-    { id: 'english-b1', platform: 'english', icon: '🎓', title: 'B1 opened', description: 'Unlock the intermediate level', earned: (english.unlocked ?? []).includes('b1') },
+    { id: 'english-b1', platform: 'english', icon: '🎓', title: 'B1 started', description: 'Finish a lesson at the intermediate level', earned: (english.completedLessons ?? []).some((id) => id.startsWith('b1-')) },
     { id: 'english-settled-50', platform: 'english', icon: '🧠', title: 'Fifty words for good', description: 'Hold fifty English cards at three weeks or more', earned: settled >= 50 },
   );
 

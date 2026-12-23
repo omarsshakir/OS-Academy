@@ -2,6 +2,7 @@
 """Engine, session factory and schema creation."""
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Optional
@@ -12,6 +13,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .config import settings
 from .models import Base  # noqa: F401  (registers the tables)
+
+log = logging.getLogger("os_academy.database")
 
 def _engine_options() -> dict:
     if settings.is_sqlite:
@@ -56,7 +59,7 @@ engine = create_engine(settings.DATABASE_URL, future=True, **_engine_options())
 def _sqlite_pragmas(dbapi_connection, _record):
     """SQLite ignores foreign keys unless asked, which would quietly defeat
     every ondelete="CASCADE" in the schema. WAL keeps reads from blocking
-    on writes, which matters once the admin panel is polling."""
+    on writes, which matters while a class is sitting an exam at once."""
     if settings.is_sqlite:
         cur = dbapi_connection.cursor()
         cur.execute("PRAGMA foreign_keys=ON")
@@ -96,24 +99,34 @@ def schema_status() -> tuple[Optional[str], str]:
     return current, head
 
 
-def migrate() -> tuple[Optional[str], str]:
+def migrate(*, backup: bool = True) -> tuple[Optional[str], str]:
     """Bring the database to the newest revision. Returns (before, after).
 
+    A SQLite file that has revisions to apply is copied first, with SQLite's
+    online backup API, to a `backups/` folder beside it: some revisions cannot
+    be undone in place (0016 removed the account tables), so the copy is the
+    way back. `manage.py migrate` takes its own backup, of either engine, and
+    passes backup=False. A new, empty database has nothing to protect.
+
     A database that predates Alembic is first brought to the baseline shape by
-    the pre-Alembic steps in migrations.py (which back up a SQLite file before
-    touching it); the baseline revision then creates any tables it never had.
-    No table is dropped or recreated by either.
+    the pre-Alembic steps in migrations.py; the baseline revision then creates
+    any tables it never had.
     """
     from alembic import command
     from sqlalchemy import inspect
 
-    from .migrations import upgrade as legacy_upgrade
+    from .migrations import backup_sqlite, upgrade as legacy_upgrade
 
     tables = set(inspect(engine).get_table_names())
     if "users" in tables and "alembic_version" not in tables:
         legacy_upgrade(engine)
 
-    before, _ = schema_status()
+    before, head = schema_status()
+    if backup and before != head and tables:
+        copy = backup_sqlite(engine, f"before-{head}")
+        if copy is not None:
+            log.warning("Upgrading the database from %s to %s; the previous database was "
+                        "copied to %s", before or "no revision", head, copy)
     with engine.connect() as connection:
         command.upgrade(_alembic_config(connection), "head")
         connection.commit()

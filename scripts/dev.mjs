@@ -3,16 +3,16 @@
  *
  * Starts both halves of the application and prefixes their output:
  *
- *   api   the FastAPI account server on http://127.0.0.1:8000, reloading on
- *         Python changes (accounts, progress sync, Exam Hall, admin)
+ *   api   the FastAPI examination server on http://127.0.0.1:8000, reloading
+ *         on Python changes (the Exam Hall and the language examinations)
  *   web   the Vite dev server on http://localhost:5173, with hot reload; it
  *         proxies /api to the api process
  *
  * Open http://localhost:5173. Ctrl+C stops both.
  *
- * If Python is not available the web app still starts: TurkishPath and
- * KurdishPath work without the server, and Programming explains that the
- * server is offline.
+ * If Python is not available the web app still starts: every lesson works
+ * without the server (progress is kept in the browser), and the examination
+ * pages explain that the server is offline.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
@@ -48,7 +48,7 @@ function start(name, command, args, env = {}) {
     if (name === 'api') {
       log('api', `Could not start Python (${PYTHON}): ${error.message}`);
       log('api', 'Install Python 3.11+ and run: python -m pip install -r backend/requirements.txt');
-      log('api', 'Continuing without the account server. Set PYTHON=<path> to use another interpreter.');
+      log('api', 'Continuing without the examination server. Set PYTHON=<path> to use another interpreter.');
     } else {
       log(name, error.message);
       stop(1);

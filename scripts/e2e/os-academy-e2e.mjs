@@ -1,33 +1,37 @@
 /**
- * OS Academy end-to-end suite.
+ * OS Academy end-to-end suite: the academy as a visitor sees it.
  *
  *   npm run build
  *   npm run test:e2e
  *
- * Starts the real server (backend/run.py) on a throwaway database with QA
- * accounts — one academy-wide account per person, each enrolled in its
- * courses — whose passwords are generated for this run and never written
- * anywhere. One account is seeded as it was before accounts were
- * academy-wide (two site accounts, one course paid for) and upgraded by the
- * real migration. It serves the built app from dist/ and drives Chrome through:
+ * OS Academy has no accounts. Every course, lesson, level and examination is
+ * open to every visitor, progress is kept in the visitor's own browser, and
+ * the server draws, times and grades the examinations. This starts the real
+ * server (backend/run.py) on a throwaway database, serves the built app from
+ * dist/, and drives Chrome as a new visitor through:
  *
- *   - the home page, the one sign-in page and each course's view of it;
- *   - the server gates for every site's pages, code and data files;
- *   - enrollment: an account opens the courses it is enrolled in and no
- *     other, from whichever page it signs in; signing out ends it everywhere;
- *   - one account collecting courses while an administrator grants, reviews
- *     and revokes them (scenarios 1-8), and a migrated paid account keeping
- *     its courses and progress (scenarios 9-10);
- *   - every page in each site's sidebar, lessons, references, real Python,
- *     the account consoles (including creating an account through one),
- *     My Learning, progress sync between two devices, theme, history,
- *     direct URLs, refresh and phone layouts.
+ *   - the home page, the catalogue and every course page, with nothing that
+ *     asks for an account;
+ *   - every one of the technology course's lessons (all 13 tracks), every
+ *     Turkish and English lesson, every Kurdish topic, and every page in each
+ *     course's sidebar;
+ *   - every language examination level, sat from start to result (a set
+ *     number of answers right, so the grading is checked, not just shown),
+ *     and the Exam Hall paper through its API;
+ *   - the answers staying on the server until a paper is submitted, and one
+ *     browser never seeing another's paper;
+ *   - the removed account and administration pages and API answering "not
+ *     found", and no link anywhere pointing at them;
+ *   - My Learning and Settings, which say progress is kept in this browser
+ *     only, and a second browser that starts fresh;
+ *   - phone layouts.
+ *
+ * The examination banks here are synthetic, made for this run: the answer is
+ * always the option that says "correct". The real banks are never read.
  *
  * A test fails on an uncaught exception, a console error or a failed request
- * from the academy's own origin. Expected noise is allowed explicitly: the
- * 401 when a sign-in page probes for an existing session, the 401 of a
- * deliberately wrong password, and third-party hosts (fonts, the AI Tutor and
- * Kurdish text-to-speech workers, the Pyodide CDN).
+ * from the academy's own origin. Third-party hosts (fonts, the AI Tutor and
+ * Kurdish text-to-speech workers, the Pyodide CDN) are allowed to fail.
  *
  * Environment:
  *   CHROME_PATH     browser to use (found automatically otherwise)
@@ -40,7 +44,6 @@
  * Failure screenshots, results.json and the server log go to test-results/e2e/.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -54,226 +57,115 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const PYTHON = process.env.PYTHON ?? (process.platform === 'win32' ? 'python' : 'python3');
 const OUT = path.join(ROOT, 'test-results', 'e2e');
 const SITES = ['programming', 'turkish', 'kurdish', 'english'];
+const EXAM_SITES = ['turkish', 'kurdish', 'english'];
+const EXAM_LEVELS = ['a1', 'a2', 'b1', 'b2', 'c1', 'c1plus'];
+const LEARNER_KEY = 'os-academy:learner';
 // Learners see public names; the original product names stay internal.
 const INTERNAL_NAMES = /AIGoPath|TurkishPath|KurdishPath|EnglishPath/;
-const COURSE_PAGE_SECTIONS = ['Course overview', 'Who this course is for', 'Prerequisites', "What you'll learn",
-  'Course structure', 'How you get this course', 'Sign in'];
+// What each area shows for an address it does not have.
+const NOT_FOUND = {
+  academy: 'Page not found',
+  programming: 'This page does not exist',
+  turkish: 'Sayfa bulunamadı',
+  english: 'That page is not here',
+  kurdish: 'الصفحة غير موجودة',
+};
+// Wording that would mean an account, a sign-in or a lock is still asked for.
+// The academy's own pages and every page's chrome (header, sidebar, menus,
+// footer) are held to it. A course's lessons are not: they teach these words
+// (the security course builds login systems, an English lesson says "the door
+// is locked"), so a lesson page is checked for lock markers instead.
+const ACCOUNT_TEXT = /\b(?:sign in|log in|log ?out|sign out|sign up|create (?:an |your )?account|your account|forgot(?:ten)? (?:your )?password|reset (?:your )?password|administrator|admin console|request access|enrolled|enrol+ now|assigned (?:to you|by)|locked)\b/i;
+// Saying that nothing is locked is the point; the catalogue names the
+// security course's own subjects.
+const NEGATED_LOCK = /\b(?:nothing|none|no|not|never|without)\b[^.\n]{0,40}?\blocked\b/gi;
+const CURRICULUM = ['login and session systems', 'login systems'];
+const CHROME = 'header, footer, aside.os-sidebar, .os-tabbar';
+const LOCK_MARKERS = '#os-main .is-locked, #os-main [data-locked="true"], #os-main svg.lucide-lock';
+// Addresses that belonged to accounts and administration, and must not exist.
+const OBSOLETE_HREF = /\/(?:login|logout|register|signup|sign-in|profile|security|admin|accounts|exam-bank|forgot-password|reset-password|verify-email|setup)(?:[/?#.]|$)/;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 if (!fs.existsSync(path.join(ROOT, 'dist', 'index.html'))) {
   console.error('dist/ is missing. Run `npm run build` first.');
   process.exit(1);
 }
+if (fs.existsSync(path.join(ROOT, 'dist', '404.html'))) {
+  console.error('dist/ is the GitHub Pages showcase. Run `npm run build` for the full platform first.');
+  process.exit(1);
+}
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
+const readJson = (file) => JSON.parse(fs.readFileSync(path.join(ROOT, file), 'utf8'));
+const PROGRAMMING = readJson('src/generated/programming-catalog.json');
+const TURKISH = readJson('src/generated/turkish-catalog.json');
+const ENGLISH = readJson('src/generated/english-catalog.json');
+const KURDISH = readJson('src/generated/kurdish-catalog.json');
+
 /* ------------------------------------------------------------------------ */
-/* Server with throwaway accounts                                            */
+/* Server, on a throwaway database with synthetic banks                      */
 /* ------------------------------------------------------------------------ */
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'os-academy-e2e-'));
-const secret = () => `E2e-${randomBytes(12).toString('base64url')}-7!`;
-const ACCOUNTS = {
-  // Every account is academy-wide. `courses` are the courses it is enrolled
-  // in; `site` is the course sign-in page it uses by default (any would do).
-  admin: { site: 'programming', email: 'e2e-admin@osacademy-qa.com', password: secret(), role: 'admin', courses: [] },
-  programmingStudent: { site: 'programming', email: 'e2e-student@aigopath-qa.com', password: secret(), role: 'student', courses: ['programming'] },
-  turkishLearner: { site: 'turkish', email: 'e2e-learner@turkishpath-qa.com', password: secret(), role: 'student', courses: ['turkish'] },
-  kurdishLearner: { site: 'kurdish', email: 'e2e-learner@kurdishpath-qa.com', password: secret(), role: 'student', courses: ['kurdish'] },
-  englishLearner: { site: 'english', email: 'e2e-learner@englishpath-qa.com', password: secret(), role: 'student', courses: ['english'] },
-  // One account holding all three language courses.
-  languageLearner: { site: 'turkish', email: 'e2e-languages@osacademy-qa.com', password: secret(), role: 'student', courses: ['turkish', 'kurdish', 'english'] },
-  // Scenarios 1-8: a new account, given courses one by one by an administrator.
-  multiLearner: { site: 'programming', email: 'e2e-multi@osacademy-qa.com', password: secret(), role: 'student', courses: [] },
-  // Two of the six technology courses, bought individually: the shape that
-  // used to open all six, and that My Learning used to list all six for.
-  twoTechCourses: {
-    site: 'programming', email: 'e2e-two-tech@osacademy-qa.com', password: secret(), role: 'student',
-    courses: [], products: ['python-programming', 'cybersecurity'],
-  },
-  // Holds every course AND owes a password change: the shape that used to
-  // produce one "choose a new <course> password" notification per course.
-  passwordChange: {
-    site: 'programming', email: 'e2e-pwchange@osacademy-qa.com', password: secret(), role: 'student',
-    courses: ['programming', 'turkish', 'kurdish', 'english'], mustChangePassword: true,
-  },
-};
-// Scenarios 9-10: a learner from before accounts were academy-wide, with an
-// English account (the course paid for) and a Turkish one (granted) under one
-// address. Seeded at revision 0004 and upgraded by migration 0005, which makes
-// them one account with the English account's password.
-const LEGACY = { site: 'english', email: 'e2e-legacy@osacademy-qa.com', password: secret(), role: 'student' };
+
+// The Exam Hall bank: 20 questions in each band, more than a 30-question
+// paper needs. The answer is always option 0, which says so.
+const HALL_BANK = path.join(TMP, 'questions.json');
+const hall = [];
+for (const band of ['Beginner', 'Intermediate', 'Advanced']) {
+  for (let n = 1; n <= 20; n += 1) {
+    const id = hall.length + 1;
+    hall.push({
+      id, title: `E2E ${band} ${n}`, difficulty: band, concepts: ['__init__'],
+      description: 'A question made for this run.', code: `print(${id})`,
+      question: `What does question ${id} print?`, type: 'mcq', codeOptions: false,
+      options: ['correct', 'wrong a', 'wrong b', 'wrong c'], answer: 0,
+      explanation: `E2E-WHY-HALL-${id}`,
+    });
+  }
+}
+fs.writeFileSync(HALL_BANK, JSON.stringify(hall));
 
 const serverEnv = {
   ...process.env,
   ALGOPATH_DATABASE_URL: `sqlite:///${TMP.replace(/\\/g, '/')}/e2e.db`,
-  ALGOPATH_SECRET_KEY: randomBytes(32).toString('hex'),
   ALGOPATH_ENV: 'development',
-  ALGOPATH_COOKIE_SECURE: '0',
   ALGOPATH_HOST: '127.0.0.1',
   ALGOPATH_SERVE_STATIC: '1',
   ALGOPATH_STATIC_ROOT: path.join(ROOT, 'dist'),
-  ALGOPATH_LOGIN_RATE_LIMIT: '500',
+  ALGOPATH_QUESTIONS: HALL_BANK,
   // The developer's own backend/.env stays out of the run.
   ALGOPATH_DOTENV: '0',
-  // Payments in the TEST environment only: the simulated provider, a receiving
-  // "address" that is plainly not a wallet, and email written to a folder.
-  ALGOPATH_IN_PROCESS_WORKER: '1',
-  ALGOPATH_SMTP_HOST: '',
-  ALGOPATH_EMAIL_OUTBOX_DIR: path.join(TMP, 'outbox'),
   PYTHONUNBUFFERED: '1',
 };
 
+// The language banks: 60 questions per level, enough to draw a 40-question
+// paper (the real banks hold 300). The answer is always the option that
+// begins "correct", and every explanation is marked, so a leak is visible.
 const SEED = `
-import datetime as dt, json, os, secrets, sys
-from types import SimpleNamespace
+import os, sys
 sys.path.insert(0, os.getcwd())
-from alembic import command
-from backend.app.database import SessionLocal, _alembic_config, create_all, engine
-from backend.app.enrollment import grant, grant_admin_created
-from sqlalchemy import text
-from backend.app.config import settings
-from backend.app.models import CourseEnrollment, Payment, PlatformProgress, Product, Purchase, User
-from backend.app.security import hash_password
-
-# ---- before accounts were academy-wide (revision 0004) -------------------
-with engine.connect() as conn:
-    command.upgrade(_alembic_config(conn), "0004")
-    conn.commit()
-legacy = json.loads(os.environ["E2E_LEGACY"])
-now = dt.datetime.now(dt.timezone.utc)
-db = SessionLocal()
-# Read column by column, like the accounts below: the schema is still at 0004
-# here, and the models describe the newest one. Selecting products through the
-# ORM would ask for columns later revisions add.
-product = {slug: SimpleNamespace(id=pid, title=title) for slug, pid, title in db.execute(
-    text("SELECT slug, id, title FROM products")).all()}
-
-# These two accounts are written as revision 0004 knew them — column by column,
-# not through the models, which describe the newest schema.
-def old_account(site, password, created, last_login):
-    db.execute(text(
-        "INSERT INTO users (site, email, email_display, full_name, role, password_hash, "
-        "is_active, must_change_password, failed_attempts, created_at, last_login_at, "
-        "signup_source) VALUES (:site, :email, :email, 'E2E Legacy', 'student', :hash, 1, 0, 0, "
-        ":created, :login, 'admin')"),
-        {"site": site, "email": legacy["email"], "hash": hash_password(password),
-         "created": created, "login": last_login})
-    return db.execute(text("SELECT id FROM users WHERE site = :site AND email = :email"),
-                      {"site": site, "email": legacy["email"]}).scalar()
-
-english_id = old_account("english", legacy["password"], now - dt.timedelta(days=90),
-                         now - dt.timedelta(days=1))
-turkish_id = old_account("turkish", secrets.token_urlsafe(24), now - dt.timedelta(days=120),
-                         now - dt.timedelta(days=30))
-# Written column by column, for the same reason the accounts above are: the
-# schema is still at 0004, so the current Purchase model carries columns this
-# table does not have yet. Later migrations add them.
-db.execute(text("""
-    INSERT INTO purchases (public_id, user_id, buyer_site, buyer_email, buyer_name,
-                           product_id, product_title, price_cents, currency,
-                           payment_method, token, network,
-                           receiving_address, amount_due_micros, environment, status,
-                           status_reason, claimed_tx_hash,
-                           created_at, confirmed_at, expires_at, updated_at)
-    VALUES (:public_id, :user_id, 'english', :email, '',
-            :product_id, :title, 30000, 'USD',
-            'usdt_okx', :token, :network, :address, 300137000, 'test', 'confirmed', '', '',
-            :created, :confirmed, :expires, :created)"""),
-    {"public_id": "OSA-E2ELEGACY1", "user_id": english_id, "email": legacy["email"],
-     "product_id": product["englishpath"].id, "title": product["englishpath"].title,
-     # Literals, not settings: the payment system is gone, but these columns
-     # remain as history and migration 0005 is still worth exercising.
-     "token": "USDT", "network": "TRC20",
-     "address": "TEST-ONLY-E2E-ADDRESS-NOT-A-WALLET",
-     "created": now - dt.timedelta(days=60), "confirmed": now - dt.timedelta(days=60),
-     "expires": now - dt.timedelta(days=59)})
-db.flush()
-_paid_id, _paid_token, _paid_network, _paid_address, _paid_amount = db.execute(text(
-    "SELECT id, token, network, receiving_address, amount_due_micros FROM purchases "
-    "WHERE public_id = 'OSA-E2ELEGACY1'")).one()
-# The deposit that paid for it, final long ago, as the payment worker records one.
-db.add(Payment(environment="test", provider="simulated", provider_ref="e2e-legacy-deposit",
-               tx_hash="e2e" + "0" * 61, token=_paid_token, network=_paid_network,
-               to_address=_paid_address, amount_micros=_paid_amount,
-               provider_state="2", confirmations=20, provider_ts=now - dt.timedelta(days=60),
-               first_seen_at=now - dt.timedelta(days=60), final_at=now - dt.timedelta(days=60),
-               purchase_id=_paid_id, match_status="matched"))
-db.add_all([
-    CourseEnrollment(user_id=english_id, product_id=product["englishpath"].id, source="admin_granted",
-                     status="active", purchase_id=_paid_id, environment="test",
-                     reason="Payment confirmed.", enrolled_at=now - dt.timedelta(days=60)),
-    CourseEnrollment(user_id=turkish_id, product_id=product["turkishpath"].id, source="admin_granted",
-                     status="active", reason="Granted before accounts were academy-wide.",
-                     enrolled_at=now - dt.timedelta(days=120)),
-    PlatformProgress(user_id=english_id, platform="english", revision=7,
-                     data={"englishpath:v1:e2e-legacy": "kept-english"}, size_bytes=64),
-    PlatformProgress(user_id=turkish_id, platform="turkish", revision=4,
-                     data={"turkishpath:v1:e2e-legacy": "kept-turkish"}, size_bytes=64),
-])
-db.commit()
-db.close()
-
-# ---- the upgrade: migration 0005 and anything after it --------------------
-create_all()
-db = SessionLocal()
-# The two accounts seeded at revision 0004 predate administrator approval.
-# Migration 0014 grandfathers such accounts; this harness brings the schema up
-# with create_all() rather than a full alembic run, so it does the same thing
-# explicitly. Approving them is the point: a learner who already held a course
-# must not be locked out by a policy added later.
-db.execute(text("UPDATE users SET approval_status = 'approved', "
-                "approval_decided_by = 'e2e: grandfathered' "
-                "WHERE approval_status <> 'approved'"))
-db.commit()
-for account in json.loads(os.environ["E2E_ACCOUNTS"]):
-    # Every account is academy-wide; a learner is enrolled in its courses, as
-    # an administrator's grant would. The buying journey below uses a brand-new
-    # account instead.
-    user = User(site="all", email=account["email"], email_display=account["email"],
-                full_name="E2E " + account["role"].title(), role=account["role"],
-                password_hash=hash_password(account["password"]),
-                # An administrator made these, so they are approved: the queue
-                # is for visitors who sign themselves up. The legacy account
-                # above is seeded at revision 0004, before this column existed,
-                # and migration 0014 grandfathers it -- which exercises that
-                # path for real.
-                approval_status="approved",
-                approval_decided_by="e2e seed",
-                must_change_password=bool(account.get("mustChangePassword")))
-    db.add(user)
-    db.flush()
-    for course in account["courses"]:
-        grant_admin_created(db, user, None, "e2e seed", site=course)
-    # Individual courses, named by the product that sells each one.
-    for slug in account.get("products", []):
-        product = db.query(Product).filter(Product.slug == slug).one()
-        grant(db, user=user, product=product, source="admin_granted", reason="e2e seed")
-
-# A small examination bank, so the exam flow can actually be sat. 60 questions
-# per level is enough to draw a 40-question paper; the real banks hold 300.
+from backend.app.database import SessionLocal, migrate
+migrate(backup=False)
 from backend.app.models import ExamQuestion
-for exam_site, prefix in (("turkish", "TR"), ("kurdish", "KU"), ("english", "EN")):
+db = SessionLocal()
+for site, prefix in (("turkish", "TR"), ("kurdish", "KU"), ("english", "EN")):
     for level in ("a1", "a2", "b1", "b2", "c1", "c1plus"):
         code = level.upper().replace("PLUS", "P")
         for n in range(1, 61):
             db.add(ExamQuestion(
-                site=exam_site, qid=f"{prefix}-{code}-{n:03d}", level=level,
+                site=site, qid=f"{prefix}-{code}-{n:03d}", level=level,
                 kind="meaning", category=["vocabulary", "grammar", "reading"][n % 3],
-                prompt=f"E2E {exam_site} {level} question {n}?", passage="",
+                prompt=f"E2E {site} {level} question {n}?", passage="",
                 options=[f"correct {n}", f"wrong {n} a", f"wrong {n} b", f"wrong {n} c"],
-                answer_index=0, explanation=f"Because {n}.",
+                answer_index=0, explanation=f"E2E-WHY-{prefix}-{code}-{n}",
                 source=f"seed:{n % 12}",
             ))
 db.commit()
 `;
 
-// The passwords reach the seeding process through its environment only.
-const seeded = spawnSync(PYTHON, ['-c', SEED], {
-  cwd: ROOT,
-  env: { ...serverEnv, E2E_ACCOUNTS: JSON.stringify(Object.values(ACCOUNTS)), E2E_LEGACY: JSON.stringify(LEGACY) },
-  encoding: 'utf8',
-});
+const seeded = spawnSync(PYTHON, ['-c', SEED], { cwd: ROOT, env: serverEnv, encoding: 'utf8' });
 if (seeded.status !== 0) {
   console.error(`Could not prepare the test database with ${PYTHON}:\n${seeded.stderr || seeded.error}`);
   process.exit(1);
@@ -317,7 +209,7 @@ async function test(name, fn) {
     results.push({ name, ok: false, ms: Date.now() - started, error: error.message });
     console.log(`  ✗ ${name}\n      ${error.message.split('\n').join('\n      ')}`);
     if (lastPage && !lastPage.isClosed()) {
-      const file = name.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+      const file = name.replace(/[^a-z0-9]+/gi, '-').toLowerCase().slice(0, 80);
       await lastPage.screenshot({ path: path.join(OUT, `${file}.png`) }).catch(() => undefined);
     }
   }
@@ -325,7 +217,6 @@ async function test(name, fn) {
 
 const ownOrigin = (url) => url.startsWith(BASE);
 const THIRD_PARTY_NOISE = /workers\.dev|fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/;
-const SESSION_PROBE = /\/api\/(programming|turkish|kurdish|english)\/auth\/refresh$/;
 
 async function newPage(context, { mobile = false } = {}) {
   const page = await context.newPage();
@@ -345,8 +236,10 @@ async function newPage(context, { mobile = false } = {}) {
       return;
     }
     if (THIRD_PARTY_NOISE.test(text) || THIRD_PARTY_NOISE.test(url)) return;
-    if (SESSION_PROBE.test(url)) return;
     if (/Failed to load resource/.test(text) && url && !ownOrigin(url)) return;
+    // A deliberate 404 (an attempt that is not this browser's) is checked by
+    // the test that asks for it, through page.expected404.
+    if (/Failed to load resource/.test(text) && page.expected404?.test(url)) return;
     page.problems.push(`console: ${text.slice(0, 240)}${url ? ` (${url})` : ''}`);
   });
   page.on('requestfailed', (request) => {
@@ -355,12 +248,10 @@ async function newPage(context, { mobile = false } = {}) {
     if (!ownOrigin(url) || reason.includes('ERR_ABORTED')) return;
     page.problems.push(`request failed: ${reason} ${url}`);
   });
-  page.fetched = [];
   page.on('response', (response) => {
     const url = response.url();
-    if (ownOrigin(url)) page.fetched.push(url);
     if (!ownOrigin(url) || response.status() < 400) return;
-    if (response.status() === 401 && SESSION_PROBE.test(url)) return;
+    if (response.status() === 404 && page.expected404?.test(url)) return;
     page.problems.push(`HTTP ${response.status()} ${url}`);
   });
   lastPage = page;
@@ -373,24 +264,26 @@ function assertClean(page, where) {
   expect(problems.length === 0, `${where}:\n${problems.join('\n')}`);
 }
 
-/** Opens a page and waits for the application to render its heading. */
+/** Opens a page and waits for the application to draw its main content. */
 async function open(page, url, { heading = true } = {}) {
   lastPage = page;
   await page.goto(`${BASE}${url}`, { waitUntil: 'load', timeout: 60000 });
   await page.waitForSelector('#os-main', { timeout: 30000 });
   if (heading) {
+    // KurdishPath's legacy pages and its not-found page head with h2.
     await page.waitForFunction(
-      () => (document.querySelector('#os-main h1, h1')?.textContent ?? '').trim().length > 0,
+      () => (document.querySelector('#os-main h1, #os-main h2, h1')?.textContent ?? '').trim().length > 0,
       { timeout: 30000 },
     );
   }
-  await sleep(250);
+  await sleep(200);
 }
 
 const state = (page) => page.evaluate(() => ({
   path: location.pathname + location.search,
   pathname: location.pathname,
   h1: (document.querySelector('#os-main h1, h1')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+  heading: (document.querySelector('#os-main h1, #os-main h2, h1')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
   errorState: Boolean(document.querySelector('.os-state--error')),
   // The layout viewport, not window.innerWidth: on a phone Chrome widens
   // innerWidth to whatever the page demands, which hides the overflow.
@@ -398,78 +291,38 @@ const state = (page) => page.evaluate(() => ({
   text: document.body.innerText,
 }));
 
-const waitForPath = (page, pathname, timeout = 30000) => page.waitForFunction(
-  (target) => location.pathname === target, { timeout }, pathname,
-);
-
-/** Signs in through a course's sign-in page and waits to arrive at `next`. */
-async function signIn(page, key, next, from) {
-  const account = key === 'legacy' ? LEGACY : ACCOUNTS[key];
-  const target = next ?? `/${account.site}`;
-  // `from` is the sign-in page to use. Accounts are academy-wide, so any
-  // course's page signs in to the same account.
-  const door = from ?? account.site;
-  lastPage = page;
-  await page.goto(`${BASE}/${door}/login?next=${encodeURIComponent(target)}`, { waitUntil: 'load', timeout: 60000 });
-  await page.waitForSelector('#login-email', { timeout: 30000 });
-  await page.type('#login-email', account.email);
-  await page.type('#login-password', account.password);
-  await Promise.all([
-    waitForPath(page, target.split('?')[0]),
-    page.click('form button[type="submit"]'),
-  ]);
-  await page.waitForSelector('#os-main', { timeout: 30000 });
+function accountWording(text) {
+  const visible = CURRICULUM.reduce((rest, phrase) => rest.split(phrase).join(' '), text)
+    .replace(NEGATED_LOCK, ' ');
+  return visible.split('\n').map((line) => line.trim()).filter((line) => ACCOUNT_TEXT.test(line));
 }
 
-/** Ends this browser's session, so another account can sign in. */
-async function signOut(page) {
-  await page.evaluate(() => fetch('/api/programming/auth/logout', { method: 'POST', credentials: 'same-origin' }));
-  await page.goto(`${BASE}/`, { waitUntil: 'load', timeout: 60000 });
-  await page.waitForSelector('#os-main', { timeout: 30000 });
-}
-
-/** The courses My Learning shows, by course slug (active and unavailable). */
-const myCourses = (page, selector = '[data-testid^="my-course-"]') => page.$$eval(
-  selector, (cards) => cards.map((card) => card.dataset.testid.replace('my-course-', '')).sort(),
-);
-
-/** Signs an account in through the API, for checks that are not about a page. */
-async function apiToken(key) {
-  const account = ACCOUNTS[key];
-  const response = await fetch(`${BASE}/api/programming/auth/login`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: account.email, password: account.password }),
-  });
-  expect(response.status === 200, `${key} could not sign in through the API (${response.status})`);
-  return (await response.json()).access_token;
-}
+const isCoursePage = (href) => SITES.some((site) => href === `/${site}` || href.startsWith(`/${site}/`));
 
 /**
- * Creates a student the way the administrator's console does, and returns what
- * the reply says about the onboarding email.
- *
- * `password` set means the teacher is handing the password over themselves;
- * leaving it out asks the server to email a single-use setup link instead,
- * which is the ordinary path.
+ * What on the page still asks for an account or shows a lock. An academy
+ * page is read whole; a course page by its chrome, plus any lock marker in
+ * its content.
  */
-async function createStudent({ email, name = 'E2E Student', site = 'english',
-  courses = [], password = null } = {}) {
-  const token = await apiToken('admin');
-  const body = { email, full_name: name, role: 'student', site, courses };
-  if (password) body.password = password;
-  const response = await fetch(`${BASE}/api/programming/admin/users`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify(body),
-  });
-  const text = await response.text();
-  expect(response.status === 201, `creating ${email} answered ${response.status}: ${text}`);
-  return JSON.parse(text);
+async function accessProblems(page, href) {
+  const found = await page.evaluate((chrome, markers) => ({
+    chrome: [...document.querySelectorAll(chrome)].map((el) => el.innerText).join('\n'),
+    all: document.body.innerText,
+    locks: document.querySelectorAll(markers).length,
+  }), CHROME, LOCK_MARKERS);
+  const problems = accountWording(isCoursePage(href) ? found.chrome : found.all);
+  if (found.locks) problems.push(`${found.locks} lock marker(s) in the page`);
+  return problems;
 }
 
-const sidebarLinks = (page) => page.evaluate(() => [
-  ...new Set([...document.querySelectorAll('aside.os-sidebar a[href]')].map((a) => a.getAttribute('href'))),
+const notFoundIn = (text) => Object.values(NOT_FOUND).some((marker) => text.includes(marker));
+
+/** Every link on the page, as written (relative to the site). */
+const linksOn = (page, selector = 'a[href]') => page.$$eval(selector, (links) => [
+  ...new Set(links.map((a) => a.getAttribute('href')).filter(Boolean)),
 ]);
+
+const sidebarLinks = (page) => linksOn(page, 'aside.os-sidebar a[href]');
 
 /** Visits every link and reports all the pages that failed, not just the first. */
 async function visitAll(page, links, { rtl = false } = {}) {
@@ -478,9 +331,13 @@ async function visitAll(page, links, { rtl = false } = {}) {
     try {
       await open(page, href);
       const now = await state(page);
+      const wanted = href.split(/[?#]/)[0];
+      if (!now.pathname.startsWith(wanted)) failures.push(`${href}: ended up at ${now.pathname}`);
       if (now.errorState) failures.push(`${href}: shows an error state`);
-      if (!now.h1) failures.push(`${href}: no heading`);
-      if (now.pathname.endsWith('/login')) failures.push(`${href}: was sent to sign in`);
+      if (!now.heading) failures.push(`${href}: no heading`);
+      if (notFoundIn(now.text)) failures.push(`${href}: is "not found"`);
+      const access = await accessProblems(page, href);
+      if (access.length) failures.push(`${href}: ${access[0]}`);
       if (rtl) {
         const dir = await page.evaluate(() => document.querySelector('.os-platform')?.getAttribute('dir'));
         if (dir !== 'rtl') failures.push(`${href}: not right-to-left (dir=${dir})`);
@@ -489,14 +346,14 @@ async function visitAll(page, links, { rtl = false } = {}) {
       page.problems.length = 0;
       if (problems.length) failures.push(`${href}: ${problems.join(' | ')}`);
     } catch (error) {
-      failures.push(`${href}: ${error.message}`);
+      failures.push(`${href}: ${error.message.split('\n')[0]}`);
       page.problems.length = 0;
     }
   }
   expect(failures.length === 0, failures.join('\n'));
 }
 
-/** Goes to a site path and reports where the browser ended up. */
+/** Goes to an address and reports where the browser ended up. */
 async function landing(page, url) {
   await page.goto(`${BASE}${url}`, { waitUntil: 'load', timeout: 60000 });
   await page.waitForSelector('#os-main', { timeout: 30000 });
@@ -504,2102 +361,704 @@ async function landing(page, url) {
   return page.evaluate(() => location.pathname);
 }
 
+/** A request to the API from inside the page, with this browser's learner key. */
+const api = (page, url, { method = 'GET', body } = {}) => page.evaluate(async (url, method, body, storageKey) => {
+  let key = localStorage.getItem(storageKey);
+  if (!key) {
+    // The same shape learner.ts makes: 32 random bytes, base64url.
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    key = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    localStorage.setItem(storageKey, key);
+  }
+  const response = await fetch(url, {
+    method,
+    headers: { 'X-OS-Learner': key, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+    credentials: 'omit',
+  });
+  const text = await response.text();
+  return { status: response.status, text, cookie: response.headers.get('set-cookie') };
+}, url, method, body ?? null, LEARNER_KEY);
+
+/**
+ * Sits one level: starts it from the hall, answers 30 of 40 questions with
+ * the right option and 10 with a wrong one, checks that no answer reached the
+ * browser before submission, submits through the confirmation, and checks
+ * the graded result and its review. Returns the attempt's id.
+ */
+async function sitExam(page, site, index, level) {
+  await open(page, `/${site}/exams`);
+  await page.waitForSelector('.os-exam-level', { timeout: 30000 });
+  await page.evaluate((index) => {
+    const button = document.querySelectorAll('.os-exam-level')[index]?.querySelector('.os-exam-level__foot button');
+    if (!button) throw new Error(`no level ${index}`);
+    if (button.disabled) throw new Error(`the level cannot be started: ${button.title || button.textContent}`);
+    button.click();
+  }, index);
+  await page.waitForFunction((site) => new RegExp(`^/${site}/exams/\\d+$`).test(location.pathname),
+    { timeout: 30000 }, site);
+  await page.waitForSelector('.os-exam-pip', { timeout: 30000 });
+  const attempt = Number(new URL(page.url()).pathname.split('/').pop());
+
+  const sitting = JSON.parse((await api(page, `/api/${site}/exams/attempt/${attempt}`)).text);
+  expect(sitting.level === level, `started ${sitting.level}, not ${level}`);
+  expect(sitting.size === 40 && sitting.questions.length === 40, `the paper has ${sitting.questions.length} questions`);
+  expect(sitting.seconds_left > 0 && sitting.time_limit_s > 0, 'the paper is not timed');
+  expect(sitting.questions.every((q) => q.answer_index == null && !q.explanation),
+    'the answers reached the browser before submission');
+  const html = await page.evaluate(() => document.documentElement.innerHTML);
+  expect(!html.includes('E2E-WHY'), 'an explanation is in the page before submission');
+
+  const pips = await page.$$eval('.os-exam-pip', (items) => items.length);
+  expect(pips === 40, `the palette has ${pips} questions`);
+  for (let i = 0; i < 40; i += 1) {
+    await page.evaluate((i) => document.querySelectorAll('.os-exam-pip')[i].click(), i);
+    await page.waitForFunction(
+      (i) => document.querySelectorAll('.os-exam-pip')[i]?.classList.contains('os-exam-pip--current'),
+      { timeout: 10000 }, i,
+    );
+    await page.evaluate((right) => {
+      const options = [...document.querySelectorAll('.os-exam-option')];
+      const pick = options.find((option) => option.textContent.includes(right ? 'correct' : 'wrong'));
+      pick.click();
+    }, i < 30);
+    await page.waitForFunction((n) => document.querySelectorAll('.os-exam-pip--done').length >= n,
+      { timeout: 10000 }, i + 1);
+  }
+
+  await page.evaluate(() => {
+    const submit = [...document.querySelectorAll('button.os-btn--platform.os-btn--sm')]
+      .find((button) => ['Submit', 'تسليم', 'Gönder', 'Teslim et'].includes(button.textContent.trim()));
+    if (!submit) throw new Error('no Submit button');
+    submit.click();
+  });
+  await page.waitForSelector('.os-modal .os-btn--platform', { timeout: 10000 });
+  await page.click('.os-modal .os-btn--platform');
+  await page.waitForSelector('.os-exam-verdict', { timeout: 30000 });
+  const result = await page.evaluate(() => ({
+    score: document.querySelector('.os-exam-score__value')?.textContent.trim(),
+    reviewed: document.querySelectorAll('.os-exam-review__item').length,
+    right: document.querySelectorAll('.os-exam-review .os-exam-option--right').length,
+    wrong: document.querySelectorAll('.os-exam-review .os-exam-option--wrong').length,
+    why: [...document.querySelectorAll('.os-exam-why')].filter((p) => p.textContent.includes('E2E-WHY')).length,
+  }));
+  expect(result.score === '30', `scored ${result.score}, expected 30 of 40`);
+  expect(result.reviewed === 40 && result.right === 40, `the review shows ${result.reviewed} questions, ${result.right} answers`);
+  expect(result.wrong === 10, `the review marks ${result.wrong} wrong answers, expected 10`);
+  expect(result.why === 40, `the review explains ${result.why} of 40 questions`);
+
+  const graded = JSON.parse((await api(page, `/api/${site}/exams/attempt/${attempt}`)).text);
+  expect(graded.status === 'submitted' && graded.correct === 30 && graded.percentage === 75 && graded.passed,
+    `the server graded ${graded.status}, ${graded.correct} right, ${graded.percentage}%`);
+  // Submitting again changes nothing.
+  const again = await api(page, `/api/${site}/exams/attempt/${attempt}/submit`, { method: 'POST', body: {} });
+  const regraded = JSON.parse(again.text);
+  expect(again.status === 200 && regraded.correct === 30, `a second submission answered ${again.status}`);
+  return attempt;
+}
+
 /* ------------------------------------------------------------------------ */
 /* The suite                                                                 */
 /* ------------------------------------------------------------------------ */
 
 let browser;
-let exitCode = 0;
-
 try {
   await waitForServer();
   browser = await puppeteer.launch({
     executablePath: findChrome(),
     headless: !process.env.E2E_HEADFUL,
-    args: ['--no-sandbox', '--disable-dev-shm-usage'],
+    args: ['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required'],
   });
   console.log(`\n  OS Academy end-to-end — ${BASE}\n`);
 
-  /* ---------------------------------------------------------------- guest */
-  const guestContext = await browser.createBrowserContext();
-  const guest = await newPage(guestContext);
+  const visitorContext = await browser.createBrowserContext();
+  const visitor = await newPage(visitorContext);
 
-  await test('home page presents the academy and its courses, without internal names', async () => {
-    await open(guest, '/');
-    // The catalogue comes from the server, so wait for a card rather than for
-    // the page shell.
-    await guest.waitForSelector('.ac-feature__title', { timeout: 30000 });
-    const now = await state(guest);
-    expect(now.h1 === 'Learn skills that build your future', `hero heading was "${now.h1}"`);
-    // Nothing is for sale, so no figure may appear on the home page.
-    expect(!/\$\s?\d/.test(now.text), 'the home page shows a price');
-    for (const text of ['Learn. Practice. Build. Master.', 'Explore courses', 'How OS Academy works',
-      'Python Programming Basics', 'Artificial Intelligence', 'Cybersecurity', 'Data Analysis',
-      'Learn Turkish', 'Learn English', 'Learn Kurdish', 'Coming soon']) {
-      expect(now.text.toUpperCase().includes(text.toUpperCase()), `home page is missing "${text}"`);
-    }
-    const leaked = now.text.match(INTERNAL_NAMES);
-    expect(!leaked, `the home page shows the internal name "${leaked?.[0]}"`);
-    // The catalogue's own counts and the interest grid are gone from the home page.
-    for (const gone of ['Explore by interest', 'What do you want to learn?', 'courses available',
-      'hands-on coding levels', 'words across three languages', 'CEFR levels, A1 to C1+']) {
-      expect(!now.text.includes(gone), `the home page still shows "${gone}"`);
-    }
-    expect(!(await guest.$('.ac-interests')), 'the interest grid is still in the page');
-    expect(!(await guest.$('.ac-hero__highlights')), 'the hero statistics are still in the page');
-    const links = await guest.$$eval('#os-main a[href^="/courses/"]', (items) => items.map((a) => a.getAttribute('href')));
-    for (const href of ['/courses/python-programming', '/courses/artificial-intelligence', '/courses/learn-turkish']) {
-      expect(links.includes(href), `the home page has no link to ${href}`);
-    }
-    const nav = await guest.$$eval('header a', (items) => items.map((a) => a.textContent.trim()));
-    for (const label of ['Courses', 'Learning Paths', 'Languages', 'How It Works', 'About']) {
-      expect(nav.includes(label), `the header has no "${label}" link (found: ${nav.join(', ')})`);
-    }
-    const a11y = await guest.evaluate(() => ({
-      lang: document.documentElement.lang,
-      skip: Boolean(document.querySelector('a.os-skip-link[href="#os-main"]')),
-      mainLandmark: Boolean(document.querySelector('main#os-main')),
-    }));
-    expect(a11y.lang && a11y.skip && a11y.mainLandmark, `accessibility basics missing: ${JSON.stringify(a11y)}`);
-    assertClean(guest, 'home');
+  /* ------------------------------------------------------ a new visitor */
+  await test('a new visitor opens the academy with nothing to sign in to', async () => {
+    await open(visitor, '/');
+    const now = await state(visitor);
+    expect(now.pathname === '/', `the home page went to ${now.pathname}`);
+    expect(now.h1 === 'Learn skills that build your future', `the hero heading was "${now.h1}"`);
+    const wording = accountWording(now.text);
+    expect(wording.length === 0, `the home page asks for an account: ${wording.join(' | ')}`);
+    expect(!INTERNAL_NAMES.test(now.text), 'the home page shows an internal product name');
+    const header = await linksOn(visitor, 'header a[href]');
+    expect(header.includes('/courses'), 'the header has no link to the courses');
+    expect(header.includes('/learning'), 'the header has no link to My Learning');
+    const cookies = await visitor.cookies();
+    expect(cookies.length === 0, `the academy set cookies: ${cookies.map((c) => c.name).join(', ')}`);
+    assertClean(visitor, 'home page');
   });
 
-  await test('the home page promotes the technology package, priced by the server', async () => {
-    await open(guest, '/');
-    await guest.waitForSelector('.ac-feature--package', { timeout: 30000 });
-
-    const section = await guest.evaluate(() => {
-      const block = document.getElementById('featured-title')?.closest('section');
-      const cards = [...(block?.querySelectorAll('.ac-feature') ?? [])];
-      const pack = block?.querySelector('.ac-feature--package');
-      return {
-        heading: document.getElementById('featured-title')?.textContent?.trim() ?? '',
-        titles: cards.map((c) => c.querySelector('.ac-feature__title')?.textContent?.trim() ?? ''),
-        href: pack?.getAttribute('href') ?? '',
-        note: pack?.querySelector('.ac-feature__note')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
-        cta: pack?.querySelector('.ac-feature__cta')?.textContent?.trim() ?? '',
-        text: (pack?.textContent ?? '').replace(/\s+/g, ' ').trim(),
-        art: pack?.querySelector('.ac-feature__art img')?.getAttribute('src') ?? '',
-        artLoaded: pack?.querySelector('.ac-feature__art img')?.naturalWidth ?? 0,
-        artAlt: pack?.querySelector('.ac-feature__art img')?.getAttribute('alt'),
-        courseArt: [...document.querySelectorAll('.ac-feature:not(.ac-feature--package) .ac-feature__art img')]
-          .map((i) => i.getAttribute('src')),
-      };
-    });
-
-    expect(/popular places to begin/i.test(section.heading),
-      `the section is headed "${section.heading}"`);
-    // The package leads, and Python is no longer promoted here — it is still
-    // in the catalogue and in the technology grid further down the page.
-    expect(section.titles[0] === 'Full Technology Courses',
-      `the section opens with: ${section.titles.join(', ')}`);
-    expect(!section.titles.includes('Python Programming Basics'),
-      `Python is still promoted here: ${section.titles.join(', ')}`);
-
-    // The card still names the product the server holds, so a title written
-    // into the page would fail this test.
-    const product = await guest.evaluate(async () => {
-      const body = await (await fetch('/api/commerce/products')).json();
-      const found = body.products.find((p) => p.slug === 'aigopath');
-      return { title: found?.title };
-    });
-    expect(section.titles[0] === product.title,
-      `the card is titled "${section.titles[0]}", the product is "${product.title}"`);
-    expect(/see the curriculum/i.test(section.cta),
-      `the call to action reads "${section.cta}"`);
-
-    // Nothing is sold, so no figure and no saving may be on the card at all.
-    expect(!/\$\s?\d/.test(section.text), `the card shows a price: ${section.text.slice(0, 160)}`);
-    expect(!/\bsave\b/i.test(section.text), `the card claims a saving: ${section.text.slice(0, 160)}`);
-    // What it does say: how much of the curriculum is taught today.
-    expect(/6 of the 10 are taught now/.test(section.note),
-      `the card does not say what is taught today: "${section.note}"`);
-    expect(/a student given this programme holds all of them/.test(section.note),
-      `the card does not say the rest are included: "${section.note}"`);
-
-    // And none of the things it must never say.
-    expect(!/month/i.test(section.text), `the card mentions a month: ${section.text.slice(0, 160)}`);
-    expect(!/instant/i.test(section.text), 'the card promises instant access');
-    expect(!/\bpay\b|payment|checkout/i.test(section.text),
-      `the card still talks about paying: ${section.text.slice(0, 160)}`);
-
-    // The call to action uses the course page for the existing product.
-    expect(decodeURIComponent(section.href).includes('/courses/aigopath'),
-      `the package card links to "${section.href}"`);
-
-    // The package draws its own picture, not one borrowed from a course it
-    // opens — otherwise the package would look like that course.
-    expect(section.art === '/course-art/aigopath.webp',
-      `the package card's artwork is "${section.art}"`);
-    expect(section.artLoaded > 0, 'the package artwork did not load');
-    expect(section.artAlt === '', `the package artwork's alt text is "${section.artAlt}"`);
-    expect(!section.courseArt.includes(section.art),
-      `the package shares a picture with a course card: ${section.courseArt.join(', ')}`);
-
-    // Python is still on the page, and still its own course.
-    expect(await guest.$('#os-main a[href="/courses/python-programming"]'),
-      'Python Programming Basics is no longer linked from the home page at all');
-    assertClean(guest, 'featured package');
+  await test('the catalogue lists every course, every one of them open', async () => {
+    await open(visitor, '/courses');
+    await visitor.waitForSelector('.ac-card', { timeout: 30000 });
+    const now = await state(visitor);
+    expect(now.h1 === 'Explore our courses', `the heading was "${now.h1}"`);
+    const cards = await visitor.$$eval('.ac-card', (items) => items.length);
+    expect(cards >= 10, `only ${cards} course cards`);
+    const wording = accountWording(now.text);
+    expect(wording.length === 0, `the catalogue asks for an account: ${wording.join(' | ')}`);
+    assertClean(visitor, 'catalogue');
   });
 
-  await test('course discovery: search, filters, a course page and the academy pages', async () => {
-    await open(guest, '/courses?q=python');
-    await guest.waitForSelector('.ac-card__title, .ac-card h2, .ac-card h3', { timeout: 30000 });
-    expect(await guest.$('#os-main a[href="/courses/python-programming"]'), 'searching for python does not list Python Programming Basics');
-    expect(!(await guest.$('#os-main a[href="/courses/learn-turkish"]')), 'searching for python lists Learn Turkish');
-
-    await open(guest, '/courses?category=languages');
-    const languages = await guest.$$eval('#os-main a[href^="/courses/"]', (items) => items.map((a) => a.getAttribute('href')));
-    expect(languages.includes('/courses/learn-turkish') && !languages.includes('/courses/python-programming'),
-      `the languages filter listed: ${languages.join(', ')}`);
-
-    await open(guest, '/courses/artificial-intelligence');
-    await guest.waitForSelector('.ac-enroll', { timeout: 30000 });
-    let now = await state(guest);
-    expect(!/\$\s?\d/.test(now.text), 'a course page shows a price');
-    expect(now.h1 === 'Artificial Intelligence', `the course page heading was "${now.h1}"`);
-    for (const text of COURSE_PAGE_SECTIONS) {
-      expect(now.text.toUpperCase().includes(text.toUpperCase()), `the course page is missing "${text}"`);
-    }
-    // There is nothing to buy: a visitor is offered a way to sign in, and
-    // told that accounts and courses come from the academy administrator.
-    const enroll = await guest.$eval('.ac-enroll .os-btn--primary', (el) => el.getAttribute('href') ?? el.textContent.trim());
-    expect(
-      enroll === `/login?next=${encodeURIComponent('/courses/artificial-intelligence')}`,
-      `the course page's button leads to ${enroll}`,
-    );
-    const panel = await guest.$eval('.ac-enroll', (el) => el.innerText.replace(/\s+/g, ' '));
-    expect(/academy administrator provides your account and assigns your courses/i.test(panel),
-      `the course page does not say where access comes from: "${panel}"`);
-    expect(!/\bpa(?:y|id|yment)s?\b|\bverified\b/i.test(panel),
-      `the course page still talks about paying: "${panel}"`);
-
-    await open(guest, '/courses/web-development');
-    expect((await state(guest)).text.toUpperCase().includes('COMING SOON'), 'an upcoming course is not marked as coming soon');
-    await open(guest, '/courses/englishpath');
-    await waitForPath(guest, '/courses/learn-english');
-    await open(guest, '/courses/no-such-course');
-    expect(/not found/i.test((await state(guest)).text), 'an unknown course has no not-found message');
-
-    for (const [url, heading] of [['/how-it-works', 'How OS Academy works'], ['/learning-paths', 'Find your path'], ['/about', 'About OS Academy']]) {
-      await open(guest, url);
-      now = await state(guest);
-      expect(now.h1 === heading, `${url} heading was "${now.h1}"`);
-      const leaked = now.text.match(INTERNAL_NAMES);
-      expect(!leaked, `${url} shows the internal name "${leaked?.[0]}"`);
-    }
-    await open(guest, '/languages');
-    await waitForPath(guest, '/courses');
-    assertClean(guest, 'course discovery');
-  });
-
-  await test('the public legal section is gone, and nothing links to it', async () => {
-    // Every address the Legal Center used to answer. A page route that no
-    // longer exists renders the not-found page; what must never happen is a
-    // policy still being published, or something still linking to one.
-    const GONE = [
-      '/legal', '/legal/terms', '/legal/privacy', '/legal/courses',
-      '/legal/exams', '/legal/accounts', '/legal/cookies', '/legal/payments',
-      '/terms', '/privacy', '/refunds',
-    ];
-    for (const url of GONE) {
-      await open(guest, url, { heading: false });
-      const shown = await guest.evaluate(() => ({
-        text: document.body.innerText.replace(/\s+/g, ' ').trim(),
-        path: location.pathname,
-      }));
-      expect(!/Terms of Service|Privacy Policy|Cookie & Technology|Examination Policy/i.test(shown.text),
-        `${url} still publishes a policy (at ${shown.path})`);
-    }
-
-    // No page links into it, from the footer or anywhere else.
-    for (const url of ['/', '/courses', '/about', '/how-it-works', '/login']) {
-      await open(guest, url, { heading: false });
-      const links = await guest.evaluate(() => [...document.querySelectorAll('a[href]')]
-        .map((a) => a.getAttribute('href') ?? ''));
-      const legal = links.filter((href) => href.startsWith('/legal')
-        || href === '/terms' || href === '/privacy' || href === '/refunds');
-      expect(legal.length === 0, `${url} still links to ${legal.join(', ')}`);
-      const footerHeadings = await guest.evaluate(() => [...document.querySelectorAll('.os-footer__heading')]
-        .map((h) => h.textContent.trim()));
-      expect(!footerHeadings.includes('Legal'), `${url} still has a Legal footer group`);
-    }
-
-    // The private contact address was only ever used by those policies, and
-    // must not have travelled into the bundle with them.
-    await open(guest, '/', { heading: false });
-    const leaked = await guest.evaluate(async () => {
-      const found = [];
-      for (const script of [...document.querySelectorAll('script[src]')].slice(0, 4)) {
-        try {
-          const body = await (await fetch(script.src)).text();
-          const hit = body.match(/[A-Za-z0-9._%+-]+@(?!example\.(?:com|org)|your-domain)[A-Za-z0-9.-]+\.[a-z]{2,}/);
-          if (hit) found.push(hit[0]);
-        } catch { /* a chunk that will not fetch tells us nothing */ }
+  await test('every course page starts the course, with no sign-in or enrolment', async () => {
+    await open(visitor, '/courses');
+    await visitor.waitForSelector('.ac-card__link', { timeout: 30000 });
+    const courses = await linksOn(visitor, '.ac-card__link');
+    expect(courses.length >= 10, `only ${courses.length} course links`);
+    const failures = [];
+    let opened = 0;
+    let upcoming = 0;
+    for (const href of courses) {
+      await open(visitor, href);
+      const now = await state(visitor);
+      const wording = accountWording(now.text);
+      if (wording.length) failures.push(`${href}: ${wording[0]}`);
+      // A course being prepared says so and offers the ones that are taught.
+      if (!(await visitor.$('.ac-start'))) {
+        if (now.text.includes('Coming soon')) upcoming += 1;
+        else failures.push(`${href}: no way to start it, and not marked as coming soon`);
+        continue;
       }
-      return found;
-    });
-    expect(leaked.length === 0, `an email address is in the bundle: ${leaked.join(', ')}`);
-    assertClean(guest, 'legal section removed');
-  });
-
-  await test('coming soon courses are announced, never sold, and can be asked about', async () => {
-    await open(guest, '/courses');
-    const catalogue = await guest.evaluate(() => {
-      const section = document.getElementById('soon-title')?.closest('section');
-      return {
-        section: Boolean(section),
-        heading: document.getElementById('soon-title')?.textContent?.trim() ?? '',
-        cards: [...(section?.querySelectorAll('.ac-card') ?? [])]
-          .map((card) => card.querySelector('.ac-card__title')?.textContent?.trim()),
-      };
-    });
-    expect(catalogue.section, 'the catalogue has no Coming soon section');
-    expect(/coming soon/i.test(catalogue.heading), `the section is headed "${catalogue.heading}"`);
-    expect(catalogue.cards.length > 0, 'the Coming soon section is empty');
-    expect(catalogue.cards.includes('Web Development'),
-      `Coming soon lists: ${catalogue.cards.join(', ')}`);
-
-    // The roadmap is browsed by family, not as one undifferentiated list.
-    const families = await guest.evaluate(() => [...document.querySelectorAll('.ac-segmented__item')]
-      .map((b) => b.textContent.trim()));
-    for (const family of ['Technology', 'Languages']) {
-      expect(families.includes(family), `the catalogue offers no ${family} filter: ${families.join(', ')}`);
-    }
-    // And offers no filter that finds nothing: a family the academy withdrew
-    // must not survive as an empty tab.
-    for (const withdrawn of ['Engineering', 'Design', 'Business']) {
-      expect(!families.includes(withdrawn),
-        `the catalogue still offers a ${withdrawn} filter: ${families.join(', ')}`);
-    }
-
-    // A course from each new family is announced, and every one of them is
-    // announced rather than on sale.
-    const announced = await guest.evaluate(async () => {
-      const answer = await fetch('/api/commerce/courses');
-      const body = await answer.json();
-      return body.courses.filter((c) => c.status === 'coming_soon')
-        .map((c) => ({ slug: c.slug, category: c.category, products: c.products }));
-    });
-    for (const slug of ['robotics', 'mobile-app-development', 'web-development',
-      'automation', 'learn-persian']) {
-      const found = announced.find((c) => c.slug === slug);
-      expect(found, `${slug} is not announced in the catalogue`);
-      // No product of its own. The four technology ones are named by the
-      // package, which is an early enrolment in the whole curriculum and is
-      // bought as one thing — not a way to buy one of them.
-      expect(found.products.every((p) => p === 'aigopath'),
-        `${slug} is sold individually by ${found.products.join(', ')}`);
-    }
-    const byFamily = {};
-    for (const course of announced) byFamily[course.category] = (byFamily[course.category] ?? 0) + 1;
-    for (const family of ['technology', 'languages']) {
-      expect((byFamily[family] ?? 0) > 0, `nothing is announced under ${family}`);
-    }
-    expect(Object.keys(byFamily).every((family) => ['technology', 'languages'].includes(family)),
-      `something is announced outside the two families: ${Object.keys(byFamily).join(', ')}`);
-
-    // The withdrawn courses are gone from the catalogue, not merely unlisted:
-    // the API does not serve them and their pages are not there to be found.
-    const withdrawn = ['ux-ui-design', 'project-management', 'cloud-computing',
-      'learn-japanese', 'learn-german', 'electrical-engineering'];
-    const stillThere = await guest.evaluate(async (slugs) => {
-      const answer = await fetch('/api/commerce/courses');
-      const known = new Set((await answer.json()).courses.map((c) => c.slug));
-      return slugs.filter((slug) => known.has(slug));
-    }, withdrawn);
-    expect(stillThere.length === 0, `withdrawn courses are still in the catalogue: ${stillThere.join(', ')}`);
-
-    // A technology course must not be labelled a language, which is what a
-    // `category === 'languages' ? … : …` read backwards would do.
-    await open(guest, '/courses/robotics');
-    const kicker = await guest.evaluate(() =>
-      document.querySelector('#os-main .ac-eyebrow')?.textContent?.trim() ?? '');
-    expect(!/language/i.test(kicker), `Robotics is labelled "${kicker}"`);
-
-    // Nothing sells it: there is no product, so there is nothing to enrol in.
-    const unsellable = await guest.evaluate(async () => {
-      const answer = await fetch('/api/commerce/products/web-development');
-      return answer.status;
-    });
-    expect(unsellable === 404, `a Coming soon course has a product (${unsellable})`);
-    guest.problems.length = 0;   // that 404 was the point of the check
-
-    // Signed out, the card invites a sign-in rather than collecting an address.
-    await open(guest, '/courses/web-development');
-    const signedOut = await guest.evaluate(() => {
-      const el = document.querySelector('.ac-notify');
-      return { text: el?.textContent?.trim() ?? '', href: el?.getAttribute('href') ?? '' };
-    });
-    expect(/sign in/i.test(signedOut.text), `the notify control says "${signedOut.text}"`);
-
-    // Signed in, asking is one click, and it grants nothing.
-    const context = await browser.createBrowserContext();
-    const learner = await newPage(context);
-    try {
-      await signIn(learner, 'turkishLearner', '/learning');
-      await open(learner, '/courses/web-development');
-      await learner.evaluate(() => document.querySelector('.ac-notify button')?.click());
-      await learner.waitForFunction(
-        () => /tell you/i.test(document.querySelector('.ac-notify button')?.textContent ?? ''),
-        { timeout: 20000 });
-      // A reload re-reads it from the server, so the state surviving one
-      // proves it was stored rather than remembered in the page.
-      await open(learner, '/courses/web-development');
-      await learner.waitForFunction(
-        () => /tell you/i.test(document.querySelector('.ac-notify button')?.textContent ?? ''),
-        { timeout: 20000 });
-
-      // And asking again is not a second row: the control offers to undo it.
-      await learner.evaluate(() => document.querySelector('.ac-notify button')?.click());
-      await learner.waitForFunction(
-        () => /notify me/i.test(document.querySelector('.ac-notify button')?.textContent ?? ''),
-        { timeout: 20000 });
-
-      // Interest is not an entitlement: it opened nothing.
-      const held = await myCourses(learner);
-      expect(!held.includes('web-development'),
-        `asking to be notified granted the course: ${held.join(', ')}`);
-      assertClean(learner, 'coming soon');
-    } finally {
-      await context.close();
-    }
-  });
-
-  await test('every course draws its own artwork, on its card and on its page', async () => {
-    // Not "an image is present" — the right image. A card showing Cybersecurity's
-    // picture above Robotics' name is exactly the failure a shared mapping is
-    // supposed to make impossible, so each one is checked against its own slug.
-    await open(guest, '/courses');
-    await guest.waitForFunction(
-      () => document.querySelectorAll('.ac-card__visual img').length > 8, { timeout: 30000 });
-
-    const slugs = await guest.evaluate(async () => {
-      const body = await (await fetch('/api/commerce/courses')).json();
-      return body.courses.map((c) => c.slug);
-    });
-    expect(slugs.length === 16, `the catalogue serves ${slugs.length} courses, not 16`);
-
-    // On the catalogue, every card's picture belongs to the course it names.
-    const cards = await guest.evaluate(() => [...document.querySelectorAll('.ac-card')].map((card) => ({
-      href: card.querySelector('.ac-card__link')?.getAttribute('href') ?? '',
-      src: card.querySelector('.ac-card__visual img')?.getAttribute('src') ?? '',
-      loaded: (card.querySelector('.ac-card__visual img'))?.naturalWidth ?? 0,
-    })));
-    expect(cards.length === 16, `the catalogue drew ${cards.length} cards`);
-    const wrong = [];
-    for (const card of cards) {
-      const slug = card.href.replace('/courses/', '');
-      if (card.src !== `/course-art/${slug}.webp`) wrong.push(`${slug}'s card shows "${card.src}"`);
-      if (card.loaded === 0) wrong.push(`${slug}'s card artwork did not load`);
-    }
-    expect(wrong.length === 0, wrong.join('\n'));
-
-    // And every course page's hero shows that same picture, actually decoded.
-    const bad = [];
-    for (const slug of slugs) {
-      await open(guest, `/courses/${slug}`);
-      const art = await guest.evaluate(() => {
-        const img = document.querySelector('.ac-course__art img');
-        return img
-          ? { src: img.getAttribute('src'), width: img.naturalWidth, alt: img.getAttribute('alt') }
-          : null;
-      });
-      if (!art) { bad.push(`${slug}: its page has no hero artwork`); continue; }
-      if (art.src !== `/course-art/${slug}.webp`) bad.push(`${slug}: the hero shows "${art.src}"`);
-      // A 404 decodes to nothing, so this is what proves the file shipped.
-      if (!art.width) bad.push(`${slug}: the hero artwork did not load`);
-      // The course's own name sits beside it, so the picture adds nothing a
-      // screen reader has not been told.
-      if (art.alt !== '') bad.push(`${slug}: the artwork's alt text is "${art.alt}"`);
-    }
-    expect(bad.length === 0, bad.join('\n'));
-    assertClean(guest, 'course artwork');
-  });
-
-  await test('theme toggle switches and survives a reload', async () => {
-    await open(guest, '/');
-    const before = await guest.evaluate(() => document.documentElement.dataset.theme);
-    await guest.click('.os-theme-toggle');
-    await sleep(700);
-    const after = await guest.evaluate(() => document.documentElement.dataset.theme);
-    expect(before !== after, `theme stayed ${before}`);
-    await guest.reload({ waitUntil: 'load' });
-    await sleep(500);
-    const reloaded = await guest.evaluate(() => document.documentElement.dataset.theme);
-    expect(reloaded === after, `after reload the theme was ${reloaded}, expected ${after}`);
-    await guest.click('.os-theme-toggle');
-    await sleep(500);
-    assertClean(guest, 'theme');
-  });
-
-  await test('one sign-in for the whole academy, at /login and on every course’s page', async () => {
-    for (const site of SITES) {
-      await open(guest, `/${site}/login`);
-      const { h1, text } = await state(guest);
-      expect(h1 === 'Sign in to OS Academy', `/${site}/login heading was "${h1}"`);
-      const leaked = text.match(INTERNAL_NAMES);
-      expect(!leaked, `/${site}/login shows the internal name "${leaked?.[0]}"`);
-    }
-    await open(guest, '/login');
-    expect((await state(guest)).h1 === 'Sign in to OS Academy', 'the academy sign-in page has another heading');
-    // The opposite of what this used to check: there is no way to make an
-    // account from here, and the page says where one comes from instead.
-    expect(!await guest.$('#os-main a[href="/signup"]'),
-      'the sign-in page still offers to create an account');
-    const foot = await guest.$eval('.os-auth__foot', (el) => el.innerText.replace(/\s+/g, ' ').trim());
-    expect(/provided by the academy administrator/i.test(foot),
-      `the sign-in page does not say where an account comes from: "${foot}"`);
-    await open(guest, '/signup', { heading: false });
-    const signupText = await guest.evaluate(() => document.body.innerText);
-    expect(!/Create your OS Academy account/i.test(signupText),
-      'the sign-up page still renders');
-
-    // A destination survives the sign-in page.
-    await guest.goto(`${BASE}/login?next=${encodeURIComponent('/turkish/levels/a1')}`, { waitUntil: 'load' });
-    await guest.waitForSelector('#login-email', { timeout: 30000 });
-    const { path: arrived } = await state(guest);
-    expect(arrived.startsWith('/login?next=') && arrived.includes(encodeURIComponent('/turkish/levels/a1')),
-      `the destination was lost: ${arrived}`);
-    assertClean(guest, 'sign-in pages');
-  });
-
-  await test('the server keeps every site’s pages, code and data from visitors without that site’s session', async () => {
-    for (const site of SITES) {
-      const page = await fetch(`${BASE}/${site}/levels`, { redirect: 'manual' });
-      expect(page.status === 303, `/${site}/levels answered ${page.status}`);
-      expect(page.headers.get('location') === `/${site}/login?next=${encodeURIComponent(`/${site}/levels`)}`,
-        `/${site}/levels redirected to ${page.headers.get('location')}`);
-
-      const folder = path.join(ROOT, 'dist', 'assets', site);
-      const chunks = fs.readdirSync(folder).filter((f) => f.endsWith('.js'));
-      expect(chunks.length > 0, `the build has no ${site} chunks`);
-      const chunk = await fetch(`${BASE}/assets/${site}/${chunks[0]}`);
-      expect(chunk.status === 401, `a ${site} chunk answered ${chunk.status} without a session`);
-      expect((await fetch(`${BASE}/api/${site}/progress`)).status === 401, `${site} progress API answered without a token`);
-    }
-    const data = await fetch(`${BASE}/kurdish/data/alphabet.json`);
-    expect(data.status === 401, `Kurdish data answered ${data.status} without a session`);
-    const css = fs.readdirSync(path.join(ROOT, 'dist', 'assets')).find((f) => f.endsWith('.css'));
-    expect((await fetch(`${BASE}/assets/${css}`)).status === 200, 'a public stylesheet was refused');
-    expect((await fetch(`${BASE}/turkish/login`, { redirect: 'manual' })).status === 200, 'a sign-in page was refused');
-  });
-
-  await test('signed-out visitors are sent to the site’s sign-in page, and a wrong password is refused', async () => {
-    await guest.goto(`${BASE}/turkish/levels/a1`, { waitUntil: 'load' });
-    await guest.waitForSelector('#login-email', { timeout: 30000 });
-    expect((await state(guest)).path.startsWith('/turkish/login?next='), 'not on the TurkishPath sign-in page');
-    await guest.type('#login-email', ACCOUNTS.turkishLearner.email);
-    await guest.type('#login-password', 'definitely-not-the-password');
-    await guest.click('form button[type="submit"]');
-    await guest.waitForSelector('.os-alert--error', { timeout: 20000 });
-    guest.problems = guest.problems.filter((p) => !p.includes('/api/turkish/auth/login'));
-    assertClean(guest, 'wrong password');
-  });
-
-  await test('unknown addresses show the not-found page; guest account pages invite sign-in', async () => {
-    await open(guest, '/this-page-does-not-exist');
-    expect(/not found/i.test((await state(guest)).h1), 'no not-found heading');
-    for (const url of ['/learning', '/profile', '/settings']) {
-      await open(guest, url);
-      const now = await state(guest);
-      expect(!now.errorState, `${url} shows an error state`);
-      expect(now.text.includes('Sign in'), `${url} does not offer to sign in`);
-    }
-    guest.problems.length = 0;
-  });
-  await guestContext.close();
-
-  /* ------------------------------------------------ language learner */
-  const learnerContext = await browser.createBrowserContext();
-  const learner = await newPage(learnerContext);
-
-  await test('an account enrolled in one course opens that course only, from any sign-in page', async () => {
-    // Signed in through the English course's page: the account is the same.
-    await signIn(learner, 'turkishLearner', '/turkish', 'english');
-    await learner.waitForFunction(() => document.body.innerText.includes('Türkçe'), { timeout: 30000 });
-    // Signed in, but not enrolled: the server sends the learner to the course page.
-    expect(await landing(learner, '/kurdish/alphabet') === '/courses', 'the Kurdish course opened without an enrollment');
-    expect(await landing(learner, '/programming') === '/courses', 'the technology courses opened without an enrollment');
-    await learner.waitForFunction(() => document.body.innerText.includes('does not include the technology courses yet'),
-      { timeout: 30000 });
-    const chunk = fs.readdirSync(path.join(ROOT, 'dist', 'assets', 'kurdish')).find((f) => f.endsWith('.js'));
-    const status = await learner.evaluate(async (url) => (await fetch(url)).status, `/assets/kurdish/${chunk}`);
-    expect(status === 403, `the Kurdish course's code answered ${status} to an account without it`);
-
-    await open(learner, '/learning');
-    await learner.waitForSelector('[data-testid^="my-course-"]', { timeout: 30000 });
-    const courses = await myCourses(learner);
-    expect(courses.join() === 'learn-turkish', `My Learning listed: ${courses.join(', ')}`);
-    // The account is named on their own page.
-    expect((await state(learner)).text.includes(ACCOUNTS.turkishLearner.email),
-      'My Learning does not show whose account it is');
-
-    // Inside the course, the header offers My Learning and this learner's own
-    // courses — not every course the academy sells.
-    await open(learner, '/turkish');
-    const switcher = await learner.$$eval('a.os-platform-link', (links) => links.map((a) => a.getAttribute('href')));
-    expect(switcher.includes('/learning'), `the course header has no way back to My Learning: ${switcher.join(', ')}`);
-    expect(switcher.includes('/turkish'), 'the course header does not name this course');
-    for (const other of ['/programming', '/kurdish', '/english']) {
-      expect(!switcher.includes(other), `the header offers ${other}, which this account does not hold`);
-    }
-    learner.problems.length = 0;
-
-    // The same browser, another person: sign out, and sign in as a learner of three courses.
-    await signOut(learner);
-    await signIn(learner, 'languageLearner', '/turkish');
-    learner.problems.length = 0;
-  });
-
-  await test('TurkishPath: every page in the sidebar renders', async () => {
-    await open(learner, '/turkish');
-    const links = await sidebarLinks(learner);
-    expect(links.length >= 20, `only ${links.length} Turkish sidebar links`);
-    await visitAll(learner, links);
-  });
-
-  await test('TurkishPath: a lesson, search, direct URL and refresh', async () => {
-    await open(learner, '/turkish/levels/a1');
-    const lesson = await learner.evaluate(() => document.querySelector('a[href^="/turkish/lesson/"]')?.getAttribute('href'));
-    expect(lesson, 'A1 lists no lessons');
-    await learner.click(`a[href="${lesson}"]`);
-    await waitForPath(learner, lesson);
-    await learner.reload({ waitUntil: 'load' });
-    await learner.waitForSelector('#os-main h1', { timeout: 30000 });
-    expect(!(await state(learner)).errorState, 'lesson shows an error after reload');
-    await open(learner, '/turkish/search?q=merhaba');
-    expect((await state(learner)).h1.includes('merhaba'), 'search results heading does not mention the query');
-    await open(learner, '/turkish/dashboard');
-    expect((await state(learner)).pathname === '/turkish', '/turkish/dashboard should lead to the Turkish dashboard');
-    assertClean(learner, 'turkish journey');
-  });
-
-  await test('the same account opens the Kurdish course: every page in its sidebar renders right-to-left', async () => {
-    await open(learner, '/kurdish');
-    const links = await sidebarLinks(learner);
-    expect(links.length >= 8, `only ${links.length} Kurdish sidebar links`);
-    expect(!links.includes('/kurdish/accounts'), 'a learner sees the accounts link');
-    await visitAll(learner, links, { rtl: true });
-  });
-
-  await test('KurdishPath: alphabet, a letter, a grammar topic and old hash links', async () => {
-    await open(learner, '/kurdish/alphabet');
-    await learner.waitForSelector('a[href^="/kurdish/alphabet/"]', { timeout: 30000 });
-    const letters = await learner.$$eval('a[href^="/kurdish/alphabet/"]', (links) => links.length);
-    expect(letters >= 34, `the alphabet shows ${letters} letters, expected 34`);
-    await open(learner, await learner.$eval('a[href^="/kurdish/alphabet/"]', (a) => a.getAttribute('href')));
-    await open(learner, '/kurdish/grammar');
-    await learner.waitForSelector('a[href^="/kurdish/grammar/"]', { timeout: 30000 });
-    await open(learner, await learner.$eval('a[href^="/kurdish/grammar/"]', (a) => a.getAttribute('href')));
-    await learner.goto(`${BASE}/kurdish#/alphabet`, { waitUntil: 'load' });
-    await waitForPath(learner, '/kurdish/alphabet', 20000);
-    await sleep(500);
-    assertClean(learner, 'kurdish journey');
-  });
-
-  await test('and the English course: every page in its sidebar renders', async () => {
-    await open(learner, '/english');
-    const links = await sidebarLinks(learner);
-    expect(links.length >= 12, `only ${links.length} English sidebar links`);
-    expect(!links.includes('/english/accounts'), 'a learner sees the accounts link');
-    await visitAll(learner, links);
-  });
-
-  await test('EnglishPath: a lesson, its exercises and the review deck', async () => {
-    // Every step reports what the page actually showed, so a failure names the
-    // page that broke rather than only saying that something timed out.
-    const seen = async () => learner.evaluate(() => ({
-      path: location.pathname,
-      h1: (document.querySelector('#os-main h1')?.textContent ?? '').trim().slice(0, 40),
-      words: document.querySelectorAll('.ep-word').length,
-      options: document.querySelectorAll('.ep-option').length,
-      tables: document.querySelectorAll('.ep-table').length,
-      lessons: document.querySelectorAll('a[href^="/english/lesson/"]').length,
-    }));
-    const go = async (url) => {
-      try {
-        await open(learner, url);
-      } catch (error) {
-        const info = await seen();
-        const problems = [...new Set(learner.problems)].join(' | ');
-        throw new Error(`${url}: ${error.message.slice(0, 60)} — showed ${JSON.stringify(info)} — ${problems}`, { cause: error });
-      }
-      return seen();
-    };
-
-    let page = await go('/english/lesson/a1-01');
-    expect(page.words >= 5, `the lesson showed ${JSON.stringify(page)}`);
-    expect(page.options >= 2, `the lesson's first question showed ${JSON.stringify(page)}`);
-
-    // Answer it, right or wrong, and check that it is marked.
-    await learner.click('.ep-option');
-    await learner.waitForSelector('.ep-feedback', { timeout: 20000 });
-    const marked = await learner.$eval('.ep-feedback', (node) => node.getAttribute('data-state'));
-    expect(['correct', 'wrong', 'close'].includes(marked), `an answer was marked "${marked}"`);
-
-    page = await go('/english/grammar/present-simple');
-    expect(page.tables >= 1, `the grammar page showed ${JSON.stringify(page)}`);
-
-    page = await go('/english/vocabulary');
-    expect(page.words >= 10, `the word list showed ${JSON.stringify(page)}`);
-
-    page = await go('/english/levels/a1');
-    expect(page.lessons >= 6, `the level page showed ${JSON.stringify(page)}`);
-
-    await go('/english/review');
-    assertClean(learner, 'english journey');
-  });
-
-  await test('course switcher, back and forward', async () => {
-    // Outside a course the header shows the academy; inside one, a switcher between your courses.
-    await open(learner, '/');
-    expect(!(await learner.$('a.os-platform-link')), 'the course switcher shows on the home page');
-    await open(learner, '/turkish');
-    await learner.waitForSelector('aside.os-sidebar a[href]', { timeout: 30000 });
-    await learner.click('a.os-platform-link[data-platform="kurdish"]');
-    await waitForPath(learner, '/kurdish', 20000);
-    await learner.click('a.os-platform-link[data-platform="english"]');
-    await waitForPath(learner, '/english', 20000);
-    await learner.goBack();
-    await waitForPath(learner, '/kurdish', 20000);
-    await learner.goForward();
-    await waitForPath(learner, '/english', 20000);
-    assertClean(learner, 'history');
-  });
-
-  await test('My Learning lists every course the account is enrolled in, and no other', async () => {
-    // A dashboard of courses is not a reason to download the courses.
-    //
-    // The previous test leaves a course page mid-navigation, so its chunk can
-    // still be in flight. Land somewhere neutral and let the network settle
-    // before clearing the record, or that request is counted against this
-    // page and the test fails depending on timing.
-    await open(learner, '/profile');
-    await sleep(1200);
-    learner.fetched.length = 0;
-    await open(learner, '/learning');
-    const curriculum = learner.fetched.filter((url) => /\/assets\/(programming|turkish|kurdish|english)\//.test(url));
-    expect(curriculum.length === 0, `My Learning downloaded course content: ${curriculum.join(', ')}`);
-    await learner.waitForSelector('.os-progress-row', { timeout: 30000 });
-    // One row per course, named after the course. The order follows the
-    // account's enrollments, so it is compared as a set.
-    const rows = await learner.$$eval('.os-progress-row', (items) => items.map((row) => ({
-      site: row.dataset.platform,
-      name: row.querySelector('.os-progress-row__name')?.textContent?.trim(),
-    })));
-    expect([...rows.map((row) => row.site)].sort().join() === 'english,kurdish,turkish',
-      `progress rows were for: ${rows.map((row) => row.site).join(', ')}`);
-    expect([...rows.map((row) => row.name)].sort().join() === 'Learn English,Learn Kurdish,Learn Turkish',
-      `progress rows were named: ${rows.map((row) => row.name).join(', ')}`);
-    const courses = await myCourses(learner);
-    expect(courses.join() === 'learn-english,learn-kurdish,learn-turkish', `My Learning listed: ${courses.join(', ')}`);
-    assertClean(learner, 'my learning');
-  });
-
-  await test('progress saved on one device reaches another', async () => {
-    await open(learner, '/kurdish');
-    const marker = `e2e-${Date.now()}`;
-    await learner.evaluate((value) => localStorage.setItem('skk:v1:e2e-sync', value), marker);
-    await sleep(6500); // the sync uploads a few seconds after changes settle
-    const secondContext = await browser.createBrowserContext();
-    const second = await newPage(secondContext);
-    await signIn(second, 'languageLearner', '/learning');
-    const arrived = await second.waitForFunction(
-      (value) => localStorage.getItem('skk:v1:e2e-sync') === value,
-      { timeout: 20000 }, marker,
-    ).then(() => true, () => false);
-    // Each course's progress stays under its own keys: the marker is nowhere else.
-    const copies = await second.evaluate((value) => Object.keys(localStorage)
-      .filter((key) => localStorage.getItem(key) === value), marker);
-    const conflict = await learner.evaluate(() => Boolean(document.querySelector('[role="dialog"]')));
-    await secondContext.close();
-    lastPage = learner;
-    expect(arrived, 'the Kurdish progress did not arrive on the second device');
-    expect(copies.join() === 'skk:v1:e2e-sync', `the Kurdish progress reached other keys: ${copies.join(', ')}`);
-    expect(!conflict, 'the first device asked about a conflict');
-    assertClean(learner, 'sync');
-  });
-
-  await test('signing out anywhere signs out of every course', async () => {
-    await open(learner, '/settings#security');
-    await learner.waitForSelector('#security button', { timeout: 20000 });
-    const clicked = await learner.evaluate(() => {
-      const button = [...document.querySelectorAll('#security button')].find((b) => b.textContent?.includes('Sign out'));
-      button?.click();
-      return Boolean(button);
-    });
-    expect(clicked, 'no sign-out button in Settings');
-    await waitForPath(learner, '/', 20000);
-    for (const site of ['turkish', 'kurdish', 'english']) {
-      expect(await landing(learner, `/${site}`) === `/${site}/login`, `the ${site} course still opened after signing out`);
-    }
-    assertClean(learner, 'sign out');
-  });
-  await learnerContext.close();
-
-  /* -------------------------------------------------------------- student */
-  const studentContext = await browser.createBrowserContext();
-  const student = await newPage(studentContext);
-
-  await test('a technology student signs in and lands where they were going', async () => {
-    await signIn(student, 'programmingStudent', '/programming');
-    await student.waitForFunction(() => document.body.innerText.includes('Your Courses'), { timeout: 30000 });
-    expect(await landing(student, '/turkish') === '/courses', 'the Turkish course opened without an enrollment');
-    student.problems.length = 0;
-  });
-
-  await test('the course-selection page offers six courses, and Concept Fusion is part of one', async () => {
-    const COURSES = ['Python Programming Basics', 'Artificial Intelligence', 'Cybersecurity',
-      'Data Analysis', 'Application Development', 'User Interface Development'];
-    await open(student, '/programming');
-    const grid = await student.evaluate(() => {
-      const section = document.getElementById('categories');
-      const cards = [...(section?.querySelectorAll('.cat-card') ?? [])];
-      return {
-        titles: cards.map((card) => card.querySelector('.cat-card-title')?.textContent?.trim()),
-        links: cards.map((card) => card.getAttribute('href')),
-      };
-    });
-    expect(grid.titles.length === 6,
-      `the course-selection page offers ${grid.titles.length} cards: ${grid.titles.join(', ')}`);
-    // The page keeps its own order; what matters is that it is these six.
-    expect([...grid.titles].sort().join() === [...COURSES].sort().join(),
-      `it offers: ${grid.titles.join(', ')}`);
-    // Concept Fusion is a second way through the Python syllabus, not a course.
-    expect(!grid.links.some((href) => href?.includes('concept-fusion')),
-      'Concept Fusion is still offered as a course of its own');
-    expect(!grid.links.some((href) => href?.includes('clarity')),
-      'a concept library is offered as a course');
-
-    // It is still reachable, inside Python Programming Basics, with its levels.
-    await open(student, '/programming/python-basics', { heading: false });
-    const inPython = await student.evaluate(() => {
-      const section = [...document.querySelectorAll('aside.os-sidebar .os-nav-group')]
-        .find((group) => group.getAttribute('aria-label') === 'Python Programming Basics');
-      return [...(section?.querySelectorAll('a[href]') ?? [])].map((a) => ({
-        href: a.getAttribute('href'), label: a.querySelector('.os-nav-link__label')?.textContent?.trim(),
+      const panel = await visitor.$eval('.ac-start', (aside) => ({
+        terms: aside.querySelector('.ac-start__terms')?.textContent ?? '',
+        start: [...aside.querySelectorAll('.ac-start__actions a')].map((a) => a.getAttribute('href')),
+        disabled: Boolean(aside.querySelector('.ac-start__actions button[disabled]')),
       }));
-    });
-    const fusion = inPython.find((item) => item.href === '/programming/concept-fusion');
-    expect(fusion && fusion.label === 'Concept Fusion',
-      `Python Programming Basics's navigation offers: ${inPython.map((i) => i.label).join(', ')}`);
-
-    await open(student, '/programming/concept-fusion', { heading: false });
-    await student.waitForSelector('.level-card', { timeout: 45000 });
-    const levels = await student.$$eval('.level-card', (list) => list.length);
-    const catalogue = JSON.parse(
-      fs.readFileSync(path.join(ROOT, 'src', 'generated', 'programming-catalog.json'), 'utf8'),
-    ).categories['concept-fusion'].length;
-    expect(levels === catalogue, `Concept Fusion shows ${levels} levels, catalogue says ${catalogue}`);
-    // And it is read as part of Python Programming Basics, not as a course of its own.
-    const belongs = await student.evaluate(() => document.querySelector('aside.os-sidebar .os-identity__name')?.textContent?.trim());
-    expect(belongs === 'Python Programming Basics', `Concept Fusion's sidebar is titled "${belongs}"`);
-    assertClean(student, 'course selection');
-  });
-
-  await test('AIGoPath: every page in the sidebar renders', async () => {
-    await open(student, '/programming');
-    const links = await sidebarLinks(student);
-    expect(links.length >= 12, `only ${links.length} Programming sidebar links`);
-    expect(!links.includes('/programming/accounts'), 'a student sees the accounts link');
-    await visitAll(student, links);
-  });
-
-  await test('AIGoPath: levels, the lesson player and the AI Tutor', async () => {
-    await open(student, '/programming/python-basics');
-    await student.waitForSelector('.level-card', { timeout: 45000 });
-    const cards = await student.$$eval('.level-card', (list) => list.length);
-    // Derived from the generated catalogue rather than pinned: the curriculum
-    // grows, and a hard-coded count turns every expansion into a failing test.
-    const pythonLevels = JSON.parse(
-      fs.readFileSync(path.join(ROOT, 'src', 'generated', 'programming-catalog.json'), 'utf8'),
-    ).categories['python-basics'].length;
-    expect(cards === pythonLevels, `Python Programming Basics shows ${cards} levels, catalogue says ${pythonLevels}`);
-    expect(pythonLevels > 200, `catalogue only lists ${pythonLevels} Python levels`);
-    await student.click('.open-lesson-btn');
-    await student.waitForFunction(() => (document.querySelector('.panel-title')?.textContent ?? '').trim().length > 0, { timeout: 20000 });
-    await student.click('#next-step-btn');
-    await sleep(400);
-    const step = await student.$eval('#step-counter', (el) => el.textContent.trim());
-    expect(/Step\s+1\b/.test(step), `stepping through the code shows "${step}"`);
-    expect(await student.$('.ct-fab'), 'the AI Tutor button is missing');
-    assertClean(student, 'lesson');
-  });
-
-  await test('each technology course has its own navigation, not the whole curriculum', async () => {
-    await open(student, '/programming/python-basics');
-    await student.waitForSelector('aside.os-sidebar .os-identity__name', { timeout: 30000 });
-    const scoped = await student.evaluate(() => ({
-      identity: document.querySelector('aside.os-sidebar .os-identity__name')?.textContent?.trim(),
-      groups: [...document.querySelectorAll('aside.os-sidebar .os-nav-group__title')]
-        .map((el) => el.textContent?.trim()),
-      links: [...document.querySelectorAll('aside.os-sidebar a[href]')].map((a) => a.getAttribute('href')),
-    }));
-    // One name per course: the catalogue calls it Python Programming Basics, so the
-    // course's own pages do too.
-    expect(scoped.identity === 'Python Programming Basics', `the sidebar is titled "${scoped.identity}"`);
-    // The course's own section is headed with the course's own name, and the
-    // rest of the learner's courses are "Your courses" — never "your other
-    // technology courses", which made six courses read as one.
-    expect(scoped.groups.includes('Python Programming Basics'), `sidebar groups: ${scoped.groups.join(', ')}`);
-    expect(scoped.groups.includes('Your courses'), `sidebar groups: ${scoped.groups.join(', ')}`);
-    expect(!scoped.groups.some((title) => /technology/i.test(title ?? '')),
-      `a sidebar group still groups the courses: ${scoped.groups.join(', ')}`);
-    expect(scoped.links.includes('/programming/concept-clarity'),
-      "this course's own Concept Clarity is missing");
-    // The other courses' concept libraries belong to those courses, not this one.
-    for (const other of ['/programming/ai-clarity', '/programming/security-clarity',
-      '/programming/data-clarity', '/programming/apps-clarity', '/programming/ui-clarity']) {
-      expect(!scoped.links.includes(other), `Python's sidebar lists ${other}`);
-    }
-
-    // Every technology course, each with its own concept library and no other's.
-    const COURSE_CLARITY = {
-      'python-basics': 'concept-clarity',
-      'artificial-intelligence': 'ai-clarity',
-      'cyber-security': 'security-clarity',
-      'data-analysis': 'data-clarity',
-      applications: 'apps-clarity',
-      'user-interface': 'ui-clarity',
-    };
-    const wrong = [];
-    for (const [course, own] of Object.entries(COURSE_CLARITY)) {
-      await open(student, `/programming/${course}`);
-      const seen = await student.evaluate(() => ({
-        identity: document.querySelector('aside.os-sidebar .os-identity__name')?.textContent?.trim(),
-        links: [...document.querySelectorAll('aside.os-sidebar a[href]')].map((a) => a.getAttribute('href')),
-      }));
-      if (!seen.links.includes(`/programming/${own}`)) wrong.push(`${course}: its own ${own} is missing`);
-      for (const other of Object.values(COURSE_CLARITY)) {
-        if (other !== own && seen.links.includes(`/programming/${other}`)) {
-          wrong.push(`${course}: shows ${other}, which belongs to another course`);
+      if (panel.terms.includes('Open to everyone')) {
+        opened += 1;
+        const entry = panel.start[0] ?? '';
+        if (!SITES.some((site) => entry === `/${site}` || entry.startsWith(`/${site}/`))) {
+          failures.push(`${href}: "Start learning" goes to "${entry}"`);
         }
+      } else if (!panel.disabled) {
+        failures.push(`${href}: neither open nor marked as in preparation`);
       }
-      if (!seen.links.includes(`/programming/${course}`)) wrong.push(`${course}: no link to its own curriculum`);
-      if (!seen.identity) wrong.push(`${course}: the sidebar has no course name`);
     }
-    expect(wrong.length === 0, wrong.join('\n'));
-    assertClean(student, 'course-scoped navigation');
+    expect(opened >= 9, `only ${opened} courses are open`);
+    expect(opened + upcoming === courses.length, `${courses.length - opened - upcoming} course pages did not draw`);
+    expect(failures.length === 0, failures.join('\n'));
+    assertClean(visitor, 'course pages');
   });
 
-  await test('every technology course carries one name, the catalogue name', async () => {
-    // The catalogue sells these six names; the learning environment used to
-    // head three of them differently ("Python Basics", "Cyber Security",
-    // "User Interface"), so one course wore two names on one screen.
-    const OFFICIAL = {
-      'python-basics': 'Python Programming Basics',
-      'artificial-intelligence': 'Artificial Intelligence',
-      'cyber-security': 'Cybersecurity',
-      'data-analysis': 'Data Analysis',
-      applications: 'Application Development',
-      'user-interface': 'User Interface Development',
-    };
-    const wrong = [];
-    for (const [track, name] of Object.entries(OFFICIAL)) {
-      await open(student, `/programming/${track}`, { heading: false });
-      await student.waitForSelector('.cat-hero-title', { timeout: 30000 });
-      const seen = await student.evaluate(() => ({
-        'course page heading': document.querySelector('.cat-hero-title')?.textContent?.trim(),
-        'sidebar identity': document.querySelector('aside.os-sidebar .os-identity__name')?.textContent?.trim(),
-        'sidebar section': document.querySelector('aside.os-sidebar .os-nav-group__title')?.textContent?.trim(),
-        'course switcher': document.querySelector('.cat-switch a.is-active')?.getAttribute('title'),
-        'header switcher': document.querySelector('.os-platform-nav a[aria-current="page"]')?.textContent?.trim(),
-      }));
-      for (const [where, value] of Object.entries(seen)) {
-        if (value !== name) wrong.push(`${track}: the ${where} says "${value}", not "${name}"`);
+  await test('"Start learning" opens the course itself, not a sign-in page', async () => {
+    await open(visitor, '/courses/learn-turkish');
+    await visitor.waitForSelector('.ac-start__actions a', { timeout: 30000 });
+    await Promise.all([
+      visitor.waitForFunction(() => location.pathname.startsWith('/turkish'), { timeout: 30000 }),
+      visitor.click('.ac-start__actions a'),
+    ]);
+    await visitor.waitForSelector('aside.os-sidebar', { timeout: 30000 });
+    const now = await state(visitor);
+    expect(now.pathname.startsWith('/turkish'), `"Start learning" went to ${now.pathname}`);
+    assertClean(visitor, 'start learning');
+  });
+
+  await test('every course opens at its own address, with no redirect', async () => {
+    for (const site of SITES) {
+      const where = await landing(visitor, `/${site}`);
+      expect(where === `/${site}`, `/${site} sent a visitor to ${where}`);
+      await visitor.waitForSelector('aside.os-sidebar', { timeout: 30000 });
+      const now = await state(visitor);
+      expect(!notFoundIn(now.text), `/${site} is "not found"`);
+      const access = await accessProblems(visitor, `/${site}`);
+      expect(access.length === 0, `/${site}: ${access.join(' | ')}`);
+    }
+    assertClean(visitor, 'course home pages');
+  });
+
+  /* ----------------------------------------------------------- lessons */
+  const tracks = Object.entries(PROGRAMMING.categories);
+  await test(`every technology lesson opens: ${PROGRAMMING.levels} lessons in ${tracks.length} tracks`, async () => {
+    const failures = [];
+    let opened = 0;
+    for (const [track, ids] of tracks) {
+      await open(visitor, `/programming/${track}`);
+      await visitor.waitForFunction(
+        (want) => document.querySelectorAll('.level-card .open-lesson-btn').length >= want,
+        { timeout: 60000 }, ids.length,
+      ).catch(() => undefined);
+      const report = await visitor.evaluate(() => {
+        const cards = [...document.querySelectorAll('.level-card')];
+        const out = { cards: cards.length, locked: 0, opened: 0, wrong: [] };
+        for (const card of cards) {
+          const button = card.querySelector('.open-lesson-btn');
+          const title = card.querySelector('.level-title')?.textContent.trim() ?? '';
+          if (card.classList.contains('is-locked') || !button || button.disabled
+            || button.textContent.trim() !== 'Open Lesson') out.locked += 1;
+          button?.click();
+          const shown = document.querySelector('.panel-title')?.textContent.trim() ?? '';
+          if (shown === `Lesson: ${title}`) out.opened += 1;
+          else if (out.wrong.length < 3) out.wrong.push(`${title} showed "${shown}"`);
+        }
+        return out;
+      });
+      opened += report.opened;
+      if (report.cards !== ids.length) failures.push(`${track}: ${report.cards} lesson cards, expected ${ids.length}`);
+      if (report.locked) failures.push(`${track}: ${report.locked} lessons are locked`);
+      if (report.opened !== report.cards) {
+        failures.push(`${track}: ${report.cards - report.opened} lessons did not open (${report.wrong.join('; ')})`);
       }
-      // And its progress page, and the concept library that belongs to it.
-      await open(student, `/programming/${track}/progress`, { heading: false });
-      const heading = await student.$eval('.cat-hero-title', (el) => el.textContent.trim());
-      if (heading !== `My ${name} Progress`) wrong.push(`${track}: its progress page is headed "${heading}"`);
+      const problems = [...new Set(visitor.problems)];
+      visitor.problems.length = 0;
+      if (problems.length) failures.push(`${track}: ${problems.join(' | ')}`);
     }
-
-    // My Learning names the same courses the same way.
-    await open(student, '/learning');
-    const listed = await student.$$eval('[data-testid^="my-course-"] .ac-learn__name',
-      (names) => names.map((el) => el.textContent.trim()).sort());
-    const expected = Object.values(OFFICIAL).sort();
-    if (listed.join() !== expected.join()) {
-      wrong.push(`My Learning lists: ${listed.join(', ')}`);
-    }
-    expect(wrong.length === 0, wrong.join('\n'));
-    assertClean(student, 'course names');
+    expect(failures.length === 0, failures.join('\n'));
+    expect(opened === PROGRAMMING.levels, `${opened} of ${PROGRAMMING.levels} lessons opened`);
   });
 
-  await test('each technology course has its own progress page', async () => {
-    const seen = [];
-    for (const [course, title] of [['python-basics', 'Python Programming Basics'],
-      ['cyber-security', 'Cybersecurity'], ['data-analysis', 'Data Analysis']]) {
-      await open(student, `/programming/${course}/progress`, { heading: false });
-      const page = await student.evaluate(() => ({
-        heading: document.querySelector('.cat-hero-title')?.textContent?.trim(),
-        sections: [...document.querySelectorAll('.section-title')].map((el) => el.textContent.trim()),
-        tracks: [...document.querySelectorAll('.cat-card')].map((a) => a.getAttribute('href')),
-      }));
-      if (page.heading !== `My ${title} Progress`) seen.push(`${course}: headed "${page.heading}"`);
-      // Only this course's own tracks, never the other five.
-      const foreign = page.tracks.filter((href) => !href.includes(course)
-        && !href.includes('clarity') && !href.includes('fusion'));
-      if (foreign.length) seen.push(`${course}: shows ${foreign.join(', ')}`);
-    }
-    expect(seen.length === 0, seen.join('\n'));
-    assertClean(student, 'course progress pages');
-  });
-
-  await test('the header and the in-page switcher name courses, not one technology area', async () => {
-    await open(student, '/programming/cyber-security');
-    const nav = await student.evaluate(() => ({
-      header: [...document.querySelectorAll('.os-platform-nav a')].map((a) => a.textContent.trim()),
-      pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      switcher: [...document.querySelectorAll('.cat-switch a')].map((a) => a.getAttribute('href')),
-      switcherLabel: document.querySelector('.cat-switch-label')?.textContent?.trim(),
-    }));
-    expect(nav.header.includes('Cybersecurity') && nav.header.includes('Data Analysis'),
-      `the header lists: ${nav.header.join(', ')}`);
-    expect(!nav.header.some((label) => /technology/i.test(label)),
-      `the header still groups the courses: ${nav.header.join(', ')}`);
-    // Seven courses are wider than the header; the row scrolls, the page does not.
-    expect(nav.pageOverflow <= 1, `the header makes the page ${nav.pageOverflow}px too wide`);
-    expect(nav.switcher.length === 6, `the in-page switcher offers ${nav.switcher.length} courses`);
-    expect(!nav.switcher.some((href) => href.includes('clarity')),
-      "the in-page switcher offers another course's concept library");
-    expect(nav.switcherLabel === 'Your courses', `the switcher is labelled "${nav.switcherLabel}"`);
-    assertClean(student, 'course switcher');
-  });
-
-  await test('AIGoPath: a course page does not download the concept libraries', async () => {
-    const catalogue = JSON.parse(
-      fs.readFileSync(path.join(ROOT, 'src', 'generated', 'programming-catalog.json'), 'utf8'),
+  await test('the lesson opened last is still open after a reload', async () => {
+    await open(visitor, '/programming/ui-clarity');
+    await visitor.waitForSelector('.level-card .open-lesson-btn', { timeout: 30000 });
+    const last = await visitor.evaluate(() => {
+      const cards = [...document.querySelectorAll('.level-card')];
+      const card = cards[cards.length - 1];
+      card.querySelector('.open-lesson-btn').click();
+      return card.querySelector('.level-title').textContent.trim();
+    });
+    await visitor.reload({ waitUntil: 'load' });
+    await visitor.waitForFunction(
+      (title) => document.querySelector('.panel-title')?.textContent.trim() === `Lesson: ${title}`,
+      { timeout: 30000 }, last,
     );
-    const isLibraryChunk = (url) => catalogue.clarityTracks
-      .some((track) => new RegExp(`/${track}-[A-Za-z0-9_-]+\\.js$`).test(url));
-
-    // A curriculum page needs none of their content: the engine counts and
-    // reconciles unlocks from the level index instead.
-    student.fetched.length = 0;
-    await open(student, '/programming/python-basics');
-    await student.waitForSelector('.level-card', { timeout: 45000 });
-    const onCourse = student.fetched.filter(isLibraryChunk);
-    expect(onCourse.length === 0, `a course page fetched ${onCourse.join(', ')}`);
-
-    // Opening one library fetches that library, and still none of the others.
-    const [first, second] = catalogue.clarityTracks;
-    student.fetched.length = 0;
-    await open(student, `/programming/${first}`);
-    await student.waitForSelector('.level-card', { timeout: 45000 });
-    const fetched = student.fetched.filter(isLibraryChunk);
-    expect(fetched.length === 1, `opening ${first} fetched ${fetched.length} libraries`);
-    expect(fetched[0].includes(first), `opening ${first} fetched ${fetched[0]}`);
-    expect(!fetched.some((url) => url.includes(second)), `opening ${first} also fetched ${second}`);
-
-    // The totals still span every track, loaded or not.
-    const total = await student.$eval('.stat-box .stat-number', (el) => Number(el.textContent));
-    expect(total === catalogue.levels, `Total Levels shows ${total}, catalogue says ${catalogue.levels}`);
+    const text = await visitor.evaluate(() => document.body.innerText);
+    expect(text.includes('Progress is saved in this browser only'), 'the track does not say where progress is kept');
+    assertClean(visitor, 'lesson after reload');
   });
 
-  await test('AIGoPath: every Concept Clarity concept is open, with no sequence to follow', async () => {
-    const catalogue = JSON.parse(
-      fs.readFileSync(path.join(ROOT, 'src', 'generated', 'programming-catalog.json'), 'utf8'),
-    );
-    expect(catalogue.clarityTracks.length >= 2, 'the catalogue lists no concept libraries');
-    for (const track of catalogue.clarityTracks) {
-      await open(student, `/programming/${track}`);
-      await student.waitForSelector('.level-card', { timeout: 45000 });
-      const cards = await student.$$eval('.level-card', (list) => list.map((el) => el.dataset.locked));
-      const expected = catalogue.categories[track].length;
-      expect(cards.length === expected, `${track} shows ${cards.length} concepts, catalogue says ${expected}`);
-      const locked = cards.filter((value) => value === 'true').length;
-      // This is the whole point of the mode: concept 50 must not need concepts 1-49.
-      expect(locked === 0, `${track} locks ${locked} of ${cards.length} concepts`);
+  await test(`every Turkish lesson opens: ${TURKISH.counts.lessons} lessons in ${TURKISH.levels.length} levels`, async () => {
+    const lessons = new Set();
+    const failures = [];
+    for (const level of TURKISH.levels) {
+      await open(visitor, `/turkish/levels/${level.id}`);
+      const now = await state(visitor);
+      if (notFoundIn(now.text)) failures.push(`/turkish/levels/${level.id} is "not found"`);
+      const access = await accessProblems(visitor, `/turkish/levels/${level.id}`);
+      if (access.length) failures.push(`/turkish/levels/${level.id}: ${access[0]}`);
+      for (const href of await linksOn(visitor, 'a[href^="/turkish/lesson/"]')) lessons.add(href.split(/[?#]/)[0]);
     }
-    // The last concept of a library opens directly, without touching the first.
-    const last = catalogue.clarityTracks[catalogue.clarityTracks.length - 1];
-    await open(student, `/programming/${last}`);
-    await student.waitForSelector('.level-card', { timeout: 45000 });
-    await student.$$eval('.level-card', (list) => list[list.length - 1]
-      .querySelector('.open-lesson-btn').click());
-    await student.waitForFunction(
-      () => (document.querySelector('.panel-title')?.textContent ?? '').trim().length > 0,
-      { timeout: 20000 },
-    );
-    const title = await student.$eval('.panel-title', (el) => el.textContent.trim());
-    expect(title.length > 0, 'the last concept did not open');
+    expect(failures.length === 0, failures.join('\n'));
+    expect(lessons.size === TURKISH.counts.lessons,
+      `the level pages link ${lessons.size} lessons, the curriculum has ${TURKISH.counts.lessons}`);
+    await visitAll(visitor, [...lessons]);
   });
 
-  await test('AIGoPath: reference libraries, entry pages, refresh and old addresses', async () => {
-    await open(student, '/programming/fundamentals');
-    await student.waitForSelector('#fc-grid a', { timeout: 30000 });
-    const concepts = await student.$$eval('#fc-grid a', (links) => links.length);
-    expect(concepts >= 190, `Python Fundamentals lists ${concepts} concepts`);
-    const entry = await student.$eval('#fc-grid a', (a) => a.getAttribute('href'));
-    await student.click('#fc-grid a');
-    await waitForPath(student, entry, 20000);
-    await student.reload({ waitUntil: 'load' });
-    await student.waitForSelector('#fc-detail h1', { timeout: 30000 });
-    await open(student, '/programming/libraries');
-    await student.waitForSelector('#fc-grid a', { timeout: 45000 });
-    await open(student, '/programming/objects');
-    await student.waitForSelector('#fc-grid a', { timeout: 30000 });
-    await student.goto(`${BASE}/python-basics.html`, { waitUntil: 'load' });
-    await waitForPath(student, '/programming/python-basics', 20000);
-    assertClean(student, 'references');
+  const englishLessons = ENGLISH.levels.flatMap((level) => level.lessons);
+  await test(`every English lesson opens: ${englishLessons.length} lessons in ${ENGLISH.levels.length} levels`, async () => {
+    expect(englishLessons.length === ENGLISH.counts.lessons, 'the catalogue and the curriculum disagree');
+    await visitAll(visitor, ENGLISH.levels.map((level) => `/english/levels/${level.id}`));
+    await visitAll(visitor, englishLessons.map((id) => `/english/lesson/${id}`));
+  });
+
+  await test(`every Kurdish topic opens: ${KURDISH.topics.length} topics`, async () => {
+    await visitAll(visitor, KURDISH.topics.map((topic) => topic.path), { rtl: true });
+  });
+
+  for (const site of SITES) {
+    await test(`every page in the ${site} sidebar opens`, async () => {
+      await open(visitor, `/${site}`);
+      await visitor.waitForSelector('aside.os-sidebar a[href]', { timeout: 30000 });
+      const links = (await sidebarLinks(visitor)).filter((href) => href.startsWith(`/${site}`));
+      expect(links.length >= 5, `the ${site} sidebar has ${links.length} links`);
+      const obsolete = links.filter((href) => OBSOLETE_HREF.test(href));
+      expect(obsolete.length === 0, `the sidebar links to removed pages: ${obsolete.join(', ')}`);
+      await visitAll(visitor, links, { rtl: site === 'kurdish' });
+    });
+  }
+
+  await test('Turkish teacher tools are a local switch that controls no access', async () => {
+    await open(visitor, '/turkish/teacher');
+    let now = await state(visitor);
+    expect(now.h1 === 'Öğretmen araçları kapalı', `with teacher mode off the heading was "${now.h1}"`);
+    expect((await accessProblems(visitor, '/turkish/teacher')).length === 0, 'the switched-off page shows a lock');
+    // Anyone can turn them on, in this browser's own settings.
+    await open(visitor, '/turkish/settings');
+    await visitor.evaluate(() => {
+      const label = [...document.querySelectorAll('label')].find((l) => l.textContent.includes('Öğretmen modunu etkinleştir'));
+      label.querySelector('input[type="checkbox"]').click();
+    });
+    await visitor.waitForSelector('aside.os-sidebar a[href="/turkish/teacher"]', { timeout: 10000 });
+    await open(visitor, '/turkish/teacher');
+    now = await state(visitor);
+    expect(now.h1 === 'Öğretmen Araçları', `the heading was "${now.h1}"`);
+    const wording = accountWording(now.text);
+    expect(wording.length === 0, `teacher tools mention accounts or locks: ${wording.join(' | ')}`);
+    expect((await accessProblems(visitor, '/turkish/teacher')).length === 0, 'teacher tools show a lock');
+    assertClean(visitor, 'teacher tools');
   });
 
   if (process.env.E2E_PYODIDE) {
     await test('Bug Bounty and the Exam Hall run real Python', async () => {
-      await open(student, '/programming/bug-bounty');
-      await student.click('#bb-start-btn');
-      await student.waitForSelector('.CodeMirror', { timeout: 180000 });
-      await open(student, '/programming/exam');
-      await student.click('#ex-start-btn');
-      await student.waitForSelector('.CodeMirror', { timeout: 180000 });
-      assertClean(student, 'python engine');
+      await open(visitor, '/programming/bug-bounty');
+      await visitor.click('#bb-start-btn');
+      await visitor.waitForSelector('.CodeMirror', { timeout: 180000 });
+      await open(visitor, '/programming/exam');
+      await visitor.click('#ex-start-btn');
+      await visitor.waitForSelector('.CodeMirror', { timeout: 180000 });
+      assertClean(visitor, 'python engine');
     });
   }
 
-  await test('students are turned away from every administration page and API', async () => {
-    expect(await landing(student, '/programming/accounts') === '/programming', 'a student reached the accounts page');
-    for (const url of ['/admin', '/admin/users', '/admin/users/1', '/admin/courses', '/admin/enrollments', '/admin/payments']) {
-      expect(await landing(student, url) === '/', `a student reached ${url}`);
-    }
-    // The API refuses too, and a learner's own enrollments are the only ones they see.
-    const token = await apiToken('programmingStudent');
-    const headers = { Authorization: `Bearer ${token}` };
-    for (const url of ['/api/programming/admin/academy/users', '/api/programming/admin/academy/users/1',
-      '/api/programming/admin/academy/summary']) {
-      const answer = await fetch(`${BASE}${url}`, { headers });
-      expect(answer.status === 403, `${url} answered ${answer.status} to a student`);
-    }
-    const grant = await fetch(`${BASE}/api/programming/admin/commerce/enrollments`, {
-      method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ user_id: 1, product: 'turkishpath' }),
-    });
-    expect(grant.status === 403, `a student's grant answered ${grant.status}`);
-    const own = await (await fetch(`${BASE}/api/programming/commerce/enrollments?user_id=1`, { headers })).json();
-    expect(own.map((row) => row.product.slug).join() === 'aigopath', `a student saw enrollments ${JSON.stringify(own)}`);
-    student.problems.length = 0;
-  });
-  await studentContext.close();
-
-  /* --------------------------------------------------------------- admins */
-  const adminContext = await browser.createBrowserContext();
-  const admin = await newPage(adminContext);
-  await test('one administrator account opens every site and every console', async () => {
-    await signIn(admin, 'admin', '/programming/accounts');
-    await admin.waitForFunction(() => document.querySelectorAll('#ad-stats > *').length >= 4, { timeout: 30000 });
-    // Signed in once, signed in everywhere: no other sign-in page appears.
-    for (const target of ['/turkish/accounts', '/kurdish/accounts', '/turkish', '/kurdish', '/learning', '/admin']) {
-      expect(await landing(admin, target) === target, `an administrator was turned away from ${target}`);
-    }
-    assertClean(admin, 'administrator session');
-  });
-  await adminContext.close();
-
-  const otherDoorContext = await browser.createBrowserContext();
-  const otherDoor = await newPage(otherDoorContext);
-  await test('an administrator signs in at any site and adds an account to another', async () => {
-    // The same account through TurkishPath's door, managing KurdishPath.
-    await signIn(otherDoor, 'admin', '/turkish/accounts', 'turkish');
-    await otherDoor.waitForFunction(
-      () => document.querySelector('#os-main h1')?.textContent?.includes('OS Academy accounts'), { timeout: 30000 });
-    await otherDoor.waitForFunction(
-      (email) => document.body.innerText.includes(email), { timeout: 30000 }, ACCOUNTS.kurdishLearner.email,
-    );
-    const sidebar = await sidebarLinks(otherDoor);
-    expect(sidebar.includes('/turkish/accounts'), 'the administrator has no accounts link');
-
-    const email = `e2e-created-${Date.now()}@kurdishpath-qa.com`;
-    await otherDoor.type('#turkish-new-email', email);
-    await otherDoor.select('#turkish-new-site', 'kurdish');
-    const generate = await otherDoor.$$('form button[type="button"]');
-    await generate[0].click();
-    const password = await otherDoor.$eval('#turkish-new-password', (input) => input.value);
-    expect(password.length >= 12, 'Generate did not fill in a password');
-    await otherDoor.evaluate(() => {
-      const box = [...document.querySelectorAll('form input[type="checkbox"]')][0];
-      if (box && box.checked) box.click();
-    });
-    await otherDoor.click('form button[type="submit"]');
-    await otherDoor.waitForFunction(
-      (value) => document.querySelector('table')?.innerText.includes(value), { timeout: 20000 }, email);
-    assertClean(otherDoor, 'accounts console');
-
-    // What was created is one academy account, enrolled in the Kurdish course only.
-    const newcomerContext = await browser.createBrowserContext();
-    const newcomer = await newPage(newcomerContext);
-    await newcomer.goto(`${BASE}/kurdish/login`, { waitUntil: 'load' });
-    await newcomer.waitForSelector('#login-email');
-    await newcomer.type('#login-email', email);
-    await newcomer.type('#login-password', password);
-    await Promise.all([waitForPath(newcomer, '/kurdish'), newcomer.click('form button[type="submit"]')]);
-    expect(await landing(newcomer, '/turkish') === '/courses', 'an account enrolled in Kurdish opened the Turkish course');
-    newcomer.problems.length = 0;
-    await newcomerContext.close();
-    lastPage = otherDoor;
-  });
-  await otherDoorContext.close();
-
-  /* ----------------------------------------------------- examinations */
-  await test('a learner sits a graded exam from start to result', async () => {
-    const examContext = await browser.createBrowserContext();
-    const page = await newPage(examContext);
-    try {
-      await signIn(page, 'englishLearner', '/english/exams');
-      // signIn only waits for the shell; the hall fetches its levels after
-      // that, so wait for its heading rather than racing the request.
-      await page.waitForFunction(
-        () => (document.querySelector('#os-main h1')?.textContent ?? '').includes('Test what you know'),
-        { timeout: 30000 },
-      );
+  /* ------------------------------------------------------- examinations */
+  const sittings = {};
+  for (const site of EXAM_SITES) {
+    await test(`every ${site} examination level can be sat to a graded result`, async () => {
+      const context = await browser.createBrowserContext();
+      const page = await newPage(context);
+      sittings[site] = { context, page, attempts: [] };
+      const failures = [];
+      for (const [index, level] of EXAM_LEVELS.entries()) {
+        try {
+          sittings[site].attempts.push(await sitExam(page, site, index, level));
+        } catch (error) {
+          failures.push(`${level}: ${error.message.split('\n')[0]}`);
+          page.problems.length = 0;
+        }
+      }
+      expect(failures.length === 0, failures.join('\n'));
+      // The hall shows every level as passed, from this browser's attempts.
+      await open(page, `/${site}/exams`);
       await page.waitForSelector('.os-exam-level', { timeout: 30000 });
+      const passed = await page.$$eval('.os-exam-level .os-badge--success', (badges) => badges.length);
+      expect(passed === EXAM_LEVELS.length, `${passed} of ${EXAM_LEVELS.length} levels show as passed`);
+      assertClean(page, `${site} examinations`);
+    });
+  }
 
-      // Start A1.
-      await page.evaluate(() => {
-        const card = [...document.querySelectorAll('.os-exam-level')]
-          .find((el) => el.textContent.includes('A1'));
-        card.querySelector('button').click();
-      });
-      await page.waitForFunction(() => /\/english\/exams\/\d+$/.test(location.pathname),
-                                 { timeout: 30000 });
-      await page.waitForSelector('.os-exam-option', { timeout: 30000 });
-
-      const paper = await page.evaluate(() => ({
-        pips: document.querySelectorAll('.os-exam-pip').length,
-        options: document.querySelectorAll('.os-exam-option').length,
-        // The answer key must not be anywhere in the delivered page.
-        leaksKey: /answer_index/.test(document.documentElement.innerHTML),
-      }));
-      expect(paper.pips === 40, `the paper has ${paper.pips} questions, expected 40`);
-      expect(paper.options >= 3, 'the question has no options');
-      expect(!paper.leaksKey, 'the answer key reached the browser before submission');
-
-      // Answer every question, walking the palette.
-      for (let i = 0; i < 40; i += 1) {
-        await page.evaluate((index) => {
-          document.querySelectorAll('.os-exam-pip')[index].click();
-        }, i);
-        await page.waitForSelector('.os-exam-option', { timeout: 10000 });
-        await page.evaluate(() => document.querySelector('.os-exam-option').click());
-        await sleep(40);
-      }
-      const answered = await page.evaluate(
-        () => document.querySelectorAll('.os-exam-pip--done').length);
-      expect(answered === 40, `only ${answered} of 40 answers were recorded`);
-
-      // Submit through the confirmation dialog.
-      await page.evaluate(() => {
-        [...document.querySelectorAll('button')]
-          .find((b) => b.textContent.trim() === 'Submit').click();
-      });
-      await page.waitForSelector('.os-modal', { timeout: 10000 });
-      await page.evaluate(() => {
-        [...document.querySelectorAll('.os-modal button')]
-          .find((b) => b.textContent.includes('Submit exam')).click();
-      });
-
-      await page.waitForFunction(
-        () => document.querySelector('.os-exam-verdict') !== null, { timeout: 30000 });
-      const result = await page.evaluate(() => ({
-        verdict: document.querySelector('.os-exam-verdict').textContent,
-        score: document.querySelector('.os-exam-score__value').textContent,
-        reviewed: document.querySelectorAll('.os-exam-review__item').length,
-        showsKey: document.body.innerText.includes('correct answer'),
-      }));
-      expect(result.score === '40', `scored ${result.score}, expected 40 correct`);
-      expect(result.verdict.includes('Passed'), `verdict was "${result.verdict}"`);
-      expect(result.reviewed === 40, 'the review does not list every question');
-      expect(result.showsKey, 'the answer key is missing from the review');
-      assertClean(page, 'exam result');
-    } finally {
-      await examContext.close();
-      lastPage = null;
-    }
-  });
-
-  await test('the examination bank is an administrator’s page only', async () => {
-    const learnerContext = await browser.createBrowserContext();
-    const learner = await newPage(learnerContext);
-    try {
-      await signIn(learner, 'turkishLearner', '/turkish');
-      expect(await landing(learner, '/turkish/exam-bank') === '/turkish',
-             'a learner reached the examination bank');
-    } finally {
-      await learnerContext.close();
-    }
-
-    const adminContext = await browser.createBrowserContext();
-    const admin = await newPage(adminContext);
-    try {
-      await signIn(admin, 'admin', '/turkish', 'turkish');
-      await open(admin, '/turkish/exam-bank');
-      await admin.waitForFunction(
-        () => document.querySelectorAll('.os-bank-level').length > 0, { timeout: 30000 });
-      const seen = await state(admin);
-      expect(seen.h1.includes('Examination banks'), `the bank did not open: "${seen.h1}"`);
-      expect(seen.text.includes('TurkishPath') && seen.text.includes('EnglishPath'),
-             'the bank console does not show every site');
-      assertClean(admin, 'examination bank');
-    } finally {
-      await adminContext.close();
-      lastPage = null;
-    }
-  });
-
-  await test('a forgotten password is reset by email, once', async () => {
+  await test('one browser cannot open, answer or submit another browser\'s paper', async () => {
+    const mine = sittings.english?.attempts[0];
+    expect(mine, 'no English attempt to look for');
     const context = await browser.createBrowserContext();
-    const page = await newPage(context);
-    const email = `e2e-forgot-${randomBytes(4).toString('hex')}@osacademy-qa.com`;
-    const first = secret();
-    const second = secret();
-    let step = 'start';
+    const stranger = await newPage(context);
     try {
-      // An account to forget the password of, made the way the teacher makes
-      // one: with a password, because this test is about forgetting it.
-      step = 'the teacher creates the account';
-      const made = await createStudent({ email, name: 'E2E Forgetful', password: first });
-      expect(made.onboarding === 'password_set',
-        `the account was onboarded as "${made.onboarding}"`);
-
-      step = 'ask for a reset from the sign-in page';
-      // Nothing to sign out of: the account was made through the API, and this
-      // page has not been anywhere yet.
-      await open(page, '/english/login');
-      await page.click('a[href="/english/forgot-password"]');
-      await page.waitForSelector('#reset-email', { timeout: 20000 });
-      await page.type('#reset-email', email);
-      await page.click('form button[type="submit"]');
-      await page.waitForFunction(() => document.body.innerText.includes("we've sent it a link"), { timeout: 30000 });
-      // Development sends nothing: the page says where the message went,
-      // rather than leaving the learner waiting for an email.
-      const note = await page.$eval('[data-testid="reset-delivery"]', (el) => el.textContent.trim())
-        .catch(() => '');
-      expect(note.includes('outbox'), `the page did not say where the message went: "${note}"`);
-
-      step = 'the message is written, and its link opens this server';
-      let link = null;
-      for (let i = 0; i < 40 && !link; i += 1) {
-        const dir = path.join(TMP, 'outbox');
-        const files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
-        for (const file of files) {
-          if (!file.includes('password_reset')) continue;
-          const text = fs.readFileSync(path.join(dir, file), 'utf8')
-            .replace(/=\r?\n/g, '')
-            .replace(/=([0-9A-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
-          if (!text.includes(email)) continue;
-          const match = text.match(/(https?:\/\/[^\s"<]*\/english\/reset-password\?token=[A-Za-z0-9_-]+)/);
-          if (match) link = match[1];
-        }
-        if (!link) await sleep(500);
+      await open(stranger, '/english/exams');
+      for (const [method, url, body] of [
+        ['GET', `/api/english/exams/attempt/${mine}`],
+        ['POST', `/api/english/exams/attempt/${mine}/answer`, { question_id: 1, choice_index: 0 }],
+        ['POST', `/api/english/exams/attempt/${mine}/submit`, {}],
+      ]) {
+        const answer = await api(stranger, url, { method, body });
+        expect(answer.status === 404, `${method} ${url} answered ${answer.status} to another browser`);
+        expect(!answer.text.includes('E2E-WHY'), `${method} ${url} gave another browser an explanation`);
       }
-      expect(link, 'no password reset message was written to the outbox');
-      // The link has to open the server the learner is actually using: the
-      // development fallback used to hard-code the Vite port, so every link
-      // in the outbox opened nothing.
-      expect(link.startsWith(`${BASE}/english/reset-password?token=`),
-        `the reset link points at ${link.split('/english')[0]}, not ${BASE}`);
-
-      step = 'the link opens the form and sets a new password';
-      await page.goto(link, { waitUntil: 'load' });
-      await page.waitForSelector('#reset-new', { timeout: 30000 });
-      // The one-time token is taken out of the address bar.
-      expect(!page.url().includes('token='), 'the reset token stayed in the address bar');
-      await page.type('#reset-new', second);
-      await page.type('#reset-confirm', second);
-      await page.click('form button[type="submit"]');
-      await page.waitForFunction(() => document.body.innerText.includes('Your password has been changed'),
-        { timeout: 30000 });
-
-      step = 'the session that asked for the reset is over';
-      await open(page, '/learning', { heading: false });
-      await page.waitForFunction(() => document.body.innerText.includes('Sign in to see your courses'),
-        { timeout: 30000 });
-      page.problems.length = 0;
-
-      step = 'the old password is refused and the new one works';
-      await open(page, '/english/login');
-      await page.type('#login-email', email);
-      await page.type('#login-password', first);
-      await page.click('form button[type="submit"]');
-      await page.waitForFunction(() => /incorrect|not match|invalid/i.test(document.body.innerText),
-        { timeout: 30000 });
-      page.problems.length = 0;
-      await open(page, '/english/login');
-      await page.type('#login-email', email);
-      await page.type('#login-password', second);
-      await Promise.all([
-        page.waitForFunction(() => location.pathname !== '/english/login', { timeout: 30000 }),
-        page.click('form button[type="submit"]'),
-      ]);
-
-      step = 'the link cannot be used a second time';
-      await page.goto(link, { waitUntil: 'load' });
-      await page.waitForSelector('#reset-new', { timeout: 30000 });
-      const third = secret();
-      await page.type('#reset-new', third);
-      await page.type('#reset-confirm', third);
-      await page.click('form button[type="submit"]');
-      await page.waitForFunction(() => document.body.innerText.includes('invalid or has expired'),
-        { timeout: 30000 });
-      page.problems.length = 0;
-    } catch (error) {
-      error.message = `${step}: ${error.message}`;
-      throw error;
+      const history = JSON.parse((await api(stranger, '/api/english/exams/history')).text);
+      expect(Array.isArray(history) && history.length === 0, 'another browser sees this browser\'s history');
+      // Opening the attempt's address shows an error, not the paper.
+      stranger.expected404 = new RegExp(`/api/english/exams/attempt/${mine}$`);
+      await stranger.goto(`${BASE}/english/exams/${mine}`, { waitUntil: 'load' });
+      await sleep(1500);
+      const text = await stranger.evaluate(() => document.body.innerText);
+      expect(!text.includes('E2E english'), 'another browser was shown the paper');
+      stranger.problems.length = 0;
     } finally {
       await context.close();
       lastPage = null;
     }
   });
 
-  /* --------------------------------------------------------------- phones */
-
-
-  await test("the console's dropdowns are readable, and the keyboard can use them", async () => {
+  await test('the Exam Hall draws a paper without answers and marks it on the server', async () => {
     const context = await browser.createBrowserContext();
     const page = await newPage(context);
     try {
-      await signIn(page, 'admin', '/admin/users');
-      await page.evaluate(() => [...document.querySelectorAll('button')]
-        .find((b) => b.textContent.includes('Create user')).click());
-      await page.waitForSelector('#new-role', { timeout: 20000 });
-      const readable = await page.evaluate(() => {
-        // Relative luminance, so "light text on light" is measured, not guessed.
-        const rgb = (value) => {
-          const found = value.match(/[\d.]+/g)?.map(Number) ?? [];
-          if (found.length < 3) return null;
-          // A colour given in another space (color(srgb …)) arrives as 0-1.
-          return found.slice(0, 3).map((n) => (n <= 1 && !/^rgb/.test(value) ? n * 255 : n));
-        };
-        const luminance = (channels) => channels
-          .map((c) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; })
-          .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
-        const contrast = (a, b) => {
-          const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
-          return (x + 0.05) / (y + 0.05);
-        };
-        const problems = [];
-        for (const id of ['new-role', 'users-status', 'users-role', 'users-course', 'users-sort']) {
-          const el = document.getElementById(id);
-          if (!el) continue;
-          const style = getComputedStyle(el);
-          const control = rgb(style.backgroundColor);
-          const text = rgb(style.color);
-          if (!control || style.backgroundColor.includes('rgba(0, 0, 0, 0)')) {
-            problems.push(`${id}: the control has no background of its own, so the open menu takes the page's`);
-            continue;
-          }
-          if (contrast(control, text) < 4.5) {
-            problems.push(`${id}: ${style.color} on ${style.backgroundColor} is ${contrast(control, text).toFixed(2)}:1`);
-          }
-          for (const option of el.querySelectorAll('option')) {
-            const os_ = getComputedStyle(option);
-            const bg = rgb(os_.backgroundColor);
-            const fg = rgb(os_.color);
-            if (!bg || !fg) { problems.push(`${id}: an option has no colours of its own`); break; }
-            if (contrast(bg, fg) < 4.5) {
-              problems.push(`${id} option "${option.textContent.trim()}": ${os_.color} on ${os_.backgroundColor}`);
-              break;
-            }
-          }
-        }
-        return problems;
-      });
-      expect(readable.length === 0, readable.join('\n'));
+      await open(page, '/programming/exam');
+      await page.waitForSelector('#ex-start-btn', { timeout: 30000 });
+      const now = await state(page);
+      expect(accountWording(now.text).length === 0, 'the Exam Hall asks for an account');
+      const kept = await page.$eval('#ex-whoami', (el) => `${el.textContent} ${el.title}`);
+      expect(/kept in this browser/i.test(kept) && /another browser or device/i.test(kept),
+        'the Exam Hall does not say where the paper is kept');
 
-      // Both roles can be chosen, and the course control follows the role.
-      await page.select('#new-role', 'admin');
-      const asAdmin = await page.evaluate(() => ({
-        role: document.getElementById('new-role').value,
-        // An administrator opens every course, so the checklist is not offered.
-        courseDisabled: !document.getElementById('new-courses'),
-      }));
-      expect(asAdmin.role === 'admin' && asAdmin.courseDisabled,
-        `administrator selected: ${JSON.stringify(asAdmin)}`);
-      await page.select('#new-role', 'student');
-      const asLearner = await page.evaluate(() => ({
-        role: document.getElementById('new-role').value,
-        // An administrator opens every course, so the checklist is not offered.
-        courseDisabled: !document.getElementById('new-courses'),
-      }));
-      expect(asLearner.role === 'student' && !asLearner.courseDisabled,
-        `learner selected: ${JSON.stringify(asLearner)}`);
+      const paper = await api(page, '/api/programming/exam/paper');
+      expect(paper.status === 200, `the paper answered ${paper.status}`);
+      expect(!paper.cookie, 'the paper set a cookie');
+      const body = JSON.parse(paper.text);
+      expect(body.questions.length === 30, `the paper has ${body.questions.length} questions`);
+      expect(body.questions.every((q) => q.answer == null && q.explanation == null),
+        'the paper carries answers before they are given');
+      expect(!paper.text.includes('E2E-WHY'), 'the paper carries an explanation');
+      // Easy to hard: the bands come in order.
+      const bands = body.questions.map((q) => ({ Beginner: 0, Intermediate: 1, Advanced: 2 })[q.difficulty]);
+      expect(bands.every((band, i) => i === 0 || band >= bands[i - 1]), 'the paper is not ordered easy to hard');
 
-      // The keyboard reaches the control and its focus is visible.
-      await page.focus('#new-role');
-      const focus = await page.evaluate(() => {
-        const el = document.activeElement;
-        const style = getComputedStyle(el);
-        return { id: el.id, ring: style.boxShadow, border: style.borderTopColor };
-      });
-      expect(focus.id === 'new-role', `focus went to ${focus.id}`);
-      expect(focus.ring !== 'none' && focus.ring.length > 0, 'the focused dropdown shows no focus ring');
-      await page.keyboard.press('Escape');
-    } finally {
-      await context.close();
-      lastPage = null;
-    }
-  });
-
-  await test('an administrator clears a learner\'s Exam Hall results from the console', async () => {
-    const context = await browser.createBrowserContext();
-    const page = await newPage(context);
-    try {
-      await signIn(page, 'admin', '/admin/users');
-      // The technology student's page, found the way an administrator finds it.
-      await page.type('#users-q', ACCOUNTS.programmingStudent.email);
-      await page.waitForFunction((email) => [...document.querySelectorAll('tbody a')]
-        .some((a) => a.closest('tr')?.innerText.includes(email)),
-      { timeout: 20000 }, ACCOUNTS.programmingStudent.email);
-      await page.evaluate((email) => [...document.querySelectorAll('tbody tr')]
-        .find((row) => row.innerText.includes(email))?.querySelector('a')?.click(),
-      ACCOUNTS.programmingStudent.email);
-      await page.waitForFunction(() => /\/admin\/users\/\d+$/.test(location.pathname), { timeout: 20000 });
-      await page.waitForSelector('.adm-actions', { timeout: 20000 });
-
-      await page.evaluate(() => [...document.querySelectorAll('button')]
-        .find((b) => b.textContent.includes('Reset Exam Hall results')).click());
-      await page.waitForFunction(() => document.body.innerText.includes('Reset Exam Hall results?'),
-        { timeout: 20000 });
-      await page.evaluate(() => [...document.querySelectorAll('.os-modal button')]
-        .find((b) => b.textContent.includes('Clear the results')).click());
-      await page.waitForFunction(() => document.body.innerText.includes('has been cleared'),
-        { timeout: 30000 });
-      assertClean(page, 'exam results reset');
-    } finally {
-      await context.close();
-      lastPage = null;
-    }
-  });
-
-  await test('the teacher creates a student, who sets their own password and signs in', async () => {
-    const studentContext = await browser.createBrowserContext();
-    const student = await newPage(studentContext);
-    const adminContext = await browser.createBrowserContext();
-    const admin = await newPage(adminContext);
-    const email = `e2e-onboard-${randomBytes(4).toString('hex')}@osacademy-qa.com`;
-    const chosen = 'E2E-Chosen-Password-7!q';
-    let step = 'start';
-    try {
-      // 1. The teacher makes the account with no password at all, which asks
-      //    the server to email a single-use setup link.
-      step = 'the teacher creates the account';
-      const made = await createStudent({
-        email, name: 'E2E Onboarded', site: 'english', courses: ['englishpath'],
-      });
-      expect(made.onboarding === 'outbox',
-        `development should have written the message out, not "${made.onboarding}"`);
-      // Nothing that could be used as a credential comes back from the API.
-      expect(!/token|reset-password/i.test(JSON.stringify(made)),
-        'the reply carried the setup link');
-
-      // 2. The link is in the message, and only in the message.
-      step = 'read the link out of the written message';
-      let link = null;
-      for (let i = 0; i < 40 && !link; i += 1) {
-        const dir = path.join(TMP, 'outbox');
-        const files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
-        for (const file of files) {
-          if (!file.includes('account_ready')) continue;
-          const text = fs.readFileSync(path.join(dir, file), 'utf8')
-            .replace(/=\r?\n/g, '')
-            .replace(/=([0-9A-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
-          if (!text.includes(email)) continue;
-          const found = text.match(/https?:\/\/[^\s"'<>]*reset-password\?token=[A-Za-z0-9_\-.]+/);
-          if (found) { link = found[0]; break; }
-        }
-        if (!link) await sleep(500);
-      }
-      expect(Boolean(link), 'no onboarding message with a setup link was written');
-
-      // 3. The student opens it and chooses a password.
-      step = 'the student chooses a password';
-      await student.goto(link, { waitUntil: 'load' });
-      await student.waitForSelector('#reset-new', { timeout: 30000 });
-      await student.type('#reset-new', chosen);
-      await student.type('#reset-confirm', chosen);
-      await student.click('form button[type="submit"]');
-      await student.waitForFunction(
-        () => /your password has been changed/i.test(document.body.innerText),
-        { timeout: 30000 });
-
-      // 4. The same link cannot be used twice. The page cannot know that from
-      //    the address alone — the token is spent when it is submitted — so
-      //    this fills the form again and expects the server to refuse it.
-      step = 'the link is single use';
-      await student.goto(link, { waitUntil: 'load' });
-      await student.waitForSelector('#reset-new', { timeout: 30000 });
-      await student.type('#reset-new', chosen);
-      await student.type('#reset-confirm', chosen);
-      await student.click('form button[type="submit"]');
-      await student.waitForFunction(
-        () => /invalid or has expired/i.test(document.body.innerText),
-        { timeout: 30000 });
-
-      // 5. They sign in with the password they chose, and their course is there.
-      step = 'the student signs in';
-      await signOut(student);
-      await open(student, '/english/login');
-      await student.type('#login-email', email);
-      await student.type('#login-password', chosen);
-      await student.click('form button[type="submit"]');
-      await student.waitForFunction(() => location.pathname !== '/english/login',
-        { timeout: 30000 });
-      expect(await landing(student, '/english') === '/english',
-        'the student cannot open the course they were given');
-
-      // 6. The teacher closes the account from the accounts console, and the
-      //    door shuts without touching what the student has done.
-      step = 'the teacher deactivates the account';
-      await signIn(admin, 'admin', '/admin/users');
-      await admin.waitForSelector('table', { timeout: 30000 });
-      const found = await admin.evaluate((wanted) => {
-        const row = [...document.querySelectorAll('tbody tr')]
-          .find((tr) => tr.innerText.includes(wanted));
-        const href = row?.querySelector('a[href^="/admin/users/"]')?.getAttribute('href');
-        return href ?? null;
-      }, email);
-      expect(Boolean(found), `the accounts console does not list ${email}`);
-      await open(admin, found);
-      // Deactivating is how an account is closed: it ends every session and
-      // refuses the next sign-in, and keeps courses, progress and exam history.
-      const deactivate = await admin.evaluateHandle(() => [...document.querySelectorAll('.adm-actions button')]
-        .find((b) => /deactivate/i.test(b.textContent ?? '')));
-      expect(Boolean(await deactivate.asElement()), 'the account page has no Deactivate button');
-      await (await deactivate.asElement()).click();
-      await admin.waitForFunction(
-        () => /deactivated/i.test(document.body.innerText), { timeout: 30000 });
-      assertClean(admin, 'deactivating an account');
-
-      step = 'the closed account reaches nothing';
-      expect(await landing(student, '/english') !== '/english',
-        'a deactivated account still opened its course');
-      const refused = await fetch(`${BASE}/api/english/auth/login`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password: chosen }),
-      });
-      // 403 rather than 401 on purpose: the password was right, and the
-      // student is told the account is closed instead of being left to think
-      // they mistyped it.
-      expect(refused.status === 403, `a deactivated account answered ${refused.status}`);
-      const why = await refused.json();
-      expect(/deactivated/i.test(why.detail ?? ''),
-        `the refusal did not say why: ${JSON.stringify(why)}`);
-    } catch (error) {
-      error.message = `${step}: ${error.message}`;
-      throw error;
-    } finally {
-      await studentContext.close();
-      await adminContext.close();
-      lastPage = null;
-    }
-  });
-
-  await test('an administrator creates an account, hands over its password, and ends it', async () => {
-    const adminContext = await browser.createBrowserContext();
-    const admin = await newPage(adminContext);
-    const learnerContext = await browser.createBrowserContext();
-    const learner = await newPage(learnerContext);
-    const email = `e2e-made-${randomBytes(4).toString('hex')}@osacademy-qa.com`;
-    let step = 'start';
-    try {
-      step = 'the console creates the account';
-      await signIn(admin, 'admin', '/admin/users');
-      await admin.waitForSelector('table', { timeout: 30000 });
-      await admin.evaluate(() => [...document.querySelectorAll('button')]
-        .find((b) => b.textContent.includes('Create user')).click());
-      await admin.waitForSelector('#new-email', { timeout: 20000 });
-      await admin.type('#new-name', 'E2E Made Learner');
-      await admin.type('#new-email', email);
-      // Courses are ticked individually now, not chosen from one dropdown.
-      await admin.evaluate(() => {
-        const box = [...document.querySelectorAll('#new-courses input[type="checkbox"]')]
-          .find((input) => input.value === 'kurdishpath');
-        box.click();
-      });
-      // Emailing a link is the default; this test hands a password over, so
-      // it chooses that mode first. The password is generated in the browser
-      // from a cryptographic source.
-      await admin.click('[data-testid="onboard-generate"]');
-      await admin.waitForSelector('.os-modal button', { timeout: 10000 });
-      await admin.evaluate(() => [...document.querySelectorAll('.os-modal button')]
-        .find((b) => b.textContent.includes('Generate')).click());
-      await admin.evaluate(() => [...document.querySelectorAll('.os-modal button')]
-        .find((b) => b.textContent.includes('Create account')).click());
-      // Report what the dialog says if it refuses, rather than only timing out.
-      const made = await admin.waitForFunction(
-        () => Boolean(document.querySelector('[data-testid="new-password"]'))
-          || document.querySelector('.os-modal [role="alert"]')?.textContent
-          || false,
-        { timeout: 30000 },
-      ).then((handle) => handle.jsonValue());
-      expect(made === true, `the dialog refused the account: ${made}`);
-      const password = await admin.$eval('[data-testid="new-password"]', (el) => el.textContent.trim());
-      expect(password.length >= 16, `the generated password was "${password}"`);
-      await admin.evaluate(() => [...document.querySelectorAll('.os-modal button')]
-        .find((b) => b.textContent.trim() === 'Done').click());
-
-      step = 'the dialog behaves like a dialog';
-      // Reopen it to check focus and Escape, then close it again.
-      await admin.evaluate(() => [...document.querySelectorAll('button')]
-        .find((b) => b.textContent.includes('Create user')).click());
-      await admin.waitForSelector('#new-email', { timeout: 20000 });
-      const focus = await admin.evaluate(() => document.activeElement?.id ?? '');
-      expect(focus.length > 0, 'the dialog did not take focus when it opened');
-      await admin.type('#new-email', 'focus.check@osacademy-qa.com');
-      const stayed = await admin.evaluate(() => ({
-        email: document.querySelector('#new-email')?.value,
-        focused: document.activeElement?.id,
-      }));
-      expect(stayed.email === 'focus.check@osacademy-qa.com' && stayed.focused === 'new-email',
-        `typing moved focus: ${JSON.stringify(stayed)}`);
-      await admin.keyboard.press('Escape');
-      await admin.waitForFunction(() => !document.querySelector('.os-modal'), { timeout: 10000 });
-
-      step = 'the learner signs in with it, and holds the course it was made for';
-      await learner.goto(`${BASE}/kurdish/login`, { waitUntil: 'load' });
-      await learner.waitForSelector('#login-email', { timeout: 30000 });
-      await learner.type('#login-email', email);
-      await learner.type('#login-password', password);
-      await Promise.all([waitForPath(learner, '/kurdish'), learner.click('form button[type="submit"]')]);
-      await open(learner, '/learning');
-      const held = await myCourses(learner);
-      expect(held.join() === 'learn-kurdish', `the new account holds: ${held.join(', ')}`);
-      learner.problems.length = 0;
-
-      step = 'the password is never readable afterwards';
-      await open(admin, `/admin/users?q=${encodeURIComponent(email)}`);
-      await admin.waitForFunction((value) => document.querySelector('table')?.innerText.includes(value),
-        { timeout: 30000 }, email);
-      const userPage = await admin.$eval('table a[href^="/admin/users/"]', (a) => a.getAttribute('href'));
-      await open(admin, userPage);
-      const shown = (await state(admin)).text;
-      expect(!shown.includes(password), 'the account page shows the password');
-      expect(!/\$argon2|password_hash/i.test(shown), 'the account page shows the stored hash');
-
-      step = 'deactivating it closes the door';
-      await admin.evaluate(() => [...document.querySelectorAll('button')]
-        .find((b) => b.textContent.includes('Deactivate')).click());
-      await admin.waitForFunction(() => document.body.innerText.includes('deactivated'), { timeout: 20000 });
-      const refused = await learner.evaluate(async (payload) => {
-        const answer = await fetch('/api/kurdish/auth/login', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+      let right = 0;
+      for (const [index, question] of body.questions.entries()) {
+        const choice = index < 20 ? 0 : 1;
+        const answer = await api(page, '/api/programming/exam/answer', {
+          method: 'POST', body: { question_id: question.id, choice_index: choice },
         });
-        return answer.status;
-      }, { email, password });
-      expect(refused === 403, `a deactivated account answered ${refused} at sign-in`);
-      learner.problems.length = 0;
-
-      step = 'and the record says who did what';
-      await open(admin, `/admin/audit?q=${encodeURIComponent(email)}`);
-      await admin.waitForFunction(() => document.querySelector('table'), { timeout: 30000 });
-      const trail = (await state(admin)).text;
-      for (const entry of ['created an account', 'changed an account', ACCOUNTS.admin.email]) {
-        expect(trail.includes(entry), `the audit trail is missing "${entry}"`);
+        expect(answer.status === 200, `answering ${question.id} answered ${answer.status}`);
+        const marked = JSON.parse(answer.text);
+        expect(marked.is_correct === (choice === 0), `question ${question.id} was marked wrongly`);
+        expect(marked.correct_index === 0 && marked.explanation.startsWith('E2E-WHY-HALL-'),
+          'the answer did not come with its explanation');
+        if (marked.is_correct) right += 1;
       }
-      expect(!trail.includes(password), 'the audit trail shows the password');
-      assertClean(admin, 'the accounts console');
-    } catch (error) {
-      throw new Error(`at step "${step}": ${error.message}`, { cause: error });
-    } finally {
-      await adminContext.close();
-      await learnerContext.close();
-      lastPage = null;
-    }
-  });
-
-  /* ------------------------------------------- one account, many courses */
-  await test('scenarios 1-8: one account collects courses; an administrator grants, sees and revokes them', async () => {
-    const learnerContext = await browser.createBrowserContext();
-    const learner = await newPage(learnerContext);
-    const adminContext = await browser.createBrowserContext();
-    const admin = await newPage(adminContext);
-    const email = ACCOUNTS.multiLearner.email;
-    let step = 'start';
-    const refreshLearning = async () => {
-      await open(learner, '/learning');
-      await learner.waitForSelector('[data-testid^="my-course-"]', { timeout: 30000 });
-    };
-    const grantCourse = async (slug) => {
-      await admin.evaluate(() => [...document.querySelectorAll('button')]
-        .find((b) => b.textContent.includes('Grant a course')).click());
-      await admin.waitForSelector(`#grant-course option[value="${slug}"]`, { timeout: 20000 });
-      await admin.select('#grant-course', slug);
-      await admin.evaluate(() => [...document.querySelectorAll('.os-modal button')]
-        .find((b) => b.textContent.includes('Grant access')).click());
-      await admin.waitForFunction(() => [...document.querySelectorAll('.os-alert--success')]
-        .some((el) => el.textContent.includes('granted')), { timeout: 20000 });
-    };
-    try {
-      step = '1. A new account: My Learning has no courses';
-      await signIn(learner, 'multiLearner', '/learning');
-      await learner.waitForFunction(() => document.body.innerText.includes("You haven't enrolled in any courses yet."),
-        { timeout: 30000 });
-      expect(await learner.$('#os-main a[href="/courses"]'), 'an empty My Learning offers no way to explore courses');
-
-      step = '1b. with no courses, the navigation offers to find one';
-      // The drawer is the phone's navigation, so ask a phone.
-      await learner.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
-      await open(learner, '/learning');
-      await learner.click('.os-header__menu');
-      await learner.waitForSelector('#os-drawer', { timeout: 10000 });
-      const drawer = await learner.evaluate(() => ({
-        text: document.querySelector('#os-drawer')?.innerText ?? '',
-        courses: [...document.querySelectorAll('#os-drawer a[href]')]
-          .map((a) => a.getAttribute('href'))
-          .filter((href) => ['/programming', '/turkish', '/kurdish', '/english'].includes(href)),
-      }));
-      expect(drawer.courses.length === 0, `an account with no courses is offered: ${drawer.courses.join(', ')}`);
-      expect(drawer.text.includes('Find a course'), 'an account with no courses is not shown where to find one');
-      await learner.keyboard.press('Escape');
-      await learner.setViewport({ width: 1440, height: 900 });
-
-      step = 'The administrator finds the account';
-      await signIn(admin, 'admin', '/admin');
-      await admin.waitForFunction(() => document.body.innerText.toLowerCase().includes('learners with a course'),
-        { timeout: 30000 });
-      await open(admin, `/admin/users?q=${encodeURIComponent(email)}`);
-      await admin.waitForFunction((value) => document.querySelector('table')?.innerText.includes(value),
-        { timeout: 30000 }, email);
-      const userPage = await admin.$eval('table a[href^="/admin/users/"]', (a) => a.getAttribute('href'));
-      await open(admin, userPage);
-      // The account page lists every course the academy sells, and what this
-      // account has of each: nothing at all, to begin with.
-      await admin.waitForFunction(() => {
-        const rows = [...document.querySelectorAll('table tr')].map((r) => r.innerText);
-        return rows.length > 1 && rows.every((row) => !row.includes('Active'));
-      }, { timeout: 30000 });
-      expect((await state(admin)).text.includes('Not enrolled'), 'the account page does not say what it lacks');
-
-      step = '2. Python: the technology enrollment, which opens every technology course';
-      await grantCourse('aigopath');
-      await refreshLearning();
-      let courses = await myCourses(learner);
-      expect(courses.includes('python-programming'), `after the Python grant My Learning listed: ${courses.join(', ')}`);
-
-      step = '3. Turkish: Python and Turkish on the same account';
-      await grantCourse('turkishpath');
-      await refreshLearning();
-      courses = await myCourses(learner);
-      expect(courses.includes('python-programming') && courses.includes('learn-turkish'),
-        `after the Turkish grant My Learning listed: ${courses.join(', ')}`);
-
-      step = '4. Cybersecurity: already part of the technology enrollment';
-      // It is not a product of its own: the grant dialog does not offer the
-      // technology enrollment again, the server refuses a duplicate, and the
-      // learner already has Cybersecurity alongside Python and Turkish.
-      await admin.evaluate(() => [...document.querySelectorAll('button')]
-        .find((b) => b.textContent.includes('Grant a course')).click());
-      await admin.waitForSelector('#grant-course option[value="englishpath"]', { timeout: 20000 });
-      expect(!(await admin.$('#grant-course option[value="aigopath"]')), 'the grant dialog offers a course the account holds');
-      await admin.evaluate(() => [...document.querySelectorAll('.os-modal button')]
-        .find((b) => b.textContent.trim() === 'Cancel').click());
-      const adminToken = await apiToken('admin');
-      const userId = Number(userPage.split('/').pop());
-      const duplicate = await fetch(`${BASE}/api/programming/admin/commerce/enrollments`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: userId, product: 'aigopath' }),
+      // An answer cannot be changed once it is marked.
+      const again = await api(page, '/api/programming/exam/answer', {
+        method: 'POST', body: { question_id: body.questions[25].id, choice_index: 0 },
       });
-      expect(duplicate.status === 409, `a second technology grant answered ${duplicate.status}`);
-      expect(['python-programming', 'cybersecurity', 'learn-turkish'].every((slug) => courses.includes(slug)),
-        `My Learning listed: ${courses.join(', ')}`);
+      expect(again.status >= 400 || JSON.parse(again.text).is_correct === false,
+        `changing a marked answer answered ${again.status} and turned it right`);
 
-      step = '5. The administrator sees every enrollment on the account';
-      await open(admin, userPage);
-      await admin.waitForFunction(() => document.querySelectorAll('table[class] tbody tr, .os-table tbody tr').length > 0,
-        { timeout: 30000 });
-      const detail = (await state(admin)).text;
-      for (const text of ['Full Technology Courses', 'Learn Turkish — full course', 'Cybersecurity', 'Admin grant']) {
-        expect(detail.includes(text), `the user's page does not show "${text}"`);
-      }
-
-      step = "6. The course's page lists the learner";
-      await open(admin, '/admin/courses/turkishpath');
-      await admin.waitForFunction((value) => document.querySelector('table')?.innerText.includes(value),
-        { timeout: 30000 }, email);
-
-      step = '7. Revoking Turkish';
-      await open(admin, userPage);
-      await admin.waitForFunction(() => document.body.innerText.includes('Learn Turkish'), { timeout: 30000 });
-      await admin.evaluate(() => {
-        const row = [...document.querySelectorAll('table tr')].find((r) => r.innerText.includes('Learn Turkish'));
-        [...row.querySelectorAll('button')].find((b) => b.textContent.includes('Revoke')).click();
-      });
-      await admin.waitForSelector('.os-modal', { timeout: 10000 });
-      await admin.evaluate(() => [...document.querySelectorAll('.os-modal button')]
-        .find((b) => b.textContent.includes('Revoke access')).click());
-      await admin.waitForFunction(() => [...document.querySelectorAll('.os-alert--success')]
-        .some((el) => el.textContent.includes('revoked')), { timeout: 20000 });
-      await refreshLearning();
-      const unavailable = await myCourses(learner, '.ac-learn__card--unavailable[data-testid^="my-course-"]');
-      expect(unavailable.join() === 'learn-turkish', `unavailable courses were: ${unavailable.join(', ')}`);
-      expect(await landing(learner, '/turkish') === '/courses', 'the Turkish course still opened after it was revoked');
-      await learner.waitForFunction(() => document.body.innerText.includes('Access to the Turkish course is unavailable'),
-        { timeout: 30000 });
-      await open(learner, '/courses/learn-turkish');
-      await learner.waitForFunction(() => document.body.innerText.includes('Access unavailable'), { timeout: 30000 });
-
-      step = '8. Python and Cybersecurity stay';
-      await refreshLearning();
-      const active = await myCourses(learner, '.ac-learn__card:not(.ac-learn__card--unavailable)[data-testid^="my-course-"]');
-      expect(active.includes('python-programming') && active.includes('cybersecurity') && !active.includes('learn-turkish'),
-        `active courses were: ${active.join(', ')}`);
-      expect(await landing(learner, '/programming/cyber-security') === '/programming/cyber-security',
-        'Cybersecurity closed when Turkish was revoked');
-      assertClean(admin, 'administrator');
-      learner.problems.length = 0;
-    } catch (error) {
-      throw new Error(`at step "${step}": ${error.message}`, { cause: error });
-    } finally {
-      await learnerContext.close();
-      await adminContext.close();
-      lastPage = null;
-    }
-  });
-
-  await test('scenarios 9-10: a paid account from before accounts were academy-wide keeps its courses and progress', async () => {
-    const context = await browser.createBrowserContext();
-    const page = await newPage(context);
-    try {
-      // Its English and Turkish accounts are now one, signed in with the English password.
-      await signIn(page, 'legacy', '/learning');
-      await page.waitForSelector('[data-testid="my-course-learn-english"]', { timeout: 30000 });
-      const courses = await myCourses(page);
-      expect(courses.join() === 'learn-english,learn-turkish', `after migration My Learning listed: ${courses.join(', ')}`);
-      const english = await page.$eval('[data-testid="my-course-learn-english"]', (el) => el.innerText);
-      expect(/added to your account|granted/i.test(english),
-        `the migrated course does not say how it was granted: ${english}`);
-
-      // 10. The progress saved to both old accounts arrives on this device unchanged.
-      const kept = await page.waitForFunction(() => (
-        localStorage.getItem('englishpath:v1:e2e-legacy') === 'kept-english'
-        && localStorage.getItem('turkishpath:v1:e2e-legacy') === 'kept-turkish'
-      ), { timeout: 30000 }).then(() => true, () => false);
-      expect(kept, 'the progress saved before the migration did not arrive unchanged');
-
-      expect(await landing(page, '/english') === '/english', 'the paid English course did not open');
-      expect(await landing(page, '/turkish') === '/turkish', 'the granted Turkish course did not open');
-      await open(page, '/profile');
-      // The Profile page no longer lists purchases -- nothing is bought -- so
-      // what matters is that the migrated account's own page still renders.
-      await page.waitForFunction(
-        () => document.body.innerText.includes('e2e-legacy@osacademy-qa.com'),
-        { timeout: 30000 });
-      assertClean(page, 'migrated account');
+      const progress = JSON.parse((await api(page, '/api/programming/exam/progress')).text);
+      expect(progress.answered === 30 && progress.correct === right && right === 20,
+        `progress says ${progress.answered} answered, ${progress.correct} right; expected 30 and 20`);
+      // Another browser gets its own paper, not this one.
+      const otherContext = await browser.createBrowserContext();
+      const other = await newPage(otherContext);
+      await open(other, '/programming/exam');
+      const theirs = JSON.parse((await api(other, '/api/programming/exam/progress')).text);
+      expect(theirs.answered === 0, `another browser sees ${theirs.answered} answers`);
+      other.problems.length = 0;
+      await otherContext.close();
+      lastPage = page;
+      page.problems.length = 0;
     } finally {
       await context.close();
       lastPage = null;
     }
   });
 
+  /* ------------------------------------------------- what was removed */
+  await test('the account and administration pages were removed, not hidden', async () => {
+    const failures = [];
+    const routes = [
+      ['/login', 'academy'], ['/register', 'academy'], ['/signup', 'academy'], ['/logout', 'academy'],
+      ['/profile', 'academy'], ['/security', 'academy'], ['/forgot-password', 'academy'],
+      ['/reset-password', 'academy'], ['/verify-email', 'academy'], ['/setup', 'academy'],
+      ['/admin', 'academy'], ['/admin/users', 'academy'], ['/admin/users/1', 'academy'],
+      ['/admin/login', 'academy'], ['/admin/courses', 'academy'], ['/admin/enrollments', 'academy'],
+      ['/accounts', 'academy'], ['/login.html', 'academy'], ['/admin.html', 'academy'],
+      ['/programming/login', 'programming'], ['/programming/accounts', 'programming'],
+      ['/programming/admin', 'programming'],
+      ['/turkish/login', 'turkish'], ['/turkish/accounts', 'turkish'], ['/turkish/admin', 'turkish'],
+      ['/turkish/exam-bank', 'turkish'],
+      ['/english/login', 'english'], ['/english/accounts', 'english'], ['/english/exam-bank', 'english'],
+      ['/english/forgot-password', 'english'],
+      ['/kurdish/login', 'kurdish'], ['/kurdish/accounts', 'kurdish'], ['/kurdish/exam-bank', 'kurdish'],
+    ];
+    for (const [route, area] of routes) {
+      const where = await landing(visitor, route);
+      await sleep(300);
+      const text = await visitor.evaluate(() => document.body.innerText);
+      if (!text.includes(NOT_FOUND[area])) failures.push(`${route} (now ${where}) is not "${NOT_FOUND[area]}"`);
+      if (where !== route) failures.push(`${route} redirected to ${where}`);
+    }
+    expect(failures.length === 0, failures.join('\n'));
+    assertClean(visitor, 'removed pages');
+  });
+
+  await test('the account, administration and commerce API answers "not found"', async () => {
+    const endpoints = [
+      ['POST', '/api/auth/login'], ['POST', '/api/auth/register'], ['POST', '/api/auth/logout'],
+      ['POST', '/api/auth/refresh'], ['GET', '/api/auth/me'], ['POST', '/api/auth/password/forgot'],
+      ['POST', '/api/auth/password/reset'], ['POST', '/api/auth/setup'],
+      ['POST', '/api/programming/auth/login'], ['POST', '/api/turkish/auth/login'],
+      ['POST', '/api/english/auth/refresh'], ['POST', '/api/kurdish/auth/login'],
+      ['GET', '/api/accounts/me'], ['GET', '/api/admin/users'], ['POST', '/api/admin/users'],
+      ['GET', '/api/programming/admin/academy/users'], ['GET', '/api/programming/admin/academy/summary'],
+      ['POST', '/api/programming/admin/commerce/enrollments'], ['GET', '/api/turkish/exams/admin/bank'],
+      ['GET', '/api/english/exams/bank'], ['GET', '/api/commerce/products'], ['GET', '/api/commerce/courses'],
+      ['GET', '/api/programming/commerce/enrollments'], ['GET', '/api/turkish/progress'],
+      ['PUT', '/api/english/progress'], ['GET', '/api/progress'],
+    ];
+    const failures = [];
+    for (const [method, url] of endpoints) {
+      const answer = await fetch(`${BASE}${url}`, {
+        method, headers: { 'Content-Type': 'application/json' },
+        body: method === 'GET' ? undefined : JSON.stringify({ email: 'nobody@example.com', password: 'x' }),
+      });
+      if (answer.status !== 404) failures.push(`${method} ${url} answered ${answer.status}`);
+      if (answer.headers.get('set-cookie')) failures.push(`${method} ${url} set a cookie`);
+    }
+    expect(failures.length === 0, failures.join('\n'));
+    const spec = await (await fetch(`${BASE}/api/openapi.json`)).json();
+    const paths = Object.keys(spec.paths ?? {});
+    const foreign = paths.filter((p) => !/^\/api\/(?:health$|programming\/exam\/|\{site\}\/exams)/.test(p));
+    expect(paths.length > 0 && foreign.length === 0, `the API still has: ${foreign.join(', ')}`);
+  });
+
+  await test('no link on any academy page points at a removed page', async () => {
+    const pages = ['/', '/courses', '/how-it-works', '/learning-paths', '/about', '/learning', '/settings',
+      '/courses/python-programming', '/courses/learn-english', ...SITES.map((site) => `/${site}`)];
+    const failures = [];
+    const internal = new Set();
+    for (const route of pages) {
+      await open(visitor, route);
+      for (const href of await linksOn(visitor)) {
+        if (OBSOLETE_HREF.test(href)) failures.push(`${route} links to ${href}`);
+        if (href.startsWith('/') && !href.startsWith('//')) internal.add(href.split('#')[0]);
+      }
+    }
+    // The drawer and the tab bar are the phone's navigation.
+    const phoneContext = await browser.createBrowserContext();
+    const phone = await newPage(phoneContext, { mobile: true });
+    await open(phone, '/');
+    await phone.click('[aria-controls="os-drawer"]');
+    await phone.waitForSelector('#os-drawer a[href]', { timeout: 10000 });
+    for (const href of await linksOn(phone, '#os-drawer a[href], .os-tabbar a[href]')) {
+      if (OBSOLETE_HREF.test(href)) failures.push(`the phone menu links to ${href}`);
+      if (href.startsWith('/')) internal.add(href.split('#')[0]);
+    }
+    phone.problems.length = 0;
+    await phoneContext.close();
+    lastPage = visitor;
+    expect(failures.length === 0, failures.join('\n'));
+    // Every academy-level page those links name exists.
+    const academy = [...internal].filter((href) => href && !SITES.some((site) => href.startsWith(`/${site}/`)));
+    await visitAll(visitor, academy);
+  });
+
+  /* ------------------------------------------- progress in this browser */
+  await test('My Learning says progress is kept in this browser, and shows what was done here', async () => {
+    // Complete the first Python lesson by stepping through it to the end.
+    await open(visitor, '/programming/python-basics');
+    await visitor.waitForSelector('.level-card .open-lesson-btn', { timeout: 30000 });
+    await visitor.evaluate(() => document.querySelector('.level-card .open-lesson-btn').click());
+    await visitor.evaluate(() => {
+      for (let step = 0; step < 120; step += 1) document.getElementById('next-step-btn')?.click();
+    });
+    await sleep(500);
+    visitor.problems.length = 0;
+    await open(visitor, '/learning');
+    const note = await visitor.$eval('[data-testid="local-progress-note"]', (el) => el.textContent);
+    expect(/saved in this browser/i.test(note), 'My Learning does not say progress is kept in this browser');
+    expect(/another (?:browser|device)|not (?:copied|sent|synchroni[sz]ed)/i.test(note),
+      'My Learning does not say progress stays on this device');
+    const started = await visitor.$eval('[data-testid="my-course-python-programming"]', (card) => card.innerText);
+    expect(started.includes('Continue Learning'), 'the technology course is not shown as started');
+    const now = await state(visitor);
+    const wording = accountWording(now.text);
+    expect(wording.length === 0, `My Learning mentions an account or a lock: ${wording.join(' | ')}`);
+    assertClean(visitor, 'my learning');
+  });
+
+  await test('another browser starts fresh: nothing is carried between browsers', async () => {
+    const context = await browser.createBrowserContext();
+    const fresh = await newPage(context);
+    try {
+      await open(fresh, '/learning');
+      const card = await fresh.$eval('[data-testid="my-course-python-programming"]', (el) => el.innerText);
+      expect(card.includes('Not started yet'), 'a fresh browser shows the technology course as started');
+      await open(fresh, '/english/exams');
+      await fresh.waitForSelector('.os-exam-level', { timeout: 30000 });
+      const passed = await fresh.$$eval('.os-exam-level .os-badge--success', (badges) => badges.length);
+      expect(passed === 0, `a fresh browser sees ${passed} passed levels`);
+      assertClean(fresh, 'fresh browser');
+    } finally {
+      await context.close();
+      lastPage = visitor;
+    }
+  });
+
+  await test('Settings resets one course\'s progress in this browser', async () => {
+    await open(visitor, '/settings');
+    const text = await visitor.evaluate(() => document.body.innerText);
+    expect(text.includes('Saved in this browser'), 'Settings does not say where progress is kept');
+    const before = await visitor.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('algopath-')).length);
+    expect(before > 0, 'there is no technology progress to reset');
+    await visitor.evaluate(() => {
+      document.querySelector('#data .os-list-item[data-platform="programming"] button').click();
+    });
+    await visitor.waitForSelector('.os-modal .os-btn--danger', { timeout: 10000 });
+    await visitor.click('.os-modal .os-btn--danger');
+    await visitor.waitForFunction(
+      () => document.querySelector('#data .os-list-item[data-platform="programming"]')?.textContent.includes('Progress reset.'),
+      { timeout: 10000 },
+    );
+    const progress = await visitor.evaluate(() => Object.keys(localStorage)
+      .filter((k) => k.startsWith('algopath-') && !['algopath-theme', 'algopath-lesson-width-v1'].includes(k)));
+    expect(progress.length === 0, `technology progress is still stored: ${progress.join(', ')}`);
+    await open(visitor, '/learning');
+    const card = await visitor.$eval('[data-testid="my-course-python-programming"]', (el) => el.innerText);
+    expect(card.includes('Not started yet'), 'the technology course still shows as started');
+    assertClean(visitor, 'reset progress');
+  });
+
+  await test('Settings forgets this browser\'s examination history', async () => {
+    const { page } = sittings.turkish ?? {};
+    expect(page, 'no Turkish sittings to forget');
+    lastPage = page;
+    await open(page, '/settings');
+    await page.evaluate(() => document.querySelector('#exams button').click());
+    await page.waitForSelector('.os-modal .os-btn--danger', { timeout: 10000 });
+    await page.click('.os-modal .os-btn--danger');
+    await page.waitForFunction((key) => localStorage.getItem(key) === null, { timeout: 10000 }, LEARNER_KEY);
+    await open(page, '/turkish/exams');
+    await page.waitForSelector('.os-exam-level', { timeout: 30000 });
+    const passed = await page.$$eval('.os-exam-level .os-badge--success', (badges) => badges.length);
+    expect(passed === 0, `${passed} levels still show as passed`);
+    assertClean(page, 'forget examination history');
+  });
+
+  /* ------------------------------------------------------------ phones */
   const phoneContext = await browser.createBrowserContext();
   const phone = await newPage(phoneContext, { mobile: true });
+  await test('on a phone, every kind of page fits the screen', async () => {
+    const failures = [];
+    for (const route of ['/', '/courses', '/courses/learn-kurdish', '/how-it-works', '/learning', '/settings',
+      '/programming', '/programming/python-basics', '/programming/exam', '/turkish', '/turkish/levels/a1',
+      '/turkish/exams', '/english', '/english/lesson/a1-01', '/english/exams', '/kurdish', '/kurdish/grammar',
+      '/kurdish/exams']) {
+      await open(phone, route);
+      const now = await state(phone);
+      if (now.overflow > 1) failures.push(`${route} is ${now.overflow}px wider than the phone`);
+      if (notFoundIn(now.text)) failures.push(`${route} is "not found"`);
+      const tabbar = await phone.$eval('.os-tabbar', (nav) => getComputedStyle(nav).display !== 'none').catch(() => false);
+      if (!tabbar) failures.push(`${route} has no tab bar`);
+      const problems = [...new Set(phone.problems)];
+      phone.problems.length = 0;
+      if (problems.length) failures.push(`${route}: ${problems.join(' | ')}`);
+    }
+    expect(failures.length === 0, failures.join('\n'));
+  });
 
-  await test('one account raises one notification, and reading it sticks', async () => {
-    const context = await browser.createBrowserContext();
-    const page = await newPage(context);
-    let step = 'start';
-    try {
-      // This account holds all four courses and owes a password change. The
-      // notification belongs to the ACCOUNT, so it must be raised once — not
-      // once per course, which is what the old per-platform loop did.
-      step = 'sign in as the account that owes a password change';
-      await page.goto(`${BASE}/login?next=%2Flearning`, { waitUntil: 'load' });
-      await page.waitForSelector('#login-email', { timeout: 30000 });
-      await page.type('#login-email', ACCOUNTS.passwordChange.email);
-      await page.type('#login-password', ACCOUNTS.passwordChange.password);
-      await Promise.all([waitForPath(page, '/learning'), page.click('form button[type="submit"]')]);
-      await sleep(1200);
-
-      const bell = () => page.evaluate(() => {
-        const button = [...document.querySelectorAll('button[aria-haspopup="menu"]')]
-          .find((b) => (b.getAttribute('aria-label') ?? '').startsWith('Notifications'));
-        return {
-          label: button?.getAttribute('aria-label') ?? '',
-          badge: button?.querySelector('.os-icon-btn__badge')?.textContent?.trim() ?? null,
-        };
-      });
-      const openBell = async () => {
-        await page.evaluate(() => {
-          [...document.querySelectorAll('button[aria-haspopup="menu"]')]
-            .find((b) => (b.getAttribute('aria-label') ?? '').startsWith('Notifications'))?.click();
-        });
-        await sleep(400);
-      };
-      const listed = () => page.evaluate(() => [...document.querySelectorAll('.os-menu [role="menuitem"]')]
-        .map((el) => ({
-          title: el.querySelector('.font-semibold')?.textContent?.trim() ?? '',
-          href: el.getAttribute('href'),
-          read: el.getAttribute('data-read'),
-        })));
-
-      step = 'the account-wide notification is raised exactly once';
-      const first = await bell();
-      expect(first.badge === '1', `the bell shows ${first.badge} notifications, not 1`);
-
-      await openBell();
-      const items = await listed();
-      const passwordItems = items.filter((item) => /password/i.test(item.title));
-      expect(passwordItems.length === 1,
-        `${passwordItems.length} password notifications: ${passwordItems.map((i) => i.title).join(' | ')}`);
-      // The old wording named a course, which is how the duplicates showed up.
-      for (const item of passwordItems) {
-        for (const course of ['Technology', 'Turkish', 'Kurdish', 'English']) {
-          expect(!item.title.includes(course),
-            `the account's password notification names a course: "${item.title}"`);
-        }
+  await test('on a phone, every page in every course sidebar fits the screen', async () => {
+    const failures = [];
+    let checked = 0;
+    for (const site of SITES) {
+      // The sidebar is the drawer on a phone; its links are in the page all the same.
+      await open(phone, `/${site}`);
+      await phone.waitForSelector('aside.os-sidebar a[href]', { timeout: 30000 });
+      const links = (await sidebarLinks(phone)).filter((href) => href.startsWith(`/${site}`));
+      for (const href of links) {
+        await open(phone, href);
+        const now = await state(phone);
+        checked += 1;
+        if (now.overflow > 1) failures.push(`${href} is ${now.overflow}px wider than the phone`);
+        if (notFoundIn(now.text)) failures.push(`${href} is "not found"`);
+        const problems = [...new Set(phone.problems)];
+        phone.problems.length = 0;
+        if (problems.length) failures.push(`${href}: ${problems.join(' | ')}`);
       }
-      expect(passwordItems[0].href === '/settings#account',
-        `the notification points at ${passwordItems[0].href}`);
-
-      step = 'the section it points at exists';
-      await open(page, '/settings#account', { heading: false });
-      const target = await page.evaluate(() => Boolean(document.querySelector('#account')));
-      expect(target, 'the notification links to /settings#account, which does not exist');
-
-      step = 'opening it marks it read, and a reload does not undo that';
-      await open(page, '/learning');
-      await sleep(900);
-      const afterRead = await bell();
-      expect(afterRead.badge === null,
-        `the badge still shows ${afterRead.badge} after the menu was opened`);
-
-      await page.reload({ waitUntil: 'load' });
-      await sleep(1400);
-      const afterReload = await bell();
-      expect(afterReload.badge === null,
-        `the notification became unread again after a reload (badge ${afterReload.badge})`);
-
-      // It stays listed, because the learner still has not changed the
-      // password — read means seen, not resolved.
-      await openBell();
-      const still = await listed();
-      expect(still.some((item) => /password/i.test(item.title) && item.read === 'true'),
-        `after the reload the menu lists: ${still.map((i) => `${i.title}=${i.read}`).join(', ')}`);
-      assertClean(page, 'notifications');
-    } catch (error) {
-      error.message = `${error.message}\n      step: ${step}`;
-      throw error;
-    } finally {
-      await context.close();
     }
+    expect(checked >= 20, `only ${checked} sidebar pages were checked`);
+    expect(failures.length === 0, failures.join('\n'));
   });
 
-  await test('My Learning shows the courses bought, not every course on the site', async () => {
-    const context = await browser.createBrowserContext();
-    const page = await newPage(context);
-    try {
-      // This account bought Python Programming Basics and Cybersecurity. The other
-      // four technology courses are not theirs and must not be listed: an
-      // enrollment names its courses, and the browser must not fall back to
-      // "everything this site teaches".
-      await signIn(page, 'twoTechCourses', '/learning');
-      await page.waitForSelector('[data-testid^="my-course-"]', { timeout: 30000 });
-      const held = await myCourses(page);   // already sorted
-      expect(held.join() === 'cybersecurity,python-programming',
-        `My Learning lists: ${held.join(', ')}`);
-      for (const other of ['artificial-intelligence', 'data-analysis',
-        'application-development', 'user-interface-development']) {
-        expect(!held.includes(other), `My Learning lists ${other}, which was never bought`);
-      }
-
-      // And the guard agrees: one opens, the others do not.
-      await page.goto(`${BASE}/programming/python-basics`, { waitUntil: 'load' });
-      expect((await state(page)).pathname === '/programming/python-basics',
-        'the course they bought did not open');
-      await page.goto(`${BASE}/programming/artificial-intelligence`, { waitUntil: 'load' });
-      expect((await state(page)).pathname !== '/programming/artificial-intelligence',
-        'a course they never bought opened');
-      page.problems.length = 0;
-    } finally {
-      await context.close();
-    }
-  });
-
-  await test('phones get the tab bar and the navigation drawer', async () => {
-    await signIn(phone, 'turkishLearner', '/turkish');
-    const layout = await phone.evaluate(() => ({
-      tabbar: getComputedStyle(document.querySelector('.os-tabbar')).display !== 'none',
-      sidebar: getComputedStyle(document.querySelector('aside.os-sidebar')).display !== 'none',
-    }));
-    expect(layout.tabbar, 'the tab bar is hidden on a phone');
-    expect(!layout.sidebar, 'the desktop sidebar is showing on a phone');
-    await phone.click('.os-header__menu');
-    await phone.waitForSelector('#os-drawer nav a[href="/turkish/alphabet"]', { timeout: 10000 });
-    await phone.keyboard.press('Escape');
-    await phone.waitForFunction(() => !document.querySelector('#os-drawer'), { timeout: 10000 });
-    assertClean(phone, 'phone navigation');
-  });
-
-  await test('no page scrolls sideways on a phone', async () => {
-    const wide = [];
-    const measure = async (url) => {
-      await open(phone, url);
-      const { overflow } = await state(phone);
-      if (overflow > 1) wide.push(`${url} is ${overflow}px too wide`);
-    };
-    // The sign-in pages, as a visitor sees them.
-    await signOut(phone);
-    for (const url of ['/login', '/programming/login', '/kurdish/login',
-      '/courses', '/how-it-works', '/about']) await measure(url);
-    await signIn(phone, 'turkishLearner', '/turkish');
-    for (const url of ['/', '/courses', '/courses/artificial-intelligence', '/courses/learn-kurdish', '/how-it-works',
-      '/learning-paths', '/about', '/learning', '/profile', '/settings',
-      '/turkish', '/turkish/levels/a1', '/turkish/vocabulary']) {
-      await measure(url);
-    }
-    await signOut(phone);
-    await signIn(phone, 'kurdishLearner', '/kurdish');
-    for (const url of ['/kurdish', '/kurdish/vocabulary']) await measure(url);
-    await signOut(phone);
-    await signIn(phone, 'programmingStudent', '/programming');
-    for (const url of ['/programming', '/programming/python-basics', '/programming/fundamentals',
-      '/programming/exam', '/programming/ai-clarity', '/programming/ui-clarity']) {
-      await measure(url);
-    }
-    await signOut(phone);
-    await signIn(phone, 'admin', '/admin');
-    for (const url of ['/admin', '/admin/users', '/admin/courses', '/admin/courses/aigopath',
-      '/admin/enrollments', '/admin/audit']) {
-      await measure(url);
-    }
-    // A dialog has to fit on the phone as well as the page behind it.
-    await open(phone, '/admin/users');
-    await phone.evaluate(() => [...document.querySelectorAll('button')]
-      .find((b) => b.textContent.includes('Create user')).click());
-    await phone.waitForSelector('#new-email', { timeout: 20000 });
-    const dialog = await phone.evaluate(() => {
-      const panel = document.querySelector('.os-modal');
-      return {
-        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        wider: panel ? Math.round(panel.getBoundingClientRect().width) - document.documentElement.clientWidth : 0,
-      };
-    });
-    if (dialog.overflow > 1) wide.push(`the create-user dialog makes the page ${dialog.overflow}px too wide`);
-    if (dialog.wider > 0) wide.push(`the create-user dialog is ${dialog.wider}px wider than the phone`);
-    await phone.keyboard.press('Escape');
-    expect(wide.length === 0, wide.join('\n'));
-    assertClean(phone, 'phone layouts');
+  await test('on a phone, an examination can be sat', async () => {
+    await sitExam(phone, 'english', 0, 'a1');
+    const now = await state(phone);
+    expect(now.overflow <= 1, `the result is ${now.overflow}px wider than the phone`);
+    assertClean(phone, 'phone examination');
   });
   await phoneContext.close();
+
+  for (const { context } of Object.values(sittings)) await context.close();
+  await visitorContext.close();
 } catch (error) {
-  console.error(`\n  The suite could not run: ${error.stack ?? error}`);
-  exitCode = 1;
+  console.error(`\n  The suite could not run: ${error.message}`);
+  results.push({ name: 'suite', ok: false, error: error.message });
 } finally {
   await browser?.close().catch(() => undefined);
-  await new Promise((resolve) => {
-    if (server.exitCode !== null) return resolve();
-    server.once('exit', resolve);
-    server.kill();
-    setTimeout(resolve, 5000);
-  });
-  fs.closeSync(serverLog);
+  server.kill();
+  await sleep(500);
   fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 }
 
 const failed = results.filter((r) => !r.ok);
 fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, 2));
-console.log(`\n  ${results.length - failed.length} passed, ${failed.length} failed`
-  + `${process.env.E2E_PYODIDE ? '' : ' (set E2E_PYODIDE=1 to include the in-browser Python engine)'}\n`);
-process.exit(failed.length || exitCode ? 1 : 0);
+console.log(`\n  ${results.length - failed.length} passed, ${failed.length} failed\n`);
+process.exit(failed.length > 0 ? 1 : 0);

@@ -80,7 +80,7 @@ export function ExerciseSet({
   }
 
   return (
-    <section className="grid gap-4" aria-label={title}>
+    <section className="grid grid-cols-1 gap-4" aria-label={title}>
       <div className="flex items-center justify-between gap-3">
         <p className="os-eyebrow">{title} · {index + 1} of {exercises.length}</p>
         <p className="os-hint">{correct} correct</p>

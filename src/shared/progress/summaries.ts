@@ -1,5 +1,4 @@
 import { useEffect, useMemo } from 'react';
-import { useSiteAuth } from '@/shared/auth/AuthProvider';
 import { PLATFORM_BY_ID, type PlatformId } from '@/shared/platforms';
 import { formatNumber, percent, streakFromDays } from '@/shared/utilities/format';
 import { readJson } from '@/shared/utilities/storage';
@@ -244,7 +243,7 @@ interface EnglishStoredProgress {
 /**
  * EnglishPath keeps everything in one record, and its level lesson ids are
  * public in the catalog — so the whole summary can be worked out here without
- * loading the course itself, which only its signed-in learners are served.
+ * loading the course itself.
  */
 export function englishSummary(): PlatformSummary {
   const stored = readJson<EnglishStoredProgress>('englishpath:v1:progress', {});
@@ -363,9 +362,8 @@ export function overallProgress(summaries: AcademySummaries, platforms: Platform
 
 /**
  * Live summaries of every learning area, read from this browser's saved progress.
- * Re-reads whenever progress changes, and — while signed in to TurkishPath,
- * whose code is only served to its signed-in learners — quietly brings a
- * stale Turkish summary up to date in the background.
+ * Re-reads whenever progress changes, and quietly brings a stale Turkish
+ * summary up to date in the background.
  */
 export function usePlatformSummaries(): AcademySummaries {
   const version = useStorageVersion();
@@ -389,8 +387,7 @@ export function usePlatformSummaries(): AcademySummaries {
     };
   }, [version]);
 
-  const turkishSignedIn = useSiteAuth('turkish').status === 'authenticated';
-  const needsRefresh = summaries.turkish.needsRefresh && turkishSignedIn;
+  const needsRefresh = summaries.turkish.needsRefresh;
   useEffect(() => {
     if (!needsRefresh) return undefined;
     let cancelled = false;

@@ -6,4 +6,3 @@ export { mountReferenceList } from "./reference-list.js";
 export { mountReferenceDetail } from "./reference-detail.js";
 export { mountBugBounty } from "./bug-bounty.js";
 export { mountExamHall } from "./exam-hall.js";
-export { mountAdminConsole } from "./admin-console.js";

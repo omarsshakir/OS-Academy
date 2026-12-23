@@ -17,7 +17,7 @@ import { useProgress } from './ProgressContext';
 
 /**
  * Merges the shipped curriculum with anything the teacher has authored in the
- * admin area. Components read from here, never from the raw content files, so
+ * teacher tools. Components read from here, never from the raw content files, so
  * a lesson added at runtime behaves exactly like a built-in one.
  */
 

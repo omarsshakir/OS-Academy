@@ -1,6 +1,6 @@
 import { Link, Navigate, useParams } from '@/TurkishPath/router';
 import {
-  ArrowLeft, BookOpen, CheckCircle2, Layers, Lock, MessagesSquare,
+  ArrowLeft, BookOpen, CheckCircle2, Layers, MessagesSquare,
   Mic, Target, Waypoints,
 } from 'lucide-react';
 import { LEVEL_ORDER, type LevelId } from '@/TurkishPath/types/content';
@@ -9,7 +9,7 @@ import { useContent } from '@/TurkishPath/state/ContentContext';
 import { useProgress } from '@/TurkishPath/state/ProgressContext';
 import { useSettings } from '@/TurkishPath/state/SettingsContext';
 import {
-  Button, Card, Chip, EmptyState, ProgressBar, StatTile,
+  Card, Chip, ProgressBar, StatTile,
 } from '@/TurkishPath/components/ui/Primitives';
 import { Translated } from '@/TurkishPath/components/learn/Translation';
 import { VocabRow } from '@/TurkishPath/components/learn/VocabRow';
@@ -19,7 +19,7 @@ import { LessonCard } from './Lesson';
 export default function LevelDetail() {
   const { levelId } = useParams<{ levelId: string }>();
   const { levels, lessonsFor, vocabFor, sentencesFor, levelProgress } = useContent();
-  const { lang, teacherMode } = useSettings();
+  const { lang } = useSettings();
   const progress = useProgress();
 
   if (!levelId || !LEVEL_ORDER.includes(levelId as LevelId)) {
@@ -28,7 +28,6 @@ export default function LevelDetail() {
 
   const level = levelId as LevelId;
   const meta = levels.find((l) => l.id === level)!;
-  const unlocked = progress.isLevelUnlocked(level, teacherMode);
 
   const lessons = lessonsFor(level);
   const words = vocabFor(level);
@@ -37,6 +36,7 @@ export default function LevelDetail() {
   const grammar = lessons.filter((l) => l.kind === 'grammar');
   const pronunciation = lessons.filter((l) => l.kind === 'pronunciation');
   const conversation = lessons.filter((l) => l.kind === 'conversation');
+  const reading = lessons.filter((l) => l.kind === 'reading');
 
   const doneLessons = lessons.filter((l) => progress.completedLessons.includes(l.id)).length;
   const learnedWords = words.filter((w) => progress.learnedWords.includes(w.id)).length;
@@ -44,31 +44,6 @@ export default function LevelDetail() {
   const pct = levelProgress(level);
 
   const nextLesson = lessons.find((l) => !progress.completedLessons.includes(l.id));
-
-  if (!unlocked) {
-    return (
-      <div className="mx-auto max-w-2xl">
-        <Link
-          to="/levels"
-          className="mb-5 inline-flex items-center gap-1.5 py-1 text-sm text-ink-500 transition hover:text-brand-600"
-        >
-          <ArrowLeft size={15} />
-          Seviyeler
-        </Link>
-        <EmptyState
-          headingLevel={1}
-          icon={<Lock size={22} />}
-          title={`${meta.code} seviyesi kilitli`}
-          description="Önceki seviyeyi %60 tamamladığında bu seviye otomatik olarak açılır."
-          action={(
-            <Button icon={<Lock size={14} />} onClick={() => progress.unlockLevel(level)}>
-              Yine de aç
-            </Button>
-          )}
-        />
-      </div>
-    );
-  }
 
   return (
     <div>
@@ -176,6 +151,10 @@ export default function LevelDetail() {
         <LessonGroup
           title="Konuşma dersleri" icon={<MessagesSquare size={17} />}
           lessons={conversation} progress={progress}
+        />
+        <LessonGroup
+          title="Okuma dersleri" icon={<BookOpen size={17} />}
+          lessons={reading} progress={progress}
         />
 
         {/* Sentence packs */}

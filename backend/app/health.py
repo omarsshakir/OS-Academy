@@ -1,27 +1,22 @@
 # -*- coding: utf-8 -*-
-"""Production health: is each part of the system working, and is anything piling up?
+"""Production health: is each part of the system working?
 
-Six components, each HEALTHY, DEGRADED, UNAVAILABLE or NOT_CONFIGURED:
+Three components, each HEALTHY, DEGRADED, UNAVAILABLE or NOT_CONFIGURED:
 
   application   this process answers and its configuration is safe
   database      reachable, and at the schema revision the code expects
-  worker        the background worker (backend/worker.py) is running: its
-                jobs have run recently and are not failing
-  smtp          email can be sent
-                answered the worker recently
-  smtp          email is configured and being delivered
   cloudflare    the AI Tutor and Kurdish speech Workers accept the academy's
                 production origin (probed from the server, see probe_cloudflare)
 
-and the signals an operator watches (monitoring): a payment backlog, the
-review queue and its growth, repeated verification failures, undelivered
-email.
+and the signals an operator watches: examinations being sat, and how many
+anonymous sittings the database holds (manage.py prune-attempts removes old
+ones).
 
-Only administrators see this (the payments console, `manage.py health`); the
-public /api/health says nothing but "ok". No secret, address book or
-credential ever appears in it.
+Only the operator sees this (`manage.py health`, on the server); the public
+/api/health says nothing but "ok" and the size of the Exam Hall bank. No
+secret, learner key or credential ever appears in it.
 
-Health describes; it never acts. A failing component can close checkout
+Health describes; it never acts.
 """
 from __future__ import annotations
 
@@ -31,19 +26,18 @@ from dataclasses import asdict, dataclass, field
 from typing import Optional
 
 from sqlalchemy import func, select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from .config import settings
 from .database import SessionLocal
-from .models import EmailOutbox, ServiceStatus, User, utcnow
+from .models import ExamAttempt, Paper, ServiceStatus, utcnow
 
 log = logging.getLogger("os_academy.health")
 
 HEALTHY, DEGRADED, UNAVAILABLE, NOT_CONFIGURED = "HEALTHY", "DEGRADED", "UNAVAILABLE", "NOT_CONFIGURED"
 RANK = {HEALTHY: 0, NOT_CONFIGURED: 1, DEGRADED: 2, UNAVAILABLE: 3}
 
-WORKER_JOBS = ("email.send",)
-WORKER_STALE = dt.timedelta(minutes=2)
-EMAIL_STUCK_AFTER = dt.timedelta(minutes=15)
 CLOUDFLARE_KEY = "health.cloudflare"
 WORKER_ORIGINS = {
     "AI Tutor": "https://algopath-tutor.omar-algopath.workers.dev",
@@ -87,10 +81,34 @@ def _ago(value: Optional[dt.datetime]) -> str:
 # --------------------------------------------------------------------------
 # components
 # --------------------------------------------------------------------------
+def record_status(key: str, ok: bool, error: str = "", detail: Optional[dict] = None) -> None:
+    """Note one run of a check. Never raises: bookkeeping must not stop the check."""
+    try:
+        with SessionLocal() as db:
+            # Create the row race-safely. Two processes recording the same
+            # check at once would otherwise both find no row and both insert
+            # it, and the second would fail on the primary key.
+            insert = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
+            db.execute(insert(ServiceStatus).values(key=key, ok=ok, last_error="", detail={})
+                       .on_conflict_do_nothing(index_elements=["key"]))
+            row = db.get(ServiceStatus, key)
+            now = utcnow()
+            row.ok = ok
+            row.last_run_at = now
+            if ok:
+                row.last_ok_at = now
+                row.last_error = ""
+            else:
+                row.last_error = error[:2000]
+            if detail is not None:
+                row.detail = detail
+            db.commit()
+    except Exception:  # noqa: BLE001
+        log.exception("could not record the status of %s", key)
+
+
 def application() -> Component:
     problems = []
-    if settings.is_production and not settings.COOKIE_SECURE:
-        problems.append("cookies are not HTTPS-only")
     if settings.is_production and not settings.PUBLIC_URL:
         problems.append("ALGOPATH_PUBLIC_URL is not set")
     if problems:
@@ -124,44 +142,6 @@ def database() -> Component:
     return Component("database", HEALTHY, f"{engine.dialect.name} {version}, schema {current}", detail)
 
 
-def worker(db) -> Component:
-    rows = {row.key: row for row in db.scalars(select(ServiceStatus).where(
-        ServiceStatus.key.in_(WORKER_JOBS)))}
-    if not rows:
-        return Component("worker", UNAVAILABLE, "the background worker has never run")
-    newest = max((_aware(r.last_run_at) for r in rows.values() if r.last_run_at), default=None)
-    failing = sorted(key for key, row in rows.items() if not row.ok)
-    detail = {key: {"ok": row.ok, "last_run": _ago(row.last_run_at), "last_ok": _ago(row.last_ok_at)}
-              for key, row in rows.items()}
-    if newest is None or utcnow() - newest > WORKER_STALE:
-        return Component("worker", UNAVAILABLE,
-                         f"stopped — last job ran {_ago(newest)}", detail)
-    if failing:
-        return Component("worker", DEGRADED, "failing: " + ", ".join(failing), detail)
-    return Component("worker", HEALTHY, f"running — last job {_ago(newest)}", detail)
-
-
-def smtp(db) -> Component:
-    since = utcnow() - dt.timedelta(hours=24)
-    failed = db.scalar(select(func.count(EmailOutbox.id)).where(
-        EmailOutbox.status == "failed", EmailOutbox.created_at >= since)) or 0
-    stuck = db.scalar(select(func.count(EmailOutbox.id)).where(
-        EmailOutbox.status.in_(("pending", "sending")),
-        EmailOutbox.created_at < utcnow() - EMAIL_STUCK_AFTER)) or 0
-    detail = {"failed_last_24h": failed, "undelivered_over_15_min": stuck}
-    if not settings.email_configured:
-        where = "not configured" if settings.is_production else \
-            "not configured — development writes emails to the outbox folder"
-        return Component("smtp", NOT_CONFIGURED, where, detail)
-    job = db.get(ServiceStatus, "email.send")
-    if job is not None and not job.ok:
-        return Component("smtp", UNAVAILABLE, f"sending fails: {job.last_error[:160]}", detail)
-    if failed or stuck:
-        return Component("smtp", DEGRADED, f"{failed} failed in 24 h, {stuck} waiting over 15 min",
-                         detail)
-    return Component("smtp", HEALTHY, f"configured ({settings.SMTP_HOST})", detail)
-
-
 def cloudflare(db) -> Component:
     if not settings.PUBLIC_URL:
         return Component("cloudflare", NOT_CONFIGURED,
@@ -178,38 +158,30 @@ def cloudflare(db) -> Component:
 # signals
 # --------------------------------------------------------------------------
 def signals(db) -> dict:
-    """Numbers an administrator should look at, not pass/fail components.
+    """Numbers an operator should look at, not pass/fail components.
 
-    Nobody can register, so nothing new arrives blocked. What this finds are
-    accounts the old sign-up flow left in a state that reaches nothing — on a
-    fresh installation always none, and on an upgraded one the people a
-    teacher has to restore before they can study.
+    Counts only: nothing about who sat what.
     """
     now = utcnow()
-    pending = db.scalar(select(func.count(User.id)).where(
-        User.approval_status == "pending")) or 0
-    waiting_over_a_day = db.scalar(select(func.count(User.id)).where(
-        User.approval_status == "pending",
-        User.created_at < now - dt.timedelta(hours=24))) or 0
-    oldest = db.scalar(select(func.min(User.created_at)).where(
-        User.approval_status == "pending"))
+    day = now - dt.timedelta(hours=24)
     return {
-        "accounts_blocked": pending,
-        "accounts_blocked_over_24h": waiting_over_a_day,
-        "oldest_blocked_account": _ago(oldest) if oldest else None,
-        "emails_failed_last_24h": db.scalar(select(func.count(EmailOutbox.id)).where(
-            EmailOutbox.status == "failed",
-            EmailOutbox.created_at >= now - dt.timedelta(hours=24))) or 0,
+        "exams_in_progress": db.scalar(select(func.count(ExamAttempt.id)).where(
+            ExamAttempt.status == "in_progress")) or 0,
+        "exams_started_last_24h": db.scalar(select(func.count(ExamAttempt.id)).where(
+            ExamAttempt.started_at >= day)) or 0,
+        "exam_hall_papers_last_24h": db.scalar(select(func.count(Paper.id)).where(
+            Paper.created_at >= day)) or 0,
+        "exam_attempts_stored": db.scalar(select(func.count(ExamAttempt.id))) or 0,
+        "exam_hall_papers_stored": db.scalar(select(func.count(Paper.id))) or 0,
     }
 
 
 # --------------------------------------------------------------------------
 def report(include_cloudflare: bool = True) -> dict:
-    """Everything, for the console and for `manage.py health`."""
+    """Everything, for `manage.py health`."""
     components = [application(), database()]
     try:
         with SessionLocal() as db:
-            components += [worker(db), smtp(db)]
             if include_cloudflare:
                 components.append(cloudflare(db))
             watch = signals(db)
@@ -217,16 +189,7 @@ def report(include_cloudflare: bool = True) -> dict:
         watch = {"error": f"signals unavailable: {type(exc).__name__}"}
     overall = max((c.status for c in components if c.status != NOT_CONFIGURED),
                   key=RANK.get, default=HEALTHY)
-    alerts = []
-    if watch.get("purchases_confirming_over_2h"):
-        alerts.append(f"{watch['purchases_confirming_over_2h']} purchase(s) confirming for over 2 hours")
-    if watch.get("deposits_unprocessed_over_10_min"):
-        alerts.append(f"{watch['deposits_unprocessed_over_10_min']} deposit(s) unprocessed for over 10 minutes")
-    if watch.get("open_reviews"):
-        alerts.append(f"{watch['open_reviews']} payment review(s) open")
-    if watch.get("payment_verification_failing_since_last_success"):
-        alerts.append("payment verification is failing "
-                      f"(last success {watch['payment_verification_failing_since_last_success']})")
+    alerts = [f"{c.name}: {c.summary}" for c in components if c.status == UNAVAILABLE]
     return {"overall": overall, "components": [asdict(c) for c in components],
             "signals": watch, "alerts": alerts, "checked_at": utcnow().isoformat()}
 
@@ -238,11 +201,10 @@ def probe_cloudflare(timeout: float = 10.0) -> Component:
     that origin back. A second preflight from an origin that is on no list
     must NOT be echoed, nor answered with "*" — that would let any web site
     spend the Worker's quota. It spends nothing — a preflight never reaches
-    the AI model or the speech provider. Recorded for the dashboard.
+    the AI model or the speech provider. Recorded for `manage.py health`.
     """
     import httpx
 
-    from .background import record_status
     if not settings.PUBLIC_URL:
         return Component("cloudflare", NOT_CONFIGURED, "no production domain to check")
     origin = settings.PUBLIC_URL

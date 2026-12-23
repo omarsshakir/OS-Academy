@@ -4,8 +4,8 @@ import { ErrorState } from '@/shared/components/States';
 import { createLifecycle, type Lifecycle } from './lifecycle';
 
 /**
- * Hosts a page built with plain DOM code — AIGoPath's lesson player, Exam Hall
- * and admin console, and every KurdishPath page — inside React.
+ * Hosts a page built with plain DOM code — AIGoPath's lesson player and Exam
+ * Hall, and every KurdishPath page — inside React.
  *
  * The host owns three things the standalone sites got from full page loads:
  *
