@@ -7,7 +7,7 @@ import { useTheme, type ThemePreference } from '@/shared/theme/ThemeProvider';
 import { Modal } from '@/shared/components/Modal';
 import { AREA_LABEL } from '@/shared/courses/catalog';
 import { PLATFORMS, type PlatformId } from '@/shared/platforms';
-import { forgetLearnerKey } from '@/shared/api/learner';
+import { forgetExamHistory } from '@/shared/exams/forget';
 import { resetPlatformProgress } from '@/shared/progress/reset';
 import { removeKey } from '@/shared/utilities/storage';
 import { useDocumentTitle, useScrollToHash } from '@/shared/utilities/hooks';
@@ -95,10 +95,10 @@ function StorageSection() {
   return (
     <Section id="storage" icon={<HardDrive size={18} />} title="Saved in this browser">
       <p className="os-hint">
-        Your lessons, scores, favourites, achievements and settings are saved in this browser on this
-        device. They are not sent to a server, not linked to you, and not synchronised across browsers
-        or devices: another browser, a private window or another device starts afresh. Clearing this
-        site&apos;s data in your browser erases them.
+        Your lessons, examination results, scores, favourites, achievements and settings are saved in
+        this browser on this device. They are not sent anywhere, not linked to you, and not
+        synchronised across browsers or devices: another browser, a private window or another device
+        starts afresh. Clearing this site&apos;s data in your browser erases them.
       </p>
     </Section>
   );
@@ -203,14 +203,12 @@ function ExamSection() {
       id="exams"
       icon={<ClipboardCheck size={18} />}
       title="Examination history"
-      subtitle="Papers you sit are marked on the OS Academy server."
+      subtitle="Papers you sit are marked and kept in this browser."
     >
       <p className="os-hint">
-        To keep your examination papers apart from everyone else&apos;s, this browser holds a random key
-        that is sent with each examination request. It is not linked to you or to this device, and the
-        server keeps only a scrambled copy of it. Forgetting it starts the examinations afresh here: papers
-        already sat stay on the server, anonymous, until old records are cleared, and this browser can no
-        longer see them.
+        Every examination paper you sit, the Exam Hall&apos;s included, is drawn, timed and marked in this
+        browser, and kept here with its result, like your lesson progress. Forgetting them clears every
+        course&apos;s results, any paper in progress and the Exam Hall&apos;s figures, in this browser only.
       </p>
       <div className="mt-3">
         <button type="button" className="os-btn os-btn--outline os-btn--sm" onClick={() => setConfirming(true)}>
@@ -228,8 +226,7 @@ function ExamSection() {
               type="button"
               className="os-btn os-btn--danger"
               onClick={() => {
-                forgetLearnerKey();
-                try { window.sessionStorage.removeItem('algopath-exam-engine-started'); } catch { /* unavailable */ }
+                forgetExamHistory();
                 setDone(true);
                 setConfirming(false);
               }}
@@ -240,8 +237,8 @@ function ExamSection() {
         )}
       >
         <p>
-          Your examination results and any paper in progress will no longer be shown in this browser.
-          Lesson progress is not affected. This cannot be undone.
+          Your examination results, any paper in progress and the Exam Hall&apos;s papers will be deleted
+          from this browser. Lesson progress is not affected. This cannot be undone.
         </p>
       </Modal>
     </Section>

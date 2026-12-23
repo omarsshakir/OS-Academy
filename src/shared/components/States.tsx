@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { AlertTriangle, Inbox, RefreshCw, ServerOff } from 'lucide-react';
+import { AlertTriangle, Inbox, RefreshCw } from 'lucide-react';
 
 /**
- * The academy's loading, error, empty and offline states.
+ * The academy's loading, error and empty states.
  * Content-shaped and quiet — never a blank screen, never a raw error.
  */
 
@@ -75,43 +74,3 @@ export function EmptyState({
   );
 }
 
-/**
- * Shown when a page needs the backend and it does not answer. Every symptom
- * of a stopped server otherwise reads as a broken lesson or examination.
- */
-export function ServerOfflineState({ onRetry }: { onRetry?: () => void }) {
-  return (
-    <div className="os-state os-state--error" role="alert">
-      <span className="os-state__icon" aria-hidden>
-        <ServerOff size={26} />
-      </span>
-      {import.meta.env.DEV ? (
-        <>
-          <h1 className="os-state__title">The OS Academy server is not running</h1>
-          <div className="os-state__text">
-            <p>
-              The examinations and the full courses need the backend. Start it with{' '}
-              <code>start-os-academy.bat</code> (or <code>npm run dev</code>), then try again.
-            </p>
-          </div>
-        </>
-      ) : (
-        <>
-          <h1 className="os-state__title">OS Academy is temporarily unavailable</h1>
-          <div className="os-state__text">
-            <p>We could not reach our servers. Your progress is safe — please try again in a moment.</p>
-          </div>
-        </>
-      )}
-      <div className="os-state__actions">
-        {onRetry && (
-          <button type="button" className="os-btn os-btn--primary" onClick={() => onRetry()}>
-            <RefreshCw size={16} aria-hidden />
-            Try again
-          </button>
-        )}
-        <Link to="/" className="os-btn os-btn--outline">Home</Link>
-      </div>
-    </div>
-  );
-}

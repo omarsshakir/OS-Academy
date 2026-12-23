@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   BookOpen, Brain, ClipboardCheck, Hash, Headphones, Home, Layers, Timer,
   TrendingUp, Type,
@@ -164,7 +164,7 @@ function KurdishNotFound() {
       <div className="empty-state">
         <h2>الصفحة غير موجودة</h2>
         <p style={{ marginTop: 'var(--space-4)' }}>
-          <a className="btn btn-secondary" href="/kurdish">العودة إلى الرئيسية</a>
+          <Link className="btn btn-secondary" to="/kurdish">العودة إلى الرئيسية</Link>
         </p>
       </div>
     </div>

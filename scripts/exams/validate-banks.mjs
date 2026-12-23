@@ -20,7 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const BANK_DIR = path.join(ROOT, 'backend', 'exam-banks');
+const BANK_DIR = path.join(ROOT, 'src', 'generated', 'exam-banks');
 
 const SITES = ['turkish', 'kurdish', 'english'];
 const LEVELS = ['a1', 'a2', 'b1', 'b2', 'c1', 'c1plus'];
@@ -46,9 +46,10 @@ console.log('\n  Examination bank check\n');
 for (const site of SITES) {
   let rows;
   try {
-    rows = JSON.parse(readFileSync(path.join(BANK_DIR, `${site}.json`), 'utf8'));
+    rows = LEVELS.flatMap((level) => JSON.parse(
+      readFileSync(path.join(BANK_DIR, site, `${level}.json`), 'utf8')));
   } catch {
-    fail(BRAND[site], 'bank missing — run node scripts/exams/generate-banks.mjs');
+    fail(BRAND[site], 'bank missing — run npm run exams:generate');
     continue;
   }
 

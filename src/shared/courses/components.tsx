@@ -1,10 +1,9 @@
 import { useId, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight, BookOpen, CheckCircle2, Clock3, ExternalLink, Layers, PlayCircle, Unlock,
+  ArrowRight, BookOpen, CheckCircle2, Clock3, Layers, PlayCircle, Unlock,
 } from 'lucide-react';
 import { PLATFORM_BY_ID } from '@/shared/platforms';
-import { SHOWCASE, fullPlatformUrl } from '@/shared/showcase';
 import { AVAILABLE, courseKicker, type Course, type CourseVisual as VisualKind } from './catalog';
 import { ARTWORK_IS_DECORATIVE, artworkFor } from './artwork';
 
@@ -306,11 +305,6 @@ export function CourseCard({ course, headingLevel = 3 }: {
  * How a visitor starts a course: every taught course is open to everyone,
  * with no account, sign-in or enrolment, so the panel is a way in and nothing
  * else.
- *
- * The GitHub Pages showcase carries no course application, so there the way
- * in goes to the full platform (VITE_APP_URL) — or, when it is not deployed
- * at a public address, the panel says so instead of drawing a link that could
- * not work.
  */
 export function StartPanel({ course }: { course: Course }) {
   const site = course.site ?? 'programming';
@@ -320,7 +314,6 @@ export function StartPanel({ course }: { course: Course }) {
   // The technology courses are one learning environment; showing the others
   // tells a visitor what else is there, all of it open.
   const siblings = open ? AVAILABLE.filter((other) => other.site === site) : [];
-  const external = SHOWCASE ? fullPlatformUrl(entry) : null;
 
   let actions: ReactNode;
   if (!open) {
@@ -334,28 +327,11 @@ export function StartPanel({ course }: { course: Course }) {
         </p>
       </>
     );
-  } else if (!SHOWCASE) {
+  } else {
     actions = (
       <Link to={entry} className="os-btn os-btn--primary os-btn--block os-btn--lg">
         <PlayCircle size={18} aria-hidden /> Start learning
       </Link>
-    );
-  } else if (external) {
-    actions = (
-      <>
-        <a href={external} className="os-btn os-btn--primary os-btn--block os-btn--lg">
-          <ExternalLink size={18} aria-hidden /> Start learning
-        </a>
-        <p className="os-hint">Opens the full OS Academy platform, where the lessons and examinations run.</p>
-      </>
-    );
-  } else {
-    actions = (
-      <p className="os-hint" role="note">
-        This is the OS Academy showcase. The lessons and examinations run on the OS Academy
-        server, which this site cannot host, and the full platform is not published at a public
-        address yet.
-      </p>
     );
   }
 

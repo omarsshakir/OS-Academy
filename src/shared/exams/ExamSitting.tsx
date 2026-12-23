@@ -3,13 +3,12 @@ import { Link, useParams } from 'react-router-dom';
 import {
   AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Clock, Flag, RotateCcw, XCircle,
 } from 'lucide-react';
-import { ApiError } from '@/shared/api/client';
 import { Modal } from '@/shared/components/Modal';
 import { ProgressBar } from '@/shared/components/Progress';
 import { ErrorState, LoadingState } from '@/shared/components/States';
 import { cx } from '@/shared/utilities/format';
 import {
-  answerQuestion, formatClock, getAttempt, submitExam,
+  ExamError, answerQuestion, formatClock, getAttempt, submitExam,
   type ExamAttempt, type ExamSite,
 } from './api';
 import { LANGUAGE_NAME, SITE_LANG, strings } from './strings';
@@ -24,13 +23,14 @@ const LETTERS = 'ABCDEFGH';
  * in its life — and because it means a learner can reopen a finished paper from
  * their history at the address they sat it at.
  *
- * The timer here is display only. It counts down to the deadline implied by
- * the `seconds_left` the server sent and asks the server to submit when it
- * reaches zero, but the server decides whether a submission is late; pausing
- * this countdown in a debugger buys nothing. It reads the wall clock on every
- * tick rather than subtracting a second per tick, because a browser slows the
- * timers of a tab in the background: counting ticks, a learner who switched
- * tabs for ten minutes would come back to a clock ten minutes slow.
+ * The deadline is kept with the attempt (engine.ts), so the countdown here only
+ * displays it, and hands the paper in when it reaches zero. A paper left open
+ * past its deadline — the tab closed — is closed and marked the next time it
+ * is looked at, on what was answered in time. The countdown reads the wall
+ * clock on every tick rather than subtracting a second per tick, because a
+ * browser slows the timers of a tab in the background: counting ticks, a
+ * learner who switched tabs for ten minutes would come back to a clock ten
+ * minutes slow.
  */
 export default function ExamSitting({ site }: { site: ExamSite }) {
   const lang = SITE_LANG[site] ?? 'en';
@@ -45,8 +45,7 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [saving, setSaving] = useState(false);
-  // Saves still on their way to the server. Handing the paper in waits for
-  // them, so an answer chosen just before Submit (or just before the time
+  // Saves still being written. Handing the paper in waits for them, so an answer chosen just before Submit (or just before the time
   // runs out) is marked rather than arriving after the paper is closed.
   const pending = useRef(new Set<Promise<unknown>>());
   const track = useCallback(<T,>(work: Promise<T>): Promise<T> => {
@@ -55,11 +54,11 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
     return work;
   }, []);
 
-  // Answers are held here as well as on the server so the interface responds
-  // immediately; the server copy is authoritative and is what gets marked.
+  // Answers are held here as well as in the stored attempt so the interface
+  // responds immediately; the stored attempt is what gets marked.
   const [picked, setPicked] = useState<Record<number, number | null>>({});
   const [flags, setFlags] = useState<Record<number, boolean>>({});
-  // When the server says time is up, as a wall-clock time in milliseconds.
+  // When time is up, as a wall-clock time in milliseconds.
   const deadline = useRef<number | null>(null);
 
   const adopt = useCallback((data: ExamAttempt) => {
@@ -81,18 +80,17 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
         adopt(data);
       })
       .catch((cause: unknown) => {
-        setError(cause instanceof ApiError ? cause.message : t.examFailed);
+        setError(cause instanceof ExamError ? cause.message : t.examFailed);
       });
   }, [site, id, t, adopt]);
 
   useEffect(load, [load]);
 
   /**
-   * After a save fails, ask the server what it actually holds. A request can
-   * fail after the server stored it (the connection dropped on the way back),
-   * so the answer on screen must come from the server, not from a guess. If
-   * the paper has been handed in meanwhile — the time ran out — show that.
-   * Offline, this fails quietly and the restored answer stands.
+   * After a save fails, read back what the stored attempt actually holds, so
+   * the answer on screen comes from the record, not from a guess. If the paper
+   * has been handed in meanwhile — the time ran out, or another tab handed it
+   * in — show that. If even that read fails, the restored answer stands.
    */
   const resync = useCallback(() => {
     getAttempt(site, id)
@@ -131,10 +129,10 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
     try {
       await track(answerQuestion(site, attempt.id, { question_id: questionId, choice_index: next }));
     } catch (cause: unknown) {
-      // Put it back: the server is the record, so a failed save must not leave
+      // Put it back: the stored attempt is the record, so a failed save must not leave
       // the learner believing an answer was stored.
       setPicked((current) => ({ ...current, [questionId]: picked[questionId] ?? null }));
-      setError(cause instanceof ApiError ? cause.message : t.saveFailed);
+      setError(cause instanceof ExamError ? cause.message : t.saveFailed);
       resync();
     } finally {
       setSaving(pending.current.size > 0);
@@ -166,10 +164,10 @@ export default function ExamSitting({ site }: { site: ExamSite }) {
       setLeft(null);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (cause: unknown) {
-      if (cause instanceof ApiError && cause.status === 409) {
+      if (cause instanceof ExamError && cause.status === 409) {
         load();      // already submitted elsewhere — show the result
       } else {
-        setError(cause instanceof ApiError ? cause.message : t.submitFailed);
+        setError(cause instanceof ExamError ? cause.message : t.submitFailed);
       }
     } finally {
       setSubmitting(false);

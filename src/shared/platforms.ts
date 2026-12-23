@@ -5,6 +5,8 @@
  * cards, the footer and My Learning — so a platform is described once.
  */
 
+import { HAS_TUTOR } from '@/shared/optionalServices';
+
 export type PlatformId = 'programming' | 'turkish' | 'kurdish' | 'english';
 /** 'academy' is every academy-wide page: courses, My Learning, settings… */
 export type AreaId = PlatformId | 'home' | 'academy';
@@ -39,7 +41,7 @@ export const PLATFORMS: PlatformInfo[] = [
     tagline: 'Python, AI, security and software engineering',
     description:
       'Learn Python programming, artificial intelligence, cybersecurity, data analysis, application and user-interface development — step through real code line by line, and run real Python in your browser in the debugging exercises and the Exam Hall.',
-    features: ['Python', 'AI Tutor', 'Cybersecurity', 'Data Analysis', 'Bug Bounty', 'Exam Hall'],
+    features: ['Python', ...(HAS_TUTOR ? ['AI Tutor'] : []), 'Cybersecurity', 'Data Analysis', 'Bug Bounty', 'Exam Hall'],
     cta: 'Explore Programming',
     lang: 'en',
     dir: 'ltr',

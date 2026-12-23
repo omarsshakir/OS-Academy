@@ -9,7 +9,6 @@ import { ThemeToggle } from '@/shared/components/ThemeToggle';
 import { AVAILABLE } from '@/shared/courses/catalog';
 import { PLATFORM_BY_ID, areaFromPath, type AreaId, type PlatformId } from '@/shared/platforms';
 import { useNotifications } from '@/shared/progress/notifications';
-import { SHOWCASE, fullPlatformUrl } from '@/shared/showcase';
 import { cx } from '@/shared/utilities/format';
 import { readRaw, writeRaw } from '@/shared/utilities/storage';
 import { useDismiss } from '@/shared/utilities/hooks';
@@ -28,14 +27,9 @@ const ACADEMY_NAV = [
 ] as const;
 
 /** Whether an academy nav item is the current page (Courses and Languages share /courses). */
-/**
- * Which part of the academy a path belongs to, as the shell draws it. The
- * GitHub Pages showcase has no course environments: a course's address shows
- * the full-platform page, which belongs under the academy's own header.
- */
+/** Which part of the academy a path belongs to, as the shell draws it. */
 function shellArea(pathname: string): AreaId {
-  const area = areaFromPath(pathname);
-  return SHOWCASE && area in PLATFORM_BY_ID ? 'academy' : area;
+  return areaFromPath(pathname);
 }
 
 function isCurrent(to: string, pathname: string, search: string): boolean {
@@ -235,24 +229,19 @@ export function AppShell() {
                   Explore courses
                 </Link>
               )}
-              {!SHOWCASE && (
-                <Link to="/learning" className="ac-header-link">
-                  <Sparkles size={16} aria-hidden /> My Learning
-                </Link>
-              )}
-              {!SHOWCASE && <NotificationsMenu />}
+              <Link to="/learning" className="ac-header-link">
+                <Sparkles size={16} aria-hidden /> My Learning
+              </Link>
+              <NotificationsMenu />
               <ThemeToggle />
-              {!SHOWCASE && (
-                <Link to="/settings" className="os-icon-btn" aria-label="Settings" title="Settings">
-                  <Settings size={18} aria-hidden />
-                </Link>
-              )}
+              <Link to="/settings" className="os-icon-btn" aria-label="Settings" title="Settings">
+                <Settings size={18} aria-hidden />
+              </Link>
             </div>
           </div>
         </header>
 
         <div className="os-body">
-          {SHOWCASE && <ShowcaseBar />}
           <Outlet />
         </div>
 
@@ -271,23 +260,6 @@ export function AppShell() {
 }
 
 /* -------------------------------------------------------------------------- */
-
-/** The showcase's honest note: what this site is, and where the platform itself runs. */
-function ShowcaseBar() {
-  const app = fullPlatformUrl('/');
-  return (
-    <p className="os-showcase-bar" role="note" lang="en">
-      <Info size={15} aria-hidden />
-      <span>
-        This is the OS Academy showcase. The lessons and examinations run on the OS Academy server,
-        which this site cannot host.{' '}
-        {app
-          ? <a href={app} className="os-link">Open the full platform</a>
-          : 'The full platform is not published at a public address yet.'}
-      </span>
-    </p>
-  );
-}
 
 function Drawer({ area, onClose, slotRef }: {
   area: string;
@@ -322,40 +294,32 @@ function Drawer({ area, onClose, slotRef }: {
           ))}
         </NavGroup>
 
-        {SHOWCASE ? (
-          <NavGroup title="Courses">
-            <NavItem to="/courses" label="Find a course" icon={<Compass size={17} />} onNavigate={onClose} />
-          </NavGroup>
-        ) : (
-          <NavGroup title="Courses">
-            <div className="os-drawer__platforms">
-              {OPEN_COURSES.map((course) => (
-                <NavLink
-                  key={course.slug}
-                  to={course.to}
-                  className="os-drawer__platform"
-                  data-platform={course.site}
-                  onClick={onClose}
-                >
-                  <span style={{ color: 'var(--platform-accent)' }}>
-                    <PlatformGlyph platform={course.site} size={18} />
-                  </span>
-                  {course.title}
-                </NavLink>
-              ))}
-            </div>
-          </NavGroup>
-        )}
+        <NavGroup title="Courses">
+          <div className="os-drawer__platforms">
+            {OPEN_COURSES.map((course) => (
+              <NavLink
+                key={course.slug}
+                to={course.to}
+                className="os-drawer__platform"
+                data-platform={course.site}
+                onClick={onClose}
+              >
+                <span style={{ color: 'var(--platform-accent)' }}>
+                  <PlatformGlyph platform={course.site} size={18} />
+                </span>
+                {course.title}
+              </NavLink>
+            ))}
+          </div>
+        </NavGroup>
 
         {/* The current platform portals its navigation here. */}
         <div ref={slotRef} />
 
-        {!SHOWCASE && (
-          <NavGroup title="You">
-            <NavItem to="/learning" label="My Learning" icon={<Sparkles size={17} />} onNavigate={onClose} />
-            <NavItem to="/settings" label="Settings" icon={<Settings size={17} />} onNavigate={onClose} />
-          </NavGroup>
-        )}
+        <NavGroup title="You">
+          <NavItem to="/learning" label="My Learning" icon={<Sparkles size={17} />} onNavigate={onClose} />
+          <NavItem to="/settings" label="Settings" icon={<Settings size={17} />} onNavigate={onClose} />
+        </NavGroup>
       </div>
     </div>
   );
@@ -482,17 +446,15 @@ function MobileTabBar() {
           {here.name}
         </NavLink>
       )}
-      {!SHOWCASE && (
-        <Link
-          to="/learning"
-          className="os-tabbar__item"
-          data-platform="academy"
-          aria-current={location.pathname === '/learning' ? 'page' : undefined}
-        >
-          <span className="os-tabbar__icon"><Sparkles size={20} aria-hidden /></span>
-          My Learning
-        </Link>
-      )}
+      <Link
+        to="/learning"
+        className="os-tabbar__item"
+        data-platform="academy"
+        aria-current={location.pathname === '/learning' ? 'page' : undefined}
+      >
+        <span className="os-tabbar__icon"><Sparkles size={20} aria-hidden /></span>
+        My Learning
+      </Link>
     </nav>
   );
 }
@@ -527,7 +489,7 @@ function Footer({ compact }: { compact: boolean }) {
       title: 'Languages',
       links: [['English', '/courses/learn-english'], ['Turkish', '/courses/learn-turkish'], ['Kurdish', '/courses/learn-kurdish'], ['Coming soon', '/courses?category=languages']],
     },
-    ...(SHOWCASE ? [] : [{ title: 'Your learning', links: [['My Learning', '/learning'], ['Settings', '/settings']] as Array<[string, string]> }]),
+    { title: 'Your learning', links: [['My Learning', '/learning'], ['Settings', '/settings']] },
   ];
 
   return (

@@ -1,17 +1,24 @@
 /* =========================================================
    AIGoPath Tutor — floating AI chat widget
    Talks to a Cloudflare Worker (Workers AI). No API key here.
+   Optional: the site has a tutor only when the build is given the
+   Worker's address (VITE_TUTOR_URL; README, "Optional services"),
+   and that Worker must allow the site's origin. Without it no button
+   is drawn, and nothing is sent anywhere.
    The widget reads the lesson currently shown in the Playground
    and sends ONLY that as context, so answers stay specific to
    the level the student is viewing. Switching levels starts a
    fresh conversation.
    ========================================================= */
+import { TUTOR_URL } from "@/shared/optionalServices";
+
 export function mountChatTutor(root, ctx) {
   const { life, category, assets } = ctx;
   const { setTimeout } = life;
 
-  /* ====== CONFIG — set this to your deployed Worker URL ====== */
-  const WORKER_URL = "https://algopath-tutor.omar-algopath.workers.dev";
+  /* ====== CONFIG — the Worker's address, given to the build ====== */
+  const WORKER_URL = TUTOR_URL;
+  if (!WORKER_URL) return;
 
   /* ====== Bot avatar: an image to replace the 🤖 emoji.
      `assets` is the Programming platform's public folder (public/programming/),

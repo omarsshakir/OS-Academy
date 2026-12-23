@@ -3,6 +3,10 @@ import turkishCatalog from '@/generated/turkish-catalog.json';
 import englishCatalog from '@/generated/english-catalog.json';
 import kurdishCatalog from '@/generated/kurdish-catalog.json';
 import type { PlatformId } from '@/shared/platforms';
+import { HAS_TUTOR } from '@/shared/optionalServices';
+
+/** The tutor is listed only where the build has one (src/shared/optionalServices.ts). */
+const TUTOR_LINE = HAS_TUTOR ? ['AI tutor on lesson pages'] : [];
 
 /**
  * The OS Academy course catalogue, as learners see it.
@@ -163,7 +167,7 @@ const technology: Course[] = [
     summary: 'Learn Python step by step — predict what code does, step through it line by line, then learn the professional practice around it.',
     overview: [
       'A complete path through Python: variables and types, conditions and loops, functions, collections, files and errors, classes, modules, and the algorithms and patterns professionals use every day.',
-      'Every level shows real code. You predict its output, then step through the program line by line and see what it prints — with an AI tutor on hand when you are stuck.',
+      `Every level shows real code. You predict its output, then step through the program line by line and see what it prints${HAS_TUTOR ? ' — with an AI tutor on hand when you are stuck' : ''}.`,
     ],
     category: 'technology',
     topic: 'Programming',
@@ -232,7 +236,7 @@ const technology: Course[] = [
       { value: n(tech.references.fundamentals + tech.references.objects), label: 'reference concepts' },
       { value: 'Exam Hall', label: 'graded question papers' },
     ],
-    includes: ['Real Python in your browser for debugging and the Exam Hall', 'Line-by-line code stepping', 'AI tutor on lesson pages', 'Exam Hall question papers'],
+    includes: ['Real Python in your browser for debugging and the Exam Hall', 'Line-by-line code stepping', ...TUTOR_LINE, 'Exam Hall question papers'],
     site: 'programming',
     entryPath: '/programming/python-basics',
     featured: true,
@@ -287,7 +291,7 @@ const technology: Course[] = [
       { value: MODULES, label: 'modules' },
       { value: 'Capstone', label: 'AI system project' },
     ],
-    includes: ['Complete, working code in every lesson', 'A challenge in every lesson', 'AI tutor on lesson pages'],
+    includes: ['Complete, working code in every lesson', 'A challenge in every lesson', ...TUTOR_LINE],
     site: 'programming',
     entryPath: '/programming/artificial-intelligence',
     featured: true,
@@ -341,7 +345,7 @@ const technology: Course[] = [
       { value: MODULES, label: 'modules' },
       { value: 'Capstone', label: 'security suite project' },
     ],
-    includes: ['Complete, working code in every lesson', 'A challenge in every lesson', 'AI tutor on lesson pages'],
+    includes: ['Complete, working code in every lesson', 'A challenge in every lesson', ...TUTOR_LINE],
     site: 'programming',
     entryPath: '/programming/cyber-security',
     featured: true,
@@ -394,7 +398,7 @@ const technology: Course[] = [
       { value: MODULES, label: 'modules' },
       { value: 'Capstone', label: 'analytics pipeline' },
     ],
-    includes: ['Complete, working code in every lesson', 'A challenge in every lesson', 'AI tutor on lesson pages'],
+    includes: ['Complete, working code in every lesson', 'A challenge in every lesson', ...TUTOR_LINE],
     site: 'programming',
     entryPath: '/programming/data-analysis',
     keywords: ['data', 'data analysis', 'pandas', 'numpy', 'statistics', 'analytics', 'forecasting', 'excel'],
@@ -446,7 +450,7 @@ const technology: Course[] = [
       { value: MODULES, label: 'modules' },
       { value: 'Full-stack', label: 'capstone suite' },
     ],
-    includes: ['Complete, working code in every lesson', 'A challenge in every lesson', 'AI tutor on lesson pages'],
+    includes: ['Complete, working code in every lesson', 'A challenge in every lesson', ...TUTOR_LINE],
     site: 'programming',
     entryPath: '/programming/applications',
     keywords: ['application', 'app', 'apps', 'software', 'api', 'rest', 'database', 'sql', 'desktop', 'scraping', 'automation'],
@@ -499,7 +503,7 @@ const technology: Course[] = [
       { value: MODULES, label: 'modules' },
       { value: 'Capstone', label: 'professional application' },
     ],
-    includes: ['Complete, working code in every lesson', 'A challenge in every lesson', 'AI tutor on lesson pages'],
+    includes: ['Complete, working code in every lesson', 'A challenge in every lesson', ...TUTOR_LINE],
     site: 'programming',
     entryPath: '/programming/user-interface',
     keywords: ['ui', 'ux', 'interface', 'user interface', 'design', 'desktop', 'gui', 'pyqt', 'tkinter', 'dashboard', 'accessibility'],

@@ -20,7 +20,7 @@ interface PlatformStorage {
 export const PLATFORM_STORAGE: Record<PlatformId, PlatformStorage> = {
   programming: {
     prefixes: ['algopath-'],
-    excluded: ['algopath-theme', 'algopath-lesson-width-v1', 'algopath-admin-view'],
+    excluded: ['algopath-theme', 'algopath-lesson-width-v1'],
     activityKeys: ['algopath-progress-v1', 'algopath-bugbounty-v1'],
   },
   turkish: {

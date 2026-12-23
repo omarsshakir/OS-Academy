@@ -74,27 +74,6 @@
     min-width: 0;
   }
 
-  /* The GitHub Pages showcase's one-line notice, under the header. */
-  .os-showcase-bar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    margin: 0;
-    padding: 0.55rem 1rem;
-    font-size: 0.85rem;
-    line-height: 1.45;
-    text-align: center;
-    color: var(--os-text-secondary);
-    background: color-mix(in srgb, var(--os-primary) 9%, transparent);
-    border-bottom: 1px solid color-mix(in srgb, var(--os-primary) 22%, transparent);
-  }
-
-  .os-showcase-bar > svg {
-    flex-shrink: 0;
-    color: var(--os-primary);
-  }
-
   /* ---- header ----------------------------------------------------------- */
   .os-header {
     position: sticky;

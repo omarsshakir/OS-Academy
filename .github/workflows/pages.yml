@@ -1,15 +1,23 @@
 name: Pages
 
-# Publishes the public showcase (npm run build:pages) to GitHub Pages on every
-# push to main. GitHub Pages serves files only, so this is a showcase, not the
-# academy: the home page, the catalogue, the course pages and the academy
-# pages. The lessons and the examinations (graded on the server, which keeps
-# the answer keys) run only on the academy's own server.
+# Builds OS Academy, tests the built site, and publishes it to GitHub Pages on
+# every push to main. OS Academy is a static site: lessons, progress and
+# examinations all run in the visitor's browser, and nothing else is deployed.
 #
-# Optional repository variable OS_ACADEMY_APP_URL: the https:// address of that
-# server. When it is set, the showcase links every "Start learning" button to
-# it; when it is not, the showcase says plainly that the full platform is not
-# published at a public address, rather than linking to nothing.
+# Nothing is published unless every check passes: lint, types, the
+# examination rules, the course content, the publish check (no private file,
+# credential, personal address or tracker in dist/), and the end-to-end suite
+# run against the built dist/ under the site's real sub-path.
+#
+# Optional repository variables (Settings > Secrets and variables > Actions >
+# Variables), both off when unset:
+#   OS_ACADEMY_TUTOR_URL       https:// address of the AI tutor Worker
+#   OS_ACADEMY_KURDISH_TTS_URL https:// address of the Kurdish speech Worker
+# Each Worker must allow this site's origin (its ALLOWED_ORIGIN setting).
+#
+# The Exam Hall is built with the public ten-question sample bank. Its full
+# bank is not in the repository and is never given to this workflow: every
+# file of the build is public, answers included.
 #
 # One-time setup in the repository: Settings > Pages > Build and deployment >
 # Source: "GitHub Actions".
@@ -32,7 +40,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -47,25 +55,45 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: Lint, types and portability
+        run: |
+          npm run lint
+          npm run typecheck
+          npm run check:portability
+
+      - name: Examination rules and course content
+        run: npm test
+
       # base_path is the site's sub-path, /OS-Academy here, or empty with a
       # custom domain.
-      - name: Build the showcase
+      - name: Build
         env:
           OS_ACADEMY_BASE: ${{ steps.pages.outputs.base_path }}
-          VITE_APP_URL: ${{ vars.OS_ACADEMY_APP_URL }}
-        run: npm run build:pages
+          VITE_TUTOR_URL: ${{ vars.OS_ACADEMY_TUTOR_URL }}
+          VITE_KURDISH_TTS_URL: ${{ vars.OS_ACADEMY_KURDISH_TTS_URL }}
+        run: npm run build
 
-      # No answer bank is on this runner, so this checks that no bank file
-      # reached dist/; the CI workflow checks the full build against the banks.
-      - name: No answer key in the showcase
-        run: npm run exams:leak-check
+      - name: Nothing private in the build
+        env:
+          VITE_TUTOR_URL: ${{ vars.OS_ACADEMY_TUTOR_URL }}
+          VITE_KURDISH_TTS_URL: ${{ vars.OS_ACADEMY_KURDISH_TTS_URL }}
+        run: npm run check:publish
 
+      # The built site, served as GitHub Pages serves it.
       # ubuntu-latest ships Google Chrome at /usr/bin/google-chrome.
-      - name: Check it in a browser
+      - name: End-to-end
         env:
           OS_ACADEMY_BASE: ${{ steps.pages.outputs.base_path }}
-          VITE_APP_URL: ${{ vars.OS_ACADEMY_APP_URL }}
-        run: npm run test:pages
+          VITE_TUTOR_URL: ${{ vars.OS_ACADEMY_TUTOR_URL }}
+          VITE_KURDISH_TTS_URL: ${{ vars.OS_ACADEMY_KURDISH_TTS_URL }}
+        run: npm run test:e2e
+
+      - name: Keep evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results
 
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -2,8 +2,10 @@
 rem ==========================================================================
 rem  OS Academy - one-click start on Windows.
 rem
-rem  Installs what is missing, builds the web application the first time,
-rem  then runs the OS Academy server at http://127.0.0.1:8000.
+rem  OS Academy is a static site: there is no server to run. This installs
+rem  what is missing, builds the site the first time, and opens the build at
+rem  http://localhost:4173/OS-Academy/ - the same sub-path GitHub Pages
+rem  serves it from.
 rem  After changing the source code, run:  npm run build
 rem  For development with hot reload use:  npm run dev
 rem ==========================================================================
@@ -18,38 +20,23 @@ if errorlevel 1 (
   exit /b 1
 )
 
-where python >nul 2>nul
-if errorlevel 1 (
-  echo Python 3.11 or newer is required: https://www.python.org
-  pause
-  exit /b 1
-)
-
 if not exist node_modules (
-  echo Installing web dependencies...
+  echo Installing dependencies...
   call npm install
   if errorlevel 1 goto :failed
 )
 
-python -c "import fastapi, sqlalchemy, argon2, jwt, uvicorn" >nul 2>nul
-if errorlevel 1 (
-  echo Installing server dependencies...
-  python -m pip install -r backend\requirements.txt
-  if errorlevel 1 goto :failed
-)
-
-if not exist dist\index.html (
+if not exist dist\404.html (
   echo Building OS Academy...
   call npm run build
   if errorlevel 1 goto :failed
 )
 
 echo.
-echo   OS Academy is starting at http://127.0.0.1:8000
+echo   OS Academy is at http://localhost:4173/OS-Academy/
 echo   Close this window or press Ctrl+C to stop it.
 echo.
-start "" cmd /c "timeout /t 3 >nul & start http://127.0.0.1:8000"
-python backend\run.py
+call npx vite preview --open
 goto :eof
 
 :failed

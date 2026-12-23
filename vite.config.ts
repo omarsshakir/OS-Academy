@@ -1,58 +1,60 @@
-import { defineConfig, type ProxyOptions } from 'vite';
+import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 /**
- * OS Academy build.
+ * OS Academy build: a static site for GitHub Pages.
  *
- * One Vite application serves all three learning platforms. Each platform is a
- * lazily-loaded route tree, so the home page never downloads the Programming
- * lesson data, the Turkish curriculum or the Kurdish exercise engine.
+ * One Vite application holds the academy and its four courses. Each course is
+ * a lazily-loaded route tree, so the home page never downloads the Programming
+ * lesson data, the Turkish curriculum or the Kurdish exercise engine. There is
+ * no server: lessons, progress and examinations all run in the browser.
  *
- * The FastAPI backend (backend/) owns accounts, the Exam Hall and progress
- * sync. In development Vite proxies /api to it; in production the backend
- * serves the built `dist/` folder itself, so pages and API share one origin.
- *
- * `--mode pages` builds the public showcase for GitHub Pages instead (see
- * src/shared/showcase.ts), served from the repository's sub-path: whatever
- * OS_ACADEMY_BASE says (the Pages workflow sets it; empty means the domain's
- * root, as with a custom domain), else /OS-Academy/.
+ * The build is served from the repository's sub-path on GitHub Pages: whatever
+ * OS_ACADEMY_BASE says (empty means the domain's root, as with a custom
+ * domain), else /OS-Academy/. `npm run dev` serves from / for convenience;
+ * `npm run preview` serves the build from its real sub-path.
  */
 
-const API_TARGET = process.env.OS_ACADEMY_API ?? 'http://127.0.0.1:8000';
-
-const apiProxy: Record<string, ProxyOptions> = {
-  '/api': { target: API_TARGET, changeOrigin: false },
-};
-
-const normalise = (id: string) => id.replace(/\\/g, '/');
-
-/**
- * Which site a module belongs to exclusively. Each site has its own accounts,
- * and chunks made only of one site's modules are emitted under
- * assets/<site>/, which the backend serves only to that site's signed-in
- * learners.
- */
-const SITE_MODULES: Array<[site: string, owns: (normalisedId: string) => boolean]> = [
-  ['programming', (n) => n.includes('/src/AIGoPath/') || n.includes('/node_modules/codemirror/')],
-  ['turkish', (n) => n.includes('/src/TurkishPath/')],
-  ['kurdish', (n) => n.includes('/src/KurdishPath/')],
-  ['english', (n) => n.includes('/src/EnglishPath/')],
-];
-
-/** The showcase's sub-path, with the leading and trailing slash Vite wants. */
+/** The sub-path, with the leading and trailing slash Vite wants. */
 function pagesBase(): string {
   const trimmed = (process.env.OS_ACADEMY_BASE ?? '/OS-Academy').replace(/^\/+|\/+$/g, '');
   return trimmed ? `/${trimmed}/` : '/';
 }
 
-export default defineConfig(({ mode }) => ({
-  base: mode === 'pages' ? pagesBase() : '/',
+/**
+ * The Exam Hall's bank. Every file the build uses is published with the site,
+ * answers and explanations included, so the default is the ten-question public
+ * sample. EXAM_HALL_BANK names another file only when a build is meant to
+ * publish that bank.
+ */
+const SAMPLE_BANK = path.resolve(__dirname, 'src/AIGoPath/exam/questions.sample.json');
+
+function examHallBank(): string {
+  const chosen = (process.env.EXAM_HALL_BANK ?? '').trim();
+  if (!chosen) return SAMPLE_BANK;
+  const file = path.resolve(chosen);
+  if (!existsSync(file)) throw new Error(`EXAM_HALL_BANK names ${file}, which does not exist.`);
+  const questions = JSON.parse(readFileSync(file, 'utf8')) as unknown;
+  if (!Array.isArray(questions) || questions.length === 0) {
+    throw new Error(`EXAM_HALL_BANK names ${file}, which is not a list of questions.`);
+  }
+  console.warn(`\n  Exam Hall bank: ${file} (${questions.length} questions).`
+    + '\n  It is published with the site, answers and explanations included.\n');
+  return file;
+}
+
+const normalise = (id: string) => id.replace(/\\/g, '/');
+
+export default defineConfig(({ command, isPreview }) => ({
+  base: command === 'build' || isPreview ? pagesBase() : '/',
   plugins: [react()],
   resolve: {
-    alias: {
-      '@': path.resolve(__dirname, 'src'),
-    },
+    alias: [
+      { find: '@exam-hall-bank', replacement: command === 'build' ? examHallBank() : SAMPLE_BANK },
+      { find: '@', replacement: path.resolve(__dirname, 'src') },
+    ],
   },
   optimizeDeps: {
     // CodeMirror 5 modes and add-ons `require` the core. Pre-bundling them
@@ -62,14 +64,12 @@ export default defineConfig(({ mode }) => ({
   },
   server: {
     port: 5173,
-    proxy: apiProxy,
     watch: {
       ignored: ['**/_archive/**', '**/backend/**', '**/dist/**'],
     },
   },
   preview: {
     port: 4173,
-    proxy: apiProxy,
   },
   build: {
     outDir: 'dist',
@@ -80,19 +80,13 @@ export default defineConfig(({ mode }) => ({
     chunkSizeWarningLimit: 3200,
     rollupOptions: {
       output: {
-        // Chunks made only of one site's code live under assets/<site>/. The
-        // backend refuses that folder to anyone without that site's session.
-        chunkFileNames: (chunk) => {
-          const ids = chunk.moduleIds.map(normalise);
-          const owner = ids.length > 0 ? SITE_MODULES.find(([, owns]) => ids.every(owns)) : undefined;
-          return owner ? `assets/${owner[0]}/[name]-[hash].js` : 'assets/[name]-[hash].js';
-        },
         manualChunks(id) {
           const n = normalise(id);
           if (/\/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler|@remix-run)\//.test(n)) return 'react';
           if (n.includes('/node_modules/lucide-react/')) return 'icons';
-          // The showcase has no course applications, so these would be empty.
-          if (mode === 'pages') return undefined;
+          // One file per examination level, downloaded when that level is sat.
+          const bank = /\/src\/generated\/exam-banks\/([a-z]+)\/([a-z0-9]+)\.json$/.exec(n);
+          if (bank) return `exam-${bank[1]}-${bank[2]}`;
           if (n.includes('/src/TurkishPath/content/')) return 'turkish-curriculum';
           if (n.includes('/src/EnglishPath/content/')) return 'english-curriculum';
           if (n.includes('/node_modules/codemirror/')) return 'programming-codemirror';

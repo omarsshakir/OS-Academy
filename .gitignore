@@ -15,37 +15,30 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# Backend runtime data — the database holds real accounts and results
-backend/*.db
-backend/*.db-wal
-backend/*.db-shm
-backend/backups/
-# Development email, written instead of sent when no SMTP server is configured
-backend/outbox/
+# The retired Python server's folder. The server is gone from the repository
+# (OS Academy is a static site), but its local files may stay on a developer's
+# machine and must never be committed: a database that held real accounts and
+# results, its backups and development email, credentials, and the private
+# Exam Hall answer bank (backend/questions.json). Nothing under backend/ is
+# part of the site.
+backend/
 
-# Secrets and initial credentials — never commit these. Any .env file, at any
-# level (.env, .env.production, os-academy.env, …), except the documented
-# examples; and TLS keys or certificates copied into the checkout.
-backend/.env
+# Secrets — never commit these: any .env file at any level, and TLS keys or
+# certificates copied into the checkout.
 .env
 .env.*
 *.env
-!.env.example
 *.pem
 *.key
 *.crt
 *.p12
 *.pfx
-backend/seed_accounts.json
 
-# The Exam Hall answer bank stays server-side only
-backend/questions.json
-
-# The language examination banks, likewise: they hold the answer keys for
-# TurkishPath, KurdishPath and EnglishPath. The generator that builds them is
-# in version control and is deterministic, so they can always be rebuilt:
-#   node scripts/exams/generate-banks.mjs && python backend/seed_exams.py
-backend/exam-banks/
+# Generated at build time from the curricula (npm run exams:generate). The
+# language examination banks hold their answers, because the site marks papers
+# in the browser; they are rebuilt identically from the repository's content,
+# so they are not stored in it.
+src/generated/exam-banks/
 
 # Kept on the developer's machine, not in the repository: the source of the
 # two Cloudflare Workers (deployed separately with wrangler; the site calls

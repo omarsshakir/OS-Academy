@@ -18,13 +18,17 @@
    experimenting actually teaches, because you now have a claim to test.
    "Reveal output" is the escape hatch, and it costs the point.
 
-   THE ANSWER KEY IS NOT HERE
-   --------------------------
-   This file has no idea which option is correct. The paper arrives from
-   /api/exam/paper carrying only the question and its options; grading
-   happens in the API, which returns the correct index and the explanation
-   in its reply to a submitted answer, and only then. Nothing a student can
-   read in the browser tells them an answer they have not earned.
+   THE ANSWER IS SHOWN ONLY ONCE YOU HAVE GIVEN YOURS
+   --------------------------------------------------
+   This page never decides which option is correct. It asks the Exam Hall
+   (src/AIGoPath/exam/hall.ts, passed in as ctx.api) for the paper, which
+   comes with each question and its options; marking an answer returns the
+   correct option and the explanation, and only then are they shown.
+
+   OS Academy is a static site, so the Exam Hall runs in this browser and its
+   bank is one of the site's files: someone reading those files can find the
+   answers. This is a practice room — the order above is about learning, not
+   about secrecy.
    ========================================================= */
 export function mountExamHall(root, ctx) {
   const { life, api: API, workerUrl, CodeMirror } = ctx;
@@ -36,7 +40,7 @@ export function mountExamHall(root, ctx) {
   const $ = (id) => document.getElementById(id);
 
   /* ---------- state ---------------------------------------------------
-     Everything authoritative lives on the server; this is a view of it. */
+     The Exam Hall's stored record is authoritative; this is a view of it. */
   const state = {
     paper: null,          // {paper_id, code, size, bank_size, ...}
     questions: [],        // the 30, easy to hard
@@ -599,7 +603,7 @@ export function mountExamHall(root, ctx) {
     if (!ok) return;
 
     try {
-      await API.post("/api/exam/reveal", { question_id: currentQuestion.id });
+      await API.reveal({ question_id: currentQuestion.id });
     } catch (e) {
       window.alert(e.detail || "Could not record that. Check your connection.");
       return;
@@ -633,7 +637,7 @@ export function mountExamHall(root, ctx) {
 
     let result;
     try {
-      result = await API.post("/api/exam/answer", {
+      result = await API.answer({
         question_id: q.id,
         choice_index: chosen,
         elapsed_ms: Math.min(Date.now() - servedAt, 86400000),
@@ -699,7 +703,7 @@ export function mountExamHall(root, ctx) {
       });
     });
     // Answered questions arrive with their key attached; unanswered ones
-    // never do, which is the whole point of grading on the server.
+    // do not, so nothing on the page can show an answer before it is given.
     state.questions.forEach((q) => {
       if (q.answer !== null && q.answer !== undefined) {
         state.keys.set(q.id, { answer: q.answer, explanation: q.explanation });
@@ -717,7 +721,7 @@ export function mountExamHall(root, ctx) {
       return;
     }
     try {
-      adoptPaper(await API.post("/api/exam/paper/new"));
+      adoptPaper(await API.newPaper());
     } catch (e) {
       window.alert(e.detail || "Could not draw a new paper.");
       return;
@@ -758,7 +762,7 @@ export function mountExamHall(root, ctx) {
   async function renderProgress() {
     let p;
     try {
-      p = await API.get("/api/exam/progress");
+      p = await API.progress();
     } catch {
       return;                       // the modal still shows the paper map
     }
@@ -787,7 +791,7 @@ export function mountExamHall(root, ctx) {
         (i + 1) + "</button>";
     }).join("");
 
-    // The server reports these over the whole bank; the paper-level bars
+    // The Exam Hall reports these over the whole bank; the paper-level bars
     // are computed here from what this sitting actually contains.
     const paperGroup = (key) => {
       const buckets = new Map();
@@ -925,9 +929,9 @@ export function mountExamHall(root, ctx) {
   async function startEngine() {
     showLoading();
     try {
-      // The paper is fetched first: if the server cannot be reached there is
-      // no point downloading 7MB of Pyodide before finding out.
-      const paper = await API.get("/api/exam/paper");
+      // The paper comes first: if its bank cannot be downloaded there is no
+      // point downloading 7MB of Pyodide before finding out.
+      const paper = await API.paper();
       await initWorker();
       adoptPaper(paper);
       renderPaperMeta();
@@ -960,8 +964,8 @@ export function mountExamHall(root, ctx) {
   /* =========================================================
      BOOT
      ========================================================= */
-  // Open to every visitor: the paper belongs to this browser (its learner
-  // key, sent by ctx.api), so there is nobody to wait for.
+  // Open to every visitor: the paper belongs to this browser, so there is
+  // nobody to wait for.
   (() => {
     let alreadyStarted = false;
     try { alreadyStarted = sessionStorage.getItem(ENGINE_STARTED_KEY) === "1"; } catch { /* fine */ }

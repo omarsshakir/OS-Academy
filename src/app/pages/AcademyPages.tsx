@@ -148,7 +148,7 @@ const METHODS = [
   { icon: Code2, title: 'A challenge in every lesson', text: 'Each technology lesson ends with a challenge, and the debugging exercises are graded by tests.' },
   { icon: Repeat, title: 'Review that keeps what you learn', text: 'Turkish and English use spaced repetition, so vocabulary comes back just before you would forget it.' },
   { icon: Headphones, title: 'Pronunciation and listening', text: 'Language courses include pronunciation guides, audio and listening practice.' },
-  { icon: ScrollText, title: 'Graded examinations', text: 'Language courses have an examination at every level, marked on our server; the Exam Hall has question papers for programming.' },
+  { icon: ScrollText, title: 'Graded examinations', text: 'Language courses have a practice examination at every level, timed and marked in your browser; the Exam Hall has question papers for programming.' },
   { icon: LineChart, title: 'Progress kept in your browser', text: 'Your progress is saved in this browser and shown in My Learning, so you can pick up where you left off. It is not sent anywhere and does not follow you to another device.' },
 ];
 

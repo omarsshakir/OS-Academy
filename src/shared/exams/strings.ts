@@ -44,6 +44,8 @@ export interface ExamStrings {
   ruleFree: string;
   /** Papers and results belong to this browser: there are no accounts. */
   ruleBrowser: string;
+  /** The papers run in the browser, so they measure, they do not certify. */
+  rulePractice: string;
   yourAttempts: string;
   /* sitting */
   questionOf: (at: number, total: number) => string;
@@ -102,7 +104,7 @@ export interface ExamStrings {
   timeRanOut: string;
   bestResultIn: (code: string) => string;
   paperLabel: string;
-  /** The level names, in the site's language. The server sends English ones. */
+  /** The level names, in the site's language. The engine names them in English. */
   levelName: Record<string, string>;
   /** Question categories, for the eyebrow above each question. */
   category: (id: string) => string;
@@ -133,14 +135,17 @@ const en: ExamStrings = {
     `Your ${size} questions are chosen at random, then shuffled. Two people sitting the same `
     + 'level get different papers in a different order.',
   ruleTimer: (minutes) =>
-    `You have ${minutes} minutes. The clock runs on the server, so closing the tab does not `
-    + 'stop it — but your answers are saved as you go, and you can carry on where you left off.',
+    `You have ${minutes} minutes. The clock keeps running if you close the tab, but your `
+    + 'answers are saved in this browser as you go, and you can carry on where you left off.',
   ruleFree:
     'You can move between questions freely and change any answer until you hand the paper in. '
     + 'Nothing is marked, and no answer is revealed, until you submit.',
   ruleBrowser:
     'No sign-in is needed. Your papers and results are kept for this browser only, '
     + 'so another browser or device starts afresh.',
+  rulePractice:
+    'These are practice examinations. They run entirely in your browser, so they show you '
+    + 'where you stand; they are not an official certificate.',
   yourAttempts: 'Your attempts in this browser',
 
   questionOf: (at, total) => `Question ${at} / ${total}`,
@@ -236,14 +241,17 @@ const ar: ExamStrings = {
     `تُختار أسئلتك الـ${size} عشوائياً ثم يُعاد ترتيبها. الشخصان اللذان يجلسان للمستوى نفسه `
     + 'يحصلان على ورقتين مختلفتين وبترتيب مختلف.',
   ruleTimer: (minutes) =>
-    `لديك ${minutes} دقيقة. الساعة تعمل على الخادم، فإغلاق الصفحة لا يوقفها — لكن إجاباتك `
-    + 'تُحفظ أولاً بأول، ويمكنك المتابعة من حيث توقّفت.',
+    `لديك ${minutes} دقيقة. يستمر الوقت حتى لو أغلقت الصفحة، لكن إجاباتك `
+    + 'تُحفظ في هذا المتصفّح أولاً بأول، ويمكنك المتابعة من حيث توقّفت.',
   ruleFree:
     'يمكنك التنقّل بين الأسئلة بحرّية وتغيير أي إجابة حتى تسلّم الورقة. لا يُصحَّح شيء، '
     + 'ولا تُكشف أي إجابة، قبل التسليم.',
   ruleBrowser:
     'لا حاجة إلى تسجيل الدخول. تُحفظ أوراقك ونتائجك في هذا المتصفّح فقط، '
     + 'ويبدأ أي متصفّح أو جهاز آخر من جديد.',
+  rulePractice:
+    'هذه امتحانات تدريبية تعمل بالكامل في متصفّحك، فهي تُريك مستواك، '
+    + 'وليست شهادة رسمية.',
   yourAttempts: 'محاولاتك في هذا المتصفّح',
 
   questionOf: (at, total) => `السؤال ${at} / ${total}`,

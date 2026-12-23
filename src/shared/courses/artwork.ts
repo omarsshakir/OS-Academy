@@ -19,7 +19,7 @@
  * no course-specific crop, because the containers crop.
  */
 import type { Course } from './catalog';
-import { publicUrl } from '@/shared/showcase';
+import { publicUrl } from '@/shared/publicUrl';
 
 const DIR = publicUrl('course-art');
 

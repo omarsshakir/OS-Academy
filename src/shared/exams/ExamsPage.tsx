@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Award, CheckCircle2, ClipboardList, Clock, History, Hourglass, Monitor, Play, ShieldCheck,
+  Award, CheckCircle2, ClipboardList, Clock, GraduationCap, History, Hourglass, Monitor, Play,
+  ShieldCheck,
 } from 'lucide-react';
-import { ApiError } from '@/shared/api/client';
 import { ErrorState, LoadingState } from '@/shared/components/States';
 import { ProgressBar } from '@/shared/components/Progress';
 import { cx, timeAgo } from '@/shared/utilities/format';
 import {
-  formatClock, getHistory, getOverview, startExam,
+  ExamError, formatClock, getHistory, getOverview, startExam,
   type ExamHistoryRow, type ExamLevelId, type ExamOverview, type ExamSite,
 } from './api';
 import { LANGUAGE_NAME, SITE_LANG, strings } from './strings';
@@ -19,9 +19,9 @@ import './exams.css';
  * read your history.
  *
  * A level is only offered when its bank actually holds enough questions to
- * draw a full paper. That check reads the server's own count rather than
- * assuming the bank was seeded, so a fresh install shows "not ready yet"
- * instead of failing when the learner presses Start.
+ * draw a full paper. That check reads the bank's own count, so a build made
+ * without the banks shows "not ready yet" instead of failing when the
+ * learner presses Start.
  */
 export default function ExamsPage({ site }: { site: ExamSite }) {
   // The site decides the language of its own interface, exactly as it does
@@ -44,7 +44,7 @@ export default function ExamsPage({ site }: { site: ExamSite }) {
         setHistory(past);
       })
       .catch((cause: unknown) => {
-        setError(cause instanceof ApiError ? cause.message : t.hallFailed);
+        setError(cause instanceof ExamError ? cause.message : t.hallFailed);
       });
   }, [site, t]);
 
@@ -57,7 +57,7 @@ export default function ExamsPage({ site }: { site: ExamSite }) {
       const attempt = await startExam(site, level);
       navigate(`/${site}/exams/${attempt.id}`);
     } catch (cause: unknown) {
-      setError(cause instanceof ApiError ? cause.message : t.startFailed);
+      setError(cause instanceof ExamError ? cause.message : t.startFailed);
       setBusy(null);
     }
   };
@@ -186,6 +186,10 @@ export default function ExamsPage({ site }: { site: ExamSite }) {
           <li className="os-list-item">
             <Monitor size={15} aria-hidden />
             <span>{t.ruleBrowser}</span>
+          </li>
+          <li className="os-list-item">
+            <GraduationCap size={15} aria-hidden />
+            <span>{t.rulePractice}</span>
           </li>
         </ul>
       </section>

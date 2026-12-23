@@ -7,7 +7,6 @@ import {
 import { CourseCard, CourseVisual, accentStyle, levelRange } from '@/shared/courses/components';
 import { productArtworkFor } from '@/shared/courses/artwork';
 import { readVisits } from '@/shared/progress/activity';
-import { SHOWCASE } from '@/shared/showcase';
 import {
   FinalCta, HowItWorks, LearningLevels, SectionHead, WhyAcademy,
 } from '@/app/academy/sections';
@@ -34,7 +33,7 @@ const FEATURED = ['artificial-intelligence', 'learn-turkish'];
 export default function HomePage() {
   useDocumentTitle(undefined);
   // Somebody who has studied in this browser is offered the way back in.
-  const returning = !SHOWCASE && readVisits().length > 0;
+  const returning = readVisits().length > 0;
 
   const technology = TECHNOLOGY_COURSES.filter((course) => course.status === 'available');
   const upcomingTechnology = TECHNOLOGY_COURSES.filter((course) => course.status !== 'available');

@@ -3,15 +3,17 @@
  *
  *   node scripts/exams/generate-banks.mjs [--target 300] [--site english]
  *
- * Reads the three curricula, derives questions from them, and writes one JSON
- * file per site into backend/exam-banks/. Those files hold answer keys, so they
- * are server-side only and git-ignored, exactly like backend/questions.json —
- * the generator is what lives in version control, and it is deterministic, so
- * the banks can always be rebuilt identically.
+ * Reads the three curricula, derives questions from them, and writes them to
+ * src/generated/exam-banks/: one JSON file per site and level, which the
+ * examinations load in the browser only when that level is sat, and
+ * manifest.json, the number of questions in each.
  *
- * Load them into the database with:
- *
- *   python backend/seed_exams.py
+ * Every file holds its questions' answers and explanations, because a static
+ * site marks a paper in the browser. Nothing in them is new: each question is
+ * built from course content already in this repository, and the build is
+ * deterministic, so anyone can rebuild the banks identically. The folder is
+ * git-ignored all the same, because it is generated: `npm run build` and the
+ * GitHub Pages workflow make it afresh.
  *
  * The script reports what each level yielded. A level that cannot reach the
  * target is reported as a shortfall rather than padded: a bank of 300 real
@@ -28,7 +30,7 @@ import { buildTurkish } from './lib/turkish.mjs';
 import { buildKurdish } from './lib/kurdish.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const OUT_DIR = path.join(ROOT, 'backend', 'exam-banks');
+const OUT_DIR = path.join(ROOT, 'src', 'generated', 'exam-banks');
 const LEVELS = ['a1', 'a2', 'b1', 'b2', 'c1', 'c1plus'];
 const LEVEL_CODE = { a1: 'A1', a2: 'A2', b1: 'B1', b2: 'B2', c1: 'C1', c1plus: 'C+' };
 
@@ -95,19 +97,29 @@ function loadKurdishData() {
 /* ------------------------------------------------------------------ */
 
 const report = [];
+const MANIFEST = path.join(OUT_DIR, 'manifest.json');
+
+/** The question counts written so far, so `--site` keeps the other sites'. */
+function readManifest() {
+  try {
+    return JSON.parse(readFileSync(MANIFEST, 'utf8'));
+  } catch {
+    return {};
+  }
+}
 
 async function run(site, make) {
   if (ONLY && ONLY !== site) return;
   const questions = await make();
-  mkdirSync(OUT_DIR, { recursive: true });
-  writeFileSync(
-    path.join(OUT_DIR, `${site}.json`),
-    `${JSON.stringify(questions, null, 1)}\n`,
-    'utf8',
-  );
-  const byLevel = Object.fromEntries(LEVELS.map((level) => [
-    level, questions.filter((q) => q.level === level).length,
-  ]));
+  const folder = path.join(OUT_DIR, site);
+  mkdirSync(folder, { recursive: true });
+  const byLevel = {};
+  for (const level of LEVELS) {
+    const rows = questions.filter((q) => q.level === level);
+    byLevel[level] = rows.length;
+    writeFileSync(path.join(folder, `${level}.json`), JSON.stringify(rows), 'utf8');
+  }
+  writeFileSync(MANIFEST, `${JSON.stringify({ ...readManifest(), [site]: byLevel }, null, 2)}\n`, 'utf8');
   report.push({ site, total: questions.length, byLevel });
 }
 
@@ -138,7 +150,7 @@ for (const row of report) {
   }
   console.log('');
 }
-console.log(`  Written to backend/exam-banks/  ·  load with: python backend/seed_exams.py`);
+console.log('  Written to src/generated/exam-banks/ (git-ignored; the build bundles them).');
 if (short) {
   console.log(`\n  ${short} level(s) below ${TARGET}. Add content, or lower --target.`);
   process.exitCode = 1;

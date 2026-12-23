@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { apiRequest } from '@/shared/api/client';
+import { examHall } from '../exam';
 import { PROGRAMMING_BADGES, readProgrammingProgress } from '@/shared/progress/summaries';
 import { useStorageVersion } from '@/shared/progress/useStorageVersion';
 import { readJson } from '@/shared/utilities/storage';
@@ -61,7 +61,7 @@ export default function ProgrammingDashboard({ course }: { course?: ProgrammingC
 
   useEffect(() => {
     let cancelled = false;
-    apiRequest<ExamSummary>('/api/programming/exam/summary')
+    examHall.summary()
       .then((summary) => { if (!cancelled) setExam(summary); })
       .catch(() => { if (!cancelled) setExam('unavailable'); });
     return () => {
@@ -292,7 +292,7 @@ export default function ProgrammingDashboard({ course }: { course?: ProgrammingC
                 </div>
               ) : (
                 <p className="unlock-text">
-                  {exam === 'unavailable' ? 'Exam results are unavailable while the server is unreachable.' : 'Loading your results…'}
+                  {exam === 'unavailable' ? 'Your Exam Hall results could not be loaded. Reload the page to try again.' : 'Loading your results…'}
                 </p>
               )}
               <p className="unlock-text" style={{ marginTop: '0.75rem' }}>

@@ -1,5 +1,5 @@
 import type { PlatformId } from '@/shared/platforms';
-import { publicUrl } from '@/shared/showcase';
+import { publicUrl } from '@/shared/publicUrl';
 
 /**
  * The OS Academy logo: the graduation cap, code brackets and open book on the

@@ -1,137 +1,52 @@
 /**
- * The examination client.
+ * The examination functions the pages call.
  *
- * The examinations are open to every visitor: there is no account and no
- * sign-in. Every call carries this browser's anonymous learner key (see
- * shared/api/learner.ts), which is how the server keeps one visitor's paper
- * apart from another's.
- *
- * Note what these types do NOT contain while an exam is in progress:
- * `answer_index` and `explanation` are optional and the server omits them
- * until the attempt has been submitted. The runner is written so that it never
- * needs them — the correct answer genuinely is not in the browser.
+ * OS Academy is a static site, so these run here in the browser: the engine
+ * (engine.ts) draws, times and marks the papers, the banks come with the site
+ * (banks.ts), and every attempt is kept in this browser's storage. They keep
+ * the asynchronous shape the pages were written for, since a level's bank is
+ * downloaded the first time it is sat.
  */
-import { apiRequest } from '@/shared/api/client';
+import { createExamEngine } from './engine';
+import { levelCount, loadLevel } from './banks';
+import { randomSeed } from './random';
+import type { ExamLevelId, ExamSite } from './types';
 
-export type ExamLevelId = 'a1' | 'a2' | 'b1' | 'b2' | 'c1' | 'c1plus';
+export * from './types';
+export { ExamError } from './errors';
 
-/** Sites with graded examinations. AIGoPath has its own Exam Hall instead. */
-export type ExamSite = 'turkish' | 'kurdish' | 'english';
+const engine = createExamEngine({
+  read: (key) => {
+    try {
+      return window.localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  write: (key, value) => window.localStorage.setItem(key, value),
+  loadLevel,
+  levelCount,
+  now: () => Date.now(),
+  seed: randomSeed,
+});
 
-export const EXAM_SITES: ExamSite[] = ['turkish', 'kurdish', 'english'];
+export const getOverview = (site: ExamSite) => engine.overview(site);
 
-export const isExamSite = (site: string): site is ExamSite =>
-  (EXAM_SITES as string[]).includes(site);
+export const startExam = (site: ExamSite, level: ExamLevelId) => engine.start(site, level);
 
-export interface ExamQuestion {
-  id: number;
-  qid: string;
-  kind: string;
-  category: string;
-  level: string;
-  passage: string;
-  prompt: string;
-  options: string[];
-  /** Present only once the attempt is submitted. */
-  answer_index?: number | null;
-  explanation?: string | null;
-}
+export const getCurrentAttempt = (site: ExamSite) => engine.current(site);
 
-export interface ExamResponse {
-  question_id: number;
-  choice_index: number | null;
-  flagged: boolean;
-  /** Withheld until the attempt is submitted. */
-  is_correct: boolean | null;
-}
-
-export interface ExamAttempt {
-  id: number;
-  code: string;
-  site: string;
-  level: ExamLevelId;
-  status: 'in_progress' | 'submitted' | 'expired';
-  size: number;
-  started_at: string;
-  submitted_at: string | null;
-  seconds_left: number | null;
-  time_limit_s: number;
-  pass_mark: number;
-  score: number;
-  percentage: number;
-  passed: boolean;
-  correct: number;
-  incorrect: number;
-  unanswered: number;
-  questions: ExamQuestion[];
-  responses: ExamResponse[];
-}
-
-export interface ExamLevelInfo {
-  level: ExamLevelId;
-  code: string;
-  name: string;
-  bank_size: number;
-  ready: boolean;
-  best_percentage: number | null;
-  attempts: number;
-  passed: boolean;
-}
-
-export interface ExamOverview {
-  site: string;
-  exam_size: number;
-  bank_target: number;
-  time_limit_s: number;
-  pass_mark: number;
-  levels: ExamLevelInfo[];
-  active_attempt: ExamAttempt | null;
-}
-
-export interface ExamHistoryRow {
-  id: number;
-  code: string;
-  level: ExamLevelId;
-  status: string;
-  score: number;
-  percentage: number;
-  passed: boolean;
-  started_at: string;
-  submitted_at: string | null;
-  size: number;
-}
-
-export const getOverview = (site: ExamSite) =>
-  apiRequest<ExamOverview>(`/api/${site}/exams`);
-
-export const startExam = (site: ExamSite, level: ExamLevelId) =>
-  apiRequest<ExamAttempt>(`/api/${site}/exams/start`, {
-    method: 'POST', body: { level },
-  });
-
-export const getCurrentAttempt = (site: ExamSite) =>
-  apiRequest<ExamAttempt | null>(`/api/${site}/exams/attempt`);
-
-export const getAttempt = (site: ExamSite, id: number) =>
-  apiRequest<ExamAttempt>(`/api/${site}/exams/attempt/${id}`);
+export const getAttempt = (site: ExamSite, id: number) => engine.attempt(site, id);
 
 /** Record, change or clear one answer. Returns the attempt without questions. */
 export const answerQuestion = (
   site: ExamSite, attemptId: number,
   body: { question_id: number; choice_index?: number | null; flagged?: boolean },
-) => apiRequest<ExamAttempt>(`/api/${site}/exams/attempt/${attemptId}/answer`, {
-  method: 'POST', body,
-});
+) => engine.answer(site, attemptId, body);
 
-export const submitExam = (site: ExamSite, attemptId: number) =>
-  apiRequest<ExamAttempt>(`/api/${site}/exams/attempt/${attemptId}/submit`, {
-    method: 'POST',
-  });
+export const submitExam = (site: ExamSite, attemptId: number) => engine.submit(site, attemptId);
 
-export const getHistory = (site: ExamSite, level?: ExamLevelId) =>
-  apiRequest<ExamHistoryRow[]>(
-    `/api/${site}/exams/history${level ? `?level=${level}` : ''}`,
-  );
+export const getHistory = (site: ExamSite, level?: ExamLevelId) => engine.history(site, level);
 
 /* ------------------------------------------------------------------ */
 

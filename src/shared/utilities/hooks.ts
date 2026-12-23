@@ -59,7 +59,9 @@ export function useDocumentMeta({ description, canonicalPath }:
         link.rel = 'canonical';
         document.head.appendChild(link);
       }
-      link.href = new URL(canonicalPath, window.location.origin).toString();
+      // The app's own path, under the address the site is served from.
+      const path = `${import.meta.env.BASE_URL}${canonicalPath.replace(/^\/+/, '')}`;
+      link.href = new URL(path, window.location.origin).toString();
     }
 
     return () => {

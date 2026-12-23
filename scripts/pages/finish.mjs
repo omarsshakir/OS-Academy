@@ -1,50 +1,64 @@
 /**
- * Finishes the GitHub Pages showcase in dist/, after `vite build --mode pages`.
+ * Finishes the GitHub Pages site in dist/, after `vite build`.
  *
  *   node scripts/pages/finish.mjs
  *
  * 1. 404.html. GitHub Pages answers an address it has no file for with
  *    404.html, so a copy of index.html there lets the app's router draw a
  *    page opened directly or refreshed, such as /OS-Academy/courses/turkish.
- * 2. Drops the course data that public/ carries for the course applications:
- *    the Kurdish lessons' data, the Turkish audio manifest, and the
- *    Programming images and in-browser Python worker. The showcase has none
- *    of the pages that read them; the academy's own server serves them with
- *    its course applications.
- * 3. Checks the result: no course application was bundled (its chunks would
- *    sit in assets/<site>/), so an import that drags one into the showcase
- *    fails the build instead of shipping. Neither answer bank can reach the
- *    showcase either way: they are not in the repository and nothing in
- *    src/ imports them.
+ *    (The page arrives with HTTP status 404 all the same: browsers show it
+ *    normally, but search engines will not index those addresses.)
+ * 2. .nojekyll, so GitHub Pages serves every file as it is, including any
+ *    whose name begins with an underscore.
+ * 3. Checks that every course's data is in place and that index.html loads
+ *    its scripts from the site's sub-path.
+ *
+ * `npm run check:publish` then inspects everything here for files and text
+ * that must not be published.
  */
-import { copyFileSync, existsSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DIST = path.join(ROOT, 'dist');
-const SITES = ['programming', 'turkish', 'kurdish', 'english'];
 
-const problems = [];
 const index = path.join(DIST, 'index.html');
 if (!existsSync(index)) {
-  console.error('\n  There is no dist/index.html. Run `npm run build:pages`, which builds it first.\n');
+  console.error('\n  There is no dist/index.html. Run `npm run build`, which builds it first.\n');
   process.exit(1);
 }
 
 copyFileSync(index, path.join(DIST, '404.html'));
+writeFileSync(path.join(DIST, '.nojekyll'), '');
 
-for (const site of SITES) rmSync(path.join(DIST, site), { recursive: true, force: true });
+const problems = [];
 
-for (const site of SITES) {
-  const folder = path.join(DIST, 'assets', site);
-  if (existsSync(folder) && readdirSync(folder).length > 0) {
-    problems.push(`dist/assets/${site}/ exists: the ${site} course application was bundled into the showcase`);
-  }
+// Data the course applications fetch at run time, from public/.
+const REQUIRED = [
+  'favicon.png',
+  'kurdish/data',
+  'programming/images',
+  'programming/workers/pyodide-worker.js',
+  'turkish',
+  'course-art',
+  'brand',
+];
+for (const entry of REQUIRED) {
+  if (!existsSync(path.join(DIST, entry))) problems.push(`dist/${entry} is missing`);
+}
+
+const base = (process.env.OS_ACADEMY_BASE ?? '/OS-Academy').replace(/^\/+|\/+$/g, '');
+const prefix = base ? `/${base}/` : '/';
+const html = readFileSync(index, 'utf8');
+const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]);
+if (scripts.length === 0) problems.push('index.html loads no script');
+for (const src of scripts) {
+  if (!src.startsWith(prefix)) problems.push(`index.html loads ${src}, outside ${prefix}`);
 }
 
 if (problems.length > 0) {
-  console.error(`\n  The showcase build is not right:\n${problems.map((p) => `    - ${p}`).join('\n')}\n`);
+  console.error(`\n  The GitHub Pages build is not right:\n${problems.map((p) => `    - ${p}`).join('\n')}\n`);
   process.exit(1);
 }
 
@@ -59,4 +73,4 @@ const walk = (dir) => {
   }
 };
 walk(DIST);
-console.log(`  dist/ is ready for GitHub Pages: ${files} files, ${(bytes / 1024 / 1024).toFixed(1)} MB`);
+console.log(`  dist/ is ready for GitHub Pages at ${prefix}: ${files} files, ${(bytes / 1024 / 1024).toFixed(1)} MB`);

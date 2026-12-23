@@ -16,8 +16,24 @@ import { createLifecycle, type Lifecycle } from './lifecycle';
  *      both run on unmount (see lifecycle.ts).
  *   3. Navigation. Plain `<a href>` links inside the page are routed through
  *      React Router instead of reloading the application, and `#section`
- *      links scroll within the page.
+ *      links scroll within the page. The pages write their links from the
+ *      site's root (`/kurdish/grammar`); the host adds the address the site
+ *      is served from (`/OS-Academy/kurdish/grammar` on GitHub Pages), so a
+ *      link opened in a new tab or copied goes to the right place too.
  */
+
+/** Where the site is served from, with a trailing slash: `/` or `/OS-Academy/`. */
+const BASE = import.meta.env.BASE_URL;
+
+/** Adds the site's base to every root-relative link under `root`. */
+function rebaseLinks(root: ParentNode) {
+  if (BASE === '/') return;
+  root.querySelectorAll<HTMLAnchorElement>('a[href^="/"]').forEach((anchor) => {
+    const href = anchor.getAttribute('href') ?? '';
+    if (href.startsWith('//') || href.startsWith(BASE) || `${href}/` === BASE) return;
+    anchor.setAttribute('href', `${BASE}${href.slice(1)}`);
+  });
+}
 
 export interface LegacyContext {
   params: Record<string, string | undefined>;
@@ -63,6 +79,10 @@ export function LegacyPage({
     const container = document.createElement('div');
     container.className = 'os-legacy-root';
     if (html) container.innerHTML = html;
+    rebaseLinks(container);
+    // The renderers write their markup later, and again as the page changes.
+    const links = new MutationObserver(() => rebaseLinks(container));
+    links.observe(container, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
     root.appendChild(container);
     if (bodyClass) document.body.classList.add(bodyClass);
 
@@ -98,6 +118,7 @@ export function LegacyPage({
     }
 
     return () => {
+      links.disconnect();
       life.dispose();
       if (typeof cleanup === 'function') {
         try {
@@ -132,9 +153,11 @@ export function LegacyPage({
 
     const url = new URL(anchor.href, window.location.href);
     if (url.origin !== window.location.origin) return;
-    if (url.pathname.startsWith('/api/')) return;
+    // A path outside the site (another project on the same host) is not ours to route.
+    if (!`${url.pathname}/`.startsWith(BASE)) return;
     event.preventDefault();
-    navigateRef.current(`${url.pathname}${url.search}${url.hash}`);
+    const path = `/${url.pathname.slice(BASE.length)}`;
+    navigateRef.current(`${path}${url.search}${url.hash}`);
   };
 
   return (

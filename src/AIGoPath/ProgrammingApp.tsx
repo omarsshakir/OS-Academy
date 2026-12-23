@@ -6,7 +6,7 @@ import {
 import { PlatformLayout } from '@/shared/layout/PlatformLayout';
 import { NavGroup, NavItem, PlatformIdentity } from '@/shared/layout/SidebarNav';
 import { LegacyPage, type LegacyRender } from '@/shared/legacy/LegacyPage';
-import { PROGRAMMING_LEGACY_API } from '@/shared/api/client';
+import { examHall } from './exam';
 import { EmptyState } from '@/shared/components/States';
 import { useDocumentTitle } from '@/shared/utilities/hooks';
 import { readProgrammingProgress } from '@/shared/progress/summaries';
@@ -35,9 +35,8 @@ import examHtml from './legacy/fragments/exam.html?raw';
 
 /**
  * AIGoPath inside OS Academy, mounted at /programming and open to every
- * visitor: no sign-in, no enrollment. Lesson progress stays in this browser;
- * the Exam Hall's papers are kept by the server for this browser's anonymous
- * learner key (src/shared/api/learner.ts).
+ * visitor: no sign-in, no enrollment. Lesson progress and the Exam Hall's
+ * papers (src/AIGoPath/exam/) are kept in this browser.
  *
  * Every page is AIGoPath's own markup and logic — the lesson player with its
  * step-through execution and terminal, the AI Tutor, the three reference
@@ -180,7 +179,7 @@ function ProgrammingPage({
       counts: LEVEL_COUNTS,
       exercises,
       CodeMirror,
-      api: PROGRAMMING_LEGACY_API,
+      api: examHall,
       assets: PROGRAMMING_ASSETS,
       workerUrl: PYODIDE_WORKER_URL,
       // List and entry pages share one path: /programming/fundamentals and /programming/fundamentals/:id.
