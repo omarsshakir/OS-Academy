@@ -589,6 +589,13 @@ for (const lesson of LESSONS) {
       }
       const trs = (ex.pairs ?? []).map((p) => p.tr);
       if (new Set(trs).size !== trs.length) fail(`${where} has duplicate Turkish sides`);
+      /* The match view keys each translation card by its text, so two equal
+         Arabic (or Kurdish) sides collapse into one card and the exercise
+         can never be completed. */
+      for (const lang of ['ar', 'ku']) {
+        const sides = (ex.pairs ?? []).map((p) => p[lang]?.trim());
+        if (new Set(sides).size !== sides.length) fail(`${where} has duplicate ${lang} sides`);
+      }
     }
 
     if (ex.kind === 'order') {

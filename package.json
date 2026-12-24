@@ -15,7 +15,7 @@
     "check:publish": "node scripts/pages/publish-check.mjs",
     "test": "npm run test:engine && npm run test:content",
     "test:engine": "node scripts/exams/engine-test.mjs",
-    "test:content": "npm run courses:artwork && npm run programming:validate && npm run turkish:validate && npm run turkish:harmony && npm run turkish:protect && npm run english:validate && npm run exams:generate && npm run exams:validate",
+    "test:content": "npm run courses:artwork && npm run programming:validate && npm run turkish:validate && npm run turkish:harmony && npm run turkish:protect && npm run english:validate && npm run kurdish:validate && npm run exams:generate && npm run exams:validate",
     "test:e2e": "node scripts/e2e/os-academy-e2e.mjs",
     "courses:artwork": "node scripts/courses/validate-artwork.mjs",
     "turkish:validate": "node scripts/TurkishPath/validate-content.mjs",
@@ -32,6 +32,7 @@
     "turkish:responsive": "node scripts/TurkishPath/responsive-audit.mjs",
     "turkish:bundle": "node scripts/TurkishPath/bundle-audit.mjs",
     "english:validate": "node scripts/EnglishPath/validate-content.mjs",
+    "kurdish:validate": "node scripts/KurdishPath/validate-content.mjs",
     "programming:validate": "node scripts/AIGoPath/validate-levels.mjs",
     "exams:generate": "node scripts/exams/generate-banks.mjs",
     "exams:validate": "node scripts/exams/validate-banks.mjs"

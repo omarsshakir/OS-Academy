@@ -180,7 +180,7 @@ export const A2_LESSONS = [
       mcq('She gave me some useful ___.', ['advice', 'advices', 'an advice', 'advise'], 0),
       fill('There are only ___ few eggs left.', ['a'], 'Some, and enough.'),
       fill('We do not have ___ time before the train.', ['much'], 'Uncountable, negative.'),
-      match('Countable or uncountable?', [['chair', 'countable'], ['information', 'uncountable'], ['suitcase', 'countable'], ['luggage', 'uncountable']]),
+      match('Countable or uncountable? Match each noun to the way you count two of it.', [['a chair', 'two chairs'], ['some information', 'two pieces of information'], ['a suitcase', 'two suitcases'], ['some luggage', 'two pieces of luggage']]),
       order('Put the words in order.', 'How many people are coming ?'),
       translate('لا يوجد الكثير من الخبز.', ['There is not much bread.', "There isn't much bread."]),
       speak('We need a little oil, two eggs and a lot of patience.'),

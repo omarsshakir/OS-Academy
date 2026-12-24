@@ -44,6 +44,11 @@ const TOPIC_LABELS = {
   "society-law-government": "المجتمع والحكومة والقانون",
   "safety-emergency": "السلامة والطوارئ",
   "tools-construction": "الأدوات والبناء",
+  "programming-cybersecurity": "البرمجة والأمن السيبراني",
+  "business-work": "الأعمال والتواصل المهني",
+  academic: "المفردات الأكاديمية",
+  "expressions-idioms": "التعابير والعبارات الشائعة",
+  math: "الرياضيات والحساب",
 };
 
 function wordCountLabel(n) {

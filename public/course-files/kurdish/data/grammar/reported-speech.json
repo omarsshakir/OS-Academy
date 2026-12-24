@@ -1,0 +1,267 @@
+{
+  "id": "reported-speech",
+  "title": "الكلام المنقول",
+  "lesson": {
+    "explanation": "حين تنقل كلام شخص آخر تستعمل فعل القول (گوتن: يقول، ومضارعه دەڵێت؛ أو پرسین: يسأل) ثم کە (أنّ) ثم الجملة المنقولة. وكثيراً ما تُحذف کە في الكلام.\n\nأهم ما يتغيّر هو الضمائر ولواحق الفعل، لا الزمن. الكلام المباشر: ئارام گوتی: «من نەخۆشم.» ← المنقول: ئارام گوتی کە نەخۆشە (قال آرام إنه مريض). صارت نەخۆشم نەخۆشە لأن المتكلّم صار غائباً، وبقي الزمن في الحاضر. وهذا يختلف عن الإنجليزية التي تُرجع الزمن خطوة إلى الوراء.\n\nفي السؤال بنعم أو لا تُستعمل ئایا (هل): پرسی کە ئایا دێم (سأل هل سآتي). وفي السؤال بأدوات الاستفهام تبقى الأداة: لێی پرسیم کەی دەگەڕێمەوە (سألني متى سأعود).\n\nوفي نقل الأمر والطلب يأتي الفعل في الصيغة المنصوبة (ب-): پێی گوتم کە دەرگاکە دابخەم (قال لي أن أغلق الباب)، داوای لێکردین کە بێدەنگ بین (طلب منّا أن نسكت).\n\nلاحظ في «پێی گوتم» أن -ی ضمير الفاعل (هو)، و-م في آخر الفعل هي المفعول (لي).",
+    "examples": [
+      {
+        "kurdish": "ئارام گوتی کە نەخۆشە.",
+        "english": "Aram said that he was ill.",
+        "note": "من نەخۆشم ← نەخۆشە: تغيّر الضمير لا الزمن."
+      },
+      {
+        "kurdish": "لانا گوتی سبەینێ دێت.",
+        "english": "Lana said she would come tomorrow.",
+        "note": "حُذفت کە، وهذا شائع في الكلام."
+      },
+      {
+        "kurdish": "مامۆستاکە پرسی کە ئایا ئەرکەکەمان نووسیوە.",
+        "english": "The teacher asked whether we had written the homework.",
+        "note": "سؤال بنعم أو لا: ئایا."
+      },
+      {
+        "kurdish": "لێی پرسیم کەی دەگەڕێمەوە.",
+        "english": "He asked me when I would come back.",
+        "note": "أداة الاستفهام کەی تبقى في الجملة المنقولة."
+      },
+      {
+        "kurdish": "دکتۆرەکە پێی گوتم کە زۆر ئاو بخۆمەوە.",
+        "english": "The doctor told me to drink a lot of water.",
+        "note": "نقل الأمر: الفعل بصيغة ب-."
+      },
+      {
+        "kurdish": "داوای لێکردین کە بێدەنگ بین.",
+        "english": "He asked us to be quiet.",
+        "note": "داوا لێکردن + کە + الصيغة المنصوبة."
+      }
+    ]
+  },
+  "exercises": [
+    {
+      "id": "reported-speech-001",
+      "type": "choiceExercise",
+      "prompt": "الكلام المباشر: «من ماندووم». كيف تنقله عن رجل؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "گوتی کە ماندووم"
+        },
+        {
+          "id": "b",
+          "label": "گوتی کە ماندووە"
+        },
+        {
+          "id": "c",
+          "label": "گوتی کە ماندوو بوو"
+        },
+        {
+          "id": "d",
+          "label": "گوتی ماندوو بە"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "تتغيّر لاحقة الكينونة من -م إلى -ە، ويبقى الزمن."
+    },
+    {
+      "id": "reported-speech-002",
+      "type": "choiceExercise",
+      "prompt": "أيّ كلمة تُستعمل في نقل السؤال بنعم أو لا؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "ئایا"
+        },
+        {
+          "id": "b",
+          "label": "کەی"
+        },
+        {
+          "id": "c",
+          "label": "بۆچی"
+        },
+        {
+          "id": "d",
+          "label": "کێ"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "ئایا تقابل «هل» في العربية."
+    },
+    {
+      "id": "reported-speech-003",
+      "type": "choiceExercise",
+      "prompt": "اختر النقل الصحيح لـ «دەرگاکە دابخە!» (أغلق الباب!)",
+      "options": [
+        {
+          "id": "a",
+          "label": "پێی گوتم کە دەرگاکە دادەخەم"
+        },
+        {
+          "id": "b",
+          "label": "پێی گوتم کە دەرگاکە داخست"
+        },
+        {
+          "id": "c",
+          "label": "پێی گوتم کە دەرگاکە دابخەم"
+        },
+        {
+          "id": "d",
+          "label": "پێی گوتم دەرگاکە داخراوە"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "الأمر المنقول يأتي بالصيغة المنصوبة: دابخەم."
+    },
+    {
+      "id": "reported-speech-004",
+      "type": "choiceExercise",
+      "prompt": "ما معنى «لێی پرسیم»؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "سألتُه"
+        },
+        {
+          "id": "b",
+          "label": "سألني"
+        },
+        {
+          "id": "c",
+          "label": "سألوني"
+        },
+        {
+          "id": "d",
+          "label": "سأسأله"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "-ی ضمير الفاعل (هو)، و-م المفعول (أنا)."
+    },
+    {
+      "id": "reported-speech-005",
+      "type": "textInputExercise",
+      "prompt": "ترجم إلى الإنجليزية:",
+      "context": "سارا گوتی کە لە بانکێک کار دەکات.",
+      "acceptableAnswers": [
+        "Sara said that she works in a bank.",
+        "Sara said she works in a bank.",
+        "Sara said that she works at a bank.",
+        "Sara said she works at a bank.",
+        "Sara said that she worked in a bank.",
+        "Sara said she worked in a bank.",
+        "Sara said that she worked at a bank.",
+        "Sara said she worked at a bank."
+      ],
+      "explanation": "بقي الفعل کار دەکات في المضارع كما قالته سارا."
+    },
+    {
+      "id": "reported-speech-006",
+      "type": "textInputExercise",
+      "prompt": "ترجم إلى الإنجليزية:",
+      "context": "پرسی کە ئایا قاوە دەخۆمەوە.",
+      "acceptableAnswers": [
+        "He asked whether I drink coffee.",
+        "He asked if I drink coffee.",
+        "She asked whether I drink coffee.",
+        "She asked if I drink coffee.",
+        "He asked if I drank coffee.",
+        "She asked if I drank coffee.",
+        "He asked whether I drank coffee.",
+        "She asked whether I drank coffee.",
+        "He asked if I would like coffee.",
+        "She asked if I would like coffee."
+      ],
+      "explanation": "ئایا للسؤال بنعم أو لا، والفعل باقٍ في المضارع."
+    },
+    {
+      "id": "reported-speech-007",
+      "type": "matchingExercise",
+      "prompt": "طابق فعل النقل بمعناه.",
+      "pairs": [
+        {
+          "left": "گوتن",
+          "right": "يقول"
+        },
+        {
+          "left": "پرسین",
+          "right": "يسأل"
+        },
+        {
+          "left": "داوا کردن",
+          "right": "يطلب"
+        },
+        {
+          "left": "ڕاگەیاندن",
+          "right": "يُعلن"
+        },
+        {
+          "left": "وەڵام دانەوە",
+          "right": "يُجيب"
+        }
+      ],
+      "explanation": "كلها متعدّية، فتأخذ ضمير الفاعل اللاصق في الماضي."
+    },
+    {
+      "id": "reported-speech-008",
+      "type": "reorderExercise",
+      "prompt": "رتّب الكلمات لتكوين «قال لي إنه سيتأخّر».",
+      "tokens": [
+        "پێی",
+        "گوتم",
+        "کە",
+        "دوا",
+        "دەکەوێت."
+      ],
+      "acceptableAnswers": [
+        "پێی گوتم کە دوا دەکەوێت."
+      ],
+      "explanation": "پێی گوتم ثم کە ثم الجملة المنقولة."
+    },
+    {
+      "id": "reported-speech-009",
+      "type": "completionExercise",
+      "prompt": "انقل الجملتين: ئارام: «من خوێندکارم.» لانا: «ئێمە دەڕۆین.»",
+      "passage": "ئارام گوتی کە خوێندکار{{1}}. لانا گوتی کە ئەوان {{2}}.",
+      "blanks": [
+        {
+          "id": "1",
+          "acceptableAnswers": [
+            "ە"
+          ]
+        },
+        {
+          "id": "2",
+          "acceptableAnswers": [
+            "دەڕۆن"
+          ]
+        }
+      ],
+      "explanation": "خوێندکارم ← خوێندکارە، ودەڕۆین ← دەڕۆن لأن المتكلّم صار غائباً."
+    },
+    {
+      "id": "reported-speech-010",
+      "type": "choiceExercise",
+      "prompt": "ما الذي يتغيّر عادةً في الكلام المنقول بالسورانية؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "الزمن فقط"
+        },
+        {
+          "id": "b",
+          "label": "لا شيء"
+        },
+        {
+          "id": "c",
+          "label": "ترتيب الكلمات كله"
+        },
+        {
+          "id": "d",
+          "label": "الضمائر ولواحق الفعل، أمّا الزمن فيبقى غالباً"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "خلافاً للإنجليزية، لا تُرجع السورانية الزمن إلى الوراء عادةً."
+    }
+  ]
+}

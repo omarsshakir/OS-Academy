@@ -1,11 +1,11 @@
 {
   "counts": {
     "letters": 34,
-    "words": 2579,
-    "grammarTopics": 23,
+    "words": 2725,
+    "grammarTopics": 30,
     "numberTopics": 12,
-    "listening": 58,
-    "exercises": 400
+    "listening": 68,
+    "exercises": 480
   },
   "topics": [
     {
@@ -423,6 +423,132 @@
       "section": "grammar"
     },
     {
+      "id": "past-continuous",
+      "title": "الماضي المستمر والعادة في الماضي",
+      "path": "/kurdish/grammar/past-continuous",
+      "exercises": [
+        "past-continuous-001",
+        "past-continuous-002",
+        "past-continuous-003",
+        "past-continuous-004",
+        "past-continuous-005",
+        "past-continuous-006",
+        "past-continuous-007",
+        "past-continuous-008",
+        "past-continuous-009",
+        "past-continuous-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "present-perfect",
+      "title": "الماضي القريب",
+      "path": "/kurdish/grammar/present-perfect",
+      "exercises": [
+        "present-perfect-001",
+        "present-perfect-002",
+        "present-perfect-003",
+        "present-perfect-004",
+        "present-perfect-005",
+        "present-perfect-006",
+        "present-perfect-007",
+        "present-perfect-008",
+        "present-perfect-009",
+        "present-perfect-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "past-perfect",
+      "title": "الماضي البعيد",
+      "path": "/kurdish/grammar/past-perfect",
+      "exercises": [
+        "past-perfect-001",
+        "past-perfect-002",
+        "past-perfect-003",
+        "past-perfect-004",
+        "past-perfect-005",
+        "past-perfect-006",
+        "past-perfect-007",
+        "past-perfect-008",
+        "past-perfect-009",
+        "past-perfect-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "compound-verbs",
+      "title": "الأفعال المركّبة",
+      "path": "/kurdish/grammar/compound-verbs",
+      "exercises": [
+        "compound-verbs-001",
+        "compound-verbs-002",
+        "compound-verbs-003",
+        "compound-verbs-004",
+        "compound-verbs-005",
+        "compound-verbs-006",
+        "compound-verbs-007",
+        "compound-verbs-008",
+        "compound-verbs-009",
+        "compound-verbs-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "causative",
+      "title": "صيغة التعدية (-اندن)",
+      "path": "/kurdish/grammar/causative",
+      "exercises": [
+        "causative-001",
+        "causative-002",
+        "causative-003",
+        "causative-004",
+        "causative-005",
+        "causative-006",
+        "causative-007",
+        "causative-008",
+        "causative-009",
+        "causative-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "reported-speech",
+      "title": "الكلام المنقول",
+      "path": "/kurdish/grammar/reported-speech",
+      "exercises": [
+        "reported-speech-001",
+        "reported-speech-002",
+        "reported-speech-003",
+        "reported-speech-004",
+        "reported-speech-005",
+        "reported-speech-006",
+        "reported-speech-007",
+        "reported-speech-008",
+        "reported-speech-009",
+        "reported-speech-010"
+      ],
+      "section": "grammar"
+    },
+    {
+      "id": "formal-register",
+      "title": "الأسلوب الرسمي والتأدّب",
+      "path": "/kurdish/grammar/formal-register",
+      "exercises": [
+        "formal-register-001",
+        "formal-register-002",
+        "formal-register-003",
+        "formal-register-004",
+        "formal-register-005",
+        "formal-register-006",
+        "formal-register-007",
+        "formal-register-008",
+        "formal-register-009",
+        "formal-register-010"
+      ],
+      "section": "grammar"
+    },
+    {
       "id": "0-9",
       "title": "الأعداد ٠-٩",
       "path": "/kurdish/numbers/0-9",
@@ -714,7 +840,17 @@
         "listen-dialogue-005",
         "listen-dialogue-006",
         "listen-dialogue-007",
-        "listen-dialogue-008"
+        "listen-dialogue-008",
+        "listen-dialogue-009",
+        "listen-dialogue-010",
+        "listen-dialogue-011",
+        "listen-dialogue-012",
+        "listen-dialogue-013",
+        "listen-dialogue-014",
+        "listen-dialogue-015",
+        "listen-dialogue-016",
+        "listen-dialogue-017",
+        "listen-dialogue-018"
       ],
       "section": "listening"
     },

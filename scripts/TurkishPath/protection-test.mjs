@@ -186,6 +186,13 @@ const CASES = [
     break: (s) => s.replace("'adverb'),", "'adverbial'),"),
     expect: /unknown part of speech/i,
   },
+  {
+    name: 'Match exercise translations must be distinct',
+    file: 'src/TurkishPath/content/expansion-lessons.ts',
+    // Two cards reading «افتحوا كتابكم.» cannot be told apart by the learner.
+    break: (s) => s.replace("{ tr: 'Dinleyin.', ar: 'استمعوا.'", "{ tr: 'Dinleyin.', ar: 'افتحوا كتابكم.'"),
+    expect: /duplicate ar sides/i,
+  },
 ];
 
 let passed = 0;

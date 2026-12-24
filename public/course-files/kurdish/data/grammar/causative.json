@@ -1,0 +1,259 @@
+{
+  "id": "causative",
+  "title": "صيغة التعدية (-اندن)",
+  "lesson": {
+    "explanation": "في السورانية يمكن تحويل كثير من الأفعال اللازمة إلى أفعال متعدّية بإضافة -اندن، أي أن تجعل شخصاً أو شيئاً يقوم بالفعل أو يقع عليه. يشبه هذا في العربية الانتقال من «نام» إلى «أنام»، ومن «احترق» إلى «أحرق».\n\nأمثلة شائعة: خەوتن (ينام) ← خەواندن (يُنيم)، سووتان (يحترق) ← سووتاندن (يحرق)، ترسان (يخاف) ← ترساندن (يُخيف)، شکان (ينكسر) ← شکاندن (يكسر)، گەیشتن (يصل) ← گەیاندن (يوصل)، گەڕانەوە (يعود) ← گەڕاندنەوە (يُعيد شيئاً).\n\nجذع الماضي ينتهي بـ -اند: سووتاند، شکاند، ترساند. وجذع المضارع ينتهي عادة بـ -ێن: دەسووتێنم (أحرق)، دەشکێنم (أكسر)، دەترسێنێت (يُخيف). ومع گەیاندن يصير الجذع گەیەن: دەگەیەنم (أوصل).\n\nولأن الفعل الجديد متعدٍّ فهو يتبع النظام الإركاتيفي في الماضي: پەرداخەکە شکا (انكسر الكأس) ← پەرداخەکەم شکاند (كسرتُ الكأس). في الجملة الأولى لا يوجد ضمير فاعل لاصق، وفي الثانية التصقت -م بالمفعول.\n\nتنبيه: ليست كل الأفعال تقبل -اندن، فاحفظ الأزواج الشائعة كما هي.",
+    "examples": [
+      {
+        "kurdish": "پەرداخەکە شکا.",
+        "english": "The glass broke.",
+        "note": "شکان فعل لازم."
+      },
+      {
+        "kurdish": "منداڵەکە پەرداخەکەی شکاند.",
+        "english": "The child broke the glass.",
+        "note": "شکاندن متعدٍّ: -ی على المفعول ضمير الفاعل."
+      },
+      {
+        "kurdish": "دایکم منداڵەکەی خەواند.",
+        "english": "My mother put the baby to sleep.",
+        "note": "خەواندن = يُنيم."
+      },
+      {
+        "kurdish": "دەنگەکە منداڵەکانی ترساند.",
+        "english": "The noise frightened the children.",
+        "note": "-ی على منداڵەکان ضمير الفاعل (الصوت)."
+      },
+      {
+        "kurdish": "سبەینێ کتێبەکەت بۆ دەگەڕێنمەوە.",
+        "english": "I will give you back your book tomorrow.",
+        "note": "گەڕاندنەوە في المضارع: -ێن- ثم -ەوە."
+      },
+      {
+        "kurdish": "پۆستەچییەکە نامەکەی گەیاند.",
+        "english": "The postman delivered the letter.",
+        "note": "گەیاندن = يوصل."
+      }
+    ]
+  },
+  "exercises": [
+    {
+      "id": "causative-001",
+      "type": "choiceExercise",
+      "prompt": "ما الفعل المتعدّي المقابل لـ شکان (ينكسر)؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "شکاو"
+        },
+        {
+          "id": "b",
+          "label": "شکاندن"
+        },
+        {
+          "id": "c",
+          "label": "شکانەوە"
+        },
+        {
+          "id": "d",
+          "label": "بشکێ"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "شکان + -اندن = شکاندن (يكسر)."
+    },
+    {
+      "id": "causative-002",
+      "type": "choiceExercise",
+      "prompt": "ما معنى «منداڵەکەی خەواند»؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "نام الطفل"
+        },
+        {
+          "id": "b",
+          "label": "استيقظ الطفل"
+        },
+        {
+          "id": "c",
+          "label": "أنام الطفلَ"
+        },
+        {
+          "id": "d",
+          "label": "سينام الطفل"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "خەواندن صيغة التعدية من خەوتن."
+    },
+    {
+      "id": "causative-003",
+      "type": "choiceExercise",
+      "prompt": "أيّ جملة تعني «أحرقتُ الورقة»؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "کاغەزەکەم سووتاند"
+        },
+        {
+          "id": "b",
+          "label": "کاغەزەکە سووتا"
+        },
+        {
+          "id": "c",
+          "label": "کاغەزەکەم سووتا"
+        },
+        {
+          "id": "d",
+          "label": "کاغەزەکە دەسووتێ"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "سووتاندن متعدٍّ، وضمير الفاعل -م على المفعول."
+    },
+    {
+      "id": "causative-004",
+      "type": "choiceExercise",
+      "prompt": "ما جذع المضارع في «دەترسێنێت»؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "ترسا"
+        },
+        {
+          "id": "b",
+          "label": "ترساند"
+        },
+        {
+          "id": "c",
+          "label": "ترس"
+        },
+        {
+          "id": "d",
+          "label": "ترسێن"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "جذع المضارع لأفعال -اندن ينتهي عادة بـ -ێن."
+    },
+    {
+      "id": "causative-005",
+      "type": "textInputExercise",
+      "prompt": "ترجم إلى الإنجليزية:",
+      "context": "سەگەکە منداڵەکەی ترساند.",
+      "acceptableAnswers": [
+        "The dog frightened the child.",
+        "The dog scared the child.",
+        "The dog frightened the baby.",
+        "The dog scared the baby."
+      ],
+      "explanation": "ترساندن = يُخيف، و-ی على منداڵەکە ضمير الفاعل (الكلب)."
+    },
+    {
+      "id": "causative-006",
+      "type": "textInputExercise",
+      "prompt": "ترجم إلى الإنجليزية:",
+      "context": "کتێبەکە کەی دەگەڕێنیتەوە؟",
+      "acceptableAnswers": [
+        "When will you return the book?",
+        "When will you give back the book?",
+        "When will you give the book back?",
+        "When are you returning the book?",
+        "When are you going to return the book?",
+        "When will you bring the book back?",
+        "When will you bring back the book?"
+      ],
+      "explanation": "دەگەڕێنیتەوە: المضارع من گەڕاندنەوە مع لاحقة المخاطب -یت."
+    },
+    {
+      "id": "causative-007",
+      "type": "matchingExercise",
+      "prompt": "طابق فعل التعدية بمعناه.",
+      "pairs": [
+        {
+          "left": "خەواندن",
+          "right": "يُنيم"
+        },
+        {
+          "left": "سووتاندن",
+          "right": "يُحرق"
+        },
+        {
+          "left": "ترساندن",
+          "right": "يُخيف"
+        },
+        {
+          "left": "شکاندن",
+          "right": "يكسر"
+        },
+        {
+          "left": "گەیاندن",
+          "right": "يُوصل"
+        }
+      ],
+      "explanation": "كلها متعدّية، فتتبع النظام الإركاتيفي في الماضي."
+    },
+    {
+      "id": "causative-008",
+      "type": "reorderExercise",
+      "prompt": "رتّب الكلمات لتكوين «كسر أخي النافذة أمس».",
+      "tokens": [
+        "دوێنێ",
+        "براکەم",
+        "پەنجەرەکەی",
+        "شکاند."
+      ],
+      "acceptableAnswers": [
+        "دوێنێ براکەم پەنجەرەکەی شکاند."
+      ],
+      "explanation": "ضمير الفاعل -ی على المفعول پەنجەرەکە."
+    },
+    {
+      "id": "causative-009",
+      "type": "completionExercise",
+      "prompt": "أكمل بـ شکا (انكسر) أو شکاند (كسر).",
+      "passage": "پەرداخەکە {{1}}. نەخێر، تۆ پەرداخەکەت {{2}}!",
+      "blanks": [
+        {
+          "id": "1",
+          "acceptableAnswers": [
+            "شکا"
+          ]
+        },
+        {
+          "id": "2",
+          "acceptableAnswers": [
+            "شکاند"
+          ]
+        }
+      ],
+      "explanation": "«انكسر الكأس. لا، أنتَ كسرتَ الكأس!»"
+    },
+    {
+      "id": "causative-010",
+      "type": "choiceExercise",
+      "prompt": "لماذا التصقت -م بـ پەرداخەکە في «پەرداخەکەم شکاند» (كسرتُ الكأس)؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "لأنها ضمير ملكية فقط"
+        },
+        {
+          "id": "b",
+          "label": "لأن شکاندن متعدٍّ في الماضي، فيلتصق ضمير الفاعل بأول كلمة"
+        },
+        {
+          "id": "c",
+          "label": "لأن الفعل في المضارع"
+        },
+        {
+          "id": "d",
+          "label": "لأن الجملة منفية"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "الفعل المتعدّي في الماضي يحمل فاعله ضميراً لاصقاً على أول كلمة."
+    }
+  ]
+}

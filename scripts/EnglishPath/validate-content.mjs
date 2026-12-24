@@ -72,6 +72,29 @@ for (const word of WORDS) {
   }
 }
 
+/*
+ * Duplicates the id check cannot see. Two entries can have different ids and
+ * still be the same word ("Wi-Fi" and "wifi"), and two words can share one
+ * example sentence — which a learner then reads as two examples when it is
+ * one. Both are the failure mode of adding vocabulary in passes.
+ */
+const ARABIC = /[\u0600-\u06FF]/;
+const headwords = new Map();
+const exampleOwners = new Map();
+for (const word of WORDS) {
+  const at = `word "${word.id}"`;
+  const head = word.en.toLowerCase().replace(/[?!.’']/g, '').replace(/[-\s]+/g, ' ').trim();
+  if (headwords.has(head)) fail(at, `the same headword as "${headwords.get(head)}"`);
+  headwords.set(head, word.id);
+  const sentence = word.example.trim();
+  if (exampleOwners.has(sentence)) {
+    fail(at, `shares its example with "${exampleOwners.get(sentence)}": "${sentence}"`);
+  }
+  exampleOwners.set(sentence, word.id);
+  if (!ARABIC.test(word.ar)) fail(at, 'the Arabic gloss is not in Arabic script');
+  else if (/[A-Za-z]{2,}/.test(word.ar)) fail(at, `the Arabic gloss contains Latin letters: "${word.ar}"`);
+}
+
 /* ---- grammar ------------------------------------------------------------ */
 const grammarSeen = new Set();
 for (const topic of GRAMMAR) {
@@ -81,6 +104,15 @@ for (const topic of GRAMMAR) {
   if (!LEVEL_IDS.includes(topic.level)) fail(at, `unknown level "${topic.level}"`);
   if (topic.explain.length === 0) fail(at, 'no explanation');
   if (topic.examples.length === 0) fail(at, 'no examples');
+  if (!ARABIC.test(topic.titleAr)) fail(at, 'the Arabic title is not in Arabic script');
+  for (const example of topic.examples) {
+    if (!example.en?.trim()) fail(at, 'an example has no English');
+    if (example.ar !== undefined && !ARABIC.test(example.ar)) fail(at, `an example's Arabic is not in Arabic script: "${example.en}"`);
+  }
+  for (const mistake of topic.mistakes ?? []) {
+    if (!mistake.wrong?.trim() || !mistake.right?.trim() || !mistake.why?.trim()) fail(at, 'a mistake is missing its wrong form, right form or reason');
+    if (mistake.wrong === mistake.right) fail(at, `a "mistake" is identical to its correction: "${mistake.wrong}"`);
+  }
   for (const related of topic.related ?? []) {
     if (!GRAMMAR_BY_ID[related]) fail(at, `related topic "${related}" does not exist`);
   }
@@ -103,6 +135,12 @@ for (const lesson of LESSONS) {
   if (!LEVEL_IDS.includes(lesson.level)) fail(at, `unknown level "${lesson.level}"`);
   if (!lesson.id.startsWith(lesson.level)) fail(at, `id should start with its level (${lesson.level})`);
   if (lesson.exercises.length < 4) fail(at, `only ${lesson.exercises.length} exercises`);
+  if (!ARABIC.test(lesson.titleAr)) fail(at, 'the Arabic title is not in Arabic script');
+  if (!lesson.goal?.trim()) fail(at, 'no goal');
+  const sameOrder = LESSONS.filter((other) => other.level === lesson.level && other.order === lesson.order);
+  if (sameOrder.length > 1 && sameOrder[0] === lesson) {
+    fail(at, `shares position ${lesson.order} in ${lesson.level} with ${sameOrder.slice(1).map((o) => o.id).join(', ')}`);
+  }
 
   for (const id of lesson.vocab) {
     if (!WORD_BY_ID[id]) fail(at, `teaches word "${id}", which is not in the word list`);
@@ -121,6 +159,18 @@ for (const lesson of LESSONS) {
     }
     if (block.kind === 'reading' && !READINGS.some((text) => text.id === block.id)) {
       fail(at, `a reading block names "${block.id}", which does not exist`);
+    }
+    if (block.kind === 'dialogue') {
+      if (block.lines.length < 2) fail(at, `the dialogue "${block.title}" has fewer than two lines`);
+      for (const line of block.lines) {
+        if (!line.who?.trim() || !line.en?.trim()) fail(at, `a line of "${block.title}" has no speaker or no English`);
+        if (line.ar !== undefined && !ARABIC.test(line.ar)) fail(at, `a line of "${block.title}" has Arabic that is not in Arabic script`);
+      }
+    }
+    if (block.kind === 'examples') {
+      for (const item of block.items) {
+        if (!item.en?.trim()) fail(at, 'an examples block has an item with no English');
+      }
     }
   }
 
@@ -154,6 +204,16 @@ for (const lesson of LESSONS) {
     }
     if (exercise.kind === 'match' && exercise.pairs.length < 2) {
       fail(where, 'a matching exercise needs at least two pairs');
+    }
+    if (exercise.kind === 'match') {
+      const left = exercise.pairs.map(([a]) => a);
+      const right = exercise.pairs.map(([, b]) => b);
+      if (new Set(left).size !== left.length || new Set(right).size !== right.length) {
+        fail(where, 'a matching exercise repeats one of its sides');
+      }
+    }
+    if (exercise.kind === 'translate' && !ARABIC.test(exercise.ar)) {
+      fail(where, 'the Arabic to translate is not in Arabic script');
     }
   }
 }
@@ -191,10 +251,15 @@ for (const text of READINGS) {
   const at = `reading "${text.id}"`;
   if (!LEVEL_IDS.includes(text.level)) fail(at, `unknown level "${text.level}"`);
   if (text.paragraphs.length < 2) fail(at, 'too short to be a reading text');
+  if (text.questions.length < 3) fail(at, `only ${text.questions.length} comprehension questions`);
   for (const question of text.questions) {
     if (question.answer < 0 || question.answer >= question.options.length) {
       fail(at, `a question's answer index is outside its options`);
     }
+    if (new Set(question.options).size !== question.options.length) fail(at, `"${question.q}" has two identical options`);
+  }
+  for (const entry of text.glossary) {
+    if (!entry.en?.trim() || !ARABIC.test(entry.ar ?? '')) fail(at, `the glossary entry "${entry.en}" is incomplete`);
   }
 }
 

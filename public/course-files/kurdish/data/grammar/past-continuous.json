@@ -1,0 +1,257 @@
+{
+  "id": "past-continuous",
+  "title": "الماضي المستمر والعادة في الماضي",
+  "lesson": {
+    "explanation": "الماضي المستمر في السورانية يُصاغ بإضافة البادئة دە- إلى جذع الماضي: دە + چوو + م = دەچووم. ولهذه الصيغة معنيان يحدّدهما السياق: فعل كان جارياً في لحظة من الماضي (كنتُ ذاهباً)، أو عادة متكرّرة في الماضي (كنتُ أذهب، اعتدتُ أن أذهب).\n\nمع الأفعال اللازمة تأتي اللاحقة الشخصية في آخر الفعل كما في الماضي البسيط: دەچووم، دەچوویت، دەچوو، دەچووین، دەچوون. ومع الأفعال المتعدّية يبقى النظام الإركاتيفي نفسه الذي درسته في الماضي المتعدّي: يلتصق ضمير الفاعل بأول كلمة قبل الفعل: نانم دەخوارد (كنت آكل الخبز). وإذا لم يوجد مفعول التصق الضمير بالبادئة نفسها: دەمخوارد (كنت آكل)، دەتنووسی (كنت تكتب).\n\nالنفي بإضافة نە- قبل دە-: نەدەچووم (لم أكن أذهب)، نانم نەدەخوارد (لم أكن آكل الخبز).\n\nوتكثر هذه الصيغة مع کاتێک (عندما) لوصف خلفية حدث وقع فجأة بالماضي البسيط: کاتێک تۆ هاتیت، من نانم دەخوارد. أمّا البنية خەریک + بوو التي رأيتها في درس المضارع المستمر فتؤكّد الاستمرار وحده، في حين تعبّر دە + جذع الماضي عن الاستمرار والعادة معاً.",
+    "examples": [
+      {
+        "kurdish": "منداڵ بووم، هەموو هاوینێک دەچووینە گوند.",
+        "english": "When I was a child, we used to go to the village every summer.",
+        "note": "عادة في الماضي: دە + چوو + ین. و-ە في دەچووینە تعني «إلى»."
+      },
+      {
+        "kurdish": "کاتێک تۆ هاتیت، من نانم دەخوارد.",
+        "english": "When you came, I was eating.",
+        "note": "فعل جارٍ في الماضي قطعه حدث آخر بالماضي البسيط."
+      },
+      {
+        "kurdish": "باپیرم هەموو بەیانییەک ڕۆژنامەی دەخوێندەوە.",
+        "english": "My grandfather used to read the newspaper every morning.",
+        "note": "فعل متعدٍّ: -ی على ڕۆژنامە هي ضمير الفاعل (هو)."
+      },
+      {
+        "kurdish": "پێشتر لە هەولێر دەژیان.",
+        "english": "They used to live in Erbil.",
+        "note": "ژیان فعل لازم، فاللاحقة -ن في آخر الفعل."
+      },
+      {
+        "kurdish": "ئەو کاتە جگەرەم نەدەکێشا.",
+        "english": "At that time I did not smoke.",
+        "note": "النفي نە + دە، والضمير -م على المفعول جگەرە."
+      },
+      {
+        "kurdish": "هەموو ڕۆژێک دەمنووسی.",
+        "english": "I used to write every day.",
+        "note": "لا مفعول، فالتصق الضمير -م بالبادئة دە-."
+      }
+    ]
+  },
+  "exercises": [
+    {
+      "id": "past-continuous-001",
+      "type": "choiceExercise",
+      "prompt": "ما معنى «دەچووم»؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "ذهبتُ"
+        },
+        {
+          "id": "b",
+          "label": "كنتُ أذهب"
+        },
+        {
+          "id": "c",
+          "label": "سأذهب"
+        },
+        {
+          "id": "d",
+          "label": "أذهب الآن"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "دە + جذع الماضي = الماضي المستمر أو العادة في الماضي."
+    },
+    {
+      "id": "past-continuous-002",
+      "type": "choiceExercise",
+      "prompt": "كيف تقول «كنّا نلعب»؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "یاریمان دەکرد"
+        },
+        {
+          "id": "b",
+          "label": "یاریمان کرد"
+        },
+        {
+          "id": "c",
+          "label": "یاری دەکەین"
+        },
+        {
+          "id": "d",
+          "label": "یاری دەکەن"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "دە + کرد مع ضمير الفاعل -مان الملتصق بـ یاری."
+    },
+    {
+      "id": "past-continuous-003",
+      "type": "choiceExercise",
+      "prompt": "ما النفي الصحيح لـ «دەهاتم» (كنتُ آتي)؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "نادەهاتم"
+        },
+        {
+          "id": "b",
+          "label": "نەهاتم"
+        },
+        {
+          "id": "c",
+          "label": "دەنەهاتم"
+        },
+        {
+          "id": "d",
+          "label": "نەدەهاتم"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "في الماضي المستمر تأتي نە- قبل دە-."
+    },
+    {
+      "id": "past-continuous-004",
+      "type": "choiceExercise",
+      "prompt": "في جملة «نامەکەی دەنووسی»، من الذي كان يكتب؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "أنا"
+        },
+        {
+          "id": "b",
+          "label": "أنتَ"
+        },
+        {
+          "id": "c",
+          "label": "هو أو هي"
+        },
+        {
+          "id": "d",
+          "label": "نحن"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "-ی الملتصقة بـ نامەکە هي ضمير الفاعل للغائب."
+    },
+    {
+      "id": "past-continuous-005",
+      "type": "textInputExercise",
+      "prompt": "ترجم إلى الإنجليزية:",
+      "context": "کاتێک باران باری، ئێمە لە باخچەکە یاریمان دەکرد.",
+      "acceptableAnswers": [
+        "When it rained, we were playing in the garden.",
+        "We were playing in the garden when it rained.",
+        "We were playing in the garden when it started to rain.",
+        "When it started raining, we were playing in the garden."
+      ],
+      "explanation": "باری ماضٍ بسيط (حدث مفاجئ)، ویاریمان دەکرد ماضٍ مستمر (الخلفية)."
+    },
+    {
+      "id": "past-continuous-006",
+      "type": "textInputExercise",
+      "prompt": "ترجم إلى الإنجليزية:",
+      "context": "منداڵ بووم، زۆر شیرم دەخواردەوە.",
+      "acceptableAnswers": [
+        "When I was a child, I used to drink a lot of milk.",
+        "I used to drink a lot of milk when I was a child.",
+        "As a child I used to drink a lot of milk.",
+        "When I was a child, I drank a lot of milk."
+      ],
+      "explanation": "دەخواردەوە عادة في الماضي، و-م على شیر ضمير الفاعل."
+    },
+    {
+      "id": "past-continuous-007",
+      "type": "matchingExercise",
+      "prompt": "طابق صيغة الماضي المستمر بمعناها.",
+      "pairs": [
+        {
+          "left": "دەچووم",
+          "right": "كنتُ أذهب"
+        },
+        {
+          "left": "دەچوویت",
+          "right": "كنتَ تذهب"
+        },
+        {
+          "left": "دەچوو",
+          "right": "كان يذهب"
+        },
+        {
+          "left": "دەچووین",
+          "right": "كنّا نذهب"
+        },
+        {
+          "left": "دەچوون",
+          "right": "كانوا يذهبون"
+        }
+      ],
+      "explanation": "دەچوون تصلح أيضاً لـ «كنتم تذهبون»، ويحدّد السياق المعنى."
+    },
+    {
+      "id": "past-continuous-008",
+      "type": "reorderExercise",
+      "prompt": "رتّب الكلمات لتكوين «كان أبي يعمل في مصنع».",
+      "tokens": [
+        "باوکم",
+        "لە",
+        "کارگەیەک",
+        "کاری",
+        "دەکرد."
+      ],
+      "acceptableAnswers": [
+        "باوکم لە کارگەیەک کاری دەکرد."
+      ],
+      "explanation": "الفاعل، ثم المكان، ثم کاری دەکرد مع ضمير الفاعل -ی على کار."
+    },
+    {
+      "id": "past-continuous-009",
+      "type": "completionExercise",
+      "prompt": "أكمل بالماضي المستمر للفعلين ژیان (يعيش) وچوون (يذهب).",
+      "passage": "پار لە بەغدا {{1}} و هەموو ڕۆژێک بە پاس {{2}} بۆ کار.",
+      "blanks": [
+        {
+          "id": "1",
+          "acceptableAnswers": [
+            "دەژیام"
+          ]
+        },
+        {
+          "id": "2",
+          "acceptableAnswers": [
+            "دەچووم"
+          ]
+        }
+      ],
+      "explanation": "دە + ژیا + م، ودە + چوو + م: «كنت أعيش في بغداد وكنت أذهب إلى العمل بالحافلة»."
+    },
+    {
+      "id": "past-continuous-010",
+      "type": "choiceExercise",
+      "prompt": "أيّ جملة تصف عادة في الماضي؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "دوێنێ چووم بۆ بازاڕ."
+        },
+        {
+          "id": "b",
+          "label": "سبەینێ دەچم بۆ بازاڕ."
+        },
+        {
+          "id": "c",
+          "label": "هەموو هەینییەک دەچووم بۆ بازاڕ."
+        },
+        {
+          "id": "d",
+          "label": "ئێستا خەریکم دەچم بۆ بازاڕ."
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "هەموو هەینییەک (كل جمعة) مع دەچووم = عادة في الماضي."
+    }
+  ]
+}

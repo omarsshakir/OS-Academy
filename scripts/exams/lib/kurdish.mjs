@@ -2,8 +2,9 @@
  * KurdishPath's examination bank, derived from the KurdishPath content files.
  *
  * KurdishPath is the one site of the three whose curriculum carries no CEFR
- * ladder. Its 2,579 words are tagged `difficulty` (beginner / intermediate /
- * advanced) and `topic`, and its grammar is a flat list of sixteen topics. An
+ * ladder. Its words (2,725 of them) are tagged `difficulty` (beginner /
+ * intermediate / advanced) and `topic`, and its grammar is a flat list of
+ * topics (thirty of them). An
  * examination organised by A1…C1+ therefore needs a mapping, and inventing one
  * badly would put "goat" in C1 and "constitution" in A1.
  *

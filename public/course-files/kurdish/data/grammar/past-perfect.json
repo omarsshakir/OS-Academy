@@ -1,0 +1,248 @@
+{
+  "id": "past-perfect",
+  "title": "الماضي البعيد",
+  "lesson": {
+    "explanation": "الماضي البعيد يدلّ على حدث وقع وانتهى قبل حدث آخر في الماضي، ويقابله في العربية «كان قد فعل».\n\nيُبنى من جذع الماضي + بوو + اللاحقة الشخصية. مع الفعل اللازم: هاتبووم (كنتُ قد جئت)، هاتبوویت، هاتبوو، هاتبووین، هاتبوون. ومع المتعدّي يلتصق ضمير الفاعل بأول كلمة كالعادة: نانم خواردبوو (كنتُ قد أكلتُ الخبز). وإذا لم تسبق الفعلَ كلمةٌ التصق الضمير بآخره: خواردبووم.\n\nالنفي بـ نە-: نەهاتبوو (لم يكن قد جاء)، پێشتر ئەو شارەم نەبینیبوو (لم أكن قد رأيت تلك المدينة من قبل).\n\nويكثر استعماله مع کاتێک (عندما) وپێش ئەوەی (قبل أن). القاعدة الذهبية: الحدث الأسبق يأخذ الماضي البعيد، والحدث الأحدث يأخذ الماضي البسيط: کاتێک گەیشتینە وەستانگەکە، شەمەندەفەرەکە ڕۆیشتبوو (حين وصلنا إلى المحطة كان القطار قد غادر).",
+    "examples": [
+      {
+        "kurdish": "کاتێک گەیشتینە وەستانگەکە، شەمەندەفەرەکە ڕۆیشتبوو.",
+        "english": "When we reached the station, the train had left.",
+        "note": "الحدث الأسبق (مغادرة القطار) بالماضي البعيد."
+      },
+      {
+        "kurdish": "پێشتر ئەو شارەم نەبینیبوو.",
+        "english": "I had not seen that city before.",
+        "note": "النفي: نە + بینی + بوو."
+      },
+      {
+        "kurdish": "کە هاتمەوە ماڵەوە، دایکم نانی ئامادە کردبوو.",
+        "english": "When I came home, my mother had prepared the food.",
+        "note": "-ی على نان ضمير الفاعل (هي)."
+      },
+      {
+        "kurdish": "ئەوان پێشتر یەکتریان ناسیبوو.",
+        "english": "They had known each other before.",
+        "note": "یەکتر = بعضهم بعضاً، و-یان ضمير الفاعل."
+      },
+      {
+        "kurdish": "هێشتا خەوم لێ نەکەوتبوو کە تەلەفۆنەکە زەنگی لێدا.",
+        "english": "I had not yet fallen asleep when the phone rang.",
+        "note": "خەو لێ کەوتن = غلبه النوم."
+      }
+    ]
+  },
+  "exercises": [
+    {
+      "id": "past-perfect-001",
+      "type": "choiceExercise",
+      "prompt": "ما معنى «ڕۆیشتبوو»؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "غادر للتوّ"
+        },
+        {
+          "id": "b",
+          "label": "سيغادر"
+        },
+        {
+          "id": "c",
+          "label": "كان قد غادر"
+        },
+        {
+          "id": "d",
+          "label": "يغادر الآن"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "جذع الماضي ڕۆیشت + بوو."
+    },
+    {
+      "id": "past-perfect-002",
+      "type": "choiceExercise",
+      "prompt": "اختر الصيغة الصحيحة لـ «كنتُ قد كتبتُ الرسالة».",
+      "options": [
+        {
+          "id": "a",
+          "label": "نامەکەم نووسیبوو"
+        },
+        {
+          "id": "b",
+          "label": "نامەکەم نووسیوە"
+        },
+        {
+          "id": "c",
+          "label": "نامەکەم دەنووسی"
+        },
+        {
+          "id": "d",
+          "label": "نامەکە نووسرا"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "نووسی + بوو، وضمير الفاعل -م على المفعول."
+    },
+    {
+      "id": "past-perfect-003",
+      "type": "choiceExercise",
+      "prompt": "في جملة «کاتێک پۆلیس گەیشت، دزەکە هەڵاتبوو»، أيّ الحدثين وقع أولاً؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "وصول الشرطة"
+        },
+        {
+          "id": "b",
+          "label": "هروب اللص"
+        },
+        {
+          "id": "c",
+          "label": "وقعا معاً"
+        },
+        {
+          "id": "d",
+          "label": "لا يمكن معرفة ذلك"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "هەڵاتبوو بالماضي البعيد، فهو الحدث الأسبق."
+    },
+    {
+      "id": "past-perfect-004",
+      "type": "choiceExercise",
+      "prompt": "كيف تنفي «هاتبوو»؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "ناهاتبوو"
+        },
+        {
+          "id": "b",
+          "label": "هاتنەبوو"
+        },
+        {
+          "id": "c",
+          "label": "مەهاتبوو"
+        },
+        {
+          "id": "d",
+          "label": "نەهاتبوو"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "النفي في الماضي البعيد بـ نە- في أول الفعل."
+    },
+    {
+      "id": "past-perfect-005",
+      "type": "textInputExercise",
+      "prompt": "ترجم إلى الإنجليزية:",
+      "context": "کاتێک گەیشتینە سینەماکە، فیلمەکە دەستی پێکردبوو.",
+      "acceptableAnswers": [
+        "When we got to the cinema, the film had started.",
+        "When we got to the cinema, the film had already started.",
+        "When we arrived at the cinema, the film had started.",
+        "When we arrived at the cinema, the film had already started.",
+        "When we reached the cinema, the film had started.",
+        "When we reached the cinema, the film had already started."
+      ],
+      "explanation": "دەستی پێکردبوو = كان قد بدأ."
+    },
+    {
+      "id": "past-perfect-006",
+      "type": "textInputExercise",
+      "prompt": "ترجم إلى الإنجليزية:",
+      "context": "پێش ئەوەی بێیت، نانمان خواردبوو.",
+      "acceptableAnswers": [
+        "We had eaten before you came.",
+        "Before you came, we had eaten.",
+        "We had already eaten before you came.",
+        "Before you came, we had already eaten."
+      ],
+      "explanation": "پێش ئەوەی + المضارع المنصوب، ثم الماضي البعيد للحدث الأسبق."
+    },
+    {
+      "id": "past-perfect-007",
+      "type": "matchingExercise",
+      "prompt": "طابق صيغة الماضي البعيد بمعناها.",
+      "pairs": [
+        {
+          "left": "هاتبووم",
+          "right": "كنتُ قد جئت"
+        },
+        {
+          "left": "هاتبوویت",
+          "right": "كنتَ قد جئت"
+        },
+        {
+          "left": "هاتبوو",
+          "right": "كان قد جاء"
+        },
+        {
+          "left": "هاتبووین",
+          "right": "كنّا قد جئنا"
+        },
+        {
+          "left": "هاتبوون",
+          "right": "كانوا قد جاؤوا"
+        }
+      ],
+      "explanation": "اللاحقة الشخصية تأتي بعد بوو."
+    },
+    {
+      "id": "past-perfect-008",
+      "type": "reorderExercise",
+      "prompt": "رتّب الكلمات لتكوين «حين وصلتُ كانت الحافلة قد انطلقت».",
+      "tokens": [
+        "کاتێک",
+        "گەیشتم،",
+        "پاسەکە",
+        "ڕۆیشتبوو."
+      ],
+      "acceptableAnswers": [
+        "کاتێک گەیشتم، پاسەکە ڕۆیشتبوو."
+      ],
+      "explanation": "الحدث الأحدث (گەیشتم) بالماضي البسيط، والأسبق (ڕۆیشتبوو) بالماضي البعيد."
+    },
+    {
+      "id": "past-perfect-009",
+      "type": "completionExercise",
+      "prompt": "أكمل بالماضي البعيد للفعل نووستن (ينام): «حين عدتُ إلى البيت كانت أختي قد نامت».",
+      "passage": "کاتێک هاتمەوە ماڵەوە، خوشکەکەم {{1}}.",
+      "blanks": [
+        {
+          "id": "1",
+          "acceptableAnswers": [
+            "نووستبوو",
+            "خەوتبوو"
+          ]
+        }
+      ],
+      "explanation": "نووست + بوو، ولا لاحقة للغائب المفرد."
+    },
+    {
+      "id": "past-perfect-010",
+      "type": "choiceExercise",
+      "prompt": "أيّ الجمل الآتية بالماضي البعيد؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "چووبووم بۆ بازاڕ."
+        },
+        {
+          "id": "b",
+          "label": "چووم بۆ بازاڕ."
+        },
+        {
+          "id": "c",
+          "label": "دەچووم بۆ بازاڕ."
+        },
+        {
+          "id": "d",
+          "label": "دەچم بۆ بازاڕ."
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "چوو + بوو + م = كنتُ قد ذهبت."
+    }
+  ]
+}

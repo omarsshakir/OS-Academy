@@ -1,4 +1,5 @@
 import { EXTRA_READINGS } from './reading-extra';
+import { EXPANSION_READINGS } from './reading-expansion';
 import type { ReadingText } from './types';
 
 /**
@@ -119,6 +120,7 @@ export const READINGS: ReadingText[] = [
     ],
   },
   ...EXTRA_READINGS,
+  ...EXPANSION_READINGS,
 ];
 
 export const READING_BY_ID: Record<string, ReadingText> = Object.fromEntries(

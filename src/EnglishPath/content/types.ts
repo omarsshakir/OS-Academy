@@ -38,7 +38,8 @@ export type TopicId =
   | 'people' | 'family' | 'home' | 'food' | 'work' | 'study' | 'travel' | 'city'
   | 'health' | 'money' | 'time' | 'weather' | 'clothes' | 'technology' | 'nature'
   | 'feelings' | 'communication' | 'society' | 'business' | 'science' | 'arts'
-  | 'sport' | 'law' | 'environment' | 'academic' | 'idioms' | 'function';
+  | 'sport' | 'law' | 'environment' | 'academic' | 'idioms' | 'function'
+  | 'greetings' | 'numbers' | 'colours' | 'jobs' | 'computing' | 'culture';
 
 export interface Word {
   /** Stable slug; unique across the whole word list. */

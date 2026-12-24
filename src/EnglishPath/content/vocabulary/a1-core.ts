@@ -110,7 +110,7 @@ export const A1_TIME = words('a1', 'time', [
   ['now', 'naʊ', 'adv', 'الآن', 'I am busy right now.'],
   ['early', 'ˈɜː.li', 'adj', 'مبكر', 'She always arrives early.'],
   ['late', 'leɪt', 'adj', 'متأخر', 'Sorry I am late.'],
-  ['weekend', 'ˌwiːkˈend', 'n', 'عطلة نهاية الأسبوع', 'What do you do at the weekend?', 'UK: at the weekend. US: on the weekend.'],
+  ['weekend', 'ˌwiːkˈend', 'n', 'عطلة نهاية الأسبوع', 'We usually visit my grandparents at the weekend.', 'UK: at the weekend. US: on the weekend.'],
   ['clock', 'klɒk', 'n', 'ساعة حائط', 'The clock in the kitchen is slow.'],
   ['o’clock', 'əˈklɒk', 'phr', 'تمامًا (للساعة)', 'The shop opens at nine o’clock.', 'Only with exact hours: nine o’clock, not "nine thirty o’clock".'],
 ]);

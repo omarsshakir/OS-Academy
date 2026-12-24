@@ -29,7 +29,7 @@ export function normalizeAnswer(str) {
   return String(str)
     .trim()
     .toLowerCase()
-    .replace(/[ً-ٰٟ]/g, "") // strip Arabic/Kurdish diacritics
+    .replace(/[\u064B-\u065F\u0670]/g, "") // strip Arabic/Kurdish diacritics (not the Arabic-Indic digits ٠-٩ that follow them)
     .replace(/[.,!?;:'"]/g, "")
     .replace(/\s+/g, " ");
 }

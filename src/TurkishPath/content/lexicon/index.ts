@@ -96,6 +96,7 @@ import { LEX_B31_ONLINE } from './b31-online';
 import { LEX_B31_FEELINGS } from './b31-feelings';
 import { LEX_B32_ADDRESS } from './b32-address';
 import { LEX_B32_MARKERS } from './b32-markers';
+import { LEX_B33_PROGRAMMING, LEX_B33_SECURITY } from './b33-programming';
 
 /**
  * The lexicon expansion.
@@ -216,4 +217,6 @@ export const LEXICON_VOCABULARY: VocabItem[] = [
   ...LEX_B31_FEELINGS,
   ...LEX_B32_ADDRESS,
   ...LEX_B32_MARKERS,
+  ...LEX_B33_PROGRAMMING,
+  ...LEX_B33_SECURITY,
 ];

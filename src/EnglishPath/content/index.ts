@@ -8,6 +8,11 @@ import { B2_WORDS } from './vocabulary/b2';
 import { C1_WORDS } from './vocabulary/c1';
 import { C1PLUS_WORDS } from './vocabulary/c1plus';
 import { EXTRA_WORDS } from './vocabulary/extra';
+import { A1_EXPANSION_WORDS } from './vocabulary/a1-expansion';
+import { A2_EXPANSION_WORDS } from './vocabulary/a2-expansion';
+import { B1_EXPANSION_WORDS } from './vocabulary/b1-expansion';
+import { B2_EXPANSION_WORDS } from './vocabulary/b2-expansion';
+import { C1_EXPANSION_WORDS } from './vocabulary/c1-expansion';
 import { A1_GRAMMAR } from './grammar/a1';
 import { A2_GRAMMAR } from './grammar/a2';
 import { B1_GRAMMAR } from './grammar/b1';
@@ -15,6 +20,7 @@ import { B2_GRAMMAR } from './grammar/b2';
 import { C1_GRAMMAR } from './grammar/c1';
 import { C1PLUS_GRAMMAR } from './grammar/c1plus';
 import { EXTRA_GRAMMAR } from './grammar/extra';
+import { EXPANSION_GRAMMAR } from './grammar/expansion';
 import { A1_LESSONS } from './lessons/a1';
 import { A2_LESSONS } from './lessons/a2';
 import { B1_LESSONS } from './lessons/b1';
@@ -22,6 +28,7 @@ import { B2_LESSONS } from './lessons/b2';
 import { C1_LESSONS } from './lessons/c1';
 import { C1PLUS_LESSONS } from './lessons/c1plus';
 import { EXTRA_LESSONS } from './lessons/extra';
+import { EXPANSION_LESSONS } from './lessons/expansion';
 import { IRREGULAR_VERBS, VERB_PATTERNS } from './irregular-verbs';
 import { MINIMAL_PAIRS, PHONEMES, STRESS_RULES } from './pronunciation';
 import { READINGS, READING_BY_ID } from './reading';
@@ -48,13 +55,16 @@ export const WORDS: Word[] = [
   ...B1_SOCIETY_WORDS, ...B1_LIFE_WORDS,
   ...B2_WORDS, ...C1_WORDS, ...C1PLUS_WORDS,
   ...EXTRA_WORDS,
+  // The expansion is appended, so every existing word keeps its place.
+  ...A1_EXPANSION_WORDS, ...A2_EXPANSION_WORDS, ...B1_EXPANSION_WORDS,
+  ...B2_EXPANSION_WORDS, ...C1_EXPANSION_WORDS,
 ];
 
 export const WORD_BY_ID: Record<string, Word> = Object.fromEntries(WORDS.map((word) => [word.id, word]));
 
 export const GRAMMAR: GrammarTopic[] = [
   ...A1_GRAMMAR, ...A2_GRAMMAR, ...B1_GRAMMAR, ...B2_GRAMMAR, ...C1_GRAMMAR, ...C1PLUS_GRAMMAR,
-  ...EXTRA_GRAMMAR,
+  ...EXTRA_GRAMMAR, ...EXPANSION_GRAMMAR,
 ];
 
 export const GRAMMAR_BY_ID: Record<string, GrammarTopic> = Object.fromEntries(
@@ -63,7 +73,7 @@ export const GRAMMAR_BY_ID: Record<string, GrammarTopic> = Object.fromEntries(
 
 export const LESSONS: Lesson[] = [
   ...A1_LESSONS, ...A2_LESSONS, ...B1_LESSONS, ...B2_LESSONS, ...C1_LESSONS, ...C1PLUS_LESSONS,
-  ...EXTRA_LESSONS,
+  ...EXTRA_LESSONS, ...EXPANSION_LESSONS,
 ].sort(
   (a, b) => LEVEL_IDS.indexOf(a.level) - LEVEL_IDS.indexOf(b.level) || a.order - b.order,
 );
@@ -112,6 +122,12 @@ export const TOPIC_LABELS: Record<TopicId, string> = {
   academic: 'Academic English',
   idioms: 'Idioms',
   function: 'Grammar words',
+  greetings: 'Greetings and introductions',
+  numbers: 'Numbers and maths',
+  colours: 'Colours and descriptions',
+  jobs: 'Jobs and professions',
+  computing: 'Programming and cybersecurity',
+  culture: 'Culture and traditions',
 };
 
 /** Topics that actually have words, with their counts — for the vocabulary filters. */

@@ -7,7 +7,7 @@
     "similarLetters": ["ا", "ع"],
     "examples": [
       { "kurdish": "ئاسمان", "english": "sky", "arabic": "سماء", "pronunciation": "asman" },
-      { "kurdish": "ئێمه", "english": "we", "arabic": "نحن", "pronunciation": "ême" }
+      { "kurdish": "ئێمە", "english": "we", "arabic": "نحن", "pronunciation": "ême" }
     ],
     "writingNotes": "تُستخدم كـ\"كرسي\" يحمل حركة في بداية الكلمة، ولا تتصل بالحرف الذي يليها."
   },

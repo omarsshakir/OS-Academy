@@ -13310,7 +13310,7 @@
     "topic": "emotions-feelings",
     "difficulty": "advanced",
     "example": {
-      "kurdish": "دڵنەواییم دایه دوای مردنی باپیرم.",
+      "kurdish": "دڵنەواییم دایە دوای مردنی باپیرم.",
       "english": "I received consolation after my grandfather's death.",
       "arabic": "تلقيت العزاء بعد وفاة جدي."
     },
@@ -36192,7 +36192,7 @@
     "kurdish": "خۆڕاهێنان",
     "english": "to exercise/work out",
     "arabic": "أن يتمرن",
-    "pronunciation": "xoڕahênan",
+    "pronunciation": "xorahênan",
     "category": "verb",
     "topic": "sports-hobbies",
     "difficulty": "intermediate",
@@ -38254,7 +38254,7 @@
     "topic": "common-adjectives",
     "difficulty": "advanced",
     "example": {
-      "kurdish": "دەستی زۆر هەمواره.",
+      "kurdish": "دەستی زۆر هەموارە.",
       "english": "His hand is very smooth.",
       "arabic": "يده ناعمة جدا."
     },
@@ -47656,6 +47656,2763 @@
     "tags": [
       "adjectives",
       "materials"
+    ]
+  },
+  {
+    "id": "vocab-2580",
+    "kurdish": "پرۆگرامسازی",
+    "english": "programming",
+    "arabic": "البرمجة",
+    "pronunciation": "programsazî",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "لە زانکۆ پرۆگرامسازی دەخوێنم.",
+      "english": "I study programming at university.",
+      "arabic": "أدرس البرمجة في الجامعة."
+    },
+    "tags": [
+      "programming",
+      "computer"
+    ]
+  },
+  {
+    "id": "vocab-2581",
+    "kurdish": "پرۆگرامساز",
+    "english": "programmer",
+    "arabic": "مبرمج",
+    "pronunciation": "programsaz",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "براکەم لە کۆمپانیایەکی گەورە پرۆگرامسازە.",
+      "english": "My brother is a programmer at a big company.",
+      "arabic": "أخي مبرمج في شركة كبيرة."
+    },
+    "tags": [
+      "programming",
+      "work"
+    ]
+  },
+  {
+    "id": "vocab-2582",
+    "kurdish": "زمانی پرۆگرامسازی",
+    "english": "programming language",
+    "arabic": "لغة برمجة",
+    "pronunciation": "zimanî programsazî",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "پایتۆن زمانێکی پرۆگرامسازیی ئاسانە بۆ دەستپێکردن.",
+      "english": "Python is an easy programming language to start with.",
+      "arabic": "بايثون لغة برمجة سهلة للبدء."
+    },
+    "tags": [
+      "programming"
+    ]
+  },
+  {
+    "id": "vocab-2583",
+    "kurdish": "پرۆگرام",
+    "english": "(computer) program",
+    "arabic": "برنامج (حاسوبي)",
+    "pronunciation": "program",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "beginner",
+    "example": {
+      "kurdish": "ئەم پرۆگرامە وێنەکان گەورە دەکات.",
+      "english": "This program enlarges pictures.",
+      "arabic": "هذا البرنامج يكبّر الصور."
+    },
+    "tags": [
+      "programming",
+      "computer"
+    ]
+  },
+  {
+    "id": "vocab-2584",
+    "kurdish": "کۆد نووسین",
+    "english": "to write code",
+    "arabic": "يكتب الشيفرة البرمجية",
+    "pronunciation": "kod nûsîn",
+    "category": "verb",
+    "topic": "programming-cybersecurity",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "هەموو ڕۆژێک دوو کاتژمێر کۆد دەنووسم.",
+      "english": "I write code for two hours every day.",
+      "arabic": "أكتب الشيفرة البرمجية ساعتين كل يوم."
+    },
+    "tags": [
+      "programming",
+      "verb"
+    ]
+  },
+  {
+    "id": "vocab-2585",
+    "kurdish": "کۆدی سەرچاوە",
+    "english": "source code",
+    "arabic": "الشيفرة المصدرية",
+    "pronunciation": "kodî serçawe",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "کۆدی سەرچاوەی ئەم پرۆگرامە لە ئینتەرنێتدا بڵاو کراوەتەوە.",
+      "english": "This program's source code has been published online.",
+      "arabic": "نُشرت الشيفرة المصدرية لهذا البرنامج على الإنترنت."
+    },
+    "tags": [
+      "programming"
+    ]
+  },
+  {
+    "id": "vocab-2586",
+    "kurdish": "ئەلگۆریتم",
+    "english": "algorithm",
+    "arabic": "خوارزمية",
+    "pronunciation": "algorîtm",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "ئەم ئەلگۆریتمە ناوەکان بەپێی ئەلفوبێ ڕیز دەکات.",
+      "english": "This algorithm sorts the names alphabetically.",
+      "arabic": "ترتّب هذه الخوارزمية الأسماء أبجدياً."
+    },
+    "tags": [
+      "programming"
+    ]
+  },
+  {
+    "id": "vocab-2587",
+    "kurdish": "فەنکشن",
+    "english": "function (in programming)",
+    "arabic": "دالّة (في البرمجة)",
+    "pronunciation": "fenkşin",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "ئەم فەنکشنە دوو ژمارە وەردەگرێت و کۆیان دەکاتەوە.",
+      "english": "This function takes two numbers and adds them.",
+      "arabic": "تأخذ هذه الدالّة عددين وتجمعهما."
+    },
+    "tags": [
+      "programming",
+      "needs-native-review"
+    ]
+  },
+  {
+    "id": "vocab-2588",
+    "kurdish": "گۆڕاو",
+    "english": "variable",
+    "arabic": "متغيّر",
+    "pronunciation": "goraw",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "ناوی هەر گۆڕاوێک دەبێت ڕوون و کورت بێت.",
+      "english": "Every variable's name should be clear and short.",
+      "arabic": "يجب أن يكون اسم كل متغيّر واضحاً وقصيراً."
+    },
+    "tags": [
+      "programming",
+      "math"
+    ]
+  },
+  {
+    "id": "vocab-2589",
+    "kurdish": "هەڵەی پرۆگرام",
+    "english": "(software) bug",
+    "arabic": "خلل برمجي",
+    "pronunciation": "heley program",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "پێش بڵاوکردنەوە، هەموو هەڵەکانی پرۆگرامەکەمان چاک کرد.",
+      "english": "Before the release we fixed all the program's bugs.",
+      "arabic": "أصلحنا كل أخطاء البرنامج قبل النشر."
+    },
+    "tags": [
+      "programming"
+    ]
+  },
+  {
+    "id": "vocab-2590",
+    "kurdish": "بنکەی زانیاری",
+    "english": "database",
+    "arabic": "قاعدة بيانات",
+    "pronunciation": "binkey zanyarî",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "ناوی هەموو قوتابییەکان لە بنکەی زانیارییەکەدا هەیە.",
+      "english": "All the students' names are in the database.",
+      "arabic": "أسماء جميع الطلاب موجودة في قاعدة البيانات."
+    },
+    "tags": [
+      "programming",
+      "computer"
+    ]
+  },
+  {
+    "id": "vocab-2591",
+    "kurdish": "سێرڤەر",
+    "english": "server",
+    "arabic": "خادم (سيرفر)",
+    "pronunciation": "sêrver",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "ماڵپەڕەکە کار ناکات چونکە سێرڤەرەکە وەستاوە.",
+      "english": "The website isn't working because the server has stopped.",
+      "arabic": "الموقع لا يعمل لأن الخادم متوقّف."
+    },
+    "tags": [
+      "computer",
+      "internet"
+    ]
+  },
+  {
+    "id": "vocab-2592",
+    "kurdish": "تۆڕی ناوخۆیی",
+    "english": "local network",
+    "arabic": "شبكة محلية",
+    "pronunciation": "torî nawxoyî",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "هەموو کۆمپیوتەرەکانی نووسینگەکە بە تۆڕی ناوخۆیی بەیەکەوە بەستراون.",
+      "english": "All the office computers are connected by a local network.",
+      "arabic": "جميع حواسيب المكتب متّصلة بشبكة محلية."
+    },
+    "tags": [
+      "computer",
+      "internet"
+    ]
+  },
+  {
+    "id": "vocab-2593",
+    "kurdish": "کلیک کردن",
+    "english": "to click",
+    "arabic": "ينقر",
+    "pronunciation": "klîk kirdin",
+    "category": "verb",
+    "topic": "programming-cybersecurity",
+    "difficulty": "beginner",
+    "example": {
+      "kurdish": "لەسەر ئەم دوگمەیە کلیک بکە.",
+      "english": "Click on this button.",
+      "arabic": "انقر على هذا الزر."
+    },
+    "tags": [
+      "computer",
+      "verb"
+    ]
+  },
+  {
+    "id": "vocab-2594",
+    "kurdish": "ژیریی دەستکرد",
+    "english": "artificial intelligence",
+    "arabic": "الذكاء الاصطناعي",
+    "pronunciation": "jîrîy destkird",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "ژیریی دەستکرد زۆر بوار دەگۆڕێت.",
+      "english": "Artificial intelligence is changing many fields.",
+      "arabic": "يغيّر الذكاء الاصطناعي مجالات كثيرة."
+    },
+    "tags": [
+      "computer",
+      "science"
+    ]
+  },
+  {
+    "id": "vocab-2595",
+    "kurdish": "فێربوونی ئامێر",
+    "english": "machine learning",
+    "arabic": "تعلّم الآلة",
+    "pronunciation": "fêrbûnî amêr",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "فێربوونی ئامێر بەشێکە لە ژیریی دەستکرد.",
+      "english": "Machine learning is a part of artificial intelligence.",
+      "arabic": "تعلّم الآلة جزء من الذكاء الاصطناعي."
+    },
+    "tags": [
+      "computer",
+      "science",
+      "needs-native-review"
+    ]
+  },
+  {
+    "id": "vocab-2596",
+    "kurdish": "بەکارهێنەر",
+    "english": "user",
+    "arabic": "مستخدم",
+    "pronunciation": "bekarhêner",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "beginner",
+    "example": {
+      "kurdish": "ئەم ئەپە زیاتر لە ملیۆنێک بەکارهێنەری هەیە.",
+      "english": "This app has more than a million users.",
+      "arabic": "لهذا التطبيق أكثر من مليون مستخدم."
+    },
+    "tags": [
+      "computer",
+      "internet"
+    ]
+  },
+  {
+    "id": "vocab-2597",
+    "kurdish": "ڕووکاری بەکارهێنەر",
+    "english": "user interface",
+    "arabic": "واجهة المستخدم",
+    "pronunciation": "rûkarî bekarhêner",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "ڕووکاری بەکارهێنەری ئەم ئەپە زۆر ئاسانە.",
+      "english": "This app's user interface is very easy.",
+      "arabic": "واجهة المستخدم في هذا التطبيق سهلة جداً."
+    },
+    "tags": [
+      "computer",
+      "programming"
+    ]
+  },
+  {
+    "id": "vocab-2598",
+    "kurdish": "سیستەمی کارپێکردن",
+    "english": "operating system",
+    "arabic": "نظام التشغيل",
+    "pronunciation": "sîstemî karpêkirdin",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "دوێنێ سیستەمی کارپێکردنی لابتۆپەکەم نوێ کرایەوە.",
+      "english": "My laptop's operating system was updated yesterday.",
+      "arabic": "جرى تحديث نظام تشغيل حاسوبي المحمول أمس."
+    },
+    "tags": [
+      "computer",
+      "software"
+    ]
+  },
+  {
+    "id": "vocab-2599",
+    "kurdish": "وەشان",
+    "english": "version",
+    "arabic": "إصدار",
+    "pronunciation": "weşan",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "وەشانی نوێی ئەپەکە دوێنێ دەرچوو.",
+      "english": "The new version of the app came out yesterday.",
+      "arabic": "صدر الإصدار الجديد من التطبيق أمس."
+    },
+    "tags": [
+      "computer",
+      "software"
+    ]
+  },
+  {
+    "id": "vocab-2600",
+    "kurdish": "پەرەپێدەر",
+    "english": "developer",
+    "arabic": "مطوّر",
+    "pronunciation": "perepêder",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "پەرەپێدەرەکان ئەپێکی نوێیان بۆ نەخۆشخانەکان دروست کرد.",
+      "english": "The developers built a new app for hospitals.",
+      "arabic": "بنى المطوّرون تطبيقاً جديداً للمستشفيات."
+    },
+    "tags": [
+      "programming",
+      "work"
+    ]
+  },
+  {
+    "id": "vocab-2601",
+    "kurdish": "سەرچاوە کراوە",
+    "english": "open source",
+    "arabic": "مفتوح المصدر",
+    "pronunciation": "serçawe kirawe",
+    "category": "adjective",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "ئەم پرۆگرامە سەرچاوە کراوەیە و بەخۆڕاییە.",
+      "english": "This program is open source and free.",
+      "arabic": "هذا البرنامج مفتوح المصدر ومجاني."
+    },
+    "tags": [
+      "programming",
+      "needs-native-review"
+    ]
+  },
+  {
+    "id": "vocab-2602",
+    "kurdish": "تاقیکردنەوەی نەرمەواڵە",
+    "english": "software testing",
+    "arabic": "اختبار البرمجيات",
+    "pronunciation": "taqîkirdinewey nermewale",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "تاقیکردنەوەی نەرمەواڵە پێش بڵاوکردنەوە زۆر گرنگە.",
+      "english": "Testing software before release is very important.",
+      "arabic": "اختبار البرمجيات قبل نشرها مهمّ جداً."
+    },
+    "tags": [
+      "programming",
+      "software"
+    ]
+  },
+  {
+    "id": "vocab-2603",
+    "kurdish": "ئاسایشی سایبەری",
+    "english": "cybersecurity",
+    "arabic": "الأمن السيبراني",
+    "pronunciation": "asayşî sayberî",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "خوشکەکەم لە بواری ئاسایشی سایبەریدا کار دەکات.",
+      "english": "My sister works in the field of cybersecurity.",
+      "arabic": "تعمل أختي في مجال الأمن السيبراني."
+    },
+    "tags": [
+      "security",
+      "internet"
+    ]
+  },
+  {
+    "id": "vocab-2604",
+    "kurdish": "هێرشی سایبەری",
+    "english": "cyberattack",
+    "arabic": "هجوم سيبراني",
+    "pronunciation": "hêrşî sayberî",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "بانکەکە ڕووبەڕووی هێرشێکی سایبەری بووەوە.",
+      "english": "The bank faced a cyberattack.",
+      "arabic": "تعرّض البنك لهجوم سيبراني."
+    },
+    "tags": [
+      "security",
+      "internet"
+    ]
+  },
+  {
+    "id": "vocab-2605",
+    "kurdish": "هاکەر",
+    "english": "hacker",
+    "arabic": "مخترق (هاكر)",
+    "pronunciation": "haker",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "هاکەرێک هەوڵی دا بچێتە ناو هەژمارەکەم.",
+      "english": "A hacker tried to get into my account.",
+      "arabic": "حاول مخترق الدخول إلى حسابي."
+    },
+    "tags": [
+      "security",
+      "internet"
+    ]
+  },
+  {
+    "id": "vocab-2606",
+    "kurdish": "هاک کردن",
+    "english": "to hack",
+    "arabic": "يخترق (حساباً أو نظاماً)",
+    "pronunciation": "hak kirdin",
+    "category": "verb",
+    "topic": "programming-cybersecurity",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "هەژماری ئیمەیلی هاوڕێکەم هاک کرا.",
+      "english": "My friend's email account was hacked.",
+      "arabic": "اختُرق حساب البريد الإلكتروني لصديقي."
+    },
+    "tags": [
+      "security",
+      "verb"
+    ]
+  },
+  {
+    "id": "vocab-2607",
+    "kurdish": "فیشینگ",
+    "english": "phishing",
+    "arabic": "التصيّد الاحتيالي",
+    "pronunciation": "fîşîng",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "ئەو ئیمەیلە فیشینگە، لینکەکەی مەکەرەوە.",
+      "english": "That email is phishing; don't open its link.",
+      "arabic": "تلك الرسالة تصيّد احتيالي، فلا تفتح رابطها."
+    },
+    "tags": [
+      "security",
+      "internet"
+    ]
+  },
+  {
+    "id": "vocab-2608",
+    "kurdish": "نەرمەواڵەی زیانبەخش",
+    "english": "malware",
+    "arabic": "برمجية خبيثة",
+    "pronunciation": "nermewaley ziyanbexş",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "نەرمەواڵەی زیانبەخش دەتوانێت زانیارییەکانت بدزێت.",
+      "english": "Malware can steal your information.",
+      "arabic": "يمكن للبرمجيات الخبيثة أن تسرق معلوماتك."
+    },
+    "tags": [
+      "security",
+      "software"
+    ]
+  },
+  {
+    "id": "vocab-2609",
+    "kurdish": "دژەڤایرۆس",
+    "english": "antivirus (program)",
+    "arabic": "برنامج مكافحة الفيروسات",
+    "pronunciation": "dijevayros",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "دژەڤایرۆسەکەت هەمیشە نوێ بکەرەوە.",
+      "english": "Always keep your antivirus up to date.",
+      "arabic": "حدّث برنامج مكافحة الفيروسات دائماً."
+    },
+    "tags": [
+      "security",
+      "software"
+    ]
+  },
+  {
+    "id": "vocab-2610",
+    "kurdish": "دیواری ئاگرین",
+    "english": "firewall",
+    "arabic": "جدار الحماية",
+    "pronunciation": "dîwarî agirîn",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "دیواری ئاگرین ڕێگە لە هاتووچۆی گوماناوی دەگرێت.",
+      "english": "The firewall blocks suspicious traffic.",
+      "arabic": "يمنع جدار الحماية الحركة المشبوهة."
+    },
+    "tags": [
+      "security",
+      "internet",
+      "needs-native-review"
+    ]
+  },
+  {
+    "id": "vocab-2611",
+    "kurdish": "شیفرەکردن",
+    "english": "encryption",
+    "arabic": "التشفير",
+    "pronunciation": "şîfrekirdin",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "شیفرەکردن پەیامەکانت لە خەڵکی تر دەپارێزێت.",
+      "english": "Encryption protects your messages from other people.",
+      "arabic": "يحمي التشفير رسائلك من الآخرين."
+    },
+    "tags": [
+      "security"
+    ]
+  },
+  {
+    "id": "vocab-2612",
+    "kurdish": "وشەی نهێنیی بەهێز",
+    "english": "strong password",
+    "arabic": "كلمة مرور قوية",
+    "pronunciation": "wişey nihênîy behêz",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "beginner",
+    "example": {
+      "kurdish": "وشەی نهێنیی بەهێز پیت و ژمارە و هێمای تێدایە.",
+      "english": "A strong password contains letters, numbers and symbols.",
+      "arabic": "تحتوي كلمة المرور القوية على حروف وأرقام ورموز."
+    },
+    "tags": [
+      "security",
+      "internet"
+    ]
+  },
+  {
+    "id": "vocab-2613",
+    "kurdish": "پشتڕاستکردنەوەی دوو هەنگاوی",
+    "english": "two-step verification",
+    "arabic": "التحقّق بخطوتين",
+    "pronunciation": "piştrastkirdinewey dû hengawî",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "پشتڕاستکردنەوەی دوو هەنگاوی بۆ هەژمارەکەت چالاک بکە.",
+      "english": "Turn on two-step verification for your account.",
+      "arabic": "فعّل التحقّق بخطوتين لحسابك."
+    },
+    "tags": [
+      "security",
+      "internet"
+    ]
+  },
+  {
+    "id": "vocab-2614",
+    "kurdish": "کۆپیی یەدەگ",
+    "english": "backup (copy)",
+    "arabic": "نسخة احتياطية",
+    "pronunciation": "kopîy yedek",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "هەموو هەفتەیەک کۆپیی یەدەگ لە فایلەکانم دەگرم.",
+      "english": "Every week I make a backup of my files.",
+      "arabic": "آخذ كل أسبوع نسخة احتياطية من ملفاتي."
+    },
+    "tags": [
+      "security",
+      "computer",
+      "needs-native-review"
+    ]
+  },
+  {
+    "id": "vocab-2615",
+    "kurdish": "دزینی ناسنامە",
+    "english": "identity theft",
+    "arabic": "سرقة الهوية",
+    "pronunciation": "dizînî nasname",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "دزینی ناسنامە لە ئینتەرنێتدا زیادی کردووە.",
+      "english": "Identity theft on the internet has increased.",
+      "arabic": "ازدادت سرقة الهوية على الإنترنت."
+    },
+    "tags": [
+      "security",
+      "internet"
+    ]
+  },
+  {
+    "id": "vocab-2616",
+    "kurdish": "زانیاریی کەسی",
+    "english": "personal information",
+    "arabic": "المعلومات الشخصية",
+    "pronunciation": "zanyarîy kesî",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "زانیاریی کەسیی خۆت لەگەڵ کەسانی نەناسراو هاوبەش مەکە.",
+      "english": "Don't share your personal information with strangers.",
+      "arabic": "لا تشارك معلوماتك الشخصية مع الغرباء."
+    },
+    "tags": [
+      "security",
+      "internet"
+    ]
+  },
+  {
+    "id": "vocab-2617",
+    "kurdish": "گوماناوی",
+    "english": "suspicious",
+    "arabic": "مشبوه",
+    "pronunciation": "gumanawî",
+    "category": "adjective",
+    "topic": "programming-cybersecurity",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "ئیمەیلێکی گوماناویم بۆ هات.",
+      "english": "I received a suspicious email.",
+      "arabic": "وصلتني رسالة إلكترونية مشبوهة."
+    },
+    "tags": [
+      "security",
+      "adjective"
+    ]
+  },
+  {
+    "id": "vocab-2618",
+    "kurdish": "نوێکردنەوەی ئاسایشی",
+    "english": "security update",
+    "arabic": "تحديث أمني",
+    "pronunciation": "nwêkirdinewey asayşî",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "هەرگیز نوێکردنەوە ئاسایشییەکان دوا مەخە.",
+      "english": "Never put off security updates.",
+      "arabic": "لا تؤجّل التحديثات الأمنية أبداً."
+    },
+    "tags": [
+      "security",
+      "software"
+    ]
+  },
+  {
+    "id": "vocab-2619",
+    "kurdish": "کەلێنی ئاسایشی",
+    "english": "security vulnerability",
+    "arabic": "ثغرة أمنية",
+    "pronunciation": "kelênî asayşî",
+    "category": "noun",
+    "topic": "programming-cybersecurity",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "پسپۆڕەکان کەلێنێکی ئاسایشییان لە سیستەمەکەدا دۆزییەوە.",
+      "english": "The experts found a security hole in the system.",
+      "arabic": "اكتشف الخبراء ثغرة أمنية في النظام."
+    },
+    "tags": [
+      "security",
+      "needs-native-review"
+    ]
+  },
+  {
+    "id": "vocab-2620",
+    "kurdish": "چاوپێکەوتنی کار",
+    "english": "job interview",
+    "arabic": "مقابلة عمل",
+    "pronunciation": "çawpêkewtinî kar",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "سبەینێ چاوپێکەوتنی کارم لە بانکێک هەیە.",
+      "english": "Tomorrow I have a job interview at a bank.",
+      "arabic": "لديّ غداً مقابلة عمل في بنك."
+    },
+    "tags": [
+      "work",
+      "business"
+    ]
+  },
+  {
+    "id": "vocab-2621",
+    "kurdish": "هەلی کار",
+    "english": "job opening / job opportunity",
+    "arabic": "فرصة عمل",
+    "pronunciation": "helî kar",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "ئەم کۆمپانیایە سێ هەلی کاری نوێی ڕاگەیاند.",
+      "english": "This company announced three new job openings.",
+      "arabic": "أعلنت هذه الشركة عن ثلاث فرص عمل جديدة."
+    },
+    "tags": [
+      "work"
+    ]
+  },
+  {
+    "id": "vocab-2622",
+    "kurdish": "کاتی دەوام",
+    "english": "working hours",
+    "arabic": "ساعات الدوام",
+    "pronunciation": "katî dewam",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "beginner",
+    "example": {
+      "kurdish": "کاتی دەوام لە هەشتی بەیانییەوە دەست پێدەکات.",
+      "english": "Working hours begin at eight in the morning.",
+      "arabic": "يبدأ الدوام في الساعة الثامنة صباحاً."
+    },
+    "tags": [
+      "work",
+      "time"
+    ]
+  },
+  {
+    "id": "vocab-2623",
+    "kurdish": "کارگێڕی",
+    "english": "administration",
+    "arabic": "الإدارة",
+    "pronunciation": "kargêrî",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "فۆرمەکە بدە بە بەشی کارگێڕی.",
+      "english": "Give the form to the administration department.",
+      "arabic": "سلّم الاستمارة إلى القسم الإداري."
+    },
+    "tags": [
+      "work",
+      "business"
+    ]
+  },
+  {
+    "id": "vocab-2624",
+    "kurdish": "ڕاپۆرت",
+    "english": "report",
+    "arabic": "تقرير",
+    "pronunciation": "raport",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "دەبێت تا ڕۆژی پێنجشەممە ڕاپۆرتەکە تەواو بکەم.",
+      "english": "I have to finish the report by Thursday.",
+      "arabic": "يجب أن أنهي التقرير قبل يوم الخميس."
+    },
+    "tags": [
+      "work",
+      "writing"
+    ]
+  },
+  {
+    "id": "vocab-2625",
+    "kurdish": "دوا وادە",
+    "english": "deadline",
+    "arabic": "الموعد النهائي",
+    "pronunciation": "dwa wade",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "دوا وادەی ناردنی داواکارییەکان دووشەممەیە.",
+      "english": "The deadline for sending applications is Monday.",
+      "arabic": "الموعد النهائي لإرسال الطلبات هو يوم الاثنين."
+    },
+    "tags": [
+      "work",
+      "time"
+    ]
+  },
+  {
+    "id": "vocab-2626",
+    "kurdish": "ستراتیژی",
+    "english": "strategy",
+    "arabic": "استراتيجية",
+    "pronunciation": "stratîjî",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "کۆمپانیاکە ستراتیژییەکی نوێی بۆ ساڵی داهاتوو دانا.",
+      "english": "The company set a new strategy for next year.",
+      "arabic": "وضعت الشركة استراتيجية جديدة للعام القادم."
+    },
+    "tags": [
+      "business"
+    ]
+  },
+  {
+    "id": "vocab-2627",
+    "kurdish": "بازاڕگەری",
+    "english": "marketing",
+    "arabic": "التسويق",
+    "pronunciation": "bazargerî",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "لە بەشی بازاڕگەریی کۆمپانیایەکدا کار دەکەم.",
+      "english": "I work in a company's marketing department.",
+      "arabic": "أعمل في قسم التسويق في إحدى الشركات."
+    },
+    "tags": [
+      "business",
+      "needs-native-review"
+    ]
+  },
+  {
+    "id": "vocab-2628",
+    "kurdish": "وەبەرهێنان",
+    "english": "investment",
+    "arabic": "استثمار",
+    "pronunciation": "weberhênan",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "وەبەرهێنان لە پەروەردەدا باشترین وەبەرهێنانە.",
+      "english": "Investment in education is the best investment.",
+      "arabic": "الاستثمار في التعليم هو أفضل استثمار."
+    },
+    "tags": [
+      "business",
+      "money"
+    ]
+  },
+  {
+    "id": "vocab-2629",
+    "kurdish": "وەبەرهێنەر",
+    "english": "investor",
+    "arabic": "مستثمر",
+    "pronunciation": "weberhêner",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "وەبەرهێنەرێکی بیانی پارەی لە پرۆژەکەدا دانا.",
+      "english": "A foreign investor put money into the project.",
+      "arabic": "وضع مستثمر أجنبي أموالاً في المشروع."
+    },
+    "tags": [
+      "business",
+      "money"
+    ]
+  },
+  {
+    "id": "vocab-2630",
+    "kurdish": "خاوەنکار",
+    "english": "employer",
+    "arabic": "صاحب العمل",
+    "pronunciation": "xawenkar",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "خاوەنکارەکە مووچەی کارمەندەکانی زیاد کرد.",
+      "english": "The employer raised the employees' salaries.",
+      "arabic": "رفع صاحب العمل رواتب الموظفين."
+    },
+    "tags": [
+      "work",
+      "people"
+    ]
+  },
+  {
+    "id": "vocab-2631",
+    "kurdish": "مۆڵەتی ساڵانە",
+    "english": "annual leave",
+    "arabic": "إجازة سنوية",
+    "pronunciation": "moletî salane",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "مۆڵەتی ساڵانەم بیست ڕۆژە.",
+      "english": "My annual leave is twenty days.",
+      "arabic": "إجازتي السنوية عشرون يوماً."
+    },
+    "tags": [
+      "work",
+      "time"
+    ]
+  },
+  {
+    "id": "vocab-2632",
+    "kurdish": "کاری نیوە دەوام",
+    "english": "part-time work",
+    "arabic": "عمل بدوام جزئي",
+    "pronunciation": "karî nîwe dewam",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "لە کاتی خوێندندا کاری نیوە دەوام دەکەم.",
+      "english": "I work part-time while I study.",
+      "arabic": "أعمل بدوام جزئي أثناء دراستي."
+    },
+    "tags": [
+      "work"
+    ]
+  },
+  {
+    "id": "vocab-2633",
+    "kurdish": "دەوامی تەواو",
+    "english": "full-time (work)",
+    "arabic": "دوام كامل",
+    "pronunciation": "dewamî tewaw",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "ئێستا بە دەوامی تەواو لە بانکێک کار دەکات.",
+      "english": "She now works full-time at a bank.",
+      "arabic": "تعمل الآن بدوام كامل في أحد البنوك."
+    },
+    "tags": [
+      "work"
+    ]
+  },
+  {
+    "id": "vocab-2634",
+    "kurdish": "پلەبەرزبوونەوە",
+    "english": "promotion (at work)",
+    "arabic": "ترقية (في العمل)",
+    "pronunciation": "plebirzbûnewe",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "دوای سێ ساڵ کارکردن پلەبەرزبوونەوەی وەرگرت.",
+      "english": "After three years of work he got a promotion.",
+      "arabic": "حصل على ترقية بعد ثلاث سنوات من العمل."
+    },
+    "tags": [
+      "work",
+      "needs-native-review"
+    ]
+  },
+  {
+    "id": "vocab-2635",
+    "kurdish": "ئیمەیلی فەرمی",
+    "english": "formal email",
+    "arabic": "بريد إلكتروني رسمي",
+    "pronunciation": "îmeylî fermî",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "ئیمەیلی فەرمی بە وشەی «بەڕێز» دەست پێدەکات.",
+      "english": "A formal email begins with the word \"Respected\" (Dear).",
+      "arabic": "يبدأ البريد الإلكتروني الرسمي بكلمة «حضرة»."
+    },
+    "tags": [
+      "work",
+      "writing"
+    ]
+  },
+  {
+    "id": "vocab-2636",
+    "kurdish": "لەگەڵ ڕێزدا",
+    "english": "with respect (closing a letter)",
+    "arabic": "مع الاحترام (في ختام الرسائل)",
+    "pronunciation": "legel rêzda",
+    "category": "interjection",
+    "topic": "business-work",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "لە کۆتایی نامەکەدا نووسیم: لەگەڵ ڕێزدا.",
+      "english": "At the end of the letter I wrote: With respect.",
+      "arabic": "كتبتُ في ختام الرسالة: مع الاحترام."
+    },
+    "tags": [
+      "work",
+      "writing"
+    ]
+  },
+  {
+    "id": "vocab-2637",
+    "kurdish": "هاوپێچ",
+    "english": "attachment (to an email)",
+    "arabic": "مرفق (بالبريد الإلكتروني)",
+    "pronunciation": "hawpêç",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "سیڤییەکەم وەک هاوپێچ لەگەڵ ئیمەیلەکە ناردووە.",
+      "english": "I have sent my CV as an attachment with the email.",
+      "arabic": "أرسلت سيرتي الذاتية مرفقةً بالبريد الإلكتروني."
+    },
+    "tags": [
+      "work",
+      "internet"
+    ]
+  },
+  {
+    "id": "vocab-2638",
+    "kurdish": "خزمەتگوزاریی کڕیاران",
+    "english": "customer service",
+    "arabic": "خدمة العملاء",
+    "pronunciation": "xizmetguzarîy kiryaran",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "ژمارەی خزمەتگوزاریی کڕیاران لە پشتی کارتەکەدا نووسراوە.",
+      "english": "The customer service number is written on the back of the card.",
+      "arabic": "رقم خدمة العملاء مكتوب على ظهر البطاقة."
+    },
+    "tags": [
+      "business"
+    ]
+  },
+  {
+    "id": "vocab-2639",
+    "kurdish": "فرۆش",
+    "english": "sales",
+    "arabic": "المبيعات",
+    "pronunciation": "firoş",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "فرۆشی ئەم مانگە لە مانگی ڕابردوو زیاترە.",
+      "english": "This month's sales are higher than last month's.",
+      "arabic": "مبيعات هذا الشهر أكثر من الشهر الماضي."
+    },
+    "tags": [
+      "business",
+      "money"
+    ]
+  },
+  {
+    "id": "vocab-2640",
+    "kurdish": "کۆبوونەوەی ئۆنلاین",
+    "english": "online meeting",
+    "arabic": "اجتماع عبر الإنترنت",
+    "pronunciation": "kobûnewey onlayn",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "beginner",
+    "example": {
+      "kurdish": "کۆبوونەوە ئۆنلاینەکەمان کاتژمێر دە دەست پێدەکات.",
+      "english": "Our online meeting starts at ten.",
+      "arabic": "يبدأ اجتماعنا عبر الإنترنت في الساعة العاشرة."
+    },
+    "tags": [
+      "work",
+      "internet"
+    ]
+  },
+  {
+    "id": "vocab-2641",
+    "kurdish": "ڕاوێژکار",
+    "english": "consultant / adviser",
+    "arabic": "مستشار",
+    "pronunciation": "rawêjkar",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "ڕاوێژکارێکی یاسایی بۆ کۆمپانیاکە دامەزرا.",
+      "english": "A legal adviser was hired for the company.",
+      "arabic": "عُيّن مستشار قانوني للشركة."
+    },
+    "tags": [
+      "work",
+      "people"
+    ]
+  },
+  {
+    "id": "vocab-2642",
+    "kurdish": "کارکردن لە ماڵەوە",
+    "english": "working from home",
+    "arabic": "العمل من المنزل",
+    "pronunciation": "karkirdin le malewe",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "کارکردن لە ماڵەوە کاتی هاتووچۆ کەم دەکاتەوە.",
+      "english": "Working from home cuts commuting time.",
+      "arabic": "يقلّل العمل من المنزل وقت التنقّل."
+    },
+    "tags": [
+      "work"
+    ]
+  },
+  {
+    "id": "vocab-2643",
+    "kurdish": "نووسراوی فەرمی",
+    "english": "official letter",
+    "arabic": "كتاب رسمي",
+    "pronunciation": "nûsrawî fermî",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "نووسراوێکی فەرمی لە وەزارەتەوە بۆمان هات.",
+      "english": "An official letter came to us from the ministry.",
+      "arabic": "وصلنا كتاب رسمي من الوزارة."
+    },
+    "tags": [
+      "work",
+      "government"
+    ]
+  },
+  {
+    "id": "vocab-2644",
+    "kurdish": "بەڵێندەر",
+    "english": "contractor",
+    "arabic": "مقاول",
+    "pronunciation": "belênder",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "بەڵێندەرەکە بەڵێنی دا تا هاوین بیناکە تەواو بکات.",
+      "english": "The contractor promised to finish the building by summer.",
+      "arabic": "وعد المقاول بإنهاء المبنى قبل الصيف."
+    },
+    "tags": [
+      "work",
+      "business"
+    ]
+  },
+  {
+    "id": "vocab-2645",
+    "kurdish": "هەناردە",
+    "english": "export",
+    "arabic": "تصدير / صادرات",
+    "pronunciation": "henarde",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "هەناردەی نەوت داهاتی سەرەکیی وڵاتەکەیە.",
+      "english": "Oil exports are the country's main income.",
+      "arabic": "صادرات النفط هي الدخل الرئيسي للبلد."
+    },
+    "tags": [
+      "business",
+      "money"
+    ]
+  },
+  {
+    "id": "vocab-2646",
+    "kurdish": "هاوردە",
+    "english": "import",
+    "arabic": "استيراد / واردات",
+    "pronunciation": "hawirde",
+    "category": "noun",
+    "topic": "business-work",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "زۆربەی ئامێرە ئەلیکترۆنییەکانی بازاڕ هاوردەن.",
+      "english": "Most electronic devices on the market are imported.",
+      "arabic": "معظم الأجهزة الإلكترونية في السوق مستوردة."
+    },
+    "tags": [
+      "business",
+      "money"
+    ]
+  },
+  {
+    "id": "vocab-2647",
+    "kurdish": "توێژەر",
+    "english": "researcher",
+    "arabic": "باحث",
+    "pronunciation": "twêjer",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "توێژەرەکان ئەنجامی نوێیان بڵاو کردەوە.",
+      "english": "The researchers published new results.",
+      "arabic": "نشر الباحثون نتائج جديدة."
+    },
+    "tags": [
+      "school",
+      "academic"
+    ]
+  },
+  {
+    "id": "vocab-2648",
+    "kurdish": "گریمانە",
+    "english": "hypothesis",
+    "arabic": "فرضية",
+    "pronunciation": "grîmane",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "ئەنجامەکان گریمانەکەیان پشتڕاست کردەوە.",
+      "english": "The results confirmed the hypothesis.",
+      "arabic": "أكّدت النتائج الفرضية."
+    },
+    "tags": [
+      "academic",
+      "science"
+    ]
+  },
+  {
+    "id": "vocab-2649",
+    "kurdish": "ڕێبازی توێژینەوە",
+    "english": "research method",
+    "arabic": "منهج البحث",
+    "pronunciation": "rêbazî twêjînewe",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "لە بەشی دووەمدا ڕێبازی توێژینەوەکە ڕوون دەکەینەوە.",
+      "english": "In the second chapter we explain the research method.",
+      "arabic": "نوضّح منهج البحث في الفصل الثاني."
+    },
+    "tags": [
+      "academic"
+    ]
+  },
+  {
+    "id": "vocab-2650",
+    "kurdish": "پوختە",
+    "english": "abstract / summary",
+    "arabic": "ملخّص",
+    "pronunciation": "puxte",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "پوختەی توێژینەوەکە لە دووسەد وشە زیاتر نییە.",
+      "english": "The study's abstract is no longer than two hundred words.",
+      "arabic": "لا يزيد ملخّص الدراسة على مئتي كلمة."
+    },
+    "tags": [
+      "academic",
+      "writing"
+    ]
+  },
+  {
+    "id": "vocab-2651",
+    "kurdish": "دەرئەنجام",
+    "english": "conclusion",
+    "arabic": "الخاتمة / الاستنتاج",
+    "pronunciation": "derencam",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "لە دەرئەنجامدا توێژەر چەند پێشنیارێک دەخاتە ڕوو.",
+      "english": "In the conclusion the researcher puts forward several recommendations.",
+      "arabic": "يطرح الباحث في الخاتمة عدّة توصيات."
+    },
+    "tags": [
+      "academic",
+      "writing"
+    ]
+  },
+  {
+    "id": "vocab-2652",
+    "kurdish": "شیکردنەوە",
+    "english": "analysis",
+    "arabic": "تحليل",
+    "pronunciation": "şîkirdinewe",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "شیکردنەوەی داتاکان دوو مانگی خایاند.",
+      "english": "Analysing the data took two months.",
+      "arabic": "استغرق تحليل البيانات شهرين."
+    },
+    "tags": [
+      "academic"
+    ]
+  },
+  {
+    "id": "vocab-2653",
+    "kurdish": "پرسیارنامە",
+    "english": "questionnaire",
+    "arabic": "استبيان",
+    "pronunciation": "pirsyarname",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "پرسیارنامەکەمان بۆ دووسەد قوتابی نارد.",
+      "english": "We sent the questionnaire to two hundred students.",
+      "arabic": "أرسلنا الاستبيان إلى مئتي طالب."
+    },
+    "tags": [
+      "academic"
+    ]
+  },
+  {
+    "id": "vocab-2654",
+    "kurdish": "تیۆر",
+    "english": "theory",
+    "arabic": "نظرية",
+    "pronunciation": "tîyor",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "ئەم تیۆرە لە سەدەی نۆزدەهەمدا دانرا.",
+      "english": "This theory was put forward in the nineteenth century.",
+      "arabic": "وُضعت هذه النظرية في القرن التاسع عشر."
+    },
+    "tags": [
+      "academic",
+      "science"
+    ]
+  },
+  {
+    "id": "vocab-2655",
+    "kurdish": "چەمک",
+    "english": "concept",
+    "arabic": "مفهوم",
+    "pronunciation": "çemk",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "پێش هەموو شتێک دەبێت ئەم چەمکە پێناسە بکەین.",
+      "english": "Before anything else we must define this concept.",
+      "arabic": "يجب أن نعرّف هذا المفهوم قبل كل شيء."
+    },
+    "tags": [
+      "academic"
+    ]
+  },
+  {
+    "id": "vocab-2656",
+    "kurdish": "پێناسە",
+    "english": "definition",
+    "arabic": "تعريف",
+    "pronunciation": "pênase",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "پێناسەی ئەم چەمکە لە سەرچاوە جیاوازەکاندا یەک نییە.",
+      "english": "The definition of this concept is not the same across sources.",
+      "arabic": "تعريف هذا المفهوم ليس واحداً في المصادر المختلفة."
+    },
+    "tags": [
+      "academic"
+    ]
+  },
+  {
+    "id": "vocab-2657",
+    "kurdish": "زاراوە",
+    "english": "(technical) term",
+    "arabic": "مصطلح",
+    "pronunciation": "zarawe",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "ئەم زاراوە زانستییە لە زمانی یۆنانییەوە هاتووە.",
+      "english": "This scientific term comes from Greek.",
+      "arabic": "جاء هذا المصطلح العلمي من اليونانية."
+    },
+    "tags": [
+      "academic",
+      "language",
+      "needs-native-review"
+    ]
+  },
+  {
+    "id": "vocab-2658",
+    "kurdish": "ناوەڕۆک",
+    "english": "content(s)",
+    "arabic": "محتوى",
+    "pronunciation": "nawerok",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "ناوەڕۆکی ئەم کتێبە بۆ قوتابیانی سەرەتایی گونجاوە.",
+      "english": "This book's content is suitable for primary pupils.",
+      "arabic": "محتوى هذا الكتاب مناسب لتلاميذ المرحلة الابتدائية."
+    },
+    "tags": [
+      "academic",
+      "school"
+    ]
+  },
+  {
+    "id": "vocab-2659",
+    "kurdish": "وتاری زانستی",
+    "english": "academic paper",
+    "arabic": "مقالة علمية",
+    "pronunciation": "wtarî zanistî",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "یەکەم وتاری زانستیم لە گۆڤارێکی نێودەوڵەتیدا بڵاو کرایەوە.",
+      "english": "My first academic paper was published in an international journal.",
+      "arabic": "نُشرت أول مقالة علمية لي في مجلة دولية."
+    },
+    "tags": [
+      "academic",
+      "writing"
+    ]
+  },
+  {
+    "id": "vocab-2660",
+    "kurdish": "بەکالۆریۆس",
+    "english": "bachelor's degree",
+    "arabic": "البكالوريوس",
+    "pronunciation": "bekalorîyos",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "بەکالۆریۆسم لە زانکۆی سەلاحەددین وەرگرت.",
+      "english": "I got my bachelor's degree from Salahaddin University.",
+      "arabic": "حصلت على البكالوريوس من جامعة صلاح الدين."
+    },
+    "tags": [
+      "academic",
+      "school"
+    ]
+  },
+  {
+    "id": "vocab-2661",
+    "kurdish": "ماستەر",
+    "english": "master's degree",
+    "arabic": "الماجستير",
+    "pronunciation": "master",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "دوای بەکالۆریۆس دەمەوێت ماستەر بخوێنم.",
+      "english": "After my bachelor's I want to study for a master's.",
+      "arabic": "أريد أن أدرس الماجستير بعد البكالوريوس."
+    },
+    "tags": [
+      "academic",
+      "school"
+    ]
+  },
+  {
+    "id": "vocab-2662",
+    "kurdish": "دکتۆرا",
+    "english": "doctorate (PhD)",
+    "arabic": "الدكتوراه",
+    "pronunciation": "diktora",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "خوشکم ئێستا نامەی دکتۆراکەی دەنووسێت.",
+      "english": "My sister is now writing her doctoral thesis.",
+      "arabic": "تكتب أختي الآن أطروحة الدكتوراه."
+    },
+    "tags": [
+      "academic",
+      "school"
+    ]
+  },
+  {
+    "id": "vocab-2663",
+    "kurdish": "سیمینار",
+    "english": "seminar",
+    "arabic": "حلقة دراسية (سمينار)",
+    "pronunciation": "sîmînar",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "هەموو پێنجشەممەیەک سیمینارێکمان هەیە.",
+      "english": "We have a seminar every Thursday.",
+      "arabic": "لدينا سمينار كل يوم خميس."
+    },
+    "tags": [
+      "academic",
+      "school"
+    ]
+  },
+  {
+    "id": "vocab-2664",
+    "kurdish": "کۆنفرانس",
+    "english": "conference",
+    "arabic": "مؤتمر",
+    "pronunciation": "konfirans",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "توێژینەوەکەم لە کۆنفرانسێکی زانستیدا پێشکەش کرد.",
+      "english": "I presented my research at a scientific conference.",
+      "arabic": "قدّمت بحثي في مؤتمر علمي."
+    },
+    "tags": [
+      "academic"
+    ]
+  },
+  {
+    "id": "vocab-2665",
+    "kurdish": "وانەبێژ",
+    "english": "lecturer",
+    "arabic": "محاضر",
+    "pronunciation": "wanebêj",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "وانەبێژەکە بە نموونەی ڕوون بابەتەکەی ڕوون کردەوە.",
+      "english": "The lecturer explained the topic with clear examples.",
+      "arabic": "شرح المحاضر الموضوع بأمثلة واضحة."
+    },
+    "tags": [
+      "academic",
+      "people"
+    ]
+  },
+  {
+    "id": "vocab-2666",
+    "kurdish": "دزینی ئەدەبی",
+    "english": "plagiarism",
+    "arabic": "السرقة الأدبية",
+    "pronunciation": "dizînî edebî",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "کۆپیکردنی نووسینی کەسانی تر بەبێ ئاماژەدان دزینی ئەدەبییە.",
+      "english": "Copying other people's writing without citing it is plagiarism.",
+      "arabic": "نسخ كتابات الآخرين دون الإشارة إليها سرقة أدبية."
+    },
+    "tags": [
+      "academic",
+      "writing",
+      "needs-native-review"
+    ]
+  },
+  {
+    "id": "vocab-2667",
+    "kurdish": "ئاماژە پێدان",
+    "english": "to cite / to refer to",
+    "arabic": "يشير إلى / يستشهد بـ",
+    "pronunciation": "amaje pêdan",
+    "category": "verb",
+    "topic": "academic",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "لە وتارەکەتدا ئاماژە بە هەموو سەرچاوەکانت بدە.",
+      "english": "In your paper, cite all your sources.",
+      "arabic": "أشر في مقالتك إلى جميع مصادرك."
+    },
+    "tags": [
+      "academic",
+      "verb"
+    ]
+  },
+  {
+    "id": "vocab-2668",
+    "kurdish": "پشتڕاستکردنەوە",
+    "english": "to confirm / to verify",
+    "arabic": "يؤكّد / يتحقّق",
+    "pronunciation": "piştrastkirdinewe",
+    "category": "verb",
+    "topic": "academic",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "ئەزموونی دووەم ئەنجامەکانی یەکەمی پشتڕاست کردەوە.",
+      "english": "The second experiment confirmed the results of the first.",
+      "arabic": "أكّدت التجربة الثانية نتائج الأولى."
+    },
+    "tags": [
+      "academic",
+      "verb"
+    ]
+  },
+  {
+    "id": "vocab-2669",
+    "kurdish": "ئەزموونی زانستی",
+    "english": "scientific experiment",
+    "arabic": "تجربة علمية",
+    "pronunciation": "ezmûnî zanistî",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "لە تاقیگەکەدا ئەزموونێکی زانستیمان کرد.",
+      "english": "We did a scientific experiment in the laboratory.",
+      "arabic": "أجرينا تجربة علمية في المختبر."
+    },
+    "tags": [
+      "academic",
+      "science"
+    ]
+  },
+  {
+    "id": "vocab-2670",
+    "kurdish": "بابەتیانە",
+    "english": "objectively",
+    "arabic": "بموضوعية",
+    "pronunciation": "babetiyane",
+    "category": "adverb",
+    "topic": "academic",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "توێژەر دەبێت بابەتیانە سەیری ئەنجامەکان بکات.",
+      "english": "A researcher must look at the results objectively.",
+      "arabic": "يجب أن ينظر الباحث إلى النتائج بموضوعية."
+    },
+    "tags": [
+      "academic"
+    ]
+  },
+  {
+    "id": "vocab-2671",
+    "kurdish": "پراکتیکی",
+    "english": "practical",
+    "arabic": "عمليّ",
+    "pronunciation": "praktîkî",
+    "category": "adjective",
+    "topic": "academic",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "وانە پراکتیکییەکان لە تاقیگە دەبن.",
+      "english": "The practical lessons take place in the lab.",
+      "arabic": "تُعقد الدروس العملية في المختبر."
+    },
+    "tags": [
+      "academic",
+      "adjective"
+    ]
+  },
+  {
+    "id": "vocab-2672",
+    "kurdish": "ئەکادیمی",
+    "english": "academic",
+    "arabic": "أكاديمي",
+    "pronunciation": "akadîmî",
+    "category": "adjective",
+    "topic": "academic",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "نووسینی ئەکادیمی زمانێکی وردی پێویستە.",
+      "english": "Academic writing requires precise language.",
+      "arabic": "تتطلّب الكتابة الأكاديمية لغة دقيقة."
+    },
+    "tags": [
+      "academic",
+      "adjective"
+    ]
+  },
+  {
+    "id": "vocab-2673",
+    "kurdish": "لیستەی سەرچاوەکان",
+    "english": "reference list / bibliography",
+    "arabic": "قائمة المراجع",
+    "pronunciation": "lîsteyî serçawekan",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "لیستەی سەرچاوەکان لە کۆتایی توێژینەوەکەدا دێت.",
+      "english": "The reference list comes at the end of the study.",
+      "arabic": "تأتي قائمة المراجع في نهاية الدراسة."
+    },
+    "tags": [
+      "academic",
+      "writing"
+    ]
+  },
+  {
+    "id": "vocab-2674",
+    "kurdish": "ڕوانگە",
+    "english": "perspective / point of view",
+    "arabic": "منظور / وجهة نظر",
+    "pronunciation": "rwange",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "لە ڕوانگەی مێژووییەوە ئەم ڕووداوە زۆر گرنگە.",
+      "english": "From a historical perspective this event is very important.",
+      "arabic": "من منظور تاريخي هذا الحدث مهمّ جداً."
+    },
+    "tags": [
+      "academic"
+    ]
+  },
+  {
+    "id": "vocab-2675",
+    "kurdish": "خوێندنی باڵا",
+    "english": "postgraduate study",
+    "arabic": "الدراسات العليا",
+    "pronunciation": "xwêndinî bala",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "دوای دەرچوون دەمەوێت خوێندنی باڵا تەواو بکەم.",
+      "english": "After graduating I want to complete postgraduate study.",
+      "arabic": "بعد التخرّج أريد أن أكمل الدراسات العليا."
+    },
+    "tags": [
+      "academic",
+      "school"
+    ]
+  },
+  {
+    "id": "vocab-2676",
+    "kurdish": "تاقیکردنەوەی کۆتایی",
+    "english": "final exam",
+    "arabic": "الامتحان النهائي",
+    "pronunciation": "taqîkirdinewey kotayî",
+    "category": "noun",
+    "topic": "academic",
+    "difficulty": "beginner",
+    "example": {
+      "kurdish": "تاقیکردنەوەی کۆتایی لە کۆتایی مانگی شەشدایە.",
+      "english": "The final exam is at the end of June.",
+      "arabic": "الامتحان النهائي في نهاية شهر حزيران."
+    },
+    "tags": [
+      "school",
+      "academic"
+    ]
+  },
+  {
+    "id": "vocab-2677",
+    "kurdish": "چاوت ڕوون بێت",
+    "english": "congratulations (on good news; lit. may your eyes be bright)",
+    "arabic": "قرّت عينك (تهنئة بخبر سعيد)",
+    "pronunciation": "çawit rûn bêt",
+    "category": "interjection",
+    "topic": "expressions-idioms",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "بیستم کوڕت بووە، چاوت ڕوون بێت!",
+      "english": "I heard you've had a son – congratulations!",
+      "arabic": "سمعت أنك رُزقت بولد، قرّت عينك!"
+    },
+    "tags": [
+      "expressions",
+      "greetings"
+    ]
+  },
+  {
+    "id": "vocab-2678",
+    "kurdish": "سەرت سەلامەت بێت",
+    "english": "my condolences (lit. may your head be safe)",
+    "arabic": "البقية في حياتك",
+    "pronunciation": "sert selamet bêt",
+    "category": "interjection",
+    "topic": "expressions-idioms",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "سەرت سەلامەت بێت، خوا ڕەحمی پێ بکات.",
+      "english": "My condolences; may God have mercy on him.",
+      "arabic": "البقية في حياتك، رحمه الله."
+    },
+    "tags": [
+      "expressions",
+      "greetings"
+    ]
+  },
+  {
+    "id": "vocab-2679",
+    "kurdish": "بەسەرچاو",
+    "english": "gladly (lit. on my eyes)",
+    "arabic": "على عيني / بكل سرور",
+    "pronunciation": "beserçaw",
+    "category": "interjection",
+    "topic": "expressions-idioms",
+    "difficulty": "beginner",
+    "example": {
+      "kurdish": "دەتوانیت یارمەتیم بدەیت؟ بەسەرچاو!",
+      "english": "Can you help me? Gladly!",
+      "arabic": "هل يمكنك مساعدتي؟ على عيني!"
+    },
+    "tags": [
+      "expressions",
+      "greetings"
+    ]
+  },
+  {
+    "id": "vocab-2680",
+    "kurdish": "ماڵت ئاوا",
+    "english": "thank you (lit. may your home flourish)",
+    "arabic": "عمّر الله بيتك (شكراً)",
+    "pronunciation": "malit awa",
+    "category": "interjection",
+    "topic": "expressions-idioms",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "ماڵت ئاوا بۆ ئەم نانە خۆشە.",
+      "english": "Thank you for this lovely meal.",
+      "arabic": "عمّر الله بيتك على هذا الطعام الطيّب."
+    },
+    "tags": [
+      "expressions",
+      "greetings"
+    ]
+  },
+  {
+    "id": "vocab-2681",
+    "kurdish": "تەمەنت درێژ بێت",
+    "english": "bless you, thank you (lit. may you live long)",
+    "arabic": "طال عمرك",
+    "pronunciation": "temenit dirêj bêt",
+    "category": "interjection",
+    "topic": "expressions-idioms",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "تەمەنت درێژ بێت، زۆر یارمەتیت دام.",
+      "english": "Bless you, you helped me a lot.",
+      "arabic": "طال عمرك، ساعدتني كثيراً."
+    },
+    "tags": [
+      "expressions",
+      "greetings"
+    ]
+  },
+  {
+    "id": "vocab-2682",
+    "kurdish": "خوا یارت بێت",
+    "english": "good luck (lit. may God be with you)",
+    "arabic": "الله معك",
+    "pronunciation": "xwa yarit bêt",
+    "category": "interjection",
+    "topic": "expressions-idioms",
+    "difficulty": "beginner",
+    "example": {
+      "kurdish": "سبەینێ تاقیکردنەوەت هەیە؟ خوا یارت بێت!",
+      "english": "You have an exam tomorrow? Good luck!",
+      "arabic": "لديك امتحان غداً؟ الله معك!"
+    },
+    "tags": [
+      "expressions",
+      "greetings"
+    ]
+  },
+  {
+    "id": "vocab-2683",
+    "kurdish": "سەرکەوتوو بیت",
+    "english": "I wish you success",
+    "arabic": "بالتوفيق",
+    "pronunciation": "serkewtû bît",
+    "category": "interjection",
+    "topic": "expressions-idioms",
+    "difficulty": "beginner",
+    "example": {
+      "kurdish": "لە کارە نوێیەکەتدا سەرکەوتوو بیت.",
+      "english": "I wish you success in your new job.",
+      "arabic": "بالتوفيق في عملك الجديد."
+    },
+    "tags": [
+      "expressions",
+      "greetings"
+    ]
+  },
+  {
+    "id": "vocab-2684",
+    "kurdish": "بەخێر بێیتەوە",
+    "english": "welcome back",
+    "arabic": "أهلاً بعودتك",
+    "pronunciation": "bexêr bêytewe",
+    "category": "interjection",
+    "topic": "expressions-idioms",
+    "difficulty": "beginner",
+    "example": {
+      "kurdish": "بەخێر بێیتەوە! سەفەرەکەت چۆن بوو؟",
+      "english": "Welcome back! How was your trip?",
+      "arabic": "أهلاً بعودتك! كيف كانت رحلتك؟"
+    },
+    "tags": [
+      "expressions",
+      "greetings"
+    ]
+  },
+  {
+    "id": "vocab-2685",
+    "kurdish": "شەرم مەکە",
+    "english": "don't be shy",
+    "arabic": "لا تخجل",
+    "pronunciation": "şerm meke",
+    "category": "interjection",
+    "topic": "expressions-idioms",
+    "difficulty": "beginner",
+    "example": {
+      "kurdish": "شەرم مەکە، پرسیارەکەت بکە.",
+      "english": "Don't be shy, ask your question.",
+      "arabic": "لا تخجل، اسأل سؤالك."
+    },
+    "tags": [
+      "expressions"
+    ]
+  },
+  {
+    "id": "vocab-2686",
+    "kurdish": "هیچ نییە",
+    "english": "it's nothing / never mind",
+    "arabic": "لا بأس / لا عليك",
+    "pronunciation": "hîç nîye",
+    "category": "interjection",
+    "topic": "expressions-idioms",
+    "difficulty": "beginner",
+    "example": {
+      "kurdish": "ببوورە دواکەوتم. هیچ نییە، تازە دەستمان پێکردووە.",
+      "english": "Sorry I'm late. It's nothing – we've only just started.",
+      "arabic": "آسف على التأخير. لا بأس، بدأنا للتوّ."
+    },
+    "tags": [
+      "expressions"
+    ]
+  },
+  {
+    "id": "vocab-2687",
+    "kurdish": "ورە بەرمەدە",
+    "english": "don't lose heart",
+    "arabic": "لا تفقد عزيمتك",
+    "pronunciation": "wire bermede",
+    "category": "interjection",
+    "topic": "expressions-idioms",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "یەک جار سەرنەکەوتیت، ورە بەرمەدە.",
+      "english": "You didn't succeed once – don't lose heart.",
+      "arabic": "لم تنجح مرة، فلا تفقد عزيمتك."
+    },
+    "tags": [
+      "expressions",
+      "emotion"
+    ]
+  },
+  {
+    "id": "vocab-2688",
+    "kurdish": "دڵم تەنگە",
+    "english": "I feel down (lit. my heart is tight)",
+    "arabic": "أشعر بالضيق",
+    "pronunciation": "dilim tenge",
+    "category": "interjection",
+    "topic": "expressions-idioms",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "ئەمڕۆ دڵم تەنگە، با پیاسەیەک بکەین.",
+      "english": "I feel down today; let's go for a walk.",
+      "arabic": "أشعر بالضيق اليوم، لنتمشَّ قليلاً."
+    },
+    "tags": [
+      "expressions",
+      "emotion"
+    ]
+  },
+  {
+    "id": "vocab-2689",
+    "kurdish": "سەر لێ شێوان",
+    "english": "to get confused",
+    "arabic": "يختلط عليه الأمر",
+    "pronunciation": "ser lê şêwan",
+    "category": "verb",
+    "topic": "expressions-idioms",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "ئەوەندە ڕێنمایی درا کە سەرم لێ شێوا.",
+      "english": "So many instructions were given that I got confused.",
+      "arabic": "أُعطيت تعليمات كثيرة حتى اختلط عليّ الأمر."
+    },
+    "tags": [
+      "expressions",
+      "verb"
+    ]
+  },
+  {
+    "id": "vocab-2690",
+    "kurdish": "گوێ پێ نەدان",
+    "english": "to ignore / to pay no attention",
+    "arabic": "لا يكترث / يتجاهل",
+    "pronunciation": "gwê pê nedan",
+    "category": "verb",
+    "topic": "expressions-idioms",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "گوێی بە ئامۆژگارییەکانی دکتۆرەکە نەدا.",
+      "english": "He ignored the doctor's advice.",
+      "arabic": "لم يكترث لنصائح الطبيب."
+    },
+    "tags": [
+      "expressions",
+      "verb"
+    ]
+  },
+  {
+    "id": "vocab-2691",
+    "kurdish": "چاوت لێ بێت",
+    "english": "keep an eye on (it)",
+    "arabic": "انتبه له / راقبه",
+    "pronunciation": "çawit lê bêt",
+    "category": "interjection",
+    "topic": "expressions-idioms",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "تا دەگەڕێمەوە چاوت لە منداڵەکان بێت.",
+      "english": "Keep an eye on the children until I come back.",
+      "arabic": "انتبه للأطفال حتى أعود."
+    },
+    "tags": [
+      "expressions"
+    ]
+  },
+  {
+    "id": "vocab-2692",
+    "kurdish": "دەست بەکار بوون",
+    "english": "to start work / to take office",
+    "arabic": "يباشر عمله",
+    "pronunciation": "dest bekar bûn",
+    "category": "verb",
+    "topic": "expressions-idioms",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "وەزیرە نوێیەکە دوێنێ دەست بەکار بوو.",
+      "english": "The new minister took office yesterday.",
+      "arabic": "باشر الوزير الجديد مهامه أمس."
+    },
+    "tags": [
+      "expressions",
+      "work"
+    ]
+  },
+  {
+    "id": "vocab-2693",
+    "kurdish": "لەبەرچاو گرتن",
+    "english": "to take into account",
+    "arabic": "يأخذ بعين الاعتبار",
+    "pronunciation": "leberçaw girtin",
+    "category": "verb",
+    "topic": "expressions-idioms",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "دەبێت باری ئابووریی خەڵک لەبەرچاو بگرین.",
+      "english": "We must take people's economic situation into account.",
+      "arabic": "يجب أن نأخذ الوضع الاقتصادي للناس بعين الاعتبار."
+    },
+    "tags": [
+      "expressions",
+      "academic"
+    ]
+  },
+  {
+    "id": "vocab-2694",
+    "kurdish": "خۆ ماندوو کردن",
+    "english": "to go to a lot of trouble",
+    "arabic": "يُتعب نفسه",
+    "pronunciation": "xo mandû kirdin",
+    "category": "verb",
+    "topic": "expressions-idioms",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "زۆر خۆت ماندوو کرد، دەستت خۆش بێت.",
+      "english": "You went to a lot of trouble – thank you.",
+      "arabic": "أتعبت نفسك كثيراً، تسلم يداك."
+    },
+    "tags": [
+      "expressions",
+      "verb"
+    ]
+  },
+  {
+    "id": "vocab-2695",
+    "kurdish": "بە دڵ بوون",
+    "english": "to be to one's liking",
+    "arabic": "يُعجبه",
+    "pronunciation": "be dil bûn",
+    "category": "verb",
+    "topic": "expressions-idioms",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "فیلمەکە زۆر بە دڵم بوو.",
+      "english": "I really liked the film.",
+      "arabic": "أعجبني الفيلم كثيراً."
+    },
+    "tags": [
+      "expressions",
+      "emotion"
+    ]
+  },
+  {
+    "id": "vocab-2696",
+    "kurdish": "لە دڵەوە",
+    "english": "from the heart / sincerely",
+    "arabic": "من القلب",
+    "pronunciation": "le dilewe",
+    "category": "adverb",
+    "topic": "expressions-idioms",
+    "difficulty": "beginner",
+    "example": {
+      "kurdish": "لە دڵەوە سوپاست دەکەم.",
+      "english": "I thank you from the bottom of my heart.",
+      "arabic": "أشكرك من كل قلبي."
+    },
+    "tags": [
+      "expressions"
+    ]
+  },
+  {
+    "id": "vocab-2697",
+    "kurdish": "سەر لێدان",
+    "english": "to drop in on / to pay a short visit",
+    "arabic": "يمرّ على / يزور زيارة قصيرة",
+    "pronunciation": "ser lêdan",
+    "category": "verb",
+    "topic": "expressions-idioms",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "ئێوارە سەرێک لە نەنەم دەدەم.",
+      "english": "This evening I'll drop in on my grandmother.",
+      "arabic": "سأمرّ على جدّتي هذا المساء."
+    },
+    "tags": [
+      "expressions",
+      "family"
+    ]
+  },
+  {
+    "id": "vocab-2698",
+    "kurdish": "دەم بە پێکەنین",
+    "english": "smiling / cheerful",
+    "arabic": "بشوش / مبتسم",
+    "pronunciation": "dem be pêkenîn",
+    "category": "adjective",
+    "topic": "expressions-idioms",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "مامۆستاکەمان هەمیشە دەم بە پێکەنینە.",
+      "english": "Our teacher is always smiling.",
+      "arabic": "معلّمنا بشوش دائماً."
+    },
+    "tags": [
+      "expressions",
+      "descriptions"
+    ]
+  },
+  {
+    "id": "vocab-2699",
+    "kurdish": "خوێن شیرین",
+    "english": "likeable / charming (lit. sweet-blooded)",
+    "arabic": "خفيف الظل / محبوب",
+    "pronunciation": "xwên şîrîn",
+    "category": "adjective",
+    "topic": "expressions-idioms",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "هاوڕێ نوێیەکەت زۆر خوێن شیرینە.",
+      "english": "Your new friend is very likeable.",
+      "arabic": "صديقك الجديد خفيف الظل جداً."
+    },
+    "tags": [
+      "expressions",
+      "descriptions"
+    ]
+  },
+  {
+    "id": "vocab-2700",
+    "kurdish": "زمان شیرین",
+    "english": "sweet-tongued / well-spoken",
+    "arabic": "حلو اللسان",
+    "pronunciation": "ziman şîrîn",
+    "category": "adjective",
+    "topic": "expressions-idioms",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "فرۆشیارەکە زمان شیرین بوو و هەموو کڕیارێکی ڕازی دەکرد.",
+      "english": "The seller was sweet-tongued and pleased every customer.",
+      "arabic": "كان البائع حلو اللسان يُرضي كل زبون."
+    },
+    "tags": [
+      "expressions",
+      "descriptions",
+      "needs-native-review"
+    ]
+  },
+  {
+    "id": "vocab-2701",
+    "kurdish": "پشوودرێژ",
+    "english": "patient (lit. long-breathed)",
+    "arabic": "صبور / طويل البال",
+    "pronunciation": "pişûdirêj",
+    "category": "adjective",
+    "topic": "expressions-idioms",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "مامۆستای باش دەبێت پشوودرێژ بێت.",
+      "english": "A good teacher must be patient.",
+      "arabic": "يجب أن يكون المعلّم الجيد صبوراً."
+    },
+    "tags": [
+      "expressions",
+      "descriptions"
+    ]
+  },
+  {
+    "id": "vocab-2702",
+    "kurdish": "هەنگاو بە هەنگاو",
+    "english": "step by step",
+    "arabic": "خطوة بخطوة",
+    "pronunciation": "hengaw be hengaw",
+    "category": "adverb",
+    "topic": "expressions-idioms",
+    "difficulty": "beginner",
+    "example": {
+      "kurdish": "هەنگاو بە هەنگاو زمانەکە فێر دەبیت.",
+      "english": "You'll learn the language step by step.",
+      "arabic": "ستتعلّم اللغة خطوة بخطوة."
+    },
+    "tags": [
+      "expressions"
+    ]
+  },
+  {
+    "id": "vocab-2703",
+    "kurdish": "بە کورتی",
+    "english": "in short / briefly",
+    "arabic": "باختصار",
+    "pronunciation": "be kurtî",
+    "category": "adverb",
+    "topic": "expressions-idioms",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "بە کورتی، پرۆژەکە سەرکەوتوو بوو.",
+      "english": "In short, the project was a success.",
+      "arabic": "باختصار، كان المشروع ناجحاً."
+    },
+    "tags": [
+      "expressions",
+      "academic"
+    ]
+  },
+  {
+    "id": "vocab-2704",
+    "kurdish": "لە ڕاستیدا",
+    "english": "in fact / actually",
+    "arabic": "في الحقيقة",
+    "pronunciation": "le rastîda",
+    "category": "adverb",
+    "topic": "expressions-idioms",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "لە ڕاستیدا من ئەو فیلمەم نەبینیوە.",
+      "english": "Actually, I haven't seen that film.",
+      "arabic": "في الحقيقة لم أشاهد ذلك الفيلم."
+    },
+    "tags": [
+      "expressions"
+    ]
+  },
+  {
+    "id": "vocab-2705",
+    "kurdish": "بە هیچ شێوەیەک",
+    "english": "in no way / by no means",
+    "arabic": "بأي حال من الأحوال",
+    "pronunciation": "be hîç şêweyek",
+    "category": "adverb",
+    "topic": "expressions-idioms",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "بە هیچ شێوەیەک ئەم بڕیارە قبووڵ ناکەین.",
+      "english": "We will by no means accept this decision.",
+      "arabic": "لن نقبل هذا القرار بأي حال من الأحوال."
+    },
+    "tags": [
+      "expressions",
+      "academic"
+    ]
+  },
+  {
+    "id": "vocab-2706",
+    "kurdish": "لە لایەکەوە ... لە لایەکی ترەوە",
+    "english": "on the one hand ... on the other hand",
+    "arabic": "من جهة ... ومن جهة أخرى",
+    "pronunciation": "le layekewe ... le layekî terewe",
+    "category": "conjunction",
+    "topic": "expressions-idioms",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "لە لایەکەوە شارەکە گرانە، لە لایەکی ترەوە هەلی کاری زۆرە.",
+      "english": "On the one hand the city is expensive; on the other, there are many jobs.",
+      "arabic": "من جهة المدينة غالية، ومن جهة أخرى فرص العمل فيها كثيرة."
+    },
+    "tags": [
+      "expressions",
+      "academic"
+    ]
+  },
+  {
+    "id": "vocab-2707",
+    "kurdish": "لێدەرکردن",
+    "english": "subtraction",
+    "arabic": "الطرح",
+    "pronunciation": "lêderkirdin",
+    "category": "noun",
+    "topic": "math",
+    "difficulty": "beginner",
+    "example": {
+      "kurdish": "لێدەرکردن بۆ منداڵان لە کۆکردنەوە قورسترە.",
+      "english": "Subtraction is harder for children than addition.",
+      "arabic": "الطرح أصعب على الأطفال من الجمع."
+    },
+    "tags": [
+      "math",
+      "numbers"
+    ]
+  },
+  {
+    "id": "vocab-2708",
+    "kurdish": "لێکدان",
+    "english": "multiplication",
+    "arabic": "الضرب",
+    "pronunciation": "lêkdan",
+    "category": "noun",
+    "topic": "math",
+    "difficulty": "beginner",
+    "example": {
+      "kurdish": "خشتەی لێکدان لە پۆلی سێیەمدا فێر دەبین.",
+      "english": "We learn the multiplication table in third grade.",
+      "arabic": "نتعلّم جدول الضرب في الصف الثالث."
+    },
+    "tags": [
+      "math",
+      "numbers"
+    ]
+  },
+  {
+    "id": "vocab-2709",
+    "kurdish": "کەرت",
+    "english": "fraction",
+    "arabic": "كسر (في الرياضيات)",
+    "pronunciation": "kert",
+    "category": "noun",
+    "topic": "math",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "نیو و چارەک دوو کەرتی ئاسانن.",
+      "english": "A half and a quarter are two easy fractions.",
+      "arabic": "النصف والربع كسران سهلان."
+    },
+    "tags": [
+      "math",
+      "numbers"
+    ]
+  },
+  {
+    "id": "vocab-2710",
+    "kurdish": "ڕێژەی سەدی",
+    "english": "percentage",
+    "arabic": "نسبة مئوية",
+    "pronunciation": "rêjey sedî",
+    "category": "noun",
+    "topic": "math",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "ڕێژەی سەدیی دەرچوون ئەمساڵ هەشتا بوو.",
+      "english": "The pass percentage this year was eighty.",
+      "arabic": "كانت نسبة النجاح هذا العام ثمانين بالمئة."
+    },
+    "tags": [
+      "math",
+      "numbers"
+    ]
+  },
+  {
+    "id": "vocab-2711",
+    "kurdish": "ڕێژە",
+    "english": "rate / ratio",
+    "arabic": "نسبة / معدّل",
+    "pronunciation": "rêje",
+    "category": "noun",
+    "topic": "math",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "ڕێژەی بێکاری لەناو گەنجاندا بەرزە.",
+      "english": "The unemployment rate among young people is high.",
+      "arabic": "معدّل البطالة مرتفع بين الشباب."
+    },
+    "tags": [
+      "math",
+      "academic"
+    ]
+  },
+  {
+    "id": "vocab-2712",
+    "kurdish": "ژمارەی جووت",
+    "english": "even number",
+    "arabic": "عدد زوجي",
+    "pronunciation": "jimarey cût",
+    "category": "noun",
+    "topic": "math",
+    "difficulty": "beginner",
+    "example": {
+      "kurdish": "چوار و شەش ژمارەی جووتن.",
+      "english": "Four and six are even numbers.",
+      "arabic": "أربعة وستة عددان زوجيان."
+    },
+    "tags": [
+      "math",
+      "numbers"
+    ]
+  },
+  {
+    "id": "vocab-2713",
+    "kurdish": "ژمارەی تاک",
+    "english": "odd number",
+    "arabic": "عدد فردي",
+    "pronunciation": "jimarey tak",
+    "category": "noun",
+    "topic": "math",
+    "difficulty": "beginner",
+    "example": {
+      "kurdish": "سێ و حەوت ژمارەی تاکن.",
+      "english": "Three and seven are odd numbers.",
+      "arabic": "ثلاثة وسبعة عددان فرديان."
+    },
+    "tags": [
+      "math",
+      "numbers"
+    ]
+  },
+  {
+    "id": "vocab-2714",
+    "kurdish": "ژمارەی تەواو",
+    "english": "whole number",
+    "arabic": "عدد صحيح",
+    "pronunciation": "jimarey tewaw",
+    "category": "noun",
+    "topic": "math",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "پێنج ژمارەیەکی تەواوە، بەڵام دوو و نیو نا.",
+      "english": "Five is a whole number, but two and a half is not.",
+      "arabic": "خمسة عدد صحيح، أما اثنان ونصف فلا."
+    },
+    "tags": [
+      "math",
+      "numbers"
+    ]
+  },
+  {
+    "id": "vocab-2715",
+    "kurdish": "ژمارەی سەرەتایی",
+    "english": "prime number",
+    "arabic": "عدد أوّلي",
+    "pronunciation": "jimarey seretayî",
+    "category": "noun",
+    "topic": "math",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "حەوت ژمارەیەکی سەرەتاییە.",
+      "english": "Seven is a prime number.",
+      "arabic": "سبعة عدد أوّلي."
+    },
+    "tags": [
+      "math",
+      "numbers",
+      "needs-native-review"
+    ]
+  },
+  {
+    "id": "vocab-2716",
+    "kurdish": "هاوکێشە",
+    "english": "equation",
+    "arabic": "معادلة",
+    "pronunciation": "hawkêşe",
+    "category": "noun",
+    "topic": "math",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "ئەم هاوکێشەیە دوو چارەسەری هەیە.",
+      "english": "This equation has two solutions.",
+      "arabic": "لهذه المعادلة حلّان."
+    },
+    "tags": [
+      "math"
+    ]
+  },
+  {
+    "id": "vocab-2717",
+    "kurdish": "تێکڕا",
+    "english": "average",
+    "arabic": "المعدّل / المتوسّط",
+    "pronunciation": "têkra",
+    "category": "noun",
+    "topic": "math",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "تێکڕای نمرەکانم هەشتا و پێنجە.",
+      "english": "My grade average is eighty-five.",
+      "arabic": "معدّل درجاتي خمسة وثمانون."
+    },
+    "tags": [
+      "math",
+      "school"
+    ]
+  },
+  {
+    "id": "vocab-2718",
+    "kurdish": "کۆی گشتی",
+    "english": "total",
+    "arabic": "المجموع الكلّي",
+    "pronunciation": "koy giştî",
+    "category": "noun",
+    "topic": "math",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "کۆی گشتیی پارەکە سەد هەزار دینارە.",
+      "english": "The total amount is one hundred thousand dinars.",
+      "arabic": "المجموع الكلّي للمبلغ مئة ألف دينار."
+    },
+    "tags": [
+      "math",
+      "money"
+    ]
+  },
+  {
+    "id": "vocab-2719",
+    "kurdish": "ئەندازە",
+    "english": "geometry",
+    "arabic": "الهندسة (فرع من الرياضيات)",
+    "pronunciation": "endaze",
+    "category": "noun",
+    "topic": "math",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "لە وانەی ئەندازەدا سێگۆشە و بازنە دەخوێنین.",
+      "english": "In geometry class we study triangles and circles.",
+      "arabic": "ندرس المثلّثات والدوائر في درس الهندسة."
+    },
+    "tags": [
+      "math",
+      "school"
+    ]
+  },
+  {
+    "id": "vocab-2720",
+    "kurdish": "تیرە",
+    "english": "diameter",
+    "arabic": "القطر (في الدائرة)",
+    "pronunciation": "tîre",
+    "category": "noun",
+    "topic": "math",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "تیرەی ئەم بازنەیە دە سانتیمەترە.",
+      "english": "This circle's diameter is ten centimetres.",
+      "arabic": "قطر هذه الدائرة عشرة سنتيمترات."
+    },
+    "tags": [
+      "math",
+      "measurement",
+      "needs-native-review"
+    ]
+  },
+  {
+    "id": "vocab-2721",
+    "kurdish": "هێڵکاری",
+    "english": "chart / graph",
+    "arabic": "رسم بياني",
+    "pronunciation": "hêlkarî",
+    "category": "noun",
+    "topic": "math",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "ئەم هێڵکارییە گۆڕانی نرخەکان پیشان دەدات.",
+      "english": "This chart shows the change in prices.",
+      "arabic": "يُظهر هذا الرسم البياني تغيّر الأسعار."
+    },
+    "tags": [
+      "math",
+      "academic",
+      "needs-native-review"
+    ]
+  },
+  {
+    "id": "vocab-2722",
+    "kurdish": "ژمێرەر",
+    "english": "calculator",
+    "arabic": "آلة حاسبة",
+    "pronunciation": "jimêrer",
+    "category": "noun",
+    "topic": "math",
+    "difficulty": "beginner",
+    "example": {
+      "kurdish": "بەبێ ژمێرەر ئەم پرسیارە چارەسەر بکە.",
+      "english": "Solve this question without a calculator.",
+      "arabic": "حلّ هذا السؤال دون آلة حاسبة."
+    },
+    "tags": [
+      "math",
+      "school",
+      "needs-native-review"
+    ]
+  },
+  {
+    "id": "vocab-2723",
+    "kurdish": "خەمڵاندن",
+    "english": "estimate / estimation",
+    "arabic": "تقدير",
+    "pronunciation": "xemlandin",
+    "category": "noun",
+    "topic": "math",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "بە خەمڵاندن، نزیکەی سەد کەس لە هۆڵەکەدا بوون.",
+      "english": "At an estimate, about a hundred people were in the hall.",
+      "arabic": "بالتقدير، كان في القاعة نحو مئة شخص."
+    },
+    "tags": [
+      "math"
+    ]
+  },
+  {
+    "id": "vocab-2724",
+    "kurdish": "دووبەرابەر",
+    "english": "double / twice as much",
+    "arabic": "ضعف",
+    "pronunciation": "dûberaber",
+    "category": "adjective",
+    "topic": "math",
+    "difficulty": "intermediate",
+    "example": {
+      "kurdish": "نرخی نان لە ماوەی ساڵێکدا دووبەرابەر بوو.",
+      "english": "The price of bread doubled within a year.",
+      "arabic": "تضاعف سعر الخبز خلال سنة."
+    },
+    "tags": [
+      "math",
+      "money"
+    ]
+  },
+  {
+    "id": "vocab-2725",
+    "kurdish": "بیرکاریزان",
+    "english": "mathematician",
+    "arabic": "عالم رياضيات",
+    "pronunciation": "bîrkarîzan",
+    "category": "noun",
+    "topic": "math",
+    "difficulty": "advanced",
+    "example": {
+      "kurdish": "عومەری خەییام شاعیر و بیرکاریزانێکی گەورە بوو.",
+      "english": "Omar Khayyam was a great poet and mathematician.",
+      "arabic": "كان عمر الخيام شاعراً وعالم رياضيات كبيراً."
+    },
+    "tags": [
+      "math",
+      "people"
     ]
   }
 ]

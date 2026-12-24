@@ -114,7 +114,7 @@ export const A1_CLOTHES_HEALTH = words('a1', 'health', [
 ]);
 
 export const A1_FUNCTION = words('a1', 'function', [
-  ['a', 'ə', 'det', 'أداة تنكير', 'I have a question.', 'Use a before a consonant sound, an before a vowel sound.'],
+  ['a', 'ə', 'det', 'أداة تنكير', 'She has a brother and an older sister.', 'Use a before a consonant sound, an before a vowel sound.'],
   ['the', 'ðə', 'det', 'أداة تعريف', 'Close the door, please.', 'The when both people know which one.'],
   ['this', 'ðɪs', 'det', 'هذا', 'This is my brother.', 'this / these for near, that / those for far.'],
   ['that', 'ðæt', 'det', 'ذلك', 'That car is new.'],
@@ -137,7 +137,7 @@ export const A1_FUNCTION = words('a1', 'function', [
   ['always', 'ˈɔːl.weɪz', 'adv', 'دائمًا', 'He always arrives on time.', 'Before the main verb, after be.'],
   ['sometimes', 'ˈsʌm.taɪmz', 'adv', 'أحيانًا', 'Sometimes I walk to work.'],
   ['never', 'ˈnev.ə', 'adv', 'أبدًا', 'I never drink coffee at night.', 'Never is already negative: not "I do not never".'],
-  ['what', 'wɒt', 'pron', 'ماذا', 'What is your name?'],
+  ['what', 'wɒt', 'pron', 'ماذا', 'What time does the shop open?'],
   ['where', 'weə', 'adv', 'أين', 'Where do you live?'],
   ['when', 'wen', 'adv', 'متى', 'When does the shop open?'],
   ['who', 'huː', 'pron', 'من', 'Who is that woman?'],

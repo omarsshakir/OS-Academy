@@ -1,0 +1,259 @@
+{
+  "id": "formal-register",
+  "title": "الأسلوب الرسمي والتأدّب",
+  "lesson": {
+    "explanation": "للسورانية، كالعربية، طرق للتعبير عن الاحترام. أوّلها ضمير الجمع ئێوە لمخاطبة شخص واحد باحترام، كما يُقال في العربية «حضرتكم». فيُصرَّف الفعل بالجمع: ئێوە چۆنن؟ (كيف حالكم؟)، فەرموون دانیشن (تفضّلوا اجلسوا)، ببوورن (اعذروني).\n\nثانيها الألقاب: بەڕێز (حضرة، السيد المحترم) في الكتابة والمواقف الرسمية: بەڕێز وەزیر، وبەڕێزان لمخاطبة الجمهور. وکاک للرجل وخاتوو للمرأة قبل الاسم الأول: کاک ئارام، خاتوو شیلان. ومامۆستا لقب يُستعمل للمعلّم وللمتعلّم عموماً.\n\nثالثها صيغ الطلب المهذّب: تکایە (من فضلك)، دەکرێت ...؟ (هل يمكن ...؟)، ئەگەر زەحمەت نەبێت (إن لم يكن في ذلك إزعاج)، ببوورە زەحمەتم دایت (عذراً على الإزعاج).\n\nوفي الرسائل الرسمية تبدأ بـ بەڕێز ... وتختم بـ لەگەڵ ڕێزدا (مع الاحترام). أمّا مع الأصدقاء والعائلة فالمفرد تۆ هو الطبيعي، واستعمال ئێوە معهم يبدو بارداً أو متكلّفاً.",
+    "examples": [
+      {
+        "kurdish": "بەڕێز، دەکرێت پاسپۆرتەکەتان ببینم؟",
+        "english": "Sir, may I see your passport?",
+        "note": "دەکرێت مع -تان (لاحقة الجمع) للاحترام."
+      },
+      {
+        "kurdish": "خاتوو شیلان، فەرموون دانیشن.",
+        "english": "Ms Shilan, please have a seat.",
+        "note": "خاتوو + الاسم الأول، والأمر بصيغة الجمع."
+      },
+      {
+        "kurdish": "ئەگەر زەحمەت نەبێت، دەرگاکە دابخەن.",
+        "english": "If it is no trouble, please close the door.",
+        "note": "دابخەن بالجمع احتراماً."
+      },
+      {
+        "kurdish": "کاک ئارام، ببوورن دواکەوتم.",
+        "english": "Mr Aram, I am sorry I am late.",
+        "note": "ببوورن (جمع) أهذب من ببوورە."
+      },
+      {
+        "kurdish": "بەڕێزان، بەخێربێن بۆ کۆنفرانسەکە.",
+        "english": "Ladies and gentlemen, welcome to the conference.",
+        "note": "بەڕێزان لمخاطبة الجمهور."
+      },
+      {
+        "kurdish": "سڵاو هاوڕێ، چۆنی؟",
+        "english": "Hi, friend, how are you?",
+        "note": "مع الأصدقاء: تۆ بالمفرد هو الطبيعي."
+      }
+    ]
+  },
+  "exercises": [
+    {
+      "id": "formal-register-001",
+      "type": "choiceExercise",
+      "prompt": "أيّ تحية تناسب مخاطبة مديرك باحترام؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "چۆنی؟"
+        },
+        {
+          "id": "b",
+          "label": "ئێوە چۆنن؟"
+        },
+        {
+          "id": "c",
+          "label": "چی دەکەی؟"
+        },
+        {
+          "id": "d",
+          "label": "کوا؟"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "ئێوە بصيغة الجمع للاحترام."
+    },
+    {
+      "id": "formal-register-002",
+      "type": "choiceExercise",
+      "prompt": "ما اللقب الذي يُستعمل للمرأة قبل اسمها الأول؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "کاک"
+        },
+        {
+          "id": "b",
+          "label": "بەڕێزان"
+        },
+        {
+          "id": "c",
+          "label": "مامۆستا"
+        },
+        {
+          "id": "d",
+          "label": "خاتوو"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "خاتوو للمرأة، وکاک للرجل."
+    },
+    {
+      "id": "formal-register-003",
+      "type": "choiceExercise",
+      "prompt": "كيف تقول «تفضّلوا اجلسوا» باحترام؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "فەرموون دانیشن"
+        },
+        {
+          "id": "b",
+          "label": "دانیشە"
+        },
+        {
+          "id": "c",
+          "label": "وەرە دانیشە"
+        },
+        {
+          "id": "d",
+          "label": "دانیشتن"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "فەرموون ودانیشن كلاهما بصيغة الجمع."
+    },
+    {
+      "id": "formal-register-004",
+      "type": "choiceExercise",
+      "prompt": "بأيّ عبارة تختم رسالة رسمية؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "خوات لەگەڵ"
+        },
+        {
+          "id": "b",
+          "label": "شەو باش"
+        },
+        {
+          "id": "c",
+          "label": "لەگەڵ ڕێزدا"
+        },
+        {
+          "id": "d",
+          "label": "بەیانی باش"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "لەگەڵ ڕێزدا = مع الاحترام."
+    },
+    {
+      "id": "formal-register-005",
+      "type": "textInputExercise",
+      "prompt": "ترجم إلى الإنجليزية:",
+      "context": "ئەگەر زەحمەت نەبێت، دەکرێت یارمەتیم بدەن؟",
+      "acceptableAnswers": [
+        "If it's no trouble, could you help me?",
+        "If it is no trouble, could you help me?",
+        "If it's not too much trouble, could you help me?",
+        "If it is not too much trouble, could you help me?",
+        "If it's no trouble, can you help me?",
+        "If it is no trouble, can you help me?"
+      ],
+      "explanation": "بدەن بصيغة الجمع للاحترام، و-م على یارمەتی هي المفعول."
+    },
+    {
+      "id": "formal-register-006",
+      "type": "textInputExercise",
+      "prompt": "ترجم إلى الإنجليزية:",
+      "context": "بەڕێزان، سوپاس بۆ ئامادەبوونتان.",
+      "acceptableAnswers": [
+        "Ladies and gentlemen, thank you for coming.",
+        "Ladies and gentlemen, thank you for your attendance.",
+        "Ladies and gentlemen, thank you for being here.",
+        "Ladies and gentlemen, thank you for your presence.",
+        "Ladies and gentlemen, thanks for coming."
+      ],
+      "explanation": "ئامادەبوون = الحضور، و-تان لاحقة الجمع."
+    },
+    {
+      "id": "formal-register-007",
+      "type": "matchingExercise",
+      "prompt": "طابق العبارة المهذّبة بمعناها.",
+      "pairs": [
+        {
+          "left": "تکایە",
+          "right": "من فضلك"
+        },
+        {
+          "left": "ببوورن",
+          "right": "اعذروني"
+        },
+        {
+          "left": "فەرموون",
+          "right": "تفضّلوا"
+        },
+        {
+          "left": "بەڕێز",
+          "right": "حضرة (لقب احترام)"
+        },
+        {
+          "left": "لەگەڵ ڕێزدا",
+          "right": "مع الاحترام"
+        }
+      ],
+      "explanation": "عبارات يكثر استعمالها في المواقف الرسمية."
+    },
+    {
+      "id": "formal-register-008",
+      "type": "reorderExercise",
+      "prompt": "رتّب الكلمات لتكوين طلب مهذّب: «هل يمكن أن تعيدوه من فضلكم؟»",
+      "tokens": [
+        "تکایە",
+        "دەکرێت",
+        "دووبارەی",
+        "بکەنەوە؟"
+      ],
+      "acceptableAnswers": [
+        "تکایە دەکرێت دووبارەی بکەنەوە؟"
+      ],
+      "explanation": "تکایە ثم دەکرێت ثم الفعل بالصيغة المنصوبة للجمع."
+    },
+    {
+      "id": "formal-register-009",
+      "type": "completionExercise",
+      "prompt": "أكمل افتتاح الرسالة الرسمية وختامها.",
+      "passage": "{{1}} وەزیر، سوپاس بۆ ئەم دەرفەتە. {{2}} ڕێزدا.",
+      "blanks": [
+        {
+          "id": "1",
+          "acceptableAnswers": [
+            "بەڕێز"
+          ]
+        },
+        {
+          "id": "2",
+          "acceptableAnswers": [
+            "لەگەڵ"
+          ]
+        }
+      ],
+      "explanation": "«حضرة الوزير، شكراً على هذه الفرصة. مع الاحترام.»"
+    },
+    {
+      "id": "formal-register-010",
+      "type": "choiceExercise",
+      "prompt": "لماذا قد يبدو استعمال ئێوە مع صديق مقرّب غريباً؟",
+      "options": [
+        {
+          "id": "a",
+          "label": "لأنه خطأ نحوي"
+        },
+        {
+          "id": "b",
+          "label": "لأنه يبدو بارداً أو متكلّفاً بين الأصدقاء"
+        },
+        {
+          "id": "c",
+          "label": "لأنه لا يُستعمل أبداً"
+        },
+        {
+          "id": "d",
+          "label": "لأنه للغائب فقط"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "ئێوە للمفرد تعبّر عن مسافة واحترام، وهذا لا يناسب الأصدقاء المقرّبين."
+    }
+  ]
+}

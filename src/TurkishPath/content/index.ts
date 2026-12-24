@@ -127,6 +127,7 @@ import { C1PLUS_SENTENCES } from './c1-plus/sentences';
 /* MUST remain the last vocabulary import: ids are assigned in evaluation
    order, and SRS progress is stored against them. See content/lexicon. */
 import { LEXICON_VOCABULARY } from './lexicon';
+import { EXPANSION_LESSONS } from './expansion-lessons';
 
 export { LEVELS, LEVEL_BY_ID, CATEGORIES, CATEGORY_BY_ID };
 export { ALPHABET, SPECIAL_LETTERS, VOWELS, MISSING_LETTERS };
@@ -293,6 +294,7 @@ export const LESSONS: Lesson[] = [
   ...FUNCTIONAL_CONVERSATIONS,
   ...READING_LESSONS,
   ...EXTRA_GRAMMAR,
+  ...EXPANSION_LESSONS,
 ].map((lesson) => ({ published: true, ...lesson }));
 
 /** Every sentence pack. */
